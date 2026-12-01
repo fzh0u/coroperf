@@ -38,7 +38,7 @@ def check_spark_jira(row, key, observed):
                     api_error=str(error))
 
 
-def check(row):
+def check_issue(row):
     observed = datetime.now(timezone.utc).isoformat(timespec='seconds')
     tracker = urlsplit(row['url'])
     if tracker.hostname == 'issues.apache.org':
@@ -67,6 +67,53 @@ def check(row):
                     method='Rendered issue state / API fallback', api_error=str(error))
 
 
+def check_pull_request(url):
+    observed = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    receipt = dict(url=url, checked_at=observed, method='GitHub pull request API')
+    try:
+        tracker = urlsplit(url)
+        match = re.fullmatch(r'/([^/]+)/([^/]+)/pull/([0-9]+)/?', tracker.path)
+        if tracker.scheme != 'https' or tracker.hostname != 'github.com' or not match:
+            raise ValueError('Unsupported pull request URL')
+        owner, repository, number = match.groups()
+        request = Request(f'https://api.github.com/repos/{owner}/{repository}/pulls/{number}',
+                          headers={'User-Agent': 'CoroPerf-Open-Issues',
+                                   'Accept': 'application/vnd.github+json'})
+        with urlopen(request, timeout=20) as response:
+            result = json.load(response)
+        if (result['number'] != int(number)
+                or result['html_url'].rstrip('/') != url.rstrip('/')
+                or result['base']['repo']['full_name'].lower() != f'{owner}/{repository}'.lower()
+                or result['state'] not in ('open', 'closed')
+                or not isinstance(result['merged'], bool)
+                or (result['merged'] and (result['state'] != 'closed' or not result['merged_at']))):
+            raise ValueError('Unexpected pull request identity or merge state')
+        return dict(receipt, status='merged' if result['merged'] else
+                    'open' if result['state'] == 'open' else 'closed_unmerged',
+                    merged=result['merged'], merged_at=result['merged_at'],
+                    head_sha=result['head']['sha'], merge_commit_sha=result['merge_commit_sha'],
+                    updated_at=result['updated_at'], draft=result['draft'])
+    except Exception as error:
+        return dict(receipt, status='unconfirmed', api_error=str(error))
+
+
+def check(row):
+    result = check_issue(row)
+    if row.get('upstream_pull_request'):
+        result['pull_request'] = check_pull_request(row['upstream_pull_request'])
+    return result
+
+
+def apply_pull_request_status(row, result):
+    row['last_pr_status_attempt'] = result['checked_at']
+    if result['status'] == 'unconfirmed':
+        # Keep the last successful observation, with its original timestamp.
+        row['pr_status_check_error'] = result['api_error']
+    else:
+        row.pop('pr_status_check_error', None)
+        row['upstream_pr_status'] = result
+
+
 def main():
     path = ROOT / 'data/open-root-cause-review.json'
     original = path.read_text()
@@ -78,6 +125,8 @@ def main():
         results = list(pool.map(check, entries.values()))
     for result in results:
         row = entries[result['id']]
+        if result.get('pull_request'):
+            apply_pull_request_status(row, result['pull_request'])
         if result['status'] not in ('open', 'closed'):
             row['status_check_error'] = result.get('api_error', 'Tracker state unconfirmed')
             continue
@@ -102,7 +151,7 @@ def main():
             data['not_primary'] = [item for item in data['not_primary'] if item['id'] != row['id']]
             data['candidates'].append(row)
     snapshot = dict(checked_at=datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                    scope='Tracker metadata only; local root-cause and repair evidence preserved',
+                    scope='Issue and linked PR metadata only; local root-cause and repair evidence preserved',
                     results=results)
     data['tracker_refresh'] = dict(checked_at=snapshot['checked_at'],
                                    success=sum(r['status'] in ('open', 'closed') for r in results),

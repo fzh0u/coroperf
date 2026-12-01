@@ -30,6 +30,16 @@ def render(data, language):
         return cn if zh else en
     rows = []
     for row in data['candidates']:
+        next_step = row['first_step'][language]
+        if row.get('upstream_pull_request'):
+            pr_state = row.get('upstream_pr_status', {}).get('status')
+            next_step = {
+                'merged': tr('Validate the merged revision on the recorded reproducer.',
+                             '用已记录的复现程序检验上游合并版本。'),
+                'closed_unmerged': tr('Review upstream feedback on the unmerged PR.',
+                                      '核对未合并 PR 的上游反馈。'),
+                'open': tr('Follow upstream PR review and CI.', '跟进上游 PR 评审与 CI。'),
+            }.get(pr_state, next_step)
         target = row.get('investigation_path', row['url'])
         source = (f'<small><a href="{e(row["url"])}">{tr("Upstream issue", "上游 issue")}</a></small>'
                   if row.get('investigation_path') else '')
@@ -84,6 +94,22 @@ def render(data, language):
         if row.get('upstream_pull_request'):
             pr_link = row['upstream_pull_request']
             details += f'<dt>{tr("Upstream pull request", "上游 PR")}</dt><dd><a href="{e(pr_link)}">{e(pr_link.rsplit("/", 1)[-1])}</a></dd>'
+            pr = row.get('upstream_pr_status', {})
+            pr_label = {
+                'open': tr('Open; not merged', '开放，尚未合并'),
+                'closed_unmerged': tr('Closed without merging', '已关闭，未合并'),
+                'merged': tr('Merged upstream', '上游已合并'),
+            }.get(pr.get('status'), tr('Status unconfirmed', '状态未核实'))
+            if pr.get('checked_at'):
+                pr_label += ' · ' + pr['checked_at']
+            if row.get('pr_status_check_error'):
+                pr_label += (tr(' · Latest check failed; last successful observation shown',
+                                ' · 最近一次检查失败；此处为上次成功观测') if pr.get('checked_at')
+                             else tr(' · Latest check failed', ' · 最近一次检查失败'))
+            details += f'<dt>{tr("PR acceptance status", "PR 接收状态")}</dt><dd>{e(pr_label)}</dd>'
+        if row.get('pr_preparation_path'):
+            preparation_link = ('../' if zh else '') + row['pr_preparation_path']
+            details += f'<dt>{tr("Prepared PR", "已准备的 PR 材料")}</dt><dd><a href="{e(preparation_link)}">{tr("Problem, patch and validation", "问题、补丁与验证结果")}</a></dd>'
         if evidence:
             details += f'<dt>{tr("Measured diagnosis result", "定位实测结果")}</dt><dd>{e(evidence[language])}</dd>'
         else:
@@ -93,7 +119,7 @@ def render(data, language):
                     f'<td>{e(row["language"])}</td><td><p>{e(row["question"][language])}</p>'
                     f'<p><strong>{contribution}</strong><br>{e(row["coroperf_addition"][language])}</p>'
                     f'<details><summary>{tr("Evidence and validation plan", "展开证据与验证计划")}</summary><dl>{details}</dl></details></td>'
-                    f'<td><span class="review-status">{status}</span><p>{e(row["first_step"][language])}</p></td></tr>')
+                    f'<td><span class="review-status">{status}</span><p>{e(next_step)}</p></td></tr>')
     title = 'Open Issues'
     skipped = sum(row.get('skip_reason') == 'user_request' for row in data['candidates'])
     pending = sum(row['stage'] == 'status_check' and not row.get('skip_reason') and not row.get('input_gap') for row in data['candidates'])

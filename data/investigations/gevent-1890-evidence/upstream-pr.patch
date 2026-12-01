@@ -1,0 +1,102 @@
+diff --git a/docs/changes/1890.bugfix b/docs/changes/1890.bugfix
+new file mode 100644
+index 0000000..aebba41
+--- /dev/null
++++ b/docs/changes/1890.bugfix
+@@ -0,0 +1,4 @@
++Restarting a :class:`gevent.Timeout` after cancellation or expiration now
++schedules its full duration with libev, matching the behaviour of libuv.
++Previously, the stopped timer's remaining duration was reused, potentially
++raising the timeout too early.
+diff --git a/src/gevent/tests/test__timeout.py b/src/gevent/tests/test__timeout.py
+index 93ee9e7..3d99e04 100644
+--- a/src/gevent/tests/test__timeout.py
++++ b/src/gevent/tests/test__timeout.py
+@@ -135,6 +135,44 @@ class Test(greentest.TestCase):
+         self.assertFalse(timeout.pending, timeout)
+         timeout.close()
+ 
++    def test_restart_uses_full_delay(self):
++        timeout = gevent.Timeout(0.25, ref=False, priority=-1)
++        loop = timeout.timer.loop
++        priority = timeout.timer.priority
++        try:
++            timeout.start()
++            gevent.sleep(0.125)
++            timeout.cancel()
++
++            timeout.start()
++            self.assertIs(timeout.timer.loop, loop)
++            self.assertFalse(timeout.timer.ref)
++            self.assertEqual(timeout.timer.priority, priority)
++            gevent.sleep(0.175)
++            self.assertTrue(timeout.pending)
++            with self.assertRaises(gevent.Timeout) as caught:
++                gevent.sleep(0.5)
++            self.assertIs(caught.exception, timeout)
++        finally:
++            timeout.close()
++
++    def test_restart_after_expiration_uses_full_delay(self):
++        timeout = gevent.Timeout(0.1)
++        try:
++            timeout.start()
++            with self.assertRaises(gevent.Timeout) as caught:
++                gevent.sleep(0.5)
++            self.assertIs(caught.exception, timeout)
++
++            timeout.start()
++            gevent.sleep(0.05)
++            self.assertTrue(timeout.pending)
++            with self.assertRaises(gevent.Timeout) as caught:
++                gevent.sleep(0.5)
++            self.assertIs(caught.exception, timeout)
++        finally:
++            timeout.close()
++
+     @greentest.ignores_leakcheck
+     def test_with_timeout(self):
+         with self.assertRaises(gevent.Timeout):
+diff --git a/src/gevent/timeout.py b/src/gevent/timeout.py
+index e8a09cd..b98a6f5 100644
+--- a/src/gevent/timeout.py
++++ b/src/gevent/timeout.py
+@@ -210,6 +210,7 @@ class Timeout(BaseException):
+         self.seconds = seconds
+         self.exception = exception
+         self._one_shot = _one_shot
++        self._timer_started = False
+         if seconds is None:
+             # Avoid going through the timer codepath if no timeout is
+             # desired; this avoids some CFFI interactions on PyPy that can lead to a
+@@ -225,7 +226,7 @@ class Timeout(BaseException):
+             self.timer = get_hub().loop.timer(seconds or 0.0, ref=ref, priority=priority)
+ 
+     def start(self):
+-        """Schedule the timeout."""
++        """Schedule the timeout for its full duration, including on restart."""
+         if self.pending:
+             raise AssertionError('%r is already started; to restart it, cancel it first' % self)
+ 
+@@ -233,6 +234,13 @@ class Timeout(BaseException):
+             # "fake" timeout (never expires)
+             return
+ 
++        previous = self.timer
++        if self._timer_started and previous is not _FakeTimer:
++            # libev preserves the remaining duration when a timer is stopped.
++            # Starting a Timeout again should schedule the full duration.
++            self.timer = previous.loop.timer(
++                self.seconds or 0.0, ref=previous.ref, priority=previous.priority)
++            previous.close()
+         if self.exception is None or self.exception is False or isinstance(self.exception, string_types):
+             # timeout that raises self
+             throws = self
+@@ -243,6 +251,7 @@ class Timeout(BaseException):
+         # Make sure the timer updates the current time so that we don't
+         # expire prematurely.
+         self.timer.start(self._on_expiration, getcurrent(), throws, update=True)
++        self._timer_started = True
+ 
+     def _on_expiration(self, prev_greenlet, ex):
+         # Hook for subclasses.
