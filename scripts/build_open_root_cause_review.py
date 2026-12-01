@@ -153,16 +153,18 @@ def render(data, language):
         )
     abi_html = ''
     if abi := data.get('abi_examples'):
-        examples = ''.join(
-            f'<li><a href="{e(case["url"])}">{e(case["reference"])}</a> '
-            f'{e(case["summary"][language])}</li>'
-            for case in abi['cases']
-        )
+        examples = []
+        for case in abi['cases']:
+            evidence_path = case.get('evidence_path')
+            evidence_link = (f' <a href="{e(prefix + evidence_path)}">'
+                             f'{tr("Instruction evidence", "指令证据")}</a>' if evidence_path else '')
+            examples.append(f'<li><a href="{e(case["url"])}">{e(case["reference"])}</a> '
+                            f'{e(case["summary"][language])}{evidence_link}</li>')
         abi_html = (
             f'<section class="diagnosis-protocol" id="cxx-abi-examples">'
-            f'<h2>{tr("C++ ABI examples without debug information or CFI", "无调试信息与 CFI 的 C++ ABI 对照")}</h2>'
+            f'<h2>{tr("C++ ABI examples from machine code", "基于机器码的 C++ ABI 案例")}</h2>'
             f'<p>{e(abi["scope"][language])} <a href="{e(prefix + abi["evidence_path"])}">'
-            f'{tr("ELF checks and evidence", "ELF 核查与证据")}</a></p><ul>{examples}</ul></section>'
+            f'{tr("Earlier ELF checks", "早期 ELF 核查")}</a></p><ul>{"".join(examples)}</ul></section>'
         )
     body = f'''<article class="wrap research open-review">
       <h1>{title}</h1>
