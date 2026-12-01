@@ -176,6 +176,177 @@
       "local_fix_commit": "e108d0189f07444f79849ef1975503da5801a6a7"
     },
     {
+      "id": "scylladb--scylladb--22972",
+      "reference": "ScyllaDB #22972",
+      "url": "https://github.com/scylladb/scylladb/issues/22972",
+      "language": "C++20 / Seastar",
+      "stage": "candidate",
+      "question": {
+        "en": "Which peer, shard, and wait held the bootstrap barrier for about 17 minutes?",
+        "zh-CN": "哪台节点、哪个 shard 和哪一个等待实例拖住了 bootstrap 屏障约 17 分钟？"
+      },
+      "known": {
+        "en": "The reported package pins source 6ee17795783f and ELF Build ID 8fc682bcfdf0a8cd9bc106a5ecaa68dce1c63ef6. The coordinator logged barrier_and_drain at 15:54:46 and advanced the fence at 16:11:31. Upstream localized the wait to this phase. A schema change preceded the fence by about 104 seconds, and the discussion questions a causal link.",
+        "zh-CN": "报告给出源码版本 6ee17795783f 和 ELF Build ID 8fc682bcfdf0a8cd9bc106a5ecaa68dce1c63ef6。协调器在 15:54:46 发起 barrier_and_drain，在 16:11:31 推进 fence。上游定位到了这一阶段。Schema 变更比 fence 推进早约 104 秒，讨论中对两者的因果关系有疑问。"
+      },
+      "patch": {
+        "en": "Reviewed all eight comments and searched by issue number, bootstrap, and the barrier and its two waits. #24714 and #29882 repair a transport-shutdown scenario. #30817 concerns bulk SSTable loading and #30085 concerns orphaned repair sessions. #31957 proposes progress logging. The review found no patch shown to explain the original incident.",
+        "zh-CN": "完整核对 8 条评论，并按编号、bootstrap、屏障及两个等待点搜索 PR。#24714 和 #29882 修复传输关闭场景，#30817 涉及批量加载 SSTable，#30085 涉及遗留 repair 会话，#31957 提议补进度日志。所查来源没有把这些补丁与原始事件的具体阻塞原因关联起来。"
+      },
+      "coroperf_addition": {
+        "en": "Recover the concrete suspended C++20 frame and its dependent future from machine-code and process evidence. Correlate the frame with one peer and shard using RPC identity. This could locate the unresolved wait behind a coordinator backtrace.",
+        "zh-CN": "从机器指令和进程观测中恢复正在挂起的 C++20 frame 及其等待的 future，再用 RPC 身份把它关联到一个节点和 shard。这可以为协调器栈后面的具体阻塞实例提供证据。"
+      },
+      "required_evidence": {
+        "en": "Matching ELF and module mappings, suspend and resume entries, frame address and lifetime, future registration, completion and wake-up, RPC command index with peer ID, remote shard ID and fence or topology version.",
+        "zh-CN": "同 Build ID 的 ELF 和模块映射、挂起／恢复入口、frame 地址和生命周期、future 注册／完成／唤醒、带节点 ID 的 RPC command index、远端 shard ID 和 fence 或拓扑版本。"
+      },
+      "diagnosis_plan": {
+        "en": "The pinned coordinator awaits per-peer commands, then can await reacquisition of the group0 guard. A remote handler awaits stale token metadata and then closing topology sessions on each shard. Distinguish missing reply, a pending metadata or session dependency, and a command already complete while the coordinator is reacquiring the guard. Use the same version and command index throughout.",
+        "zh-CN": "固定版本的协调器等待各节点命令完成，之后还可能等待重新获得 group0 guard。远端 handler 在各 shard 依次等待旧 token metadata 释放和拓扑会话关闭。用相同的拓扑版本和 command index 区分响应未到、metadata／session 依赖未完成，以及命令已完成但协调器仍在等待 guard。"
+      },
+      "validation": {
+        "en": "Compare the identified wait against upstream-level debug logs and an independent source-aware observation of the same incident. Require the same command, peer, shard and wait, with completion or cancellation matched to the next transition. Compare whether the baseline resolves the instance on its own.",
+        "zh-CN": "对同一次事件，用上游建议的 debug 日志及独立的源码级观察核验。要求 command、节点、shard 和等待点一致，并能把完成或取消与后续状态推进对上。对照常规观测是否也能独立给出具体实例。"
+      },
+      "limits": {
+        "en": "Public sources establish the build identity, code paths and phase. Matching failure-state process data and binary metadata availability are unverified. CoroPerf has demonstrated frame recognition for Seastar in a separate example. Future ownership, RPC and shard correlation need additional observation. This review ran no workload.",
+        "zh-CN": "公开材料给出了构建身份、候选代码路径和阻塞阶段。还缺同一故障状态的进程数据，二进制的调试信息也未核验。CoroPerf 已在另一个 Seastar 案例验证 frame 识别，future 归属以及 RPC 和 shard 的关联还需补充观测。本轮仅查来源。"
+      },
+      "first_step": {
+        "en": "Locate the ELF for the reported Build ID and a record of the stalled process on the coordinator and responding peers.",
+        "zh-CN": "先定位报告 Build ID 对应的 ELF，以及协调器和对端在阻塞期间的进程记录。"
+      },
+      "input_gap": {
+        "en": "The report includes logs and a Build ID. Register, object, and RPC observations from the same incident are still needed to identify the owner of the wait.",
+        "zh-CN": "公开报告有日志和 Build ID。确认等待实例的归属仍需同一故障的寄存器、对象与 RPC 观测。"
+      },
+      "upstream_state": "open",
+      "new_execution": false,
+      "root_cause_confirmed": false,
+      "last_source_check": "2026-12-01T18:43:43.048295+00:00",
+      "last_status_check": "2026-12-01T18:39:27.450251+00:00",
+      "status_check_method": "GitHub issue and complete public timeline",
+      "last_upstream_activity": "2025-03-03T13:44:03Z",
+      "upstream_comment_count": 8,
+      "source_review_path": "data/open-issues-abi-candidates-20261202.json",
+      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources"
+    },
+    {
+      "id": "scylladb--scylladb--12028",
+      "reference": "ScyllaDB #12028",
+      "url": "https://github.com/scylladb/scylladb/issues/12028",
+      "language": "C++20 / Seastar",
+      "stage": "follow_up",
+      "question": {
+        "en": "What stopped progress on shard 0 during the parallel flush of system tables at shutdown?",
+        "zh-CN": "关机时 shard 0 并行 flush 系统表，哪一个依赖拖住了进度？"
+      },
+      "known": {
+        "en": "Linked reports show shard 0 entering the system-table flush while another shard finishes. A reviewed 2025 source reference has database::drain awaiting a fan-out of per-table flush futures. Upstream observed a concentration on particular CI workers and considered host slowness and shutdown during an active request.",
+        "zh-CN": "相关报告显示 shard 0 进入系统表 flush，另一个 shard 已完成。核对的 2025 年源码中，database::drain 等待各系统表 flush future 的汇合。上游发现问题集中在特定 CI 机器，并讨论了机器慢和请求处理中途关机两种线索。"
+      },
+      "patch": {
+        "en": "The linked #24802 raises the CI timeout to 180 seconds as a mitigation. #24867 concerns startup and was closed after the slow CI machines were removed. The reviewed shutdown discussion and PR search do not identify the original non-completing table or establish its cause.",
+        "zh-CN": "关联的 #24802 将 CI 等待超时调到 180 秒作为缓解。#24867 是启动阶段的相似问题，在慢 CI 机器下线后关闭。核对的关机讨论和 PR 搜索没有指出原事件中未完成的系统表或具体原因。"
+      },
+      "coroperf_addition": {
+        "en": "Connect the suspended drain frame to the per-table future that holds the fan-out and follow it to submission, completion or the relevant runtime wait.",
+        "zh-CN": "把挂起的 drain frame 关联到拖住汇合的逐表 future，继续追踪该 future 的提交、完成或对应运行时等待。"
+      },
+      "required_evidence": {
+        "en": "Failure build, table and shard identity, per-table flush lifecycle, continuation identity, and I/O submission/completion or runtime resource waits.",
+        "zh-CN": "失败构建、系统表与 shard 身份、逐表 flush 生命周期、continuation 身份，以及 I/O 提交／完成或运行时资源等待。"
+      },
+      "diagnosis_plan": {
+        "en": "Distinguish broad I/O slowness with continuing completions, one unresolved table flush, and a flush that completed but whose continuation did not resume.",
+        "zh-CN": "区分 I/O 普遍缓慢但仍持续完成、某张表的 flush 一直未完成，以及 flush 已完成但 continuation 未恢复。"
+      },
+      "validation": {
+        "en": "Match the delayed shard, table and operation against independent per-table or storage observations from a matching incident.",
+        "zh-CN": "用同一次事件的逐表观测或存储侧记录核验被拖延的 shard、系统表和操作。"
+      },
+      "limits": {
+        "en": "Evidence centers on historical CI reports. The 2025 source reference is contextual and is not a verified failure binary. The fan-out uses Seastar continuations, so frame recognition alone cannot expose each table. This review ran no workload.",
+        "zh-CN": "证据主要来自历史 CI 报告。2025 年源码是路径参考，原故障二进制未核验。逐表汇合使用 Seastar continuation，只识别 drain frame 还不能找出具体表。本轮仅查来源。"
+      },
+      "first_step": {
+        "en": "Check whether an archived failure has per-table or storage telemetry together with its exact build.",
+        "zh-CN": "查找同时有准确构建和逐表或存储观测的故障存档。"
+      },
+      "input_gap": {
+        "en": "The latest matching failure build and per-table trace have not been established. Some historical CI workers have been retired.",
+        "zh-CN": "缺近期匹配故障构建和逐表轨迹。部分历史 CI 机器已经下线。"
+      },
+      "upstream_state": "open",
+      "new_execution": false,
+      "root_cause_confirmed": false,
+      "last_source_check": "2026-12-01T18:43:43.048295+00:00",
+      "last_status_check": "2026-12-01T18:32:44.149070+00:00",
+      "status_check_method": "GitHub issue and complete public timeline",
+      "last_upstream_activity": "2025-07-07T09:38:44Z",
+      "upstream_comment_count": 8,
+      "source_review_path": "data/open-issues-abi-candidates-20261202.json",
+      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources"
+    },
+    {
+      "id": "openrlhf--openrlhf--876",
+      "reference": "OpenRLHF #876",
+      "url": "https://github.com/OpenRLHF/OpenRLHF/issues/876",
+      "language": "Python / Ray / NCCL",
+      "stage": "follow_up",
+      "question": {
+        "en": "Which rank stops making progress first when a RingAttention rollout gets stuck during experience creation?",
+        "zh-CN": "RingAttention 的 rollout 在生成 experience 时卡住，是哪个 rank 最先停止推进？"
+      },
+      "known": {
+        "en": "The original report places the stall around reference probabilities. Another user reproduced a wait around broadcast_object_list. A separate report shows an NCCL BROADCAST watchdog timeout on rank 1. These reports give different observation points within the same broader symptom.",
+        "zh-CN": "原报告把挂起定位在 reference probability 附近。另一名用户两次在 broadcast_object_list 附近挂起。另有报告显示 rank 1 的 NCCL BROADCAST watchdog 超时。这些公开报告提供了同类症状的不同观测点。"
+      },
+      "patch": {
+        "en": "All seven comments and PR searches by issue number and RingAttention hang terms were reviewed. No matching repair or independently established cause appears in those sources.",
+        "zh-CN": "核对全部 7 条评论，并按编号和 RingAttention 挂起关键词搜索 PR。所查公开材料没有给出匹配修复或独立确认的原因。"
+      },
+      "coroperf_addition": {
+        "en": "Connect the training step and rollout request to the Ray producer, broadcast entry for each rank, and its completion. This can distinguish a waiting rank from the rank or actor that first stopped progressing.",
+        "zh-CN": "将训练 step 和 rollout 请求关联到 Ray 生产任务、每个 rank 的 broadcast 入口和完成事件，从而识别最先停住的 rank 或 actor。"
+      },
+      "required_evidence": {
+        "en": "Exact build, training step, rollout identity, Ray actor activity, process-group and per-rank collective sequence, plus enqueue and completion observations.",
+        "zh-CN": "准确构建、训练 step、rollout 身份、Ray actor 活动、进程组和每 rank 的 collective 序号，以及入队和完成观测。"
+      },
+      "diagnosis_plan": {
+        "en": "Check whether the source rank is still in generation, ranks enter different collective sequences, or all ranks enter the same collective without completion.",
+        "zh-CN": "区分源 rank 仍在生成、各 rank 进入了不同 collective 序列，以及各 rank 均进入同一 collective 但未完成。"
+      },
+      "validation": {
+        "en": "Compare the last completed training step with the stalled step and use per-rank distributed logs to verify the first missing or delayed event.",
+        "zh-CN": "对照最后一个成功 step 和故障 step，用逐 rank 分布式日志核验最先缺失或延迟的事件。"
+      },
+      "limits": {
+        "en": "The watchdog identifies a timed-out collective. Attributing a GPU or transport cause requires corresponding native evidence. The issue does not pin a failing software revision. This review ran no workload.",
+        "zh-CN": "Watchdog 说明某个 collective 超时。要进一步归因到 GPU 或网络，仍需相应的原生证据。Issue 没有固定失败的软件版本。本轮仅查来源。"
+      },
+      "first_step": {
+        "en": "Identify an archived affected run with dependency versions and all ranks’ logs for the same training step.",
+        "zh-CN": "先找带完整依赖版本且包含同一训练 step 全部 rank 日志的故障记录。"
+      },
+      "input_gap": {
+        "en": "The public reports include selected log fragments. A matching run with full per-rank events is needed to connect generation and broadcast.",
+        "zh-CN": "现有公开记录是日志片段。要连起生成和 broadcast，缺同一个故障 step 的逐 rank 完整事件。"
+      },
+      "upstream_state": "open",
+      "new_execution": false,
+      "root_cause_confirmed": false,
+      "last_source_check": "2026-12-01T18:43:43.048295+00:00",
+      "last_status_check": "2026-12-01T18:39:26.163593+00:00",
+      "status_check_method": "GitHub issue and complete public timeline",
+      "last_upstream_activity": "2025-06-17T05:01:02Z",
+      "upstream_comment_count": 7,
+      "source_review_path": "data/open-issues-abi-candidates-20261202.json",
+      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources"
+    },
+    {
       "id": "kotlin--kotlinx.coroutines--4799",
       "reference": "Kotlin coroutines #4799",
       "url": "https://github.com/Kotlin/kotlinx.coroutines/issues/4799",
@@ -2021,6 +2192,39 @@
         "en": "Source discusses deferred buffered writes and an inline-write optimization lead. Matching FastAPI/uvicorn/uvloop multi-script fixture was not established. Later blocking socketpair example was not executed; no native result, tested fix or measured coroperf gain.",
         "zh-CN": "来源已有延迟缓冲写入解释及内联写优化线索；匹配FastAPI／uvicorn／uvloop多脚本环境未建立。后续阻塞socketpair例未运行；无原生结果、修复验证或coroperf收益实测。"
       }
+    },
+    {
+      "id": "scylladb--scylladb--25982",
+      "reference": "ScyllaDB #25982",
+      "url": "https://github.com/scylladb/scylladb/issues/25982",
+      "last_source_check": "2026-12-01T18:43:43.048295+00:00",
+      "reason": {
+        "en": "#30562 is merged and allows a bootstrap to bypass active tablet migrations unrelated to its rack. The exact upstream tablet still blocking the historical report is unconfirmed, and the report is still open.",
+        "zh-CN": "#30562 已合并，允许 bootstrap 绕过与本机架无关的 tablet migration。原记录中具体是哪一个 tablet 阻塞仍未确认，issue 仍 open。"
+      },
+      "source_review_path": "data/open-issues-abi-candidates-20261202.json"
+    },
+    {
+      "id": "vllm-project--vllm--47458",
+      "reference": "vLLM #47458",
+      "url": "https://github.com/vllm-project/vllm/issues/47458",
+      "last_source_check": "2026-12-01T18:43:43.048295+00:00",
+      "reason": {
+        "en": "The reported engine stall now has a Python stack matching FlashInfer b12x MoE JIT, an upstream warm-up PR, and a FlashInfer cache investigation.",
+        "zh-CN": "报告中的引擎停顿已取得 Python 栈，指向 FlashInfer b12x MoE JIT，并有上游预热 PR 和 FlashInfer 缓存调查。"
+      },
+      "source_review_path": "data/open-issues-abi-candidates-20261202.json"
+    },
+    {
+      "id": "nvidia--tensorrt-llm--14500",
+      "reference": "TensorRT-LLM #14500",
+      "url": "https://github.com/NVIDIA/TensorRT-LLM/issues/14500",
+      "last_source_check": "2026-12-01T18:43:43.048295+00:00",
+      "reason": {
+        "en": "The reporter validated the two-line change on GB10 and the corresponding PR is #14586. The separate MTP failure has its own report.",
+        "zh-CN": "报告者已在 GB10 验证两行改动，对应 PR 为 #14586。后续 MTP 故障另有 issue。"
+      },
+      "source_review_path": "data/open-issues-abi-candidates-20261202.json"
     }
   ],
   "publication": {
@@ -2055,7 +2259,7 @@
     "en": "Locally verified results are shown first, followed by unresolved candidates. Asio1720 has fresh execution and repair-control evidence; pending entries retain their own limitations.",
     "zh-CN": "已验证的本地结果排在前面，之后为未解决候选。Asio1720 已有本轮执行和修改对照证据；待调查条目保留各自限制。"
   },
-  "presentation_updated_at": "2026-11-28T13:42:16.375833+00:00",
+  "presentation_updated_at": "2026-12-01T18:43:43.048295+00:00",
   "diagnosis_protocol": {
     "status": "one_local_cause_validated_other_measurements_pending",
     "claim": {
