@@ -19,6 +19,9 @@ def validate(data):
         for field in ('question', 'known', 'patch', 'coroperf_addition',
                       'required_evidence', 'diagnosis_plan', 'validation', 'limits', 'first_step'):
             assert all(row[field].get(lang) for lang in ('en', 'zh-CN')), (row['id'], field)
+        for field in ('reproducer', 'reproduction_result'):
+            if field in row:
+                assert all(row[field].get(lang) for lang in ('en', 'zh-CN')), (row['id'], field)
 
 
 def render(data, language):
@@ -34,6 +37,7 @@ def render(data, language):
                   tr('Cause verified locally', '本地根因已验证') if row['stage'] == 'diagnosed' else
                   tr('Failing input / environment needed', '需要失败输入／对应环境') if row.get('input_gap') else
                   tr('Status check pending', '先核验状态') if row['stage'] == 'status_check' else
+                  tr('Reproduced locally', '已在本地复现') if row.get('reproduction_result') else
                   tr('Diagnosis pending', '待定位验证'))
         fields = [('known', 'Existing evidence', '已有证据'),
                   ('patch', 'Root-cause / repair screen', '根因／修复筛查'),
@@ -41,6 +45,15 @@ def render(data, language):
                   ('validation', 'Validation against the original failure', '如何验证原始失败'),
                   ('limits', 'Environment and coverage gaps', '环境与覆盖缺口')]
         details = ''.join(f'<dt>{tr(en, cn)}</dt><dd>{e(row[key][language])}</dd>' for key, en, cn in fields)
+        reproduction = ''
+        if 'reproducer' in row:
+            reproduction += (f'<dt>{tr("Upstream reproduction", "上游复现步骤")}</dt>'
+                             f'<dd>{e(row["reproducer"][language])} '
+                             f'<a href="{e(row["url"])}">{tr("Original program", "原始程序")}</a></dd>')
+        if 'reproduction_result' in row:
+            reproduction += (f'<dt>{tr("Local reproduction result", "本地复现结果")}</dt>'
+                             f'<dd>{e(row["reproduction_result"][language])}</dd>')
+        details = reproduction + details
         checked = row.get('last_source_check')
         if checked:
             details += (f'<dt>{tr("Source checked", "来源检查时间")}</dt>'
@@ -65,6 +78,12 @@ def render(data, language):
         if row.get('source_review_path'):
             review_link = ('../' if zh else '') + row['source_review_path']
             details += f'<dt>{tr("Review data", "复核数据")}</dt><dd><a href="{e(review_link)}">{tr("Evidence and source hashes", "证据与来源哈希")}</a></dd>'
+        if row.get('repair_patch_path'):
+            patch_link = ('../' if zh else '') + row['repair_patch_path']
+            details += f'<dt>{tr("Local patch", "本地补丁")}</dt><dd><a href="{e(patch_link)}">{tr("Download patch and regression", "下载补丁与回归测试")}</a></dd>'
+        if row.get('upstream_pull_request'):
+            pr_link = row['upstream_pull_request']
+            details += f'<dt>{tr("Upstream pull request", "上游 PR")}</dt><dd><a href="{e(pr_link)}">{e(pr_link.rsplit("/", 1)[-1])}</a></dd>'
         if evidence:
             details += f'<dt>{tr("Measured diagnosis result", "定位实测结果")}</dt><dd>{e(evidence[language])}</dd>'
         else:

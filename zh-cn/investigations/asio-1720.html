@@ -42,11 +42,11 @@
       <section class="block"><a href="../open-issues.html">返回 Open Issues</a>
         <h1>Asio #1720：终止写错误导致 epoll 后续操作停顿</h1><p>结合 CoroPerf 寿命归属、明确增加的 reactor 观察和十种配置共三十次执行，已验证本地失败机制。两处条件修改使协程版、回调版复现程序均恢复完成。</p>
         <p><a href="https://github.com/chriskohlhoff/asio/issues/1720">上游 issue</a> ·
-        <a href="../../data/investigations/asio-1720-evidence/result.json">实测证据</a> · 2026-11-28T12:55:27+00:00</p>
+        <a href="../../data/investigations/asio-1720-evidence/result.json">实测证据</a> · <a href="https://github.com/chriskohlhoff/asio/pull/1792">上游 PR</a> · 2026-11-28T12:55:27+00:00</p>
       </section>
       <section class="block"><h2>根因</h2><p>流式 send 返回 EPIPE、传输零字节。reactive_socket_send_op_base 将零字节错误当作成功短写，返回 done_and_exhausted，关闭 try_speculative_。在边沿触发的 descriptor 已注册 EPOLLOUT 后，下一次 write 直接排队，既未尝试 send 也未改变注册，直到超时清理仍未完成。</p>
         <ol><li>EPIPE、bytes=0 被返回为 status2（done_and_exhausted），尽管这次操作是终止错误。</li><li>reactor 设 try_speculative=false；后续一次 write 注册 EPOLLOUT，并以同一错误完成。</li><li>第五次操作看到 try_speculative=false、EPOLLOUT 已设置，留在 write 队列；清理前没有 perform 或新的就绪事件。</li><li>将耗尽判定限于成功 send，消除错误状态，十次错误路径尝试均可完成。</li></ol>
-        <p>本地修改：single-buffer 和 buffer-sequence 两条路径判定 done_and_exhausted 前均要求 !o-&gt;ec_。修复后的各错误路径三次均完成十次尝试；正常连接在有／无补丁时均通过。尚未取得上游接受或发布集成结果。</p><p><a href="../../data/investigations/asio-1720-evidence/repair.patch">本地验证的补丁</a></p>
+        <p>本地补丁已在 Boost 1.88.0 验证。上游 PR #1792 仍开放，PR 提供了 standalone Asio 验证结果。</p><p><a href="../../data/investigations/asio-1720-evidence/repair.patch">本地验证的补丁</a></p>
       </section>
       <section class="block"><h2>未改动的复现程序与对照</h2>
         <p>使用 11 月 26 日上游附件中未改动的 standalone 协程版和回调版；Boost1.88.0 官方源码、Linux/GCC11.4。记录原 O2 构建与独立 O0 调试构建。正常连接和 buffer sequence 对照是明确标记的适配；未复现原 GoogleTest fixture 及 Ubuntu24.04/GCC13.3 环境。</p>
@@ -90,7 +90,7 @@ boost::asio::detail::epoll_reactor::descriptor_state::do_complete</pre></details
       </section>
       <section class="block"><h2>范围与待补检查</h2><p>结论覆盖本地 Boost1.88.0 loopback 复现及所列对照。调试观测使用明确的 O0 重构建、匹配 ELF、激活区间及额外资源观察点；没有证明通用 stripped binary recall、生产开销、多线程泛化或定位耗时优势。</p>
         <p>创建历史负责定位相关寿命；reactor 观察点和针对原因的修改负责验证失败机制。尚未测量定位提速和采集开销。</p>
-        <p>继续在当前上游和更完整的 send 路径测试中验证补丁，再整理可供上游审阅的报告。尚未向 GitHub issue 发评论或提交 PR。</p><ul><li><a href="../../data/investigations/asio-1720-evidence/result.json">result.json</a></li><li><a href="../../data/investigations/asio-1720-evidence/reproduction.json">reproduction.json</a></li><li><a href="../../data/investigations/asio-1720-evidence/coroperf-graph.json">coroperf-graph.json</a></li><li><a href="../../data/investigations/asio-1720-evidence/reactor-events.jsonl">reactor-events.jsonl</a></li><li><a href="../../data/investigations/asio-1720-evidence/coroperf-events.log">coroperf-events.log</a></li><li><a href="../../data/investigations/asio-1720-evidence/repair.patch">repair.patch</a></li></ul>
+        <p>关联 PR 待上游评审。</p><ul><li><a href="../../data/investigations/asio-1720-evidence/result.json">result.json</a></li><li><a href="../../data/investigations/asio-1720-evidence/reproduction.json">reproduction.json</a></li><li><a href="../../data/investigations/asio-1720-evidence/coroperf-graph.json">coroperf-graph.json</a></li><li><a href="../../data/investigations/asio-1720-evidence/reactor-events.jsonl">reactor-events.jsonl</a></li><li><a href="../../data/investigations/asio-1720-evidence/coroperf-events.log">coroperf-events.log</a></li><li><a href="../../data/investigations/asio-1720-evidence/repair.patch">repair.patch</a></li></ul>
       </section></article></main>
   <footer class="site-footer"><div class="wrap"><span>coroPerf · 协程证据图谱</span><a href="#main">返回顶部 ↑</a></div></footer>
 </body>

@@ -1,0 +1,59 @@
+diff --git a/src/gevent/timeout.py b/src/gevent/timeout.py
+--- a/src/gevent/timeout.py
++++ b/src/gevent/timeout.py
+@@ -210,6 +210,7 @@
+         self.seconds = seconds
+         self.exception = exception
+         self._one_shot = _one_shot
++        self._timer_started = False
+         if seconds is None:
+             # Avoid going through the timer codepath if no timeout is
+             # desired; this avoids some CFFI interactions on PyPy that can lead to a
+@@ -233,6 +234,13 @@
+             # "fake" timeout (never expires)
+             return
+ 
++        previous = self.timer
++        if self._timer_started and previous is not _FakeTimer:
++            # libev preserves the remaining duration when a timer is stopped.
++            # Starting a Timeout again should schedule the full duration.
++            self.timer = previous.loop.timer(self.seconds or 0.0,
++                                             ref=previous.ref, priority=previous.priority)
++            previous.close()
+         if self.exception is None or self.exception is False or isinstance(self.exception, string_types):
+             # timeout that raises self
+             throws = self
+@@ -243,6 +251,7 @@
+         # Make sure the timer updates the current time so that we don't
+         # expire prematurely.
+         self.timer.start(self._on_expiration, getcurrent(), throws, update=True)
++        self._timer_started = True
+ 
+     def _on_expiration(self, prev_greenlet, ex):
+         # Hook for subclasses.
+diff --git a/src/gevent/tests/test__timeout.py b/src/gevent/tests/test__timeout.py
+--- a/src/gevent/tests/test__timeout.py
++++ b/src/gevent/tests/test__timeout.py
+@@ -135,6 +135,22 @@
+         self.assertFalse(timeout.pending, timeout)
+         timeout.close()
+ 
++    def test_restart_uses_full_delay(self):
++        timeout = gevent.Timeout(0.25)
++        try:
++            timeout.start()
++            gevent.sleep(0.125)
++            timeout.cancel()
++
++            timeout.start()
++            gevent.sleep(0.175)
++            self.assertTrue(timeout.pending)
++            with self.assertRaises(gevent.Timeout) as caught:
++                gevent.sleep(0.5)
++            self.assertIs(caught.exception, timeout)
++        finally:
++            timeout.close()
++
+     @greentest.ignores_leakcheck
+     def test_with_timeout(self):
+         with self.assertRaises(gevent.Timeout):

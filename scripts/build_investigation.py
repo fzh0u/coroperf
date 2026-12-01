@@ -28,11 +28,14 @@ def render_result(case, language):
     downloads = ''.join(f'<li><a href="{e(evidence + name)}">{e(name)}</a></li>' for name in
                         ('result.json', 'reproduction.json', 'coroperf-graph.json',
                          'reactor-events.jsonl', 'coroperf-events.log', 'repair.patch'))
+    upstream_pr = case.get('upstream_pull_request')
+    upstream_pr_link = (f' · <a href="{e(upstream_pr)}">{tr("Upstream pull request", "上游 PR")}</a>'
+                        if upstream_pr else '')
     body = f'''<article class="wrap research open-review">
       <section class="block"><a href="../open-issues.html">{tr('Back to Open Issues', '返回 Open Issues')}</a>
         <h1>{title}</h1><p>{text(case['result_summary'])}</p>
         <p><a href="{e(case['url'])}">{tr('Upstream issue', '上游 issue')}</a> ·
-        <a href="{e(evidence)}result.json">{tr('Measured evidence', '实测证据')}</a> · {e(result['checked_at'])}</p>
+        <a href="{e(evidence)}result.json">{tr('Measured evidence', '实测证据')}</a>{upstream_pr_link} · {e(result['checked_at'])}</p>
       </section>
       <section class="block"><h2>{tr('Root cause', '根因')}</h2><p>{text(case['root_cause'])}</p>
         <ol>{''.join(f'<li>{text(step)}</li>' for step in case['causal_chain'])}</ol>
