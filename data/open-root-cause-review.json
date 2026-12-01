@@ -886,6 +886,192 @@
         "en": "Skipped at the user’s request after source recovery, dependency restore and a preparation build. No original test or CoroPerf capture was executed; no cause is confirmed.",
         "zh-CN": "按用户要求，在找回源码、恢复依赖和完成预构建后跳过；未运行原测试或采集 CoroPerf，未确认根因。"
       }
+    },
+    {
+      "id": "ray-project--ray--30012",
+      "reference": "Ray #30012",
+      "url": "https://github.com/ray-project/ray/issues/30012",
+      "language": "Python / C++ process startup",
+      "question": {
+        "en": "Why does Ray's startup agent miss its registration deadline when the reporter increases Ray's CPU count on the same exclusive Slurm node?",
+        "zh-CN": "在同一个 Slurm 独占节点上，提高 Ray 的 CPU 配置后，启动 agent 为什么来不及注册？"
+      },
+      "known": {
+        "en": "On a Slurm allocation with 112 CPUs, the reporter showed Ray 2.0.1 succeeding with 10 CPUs and failing with 20. Both attached raylet logs show an agent registration timeout followed by raylet exit. Other users reported workarounds involving OpenBLAS threads or file-descriptor limits.",
+        "zh-CN": "报告者在分配了 112 个 CPU 的 Slurm 节点上给出 Ray 2.0.1 对照，配置 10 个 CPU 时成功，20 个时失败。两份附件中的 raylet 日志均记录了 agent 注册超时，随后 raylet 退出。其他用户报告了调整 OpenBLAS 线程或文件描述符上限的绕法。"
+      },
+      "patch": {
+        "en": "The thread and checked PRs contain no verified cause or repair for the original 10-versus-20 CPU case. The CPU allocation workaround in #21479 addresses another report. The Slurm teardown PR #62591 covers a different phase.",
+        "zh-CN": "公开讨论及已检查的 PR 尚未确认原始 10／20 CPU 对照的根因或对应修复。#21479 的 CPU 配额绕法来自另一个报告，Slurm PR #62591 处理的是关闭阶段。"
+      },
+      "coroperf_addition": {
+        "en": "Join each Python initialization attempt to raylet, its startup agent, and their registration callbacks. Add native startup and IPC observations keyed by PID and registration ID to locate the first process or callback that failed to progress.",
+        "zh-CN": "把每次 Python 初始化与 raylet、启动 agent 及注册回调关联起来。增加按 PID 和注册 ID 对齐的原生启动与 IPC 观测点，找到最早停止推进的进程或回调。"
+      },
+      "required_evidence": {
+        "en": "Ray build and package provenance, Slurm CPU visibility and resource limits, agent and raylet spawn and exit signals, agent and worker registration requests and replies, and monotonic timestamps across processes.",
+        "zh-CN": "Ray 构建与包来源、Slurm 的 CPU 可见性和资源上限、agent 与 raylet 的创建和退出信号、agent 和 worker 的注册请求和应答，以及跨进程单调时间戳。"
+      },
+      "diagnosis_plan": {
+        "en": "Distinguish the agent failing before it attempts registration, the agent being delayed under startup resource pressure, and raylet receiving a registration request without completing it. Record the first failed spawn or exit, agent startup milestones, and request and reply times.",
+        "zh-CN": "区分 agent 发起注册前失败、启动时的资源压力拖延 agent、raylet 收到注册请求但未完成处理。记录首次创建失败或退出、agent 启动阶段及注册收发时刻。"
+      },
+      "validation": {
+        "en": "Use the reporter's matched Slurm allocation and Ray build. Compare the 10-CPU and 20-CPU settings with other inputs fixed, then verify registration completion and process exit status across repeated runs.",
+        "zh-CN": "用匹配的 Slurm 配额和 Ray 构建完成 10／20 CPU 对照，固定其他输入。多轮记录注册是否完成以及各进程退出状态。"
+      },
+      "limits": {
+        "en": "The issue includes logs and package lists. The original Slurm job and its limits remain unavailable locally. This source review supplies no local reproduction or verified CoroPerf result.",
+        "zh-CN": "上游提供了日志和包列表，本地尚未取得原 Slurm 作业及限制配置。这次只做了来源复核，尚无本地复现及 CoroPerf 实测。"
+      },
+      "first_step": {
+        "en": "Recover the original package and Slurm limit details, then use the 10-versus-20 CPU control as the first reproduction gate.",
+        "zh-CN": "先对齐报告中的包版本与 Slurm 限制，再用 10／20 CPU 对照检验能否复现。"
+      },
+      "input_gap": {
+        "en": "A matching Slurm allocation and the original build, resource limits, and node configuration.",
+        "zh-CN": "能匹配原报告的 Slurm 配额、软件构建、资源限制和节点配置。"
+      },
+      "stage": "follow_up",
+      "upstream_state": "open",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "last_source_check": "2026-12-01T16:53:59.375605+00:00",
+      "last_status_check": "2026-12-01T16:53:59.375605+00:00",
+      "status_check_method": "GitHub issue and complete paginated public discussion",
+      "last_upstream_activity": "2026-04-01T13:06:11Z",
+      "upstream_comment_count": 66,
+      "upstream_reaction_count": 1,
+      "fix_screen": "no_matching_cause_or_fix_found_in_scope",
+      "source_review_path": "data/open-issues-popular-20261202.json",
+      "source_review_result": {
+        "en": "GitHub shows 1 issue reactions and 66 comments. The public discussion and related pull requests were reviewed for the scoped failure.",
+        "zh-CN": "GitHub 主帖有 1 个表态、66 条评论。已通读公开讨论，并按本条所述故障检查相关 PR。"
+      }
+    },
+    {
+      "id": "pytorch--pytorch--33296",
+      "reference": "PyTorch #33296",
+      "url": "https://github.com/pytorch/pytorch/issues/33296",
+      "language": "Python multiprocessing / native IPC",
+      "question": {
+        "en": "Which handoff stalls when DataLoader still has outstanding work and the training process waits on its result queue?",
+        "zh-CN": "DataLoader 还有未完成的任务，而训练进程卡在读取结果队列。是哪一步没有交付 batch？"
+      },
+      "known": {
+        "en": "The original training froze after hundreds of iterations in DataLoader's result-queue wait. A PyTorch 2.4 report showed the same wait site with four workers. Some users reported relief with num_workers=0 or spawn; those changes bypass or alter the affected multiprocessing path.",
+        "zh-CN": "原训练在数百次迭代后卡在 DataLoader 的结果队列等待。后续 PyTorch 2.4 报告用 4 个 worker，也停在同一等待点。部分用户通过设 num_workers=0 或采用 spawn 缓解，分别绕过或改变了相关多进程路径。"
+      },
+      "patch": {
+        "en": "The reviewed discussion and PRs do not establish a cause or a matched patch for the reported in-training hang. The reported CUDA IPC changes and older shutdown fixes cover related paths. The matching queue stack alone cannot identify one cause across different datasets.",
+        "zh-CN": "公开讨论和已检查的 PR 尚未确认训练中途卡住的根因或对应补丁。已提到的 CUDA IPC 改动和较早的退出清理补丁覆盖相关路径。仅凭相同队列栈无法认定不同数据集触发了同一个问题。"
+      },
+      "coroperf_addition": {
+        "en": "Add a DataLoader adapter that joins batch sequence, worker PID, and queue handoffs. The resulting timeline can locate whether a specific outstanding batch stalled in dataset or collate code, result serialization, or queue delivery.",
+        "zh-CN": "需要增加 DataLoader 适配器，将 batch 序号、worker PID 和队列交接事件关联起来，判断某个未完成 batch 卡在 dataset／collate、结果序列化，还是队列交付。"
+      },
+      "required_evidence": {
+        "en": "Batch and worker identity, task dequeue and result enqueue, worker stack and exit state, queue feeder and pin-memory events where enabled, plus trainer wait and timeout timestamps.",
+        "zh-CN": "batch 与 worker 身份、任务出队和结果入队、worker 栈与退出状态、队列 feeder 及启用时的 pin-memory 事件，以及训练进程等待和超时的时刻。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare no result being produced, a result stuck before delivery, and an earlier missing batch causing in-order consumption to wait. Check whether later batch IDs complete while the expected ID stays outstanding.",
+        "zh-CN": "区分 worker 未产出结果、结果已产出但未交付，以及更早的 batch 缺失导致按序消费一直等待。检查期望的 batch 未返回时，后续序号是否仍能完成。"
+      },
+      "validation": {
+        "en": "Run a reduced version of the failing dataset and collate function with the reported worker and multiprocessing settings. Verify the same outstanding batch pattern, then use a one-variable control for the hypothesized stage.",
+        "zh-CN": "用缩减后的失败数据集、collate 函数及原 worker／多进程配置，重现相同的未完成 batch 特征。再对怀疑停滞的阶段做单因素对照。"
+      },
+      "limits": {
+        "en": "The last substantive thread activity was in 2024. The original training fixture is incomplete, and the report does not establish a failure in a current PyTorch release. No local reproduction or diagnosis measurement was made.",
+        "zh-CN": "讨论的最近实质更新在 2024 年。原训练输入不完整，现行 PyTorch 版本是否仍受影响待测。本轮未做本地复现或定位计时。"
+      },
+      "first_step": {
+        "en": "Obtain a reduced failing dataset and collate function before attributing the queue wait to a component.",
+        "zh-CN": "先拿到能触发卡住的最小数据与 collate 函数，再归因到具体组件。"
+      },
+      "input_gap": {
+        "en": "A failing dataset slice, transforms, collate function, and multiprocessing configuration from a specific report.",
+        "zh-CN": "同一份失败报告对应的数据切片、transforms、collate 函数和多进程配置。"
+      },
+      "stage": "follow_up",
+      "upstream_state": "open",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "last_source_check": "2026-12-01T16:45:52.288165+00:00",
+      "last_status_check": "2026-12-01T16:45:52.288165+00:00",
+      "status_check_method": "GitHub issue API, complete public discussion and timeline",
+      "last_upstream_activity": "2024-08-28T07:46:46Z",
+      "upstream_comment_count": 32,
+      "upstream_reaction_count": 29,
+      "fix_screen": "no_matching_cause_or_fix_found_in_scope",
+      "source_review_path": "data/open-issues-popular-20261202.json",
+      "source_review_result": {
+        "en": "GitHub shows 29 issue reactions and 32 comments. The public discussion and related pull requests were reviewed for the scoped failure.",
+        "zh-CN": "GitHub 主帖有 29 个表态、32 条评论。已通读公开讨论，并按本条所述故障检查相关 PR。"
+      }
+    },
+    {
+      "id": "vllm-project--vllm--37729",
+      "reference": "vLLM #37729 · GB10",
+      "url": "https://github.com/vllm-project/vllm/issues/37729#issuecomment-5845213785",
+      "language": "Python asyncio / EngineCore / CUDA",
+      "question": {
+        "en": "What stops EngineCore progress in the September GB10 report with Triton/FLA GDN prefill selected?",
+        "zh-CN": "9 月那份 GB10 报告已选中 Triton/FLA GDN prefill，EngineCore 为什么仍停止推进？"
+      },
+      "known": {
+        "en": "On one GB10, two requests stayed running and token counters stopped for 75 minutes while health and metrics responded. The report provides the image revision and engine configuration. It includes no live kernel capture or exact request inputs.",
+        "zh-CN": "单卡 GB10 上有两个请求长期处于 running，token 计数停了 75 分钟，健康检查和指标仍有应答。报告提供了镜像修订和引擎配置，缺少卡住时的 kernel 捕获与原始请求内容。"
+      },
+      "patch": {
+        "en": "FlashInfer 0.6.14 fixes another GDN prefill kernel covered in the same issue. #46342 concerns structured decoding, #37750 proposes multi-GPU event placement, and #37700 addresses SM12x FLA autotuning and shared-memory constraints. The September report lacks evidence that any of those changes or the sampler or GEMM workarounds resolve its stall.",
+        "zh-CN": "FlashInfer 0.6.14 修了同一讨论里的另一条 GDN prefill 路径。#46342 涉及结构化解码，#37750 提议调整多卡 event 的设备，#37700 处理 SM12x 的 FLA 调优和共享内存限制。9 月的 GB10 报告尚无证据表明这些改动或 sampler／GEMM 绕法解决了它的停滞。"
+      },
+      "coroperf_addition": {
+        "en": "Join frontend asyncio request lifetimes to EngineCore steps using the request ID. Add host-side engine dispatch and CUDA launch or wait observations to identify the last progressing step. A device trace is needed to identify a resident kernel.",
+        "zh-CN": "用请求 ID 串起前端 asyncio 请求寿命和 EngineCore step，补采集引擎调度与主机端 CUDA launch／wait，找到最后一个有进展的 step。确认 GPU 上驻留的是哪个 kernel 还需要设备侧轨迹。"
+      },
+      "required_evidence": {
+        "en": "Matching GB10 image and model, request and prefix correlation, selected prefill, sampler and linear backends, engine step and per-request progress, plus CUDA kernel or wait capture at the stall.",
+        "zh-CN": "匹配的 GB10 镜像与模型、请求与共享前缀关联、实际选择的 prefill／sampler／linear 后端、引擎 step 和逐请求进度，以及停滞时的 CUDA kernel 或等待证据。"
+      },
+      "diagnosis_plan": {
+        "en": "Distinguish a request not dispatched by the engine, a submitted step waiting in a different kernel path, and a completed step whose output was not relayed. Capture the selected backends and join frontend, EngineCore, and device timelines before changing one path at a time.",
+        "zh-CN": "区分请求未被引擎派发、已提交的 step 在某条 kernel 路径等待、step 已完成但输出未传回。先记录实际后端并对齐前端、EngineCore 与设备时间线，再逐项更改后端做对照。"
+      },
+      "validation": {
+        "en": "Match the reported single-GB10 environment and request pattern, including the shared prefix. Compare per-request completion and token progress over similar exposure. A purported repair must clear the same observed stall and preserve normal throughput.",
+        "zh-CN": "匹配原单卡 GB10 环境及请求形态，包括共享前缀。在同等负载时长下对比请求完成和 token 进展。修复需要消除已观测到的同一种停滞，并记录正常吞吐。"
+      },
+      "limits": {
+        "en": "This entry covers the September GB10 report only. The exact affected input and device evidence remain missing. CoroPerf has not reproduced or diagnosed that incident locally.",
+        "zh-CN": "本条只覆盖 9 月的 GB10 报告。原失败输入和设备侧证据仍缺失，本地尚未复现或定位该事故。"
+      },
+      "first_step": {
+        "en": "Obtain a failing request trace on the reported GB10 build and capture backend selection and the stalled engine step.",
+        "zh-CN": "优先在报告对应的 GB10 构建上取得一次失败请求轨迹，同时记录后端选择和停住的引擎 step。"
+      },
+      "input_gap": {
+        "en": "A matching GB10 image and model, failing request pattern and an on-stall device capture.",
+        "zh-CN": "匹配的 GB10 镜像及模型、能触发失败的请求形态和停滞时的设备捕获。"
+      },
+      "stage": "follow_up",
+      "upstream_state": "open",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "last_source_check": "2026-12-01T16:45:52.288165+00:00",
+      "last_status_check": "2026-12-01T16:45:52.288165+00:00",
+      "status_check_method": "GitHub issue API, complete public discussion and timeline",
+      "last_upstream_activity": "2026-10-19T14:07:14Z",
+      "upstream_comment_count": 37,
+      "upstream_reaction_count": 1,
+      "fix_screen": "no_matching_cause_or_fix_found_in_scope",
+      "source_review_path": "data/open-issues-popular-20261202.json",
+      "source_review_result": {
+        "en": "GitHub shows 1 issue reactions and 37 comments. The public discussion and related pull requests were reviewed for the scoped failure.",
+        "zh-CN": "GitHub 主帖有 1 个表态、37 条评论。已通读公开讨论，并按本条所述故障检查相关 PR。"
+      }
     }
   ],
   "not_primary": [
