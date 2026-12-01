@@ -1,0 +1,394 @@
+{
+  "slug": "kotlin-3976",
+  "url": "https://github.com/Kotlin/kotlinx.coroutines/issues/3976",
+  "checked_at": "2026-12-01T18:54:01.368892+00:00",
+  "title": {
+    "en": "Kotlin/JS #3976: an entry failure returns to the resumer",
+    "zh-CN": "Kotlin/JS #3976：入口失败为何回到恢复方"
+  },
+  "result_summary": {
+    "en": "The historical Node reproducer is diagnosed locally. The same Error passes through main, its entry completion and the resumer catch. An entry-only scheduling control restores host reporting; a compiler source repair remains pending.",
+    "zh-CN": "已在本地定位历史 Node 复现：同一 Error 依次经过 main、入口 completion 和恢复方 catch。只改变入口失败交付的对照恢复了宿主报告，编译器源码修复仍待完成。"
+  },
+  "root_cause": {
+    "en": "The compiler starts suspend main with EmptyContinuation and EmptyCoroutineContext. With no dispatcher interceptor, CancellableContinuationImpl resumes the main state machine inline. The failed state machine passes its result to EmptyContinuation, whose getOrThrow synchronously throws on the resumer’s stack.",
+    "zh-CN": "编译器用 EmptyContinuation 和 EmptyCoroutineContext 启动 suspend main。没有 dispatcher interceptor 时，CancellableContinuationImpl 内联恢复 main 状态机。失败状态机把结果交给 EmptyContinuation，其 getOrThrow 在恢复方调用栈上同步抛出。"
+  },
+  "observed_addition": {
+    "en": "The explicit constructor, state-machine, lambda-copy and entry observers preserve continuation identity and failure-object identity. CoroPerf connects 147 observations to their executing instances and records 24 template-to-execution origin edges across 24 captures. At the resumer catch, the earlier main activation has already ended; its failure observation remains available in the graph.",
+    "zh-CN": "显式构造、状态机、lambda-copy 和入口观察点保存 continuation 身份与异常对象身份。24 份采集中，CoroPerf 将 147 条观测归到对应执行实例，并记录 24 条模板到执行副本的来源边。恢复方 catch 发生时，先前 main 激活已结束，其失败观测仍保留在图中。"
+  },
+  "control_scope": {
+    "en": "The original reporter source is unchanged. The observed variant augments its pinned generated JavaScript. Regression.kt is a separately labelled adaptation with handled-error and success paths. Every row below has three executions per variant.",
+    "zh-CN": "报告者源码未修改；带观测版本在其固定生成 JavaScript 上加观察点。Regression.kt 是单独标记的适配，增加已处理异常与成功路径。下表每个配置各执行三次。"
+  },
+  "rows": [
+    {
+      "name": {
+        "en": "Original source, no observers",
+        "zh-CN": "原始源码，无观察点"
+      },
+      "baseline": {
+        "en": "3/3 resumer catch; exit 0",
+        "zh-CN": "3/3 恢复方捕获，退出 0"
+      },
+      "control": {
+        "en": "Not run",
+        "zh-CN": "未执行"
+      }
+    },
+    {
+      "name": {
+        "en": "Original bundle + observers",
+        "zh-CN": "原生成产物＋观察点"
+      },
+      "baseline": {
+        "en": "3/3 resumer catch; exit 0",
+        "zh-CN": "3/3 恢复方捕获，退出 0"
+      },
+      "control": {
+        "en": "3/3 resumer returns; host reports same Error; exit 1",
+        "zh-CN": "3/3 恢复方返回；宿主报告同一 Error，退出 1"
+      }
+    },
+    {
+      "name": {
+        "en": "Adapted unhandled failure",
+        "zh-CN": "适配：未处理异常"
+      },
+      "baseline": {
+        "en": "3/3 resumer catch; exit 0",
+        "zh-CN": "3/3 恢复方捕获，退出 0"
+      },
+      "control": {
+        "en": "3/3 resumer returns; host reports; exit 1",
+        "zh-CN": "3/3 恢复方返回；宿主报告，退出 1"
+      }
+    },
+    {
+      "name": {
+        "en": "Adapted handled failure",
+        "zh-CN": "适配：main 处理异常"
+      },
+      "baseline": {
+        "en": "3/3 main handles; exit 0",
+        "zh-CN": "3/3 main 处理，退出 0"
+      },
+      "control": {
+        "en": "3/3 main handles; exit 0",
+        "zh-CN": "3/3 main 处理，退出 0"
+      }
+    },
+    {
+      "name": {
+        "en": "Adapted success",
+        "zh-CN": "适配：成功恢复"
+      },
+      "baseline": {
+        "en": "3/3 complete; exit 0",
+        "zh-CN": "3/3 完成，退出 0"
+      },
+      "control": {
+        "en": "3/3 complete; exit 0",
+        "zh-CN": "3/3 完成，退出 0"
+      }
+    }
+  ],
+  "environment": "Kotlin/JS 1.9.21 IR · kotlinx.coroutines 1.7.3 · Node 18.20.8 · Linux x86-64 · OpenJDK 21.0.1 compiler host",
+  "repair_status": {
+    "en": "The tested control changes only the selected entry singleton: on failure it schedules the original completion with setTimeout. uncaughtExceptionMonitor observes the host failure without handling it or forcing process exit. This is a generated-code counterfactual, not a source-built compiler fix.",
+    "zh-CN": "实测对照只改选中产物的入口 singleton：失败时通过 setTimeout 调用原 completion。uncaughtExceptionMonitor 只观察宿主异常，没有吞掉异常或强制退出。这是生成产物上的干预对照，尚非源码构建的编译器修复。"
+  },
+  "application_workaround": {
+    "en": "A separate source-compiled application workaround retains the reporter’s coroutine body, renames suspend main to runMain, and uses an ordinary main with an explicit failure completion. It reports failures through setTimeout. All three Node runs bypass the resumer catch and exit 1 with the host-reported exception. It changes the application entry, not the compiler or library; browser execution is untested.",
+    "zh-CN": "另已源码构建应用侧 workaround：保留报告者协程主体，将 suspend main 改名为 runMain，由普通 main 配置显式失败 completion，通过 setTimeout 报告失败。三次 Node 执行均不再进入恢复方 catch，宿主报告异常并退出 1。它修改应用入口，未修改编译器或库；尚未执行浏览器验证。"
+  },
+  "fix_plan": {
+    "en": "Introduce a dedicated suspend-main failure completion at the compiler’s entry-selection boundary, with host error delivery that preserves the original exception and does not throw through the resumer. Before a source PR, check other EmptyContinuation callers, timer-free hosts, synchronous startup failures, Node/browser behavior and user-installed global error handlers.",
+    "zh-CN": "在编译器入口选择边界引入 suspend-main 专用的失败 completion，经宿主路径交付原始异常，避免沿恢复方调用栈抛出。源码 PR 前需检查 EmptyContinuation 其他调用方、无 timer 宿主、同步启动失败、Node／浏览器及用户安装的全局错误处理器。"
+  },
+  "limits": {
+    "en": "The result covers the named historical compiler/library and Node build, two selected state machines and their explicit bridges. Nine corrupted-evidence controls are rejected. Capture loss is not independently measured. Current-compiler execution, browser behavior, production overhead, diagnosis speedup and upstream acceptance are unverified.",
+    "zh-CN": "结果覆盖所列历史编译器／库与 Node 构建、两类选定状态机及其显式 bridge。九项破坏证据的对照全部被拒绝；未独立测量采集丢失。尚未验证当前编译器执行、浏览器行为、生产开销、定位提速或上游接收。"
+  },
+  "source_review": {
+    "en": "The issue is open with no comments. Scoped GitHub PR searches found no issue-number match; the EmptyContinuation and suspend-main searches returned Wasm and JVM changes. This screen does not exhaust Kotlin YouTrack or establish first discovery.",
+    "zh-CN": "Issue 仍开放且没有评论。定向 GitHub PR 搜索未找到该编号的匹配；EmptyContinuation 与 suspend-main 搜索返回 Wasm、JVM 改动。本次筛查不穷尽 Kotlin YouTrack，也不证明首次发现。"
+  },
+  "sources": [
+    {
+      "title": "Upstream report",
+      "url": "https://github.com/Kotlin/kotlinx.coroutines/issues/3976"
+    },
+    {
+      "title": "Kotlin 1.9.21 EmptyContinuation",
+      "url": "https://github.com/JetBrains/kotlin/blob/v1.9.21/libraries/stdlib/js/src/kotlin/coroutines/js/internal/EmptyContinuation.kt"
+    },
+    {
+      "title": "Compiler entry argument selection",
+      "url": "https://github.com/JetBrains/kotlin/blob/v1.9.21/compiler/ir/backend.js/src/org/jetbrains/kotlin/ir/backend/js/transformers/irToJs/IrModuleToJsTransformer.kt#L485-L501"
+    }
+  ],
+  "metrics": {
+    "measured_runs": 30,
+    "captures": 24,
+    "attributed_samples": 147,
+    "explicit_lambda_copy_edges": 24,
+    "corrupt_evidence_controls_rejected": 9,
+    "trace_protocol_runs": 27,
+    "application_workaround_runs": 3
+  },
+  "selected_traces": [
+    {
+      "label": "baseline",
+      "exit_code": 0,
+      "observations": [
+        {
+          "event": "resume_submit",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        },
+        {
+          "event": "state_machine_throw",
+          "failure_id": "object-7",
+          "active": "main",
+          "active_id": "object-1"
+        },
+        {
+          "event": "entry_completion",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        },
+        {
+          "event": "entry_sync_throw",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        },
+        {
+          "event": "resume_threw",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        },
+        {
+          "event": "resumer_caught",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        }
+      ]
+    },
+    {
+      "label": "entry-control",
+      "exit_code": 1,
+      "observations": [
+        {
+          "event": "resume_submit",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        },
+        {
+          "event": "state_machine_throw",
+          "failure_id": "object-7",
+          "active": "main",
+          "active_id": "object-1"
+        },
+        {
+          "event": "entry_completion",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        },
+        {
+          "event": "entry_scheduled",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        },
+        {
+          "event": "resume_returned",
+          "failure_id": "object-7",
+          "active": "resumer",
+          "active_id": "object-4"
+        },
+        {
+          "event": "entry_async_throw",
+          "failure_id": "object-7",
+          "active": "host callback",
+          "active_id": null
+        },
+        {
+          "event": "host_uncaught",
+          "failure_id": "object-7",
+          "active": "host callback",
+          "active_id": null
+        }
+      ]
+    }
+  ],
+  "selected_stacks": [
+    {
+      "label": "state_machine_throw",
+      "record_id": "7",
+      "instance": "919458:kotlin-js-state-machine:object-1:1",
+      "frames": [
+        {
+          "function": "record",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 29270,
+          "column": 42,
+          "display": "at record (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29270:42)"
+        },
+        {
+          "function": "prototype.doResume_5yljmg_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 29301,
+          "column": 9,
+          "display": "at prototype.doResume_5yljmg_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29301:9)"
+        },
+        {
+          "function": "protoOf.resumeWith_b9cu3x_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 8074,
+          "column": 34,
+          "display": "at protoOf.resumeWith_b9cu3x_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8074:34)"
+        },
+        {
+          "function": "protoOf.resumeWith_dtxwbr_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 8112,
+          "column": 17,
+          "display": "at protoOf.resumeWith_dtxwbr_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8112:17)"
+        },
+        {
+          "function": "resume_0",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 26127,
+          "column": 16,
+          "display": "at resume_0 (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:26127:16)"
+        },
+        {
+          "function": "dispatch",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 26072,
+          "column": 7,
+          "display": "at dispatch (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:26072:7)"
+        },
+        {
+          "function": "dispatchResume",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 16815,
+          "column": 5,
+          "display": "at dispatchResume (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16815:5)"
+        },
+        {
+          "function": "resumeImpl",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 16861,
+          "column": 11,
+          "display": "at resumeImpl (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16861:11)"
+        },
+        {
+          "function": "resumeImpl$default",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 16883,
+          "column": 12,
+          "display": "at resumeImpl$default (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16883:12)"
+        }
+      ]
+    },
+    {
+      "label": "resumer_caught",
+      "record_id": "13",
+      "instance": "919458:kotlin-js-state-machine:object-4:1",
+      "frames": [
+        {
+          "function": "Object.record",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 29270,
+          "column": 42,
+          "display": "at Object.record (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29270:42)"
+        },
+        {
+          "function": "protoOf.doResume_5yljmg_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 29058,
+          "column": 33,
+          "display": "at protoOf.doResume_5yljmg_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29058:33)"
+        },
+        {
+          "function": "prototype.doResume_5yljmg_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 29297,
+          "column": 32,
+          "display": "at prototype.doResume_5yljmg_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29297:32)"
+        },
+        {
+          "function": "protoOf.invoke_d9fzmj_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 29024,
+          "column": 16,
+          "display": "at protoOf.invoke_d9fzmj_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29024:16)"
+        },
+        {
+          "function": "l",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 29094,
+          "column": 16,
+          "display": "at l (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29094:16)"
+        },
+        {
+          "function": "protoOf.doResume_5yljmg_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 8191,
+          "column": 38,
+          "display": "at protoOf.doResume_5yljmg_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8191:38)"
+        },
+        {
+          "function": "protoOf.resumeWith_b9cu3x_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 8074,
+          "column": 34,
+          "display": "at protoOf.resumeWith_b9cu3x_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8074:34)"
+        },
+        {
+          "function": "protoOf.resumeWith_dtxwbr_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 8112,
+          "column": 17,
+          "display": "at protoOf.resumeWith_dtxwbr_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8112:17)"
+        },
+        {
+          "function": "protoOf.run_mvkpxh_k$",
+          "file": "/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js",
+          "line": 25989,
+          "column": 24,
+          "display": "at protoOf.run_mvkpxh_k$ (/data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:25989:24)"
+        }
+      ]
+    }
+  ],
+  "artifact_sha256": {
+    "application-workaround.patch": "dc52a71fb26b4f3ec25154eb052641a1e81ed8b3ed48552f80f12f4729c66dd3",
+    "Regression.kt": "bb4c0b34f3f6a4c1e4e26f7f113b8649fb307b26a6a7bd6540e3c6c4babd8380",
+    "verification.json": "fd8cf8efe156a57dc8fd05ef58f1629a9716197a1c23b681b5fd7e98c3e71e61",
+    "Workaround.kt": "87605827e8d358ac5f9ddf2894a9daae520d37b3ef10797da3fd6174b63c3d47",
+    "run_case.py": "b2e14ae48c6b2560e488293a71c635b827e20ec8ed3d568ff691f652715a542f",
+    "observer.js": "2912c23223651a0ed05abaaeb1bdce1e20c68f74fc5adc31cc4d4019670e9af0",
+    "build_workaround.py": "6305c08663800eba07bb0173342a2fa1f9eef75a26be1bb94e7d8cf110d3944e",
+    "verify.py": "b9cbdc6650c306142fac2a35960eb3dad7c45b61911d11fc4d4ebcb1fbc2aeff",
+    "source-review.json": "3e3ed898b45bb67b8b435884be740f19f05f5cd22249f3a7e28b73e70679048a",
+    "README.md": "daf2393e2615e8bebc78c500293f995cb8904ea77cc21aabaabd1a56e1aadd1f",
+    "workaround-verification.json": "ce1d8fa6e9d1273759b8c0e22a4b0017b7d4582c6c81887a129a3451f47d2d3e",
+    "instrument.py": "992f54b9655d6a2db1f6ab6e69af59514fc4b2565f46c0ef63cf0a7843f3f31b",
+    "kotlin-3976-evidence.zip": "1dbcd810aef94ea52c8ab5fdd2b4d64eec78203616689f47604bfedc8c3f7efc",
+    "export_report.py": "5dc903c00ea584a6587809fbb81e6870e30c6fb28b879fedd1f23f0480413d38",
+    "representative/semantic.json": "f74433da690fa5b35bcdf38b814ae421c420eeaaf239ec1ffe614f93a4ac1085",
+    "representative/events.json": "37ff7b44a72c868e5b6764aec94a5ee279014e88b2ca71ad3acfdd95706ab524",
+    "representative/analysis/graph.json": "16af84d26fc581347ef056e1d268e3a991a3937b5367fa1df0ca21f11928fe5e"
+  }
+}

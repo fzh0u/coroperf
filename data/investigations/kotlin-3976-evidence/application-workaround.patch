@@ -1,0 +1,35 @@
+--- a/Repro.kt
++++ b/Repro.kt
+@@ -2,11 +2,12 @@
+ import kotlin.coroutines.Continuation
+ import kotlin.coroutines.EmptyCoroutineContext
+ import kotlin.coroutines.resumeWithException
++import kotlin.coroutines.startCoroutine
+ 
+ val mainContinuation = CompletableDeferred<Continuation<Unit>>()
+ val scope = CoroutineScope(EmptyCoroutineContext)
+ 
+-suspend fun main() {
++suspend fun runMain() {
+ 
+     // Wait for the main coroutine to suspend and resume it exceptionally
+     scope.launch {
+@@ -26,3 +27,18 @@
+     }
+ 
+ }
++
++// Node/browser application workaround; not a compiler or library repair.
++private external fun setTimeout(callback: () -> Unit, delay: Int): dynamic
++
++fun main() {
++    val body: suspend () -> Unit = { runMain() }
++    body.startCoroutine(object : Continuation<Unit> {
++        override val context = EmptyCoroutineContext
++        override fun resumeWith(result: Result<Unit>) {
++            result.exceptionOrNull()?.let { failure ->
++                setTimeout({ throw failure }, 0)
++            }
++        }
++    })
++}

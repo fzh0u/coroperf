@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="已在本地定位历史 Node 复现：同一 Error 依次经过 main、入口 completion 和恢复方 catch。只改变入口失败交付的对照恢复了宿主报告，编译器源码修复仍待完成。">
+  <title>Kotlin/JS #3976：入口失败为何回到恢复方 · coroPerf</title>
+  <link rel="alternate" hreflang="en" href="../../investigations/kotlin-3976.html">
+  <link rel="icon" type="image/png" href="../../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script defer src="../../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#issues">案例证据</a>
+        <a href="../research.html">研究摘要</a>
+        <a href="../discovery.html">搜索进度</a>
+        <a href="../open-issues.html">待分析 Issue</a>
+        <a href="../index.html#method">分析方法</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          选择语言
+        </span>
+        <a href="../../investigations/kotlin-3976.html" lang="en" hreflang="en">English</a><a href="kotlin-3976.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">返回 Open Issues</a>
+        <h1>Kotlin/JS #3976：入口失败为何回到恢复方</h1><p>已在本地定位历史 Node 复现：同一 Error 依次经过 main、入口 completion 和恢复方 catch。只改变入口失败交付的对照恢复了宿主报告，编译器源码修复仍待完成。</p>
+        <p><a href="https://github.com/Kotlin/kotlinx.coroutines/issues/3976">上游报告</a> · 2026-12-01T18:54:01.368892+00:00</p>
+      </section>
+      <section class="block"><h2>根因</h2><p>编译器用 EmptyContinuation 和 EmptyCoroutineContext 启动 suspend main。没有 dispatcher interceptor 时，CancellableContinuationImpl 内联恢复 main 状态机。失败状态机把结果交给 EmptyContinuation，其 getOrThrow 在恢复方调用栈上同步抛出。</p>
+        <p>Issue 仍开放且没有评论。定向 GitHub PR 搜索未找到该编号的匹配；EmptyContinuation 与 suspend-main 搜索返回 Wasm、JVM 改动。本次筛查不穷尽 Kotlin YouTrack，也不证明首次发现。</p><ul><li><a href="https://github.com/Kotlin/kotlinx.coroutines/issues/3976">Upstream report</a></li><li><a href="https://github.com/JetBrains/kotlin/blob/v1.9.21/libraries/stdlib/js/src/kotlin/coroutines/js/internal/EmptyContinuation.kt">Kotlin 1.9.21 EmptyContinuation</a></li><li><a href="https://github.com/JetBrains/kotlin/blob/v1.9.21/compiler/ir/backend.js/src/org/jetbrains/kotlin/ir/backend/js/transformers/irToJs/IrModuleToJsTransformer.kt#L485-L501">Compiler entry argument selection</a></li></ul>
+      </section>
+      <section class="block"><h2>原例与对照</h2>
+        <p>Kotlin/JS 1.9.21 IR · kotlinx.coroutines 1.7.3 · Node 18.20.8 · Linux x86-64 · OpenJDK 21.0.1 compiler host</p><p>报告者源码未修改；带观测版本在其固定生成 JavaScript 上加观察点。Regression.kt 是单独标记的适配，增加已处理异常与成功路径。下表每个配置各执行三次。</p>
+        <div class="review-scroll"><table><thead><tr><th>程序</th>
+        <th>原入口 completion</th>
+        <th>只改变入口失败交付的对照</th></tr></thead><tbody><tr><td>原始源码，无观察点</td><td>3/3 恢复方捕获，退出 0</td><td>未执行</td></tr><tr><td>原生成产物＋观察点</td><td>3/3 恢复方捕获，退出 0</td><td>3/3 恢复方返回；宿主报告同一 Error，退出 1</td></tr><tr><td>适配：未处理异常</td><td>3/3 恢复方捕获，退出 0</td><td>3/3 恢复方返回；宿主报告，退出 1</td></tr><tr><td>适配：main 处理异常</td><td>3/3 main 处理，退出 0</td><td>3/3 main 处理，退出 0</td></tr><tr><td>适配：成功恢复</td><td>3/3 完成，退出 0</td><td>3/3 完成，退出 0</td></tr></tbody></table></div>
+        <p>27 次主对照执行，另加 3 次源码 workaround 执行 · 24 份采集 ·
+        9 项破坏证据对照被拒绝</p>
+      </section>
+      <section class="block"><h2>CoroPerf 保留的证据</h2>
+        <p>显式构造、状态机、lambda-copy 和入口观察点保存 continuation 身份与异常对象身份。24 份采集中，CoroPerf 将 147 条观测归到对应执行实例，并记录 24 条模板到执行副本的来源边。恢复方 catch 发生时，先前 main 激活已结束，其失败观测仍保留在图中。</p>
+        <p>以下两份轨迹来自不同进程，ID 在各自进程内有效。同一轨迹中的相同 failure ID 表示同一个 Error 对象，不是按消息文字匹配。</p>
+        <h3>原入口 completion · 退出码 0</h3><div class="review-scroll"><table><thead><tr><th>观测事件</th><th>执行实例</th><th>Error ID</th></tr></thead><tbody><tr><td><code>resume_submit</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>state_machine_throw</code></td><td>main · object-1</td><td>object-7</td></tr><tr><td><code>entry_completion</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>entry_sync_throw</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>resume_threw</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>resumer_caught</code></td><td>resumer · object-4</td><td>object-7</td></tr></tbody></table></div><h3>只改变入口的对照 · 退出码 1</h3><div class="review-scroll"><table><thead><tr><th>观测事件</th><th>执行实例</th><th>Error ID</th></tr></thead><tbody><tr><td><code>resume_submit</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>state_machine_throw</code></td><td>main · object-1</td><td>object-7</td></tr><tr><td><code>entry_completion</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>entry_scheduled</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>resume_returned</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>entry_async_throw</code></td><td>host callback · —</td><td>object-7</td></tr><tr><td><code>host_uncaught</code></td><td>host callback · —</td><td>object-7</td></tr></tbody></table></div>
+        <p>下面两份栈是先后发生的观测，并非同时存在的物理帧；它们通过实例与 Error 身份关联。</p>
+        <details><summary>先前 main 失败时的观测 · record 7</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">record · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29270
+prototype.doResume_5yljmg_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29301
+protoOf.resumeWith_b9cu3x_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8074
+protoOf.resumeWith_dtxwbr_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8112
+resume_0 · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:26127
+dispatch · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:26072
+dispatchResume · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16815
+resumeImpl · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16861
+resumeImpl$default · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16883</pre></details><details><summary>恢复方 catch 时的物理栈 · record 13</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">Object.record · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29270
+protoOf.doResume_5yljmg_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29058
+prototype.doResume_5yljmg_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29297
+protoOf.invoke_d9fzmj_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29024
+l · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29094
+protoOf.doResume_5yljmg_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8191
+protoOf.resumeWith_b9cu3x_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8074
+protoOf.resumeWith_dtxwbr_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8112
+protoOf.run_mvkpxh_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:25989</pre></details>
+      </section>
+      <section class="block"><h2>修复方向与待补检查</h2>
+        <p>实测对照只改选中产物的入口 singleton：失败时通过 setTimeout 调用原 completion。uncaughtExceptionMonitor 只观察宿主异常，没有吞掉异常或强制退出。这是生成产物上的干预对照，尚非源码构建的编译器修复。</p><p>另已源码构建应用侧 workaround：保留报告者协程主体，将 suspend main 改名为 runMain，由普通 main 配置显式失败 completion，通过 setTimeout 报告失败。三次 Node 执行均不再进入恢复方 catch，宿主报告异常并退出 1。它修改应用入口，未修改编译器或库；尚未执行浏览器验证。</p><p>在编译器入口选择边界引入 suspend-main 专用的失败 completion，经宿主路径交付原始异常，避免沿恢复方调用栈抛出。源码 PR 前需检查 EmptyContinuation 其他调用方、无 timer 宿主、同步启动失败、Node／浏览器及用户安装的全局错误处理器。</p><p>结果覆盖所列历史编译器／库与 Node 构建、两类选定状态机及其显式 bridge。九项破坏证据的对照全部被拒绝；未独立测量采集丢失。尚未验证当前编译器执行、浏览器行为、生产开销、定位提速或上游接收。</p>
+        <ul><li><a href="../../data/investigations/kotlin-3976-evidence/verification.json">verification.json</a></li><li><a href="../../data/investigations/kotlin-3976-evidence/workaround-verification.json">workaround-verification.json</a></li><li><a href="../../data/investigations/kotlin-3976-evidence/application-workaround.patch">application-workaround.patch</a></li><li><a href="../../data/investigations/kotlin-3976-evidence/Workaround.kt">Workaround.kt</a></li><li><a href="../../data/investigations/kotlin-3976-evidence/source-review.json">source-review.json</a></li><li><a href="../../data/investigations/kotlin-3976-evidence/README.md">README.md</a></li><li><a href="../../data/investigations/kotlin-3976-evidence/observer.js">observer.js</a></li><li><a href="../../data/investigations/kotlin-3976-evidence/representative/analysis/graph.json">representative/analysis/graph.json</a></li><li><a href="../../data/investigations/kotlin-3976-evidence/kotlin-3976-evidence.zip">kotlin-3976-evidence.zip</a></li></ul>
+      </section></article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · 协程证据图谱</span><a href="#main">返回顶部 ↑</a></div></footer>
+</body>
+</html>

@@ -176,6 +176,75 @@
       "local_fix_commit": "e108d0189f07444f79849ef1975503da5801a6a7"
     },
     {
+      "id": "kotlin--kotlinx.coroutines--3976",
+      "reference": "Kotlin coroutines #3976",
+      "url": "https://github.com/Kotlin/kotlinx.coroutines/issues/3976",
+      "language": "Kotlin / JavaScript",
+      "stage": "diagnosed",
+      "question": {
+        "en": "Why is an exception from a resumed continuation caught by the separate coroutine that resumes it?",
+        "zh-CN": "为什么被恢复 continuation 的异常会被另一个负责恢复它的协程捕获？"
+      },
+      "reproducer": {
+        "en": "Build the provided suspending main with Kotlin/JS 1.9.21 and kotlinx.coroutines 1.7.3. A separate scope resumes its continuation with an exception. The reported failure is the resumer printing Unexpected exception and the process exiting normally.",
+        "zh-CN": "用 Kotlin/JS 1.9.21 和 kotlinx.coroutines 1.7.3 构建原例。另一协程作用域用异常恢复挂起的 main。失败判据是恢复方打印 Unexpected exception，进程随后正常退出。"
+      },
+      "reproduction_result": {
+        "en": "The unchanged source built with Kotlin/JS 1.9.21 IR and kotlinx.coroutines 1.7.3. Node 18.20.8 printed the resumer’s unexpected-exception line and exited 0 in all 3 runs.",
+        "zh-CN": "原始源码用 Kotlin/JS 1.9.21 IR 和 kotlinx.coroutines 1.7.3 构建。Node 18.20.8 上 3 次都打印恢复方捕获异常的信息，并以状态码 0 退出。"
+      },
+      "known": {
+        "en": "The compiler starts suspend main with EmptyContinuation and EmptyCoroutineContext. With no dispatcher interceptor, CancellableContinuationImpl resumes the main state machine inline. The failed state machine passes its result to EmptyContinuation, whose getOrThrow synchronously throws on the resumer’s stack.",
+        "zh-CN": "编译器用 EmptyContinuation 和 EmptyCoroutineContext 启动 suspend main。没有 dispatcher interceptor 时，CancellableContinuationImpl 内联恢复 main 状态机。失败状态机把结果交给 EmptyContinuation，其 getOrThrow 在恢复方调用栈上同步抛出。"
+      },
+      "patch": {
+        "en": "An entry-only scheduling control moves the same Error to host reporting while the resumer returns. A source-compiled application-entry workaround also passes three Node checks. A compiler/runtime source repair is proposed but not implemented or submitted.",
+        "zh-CN": "只改变入口失败交付的对照使恢复方正常返回，同一 Error 转由宿主报告。另有源码构建的应用入口 workaround，通过三次 Node 检验。已提出编译器／runtime 源码修复方向，尚未实现或提交。"
+      },
+      "coroperf_addition": {
+        "en": "The explicit constructor, state-machine, lambda-copy and entry observers preserve continuation identity and failure-object identity. CoroPerf connects 147 observations to their executing instances and records 24 template-to-execution origin edges across 24 captures. At the resumer catch, the earlier main activation has already ended; its failure observation remains available in the graph.",
+        "zh-CN": "显式构造、状态机、lambda-copy 和入口观察点保存 continuation 身份与异常对象身份。24 份采集中，CoroPerf 将 147 条观测归到对应执行实例，并记录 24 条模板到执行副本的来源边。恢复方 catch 发生时，先前 main 激活已结束，其失败观测仍保留在图中。"
+      },
+      "required_evidence": {
+        "en": "Collected continuation/delegate/completion object identity, exception identity, selected constructor and activation intervals, and lambda-copy origin bridges.",
+        "zh-CN": "已采集 continuation／delegate／completion 对象身份、异常身份、选定构造与激活区间，以及 lambda-copy 来源 bridge。"
+      },
+      "diagnosis_plan": {
+        "en": "Check whether main resumes inline on the resumer’s physical stack and whether a dispatch boundary changes exception delivery.",
+        "zh-CN": "检查 main 是否在恢复方的物理栈上直接执行，以及增加派发边界后异常交付是否变化。"
+      },
+      "validation": {
+        "en": "The original reporter source is unchanged. The observed variant augments its pinned generated JavaScript. Regression.kt is a separately labelled adaptation with handled-error and success paths. Every row below has three executions per variant.",
+        "zh-CN": "报告者源码未修改；带观测版本在其固定生成 JavaScript 上加观察点。Regression.kt 是单独标记的适配，增加已处理异常与成功路径。下表每个配置各执行三次。"
+      },
+      "limits": {
+        "en": "The result covers the named historical compiler/library and Node build, two selected state machines and their explicit bridges. Nine corrupted-evidence controls are rejected. Capture loss is not independently measured. Current-compiler execution, browser behavior, production overhead, diagnosis speedup and upstream acceptance are unverified.",
+        "zh-CN": "结果覆盖所列历史编译器／库与 Node 构建、两类选定状态机及其显式 bridge。九项破坏证据的对照全部被拒绝；未独立测量采集丢失。尚未验证当前编译器执行、浏览器行为、生产开销、定位提速或上游接收。"
+      },
+      "first_step": {
+        "en": "Implement the compiler/runtime entry-specific repair and validate its host error-delivery policy before preparing a source PR.",
+        "zh-CN": "实现编译器／runtime 入口专用修复，验证宿主异常交付策略后再准备源码 PR。"
+      },
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "fix_screen": "local_entry_counterfactual_and_application_workaround_validated_compiler_repair_pending",
+      "last_source_check": "2026-12-01T18:53:00.417326+00:00",
+      "last_status_check": "2026-12-01T18:52:57.617539+00:00",
+      "status_check_method": "GitHub issue API",
+      "last_upstream_activity": "2023-12-08T09:45:33Z",
+      "upstream_comment_count": 0,
+      "source_review_path": "data/investigations/kotlin-3976-evidence/verification.json",
+      "investigation_path": "investigations/kotlin-3976.html",
+      "diagnosis_result": {
+        "en": "The historical Node reproducer is diagnosed locally. The same Error passes through main, its entry completion and the resumer catch. An entry-only scheduling control restores host reporting; a compiler source repair remains pending.",
+        "zh-CN": "已在本地定位历史 Node 复现：同一 Error 依次经过 main、入口 completion 和恢复方 catch。只改变入口失败交付的对照恢复了宿主报告，编译器源码修复仍待完成。"
+      },
+      "local_counterfactual_validated": true,
+      "application_workaround_validated": true,
+      "compiler_source_repair_validated": false
+    },
+    {
       "id": "nvidia--stdexec--1909",
       "reference": "NVIDIA stdexec #1909",
       "url": "https://github.com/NVIDIA/stdexec/issues/1909",
@@ -575,67 +644,6 @@
       "last_status_check": "2026-12-01T18:44:21+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-11-11T18:13:52Z",
-      "upstream_comment_count": 0,
-      "source_review_path": "data/open-issue-reproduction-review-20261201.json"
-    },
-    {
-      "id": "kotlin--kotlinx.coroutines--3976",
-      "reference": "Kotlin coroutines #3976",
-      "url": "https://github.com/Kotlin/kotlinx.coroutines/issues/3976",
-      "language": "Kotlin / JavaScript",
-      "stage": "candidate",
-      "question": {
-        "en": "Why is an exception from a resumed continuation caught by the separate coroutine that resumes it?",
-        "zh-CN": "为什么被恢复 continuation 的异常会被另一个负责恢复它的协程捕获？"
-      },
-      "reproducer": {
-        "en": "Build the provided suspending main with Kotlin/JS 1.9.21 and kotlinx.coroutines 1.7.3. A separate scope resumes its continuation with an exception. The reported failure is the resumer printing Unexpected exception and the process exiting normally.",
-        "zh-CN": "用 Kotlin/JS 1.9.21 和 kotlinx.coroutines 1.7.3 构建原例。另一协程作用域用异常恢复挂起的 main。失败判据是恢复方打印 Unexpected exception，进程随后正常退出。"
-      },
-      "reproduction_result": {
-        "en": "The unchanged source built with Kotlin/JS 1.9.21 IR and kotlinx.coroutines 1.7.3. Node 18.20.8 printed the resumer’s unexpected-exception line and exited 0 in all 3 runs.",
-        "zh-CN": "原始源码用 Kotlin/JS 1.9.21 IR 和 kotlinx.coroutines 1.7.3 构建。Node 18.20.8 上 3 次都打印恢复方捕获异常的信息，并以状态码 0 退出。"
-      },
-      "known": {
-        "en": "The reporter also describes a timing workaround that places a delay in the resumed coroutine’s finally block.",
-        "zh-CN": "报告还给出一个改变调度时序的应用侧绕行，在被恢复协程的 finally 块中加入 delay。"
-      },
-      "patch": {
-        "en": "The issue is open with no discussion or linked PR. Searches by number and exception resumption terms showed no library repair proposal.",
-        "zh-CN": "Issue 仍开放，没有讨论评论或关联 PR。按编号和异常恢复关键词搜索未找到库级修复提案。"
-      },
-      "coroperf_addition": {
-        "en": "Connect the resumer’s stack to the suspended main continuation with explicit identities for both coroutines. Record where the exception is thrown and caught across that boundary.",
-        "zh-CN": "用两个协程的明确身份把恢复方调用栈接到挂起的 main continuation，记录异常在哪里抛出、跨过哪个边界、最终由谁捕获。"
-      },
-      "required_evidence": {
-        "en": "Scope and continuation identity, resume call and entry, synchronous versus dispatched execution, catch location and process exit status.",
-        "zh-CN": "作用域与 continuation 身份、恢复调用及入口、同步执行还是派发执行、捕获位置和进程退出状态。"
-      },
-      "diagnosis_plan": {
-        "en": "Check whether main resumes inline on the resumer’s physical stack and whether a dispatch boundary changes exception delivery.",
-        "zh-CN": "检查 main 是否在恢复方的物理栈上直接执行，以及增加派发边界后异常交付是否变化。"
-      },
-      "validation": {
-        "en": "Use the original Node outcome and compare with the reported delayed-finally variant. Count catches in the resumer and top-level failures separately.",
-        "zh-CN": "以原始 Node 输出为基线，对照报告中的延迟 finally 变体，分别统计恢复方捕获和顶层失败。"
-      },
-      "limits": {
-        "en": "The observed result covers the reported historical versions on Node. Kotlin/JS continuation tracing needs an explicit observer.",
-        "zh-CN": "观测覆盖报告中的历史版本和 Node 环境。Kotlin/JS continuation 需要增加显式观测。"
-      },
-      "first_step": {
-        "en": "Trace continuation entry, the throw and its catch across the two scopes.",
-        "zh-CN": "追踪两个作用域之间 continuation 的进入、抛出和捕获。"
-      },
-      "upstream_state": "open",
-      "new_execution": true,
-      "root_cause_confirmed": false,
-      "fix_screen": "no_repair_proposal_found_in_reviewed_public_sources",
-      "last_source_check": "2026-12-01T11:32:37+00:00",
-      "last_status_check": "2026-12-01T18:44:21+00:00",
-      "status_check_method": "GitHub issue API",
-      "last_upstream_activity": "2023-12-08T09:45:33Z",
       "upstream_comment_count": 0,
       "source_review_path": "data/open-issue-reproduction-review-20261201.json"
     },
@@ -2471,12 +2479,12 @@
     ]
   },
   "priority_note": {
-    "en": "Locally verified results are shown first, followed by unresolved candidates. Asio1720 has fresh execution and repair-control evidence; pending entries retain their own limitations.",
-    "zh-CN": "已验证的本地结果排在前面，之后为未解决候选。Asio1720 已有本轮执行和修改对照证据；待调查条目保留各自限制。"
+    "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
+    "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
   "presentation_updated_at": "2026-12-01T18:54:43.055531+00:00",
   "diagnosis_protocol": {
-    "status": "one_local_cause_validated_other_measurements_pending",
+    "status": "three_local_causes_validated_repair_scopes_differ",
     "claim": {
       "en": "Test whether CoroPerf supplies missing execution and resource history that reduces time to a validated cause. These candidates are opportunities to test that claim; no diagnosis speedup has been measured.",
       "zh-CN": "验证 coroperf 提供的执行与资源历史，能否缩短找到已验证根因的时间。列表中的案例用于检验这一主张，目前没有定位提速实测。"
@@ -2508,8 +2516,8 @@
       }
     ],
     "measurement_status": {
-      "en": "Asio1720 has one locally verified cause and repair (30 runs). Other investigations and diagnosis-time/overhead measurements remain pending.",
-      "zh-CN": "Asio1720 已完成一项本地根因及修改验证（30 次执行）；其他调查、定位耗时和开销测量仍待完成。"
+      "en": "Asio1720 and gevent1890 have local cause and source-repair evidence. Kotlin3976 has a local cause, an entry-only generated-code counterfactual (27 runs) and a source-compiled application workaround (3 runs); a compiler repair is pending. Diagnosis-time and overhead measurements remain pending.",
+      "zh-CN": "Asio1720 与 gevent1890 已有本地根因及源码修复证据。Kotlin3976 已有本地根因、仅改变生成产物入口的干预对照（27 次）及源码构建的应用 workaround（3 次），编译器修复仍待完成。定位耗时和开销测量尚待完成。"
     },
     "effect_evidence": {
       "case_id": "sqlalchemy--sqlalchemy--5967",

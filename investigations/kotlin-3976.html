@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="The historical Node reproducer is diagnosed locally. The same Error passes through main, its entry completion and the resumer catch. An entry-only scheduling control restores host reporting; a compiler source repair remains pending.">
+  <title>Kotlin/JS #3976: an entry failure returns to the resumer · coroPerf</title>
+  <link rel="alternate" hreflang="zh-CN" href="../zh-cn/investigations/kotlin-3976.html">
+  <link rel="icon" type="image/png" href="../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script defer src="../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../index.html#issues">Issue evidence</a>
+        <a href="../research.html">Research notes</a>
+        <a href="../discovery.html">Search progress</a>
+        <a href="../open-issues.html">Open investigations</a>
+        <a href="../index.html#method">Method</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          Language
+        </span>
+        <a href="kotlin-3976.html" lang="en" hreflang="en" aria-current="page">English</a><a href="../zh-cn/investigations/kotlin-3976.html" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">Back to Open Issues</a>
+        <h1>Kotlin/JS #3976: an entry failure returns to the resumer</h1><p>The historical Node reproducer is diagnosed locally. The same Error passes through main, its entry completion and the resumer catch. An entry-only scheduling control restores host reporting; a compiler source repair remains pending.</p>
+        <p><a href="https://github.com/Kotlin/kotlinx.coroutines/issues/3976">Upstream report</a> · 2026-12-01T18:54:01.368892+00:00</p>
+      </section>
+      <section class="block"><h2>Root cause</h2><p>The compiler starts suspend main with EmptyContinuation and EmptyCoroutineContext. With no dispatcher interceptor, CancellableContinuationImpl resumes the main state machine inline. The failed state machine passes its result to EmptyContinuation, whose getOrThrow synchronously throws on the resumer’s stack.</p>
+        <p>The issue is open with no comments. Scoped GitHub PR searches found no issue-number match; the EmptyContinuation and suspend-main searches returned Wasm and JVM changes. This screen does not exhaust Kotlin YouTrack or establish first discovery.</p><ul><li><a href="https://github.com/Kotlin/kotlinx.coroutines/issues/3976">Upstream report</a></li><li><a href="https://github.com/JetBrains/kotlin/blob/v1.9.21/libraries/stdlib/js/src/kotlin/coroutines/js/internal/EmptyContinuation.kt">Kotlin 1.9.21 EmptyContinuation</a></li><li><a href="https://github.com/JetBrains/kotlin/blob/v1.9.21/compiler/ir/backend.js/src/org/jetbrains/kotlin/ir/backend/js/transformers/irToJs/IrModuleToJsTransformer.kt#L485-L501">Compiler entry argument selection</a></li></ul>
+      </section>
+      <section class="block"><h2>Original program and controls</h2>
+        <p>Kotlin/JS 1.9.21 IR · kotlinx.coroutines 1.7.3 · Node 18.20.8 · Linux x86-64 · OpenJDK 21.0.1 compiler host</p><p>The original reporter source is unchanged. The observed variant augments its pinned generated JavaScript. Regression.kt is a separately labelled adaptation with handled-error and success paths. Every row below has three executions per variant.</p>
+        <div class="review-scroll"><table><thead><tr><th>Program</th>
+        <th>Original entry completion</th>
+        <th>Entry-only scheduling control</th></tr></thead><tbody><tr><td>Original source, no observers</td><td>3/3 resumer catch; exit 0</td><td>Not run</td></tr><tr><td>Original bundle + observers</td><td>3/3 resumer catch; exit 0</td><td>3/3 resumer returns; host reports same Error; exit 1</td></tr><tr><td>Adapted unhandled failure</td><td>3/3 resumer catch; exit 0</td><td>3/3 resumer returns; host reports; exit 1</td></tr><tr><td>Adapted handled failure</td><td>3/3 main handles; exit 0</td><td>3/3 main handles; exit 0</td></tr><tr><td>Adapted success</td><td>3/3 complete; exit 0</td><td>3/3 complete; exit 0</td></tr></tbody></table></div>
+        <p>27 trace-protocol executions plus 3 source-workaround executions · 24 captures ·
+        9 corrupted-evidence controls rejected</p>
+      </section>
+      <section class="block"><h2>What CoroPerf retains</h2>
+        <p>The explicit constructor, state-machine, lambda-copy and entry observers preserve continuation identity and failure-object identity. CoroPerf connects 147 observations to their executing instances and records 24 template-to-execution origin edges across 24 captures. At the resumer catch, the earlier main activation has already ended; its failure observation remains available in the graph.</p>
+        <p>The following two traces are different processes. IDs are local to each process. A failure ID shared within a trace denotes the exact same Error object, not a matched message.</p>
+        <h3>Original completion · exit 0</h3><div class="review-scroll"><table><thead><tr><th>Observed event</th><th>Executing instance</th><th>Error ID</th></tr></thead><tbody><tr><td><code>resume_submit</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>state_machine_throw</code></td><td>main · object-1</td><td>object-7</td></tr><tr><td><code>entry_completion</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>entry_sync_throw</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>resume_threw</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>resumer_caught</code></td><td>resumer · object-4</td><td>object-7</td></tr></tbody></table></div><h3>Entry-only control · exit 1</h3><div class="review-scroll"><table><thead><tr><th>Observed event</th><th>Executing instance</th><th>Error ID</th></tr></thead><tbody><tr><td><code>resume_submit</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>state_machine_throw</code></td><td>main · object-1</td><td>object-7</td></tr><tr><td><code>entry_completion</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>entry_scheduled</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>resume_returned</code></td><td>resumer · object-4</td><td>object-7</td></tr><tr><td><code>entry_async_throw</code></td><td>host callback · —</td><td>object-7</td></tr><tr><td><code>host_uncaught</code></td><td>host callback · —</td><td>object-7</td></tr></tbody></table></div>
+        <p>The two stack observations below are historical observations, not simultaneous physical frames. Their instance and Error identities connect them.</p>
+        <details><summary>Earlier main failure observation · record 7</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">record · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29270
+prototype.doResume_5yljmg_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29301
+protoOf.resumeWith_b9cu3x_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8074
+protoOf.resumeWith_dtxwbr_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8112
+resume_0 · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:26127
+dispatch · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:26072
+dispatchResume · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16815
+resumeImpl · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16861
+resumeImpl$default · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:16883</pre></details><details><summary>Physical stack at the resumer catch · record 13</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">Object.record · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29270
+protoOf.doResume_5yljmg_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29058
+prototype.doResume_5yljmg_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29297
+protoOf.invoke_d9fzmj_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29024
+l · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:29094
+protoOf.doResume_5yljmg_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8191
+protoOf.resumeWith_b9cu3x_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8074
+protoOf.resumeWith_dtxwbr_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:8112
+protoOf.run_mvkpxh_k$ · /data1/fzhou/coro/perf-out/open-issue-debug/kotlin-3976/build/original-observed.js:25989</pre></details>
+      </section>
+      <section class="block"><h2>Repair direction and remaining checks</h2>
+        <p>The tested control changes only the selected entry singleton: on failure it schedules the original completion with setTimeout. uncaughtExceptionMonitor observes the host failure without handling it or forcing process exit. This is a generated-code counterfactual, not a source-built compiler fix.</p><p>A separate source-compiled application workaround retains the reporter’s coroutine body, renames suspend main to runMain, and uses an ordinary main with an explicit failure completion. It reports failures through setTimeout. All three Node runs bypass the resumer catch and exit 1 with the host-reported exception. It changes the application entry, not the compiler or library; browser execution is untested.</p><p>Introduce a dedicated suspend-main failure completion at the compiler’s entry-selection boundary, with host error delivery that preserves the original exception and does not throw through the resumer. Before a source PR, check other EmptyContinuation callers, timer-free hosts, synchronous startup failures, Node/browser behavior and user-installed global error handlers.</p><p>The result covers the named historical compiler/library and Node build, two selected state machines and their explicit bridges. Nine corrupted-evidence controls are rejected. Capture loss is not independently measured. Current-compiler execution, browser behavior, production overhead, diagnosis speedup and upstream acceptance are unverified.</p>
+        <ul><li><a href="../data/investigations/kotlin-3976-evidence/verification.json">verification.json</a></li><li><a href="../data/investigations/kotlin-3976-evidence/workaround-verification.json">workaround-verification.json</a></li><li><a href="../data/investigations/kotlin-3976-evidence/application-workaround.patch">application-workaround.patch</a></li><li><a href="../data/investigations/kotlin-3976-evidence/Workaround.kt">Workaround.kt</a></li><li><a href="../data/investigations/kotlin-3976-evidence/source-review.json">source-review.json</a></li><li><a href="../data/investigations/kotlin-3976-evidence/README.md">README.md</a></li><li><a href="../data/investigations/kotlin-3976-evidence/observer.js">observer.js</a></li><li><a href="../data/investigations/kotlin-3976-evidence/representative/analysis/graph.json">representative/analysis/graph.json</a></li><li><a href="../data/investigations/kotlin-3976-evidence/kotlin-3976-evidence.zip">kotlin-3976-evidence.zip</a></li></ul>
+      </section></article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · Coroutine Evidence Atlas</span><a href="#main">Back to top ↑</a></div></footer>
+</body>
+</html>
