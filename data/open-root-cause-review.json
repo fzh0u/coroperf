@@ -708,11 +708,11 @@
       "reference": "vLLM #39392 · AWQ follow-up",
       "url": "https://github.com/vllm-project/vllm/issues/39392#issuecomment-5026255257",
       "language": "Python / asyncio + uvloop / GPU inference",
-      "stage": "candidate",
+      "stage": "follow_up",
       "upstream_state": "open",
-      "new_execution": false,
+      "new_execution": true,
       "root_cause_confirmed": false,
-      "last_source_check": "2026-11-28T15:55:04+00:00",
+      "last_source_check": "2026-12-01T16:06:07.957525+00:00",
       "question": {
         "en": "Do repeated pad tokens appear before parsing, or do request/parser states become mixed?",
         "zh-CN": "重复pad token在解析之前是否已出现，还是请求／parser状态发生了混用？"
@@ -722,12 +722,12 @@
         "zh-CN": "本轮选择7月20日vLLM0.25.1、RTX3090、cyankiwi AWQ26B的跟帖配置。原调用模板允许任意1万字符以上文本；报告称串行正常、并发tool call出现pad输出。"
       },
       "patch": {
-        "en": "No exact repair found in the inspected discussion, timeline and targeted PR searches. The fixed image/vision overflow path is separate; a prior maintainer A100 run did not reproduce concurrent tool-call collapse.",
-        "zh-CN": "已查讨论、timeline及定向PR搜索未找到该并发故障的直接修复；已修复的图像／vision溢出路径需分开，维护者已有一次A100未复现报告。"
+        "en": "The v0.33.0 source already rejects graph padding and non-positive sequence lengths. A standalone comparison confirmed that the v0.25.1 source writes nonfinite values to a trailing padded row and the v0.33.0 source leaves it untouched.",
+        "zh-CN": "v0.33.0 源码已跳过 CUDA Graph padding 和非正序列长度。组件对照确认，v0.25.1 在尾部 padding 行写入非有限值，v0.33.0 跳过该行。"
       },
       "coroperf_addition": {
-        "en": "Associate request Task creation with parser/engine instances and observations before and after parsing; identify the earliest corrupt boundary.",
-        "zh-CN": "把请求Task创建来源、parser／engine实例及解析前后观测关联起来，定位最早出现异常的边界。"
+        "en": "Use the request Task, output actor, and parser delegate identities to locate the first pad ID if a failing request is captured.",
+        "zh-CN": "采到失败请求后，用请求 Task、后台输出 Task 与解析器实例的对应关系，定位首个 pad ID 出现的阶段。"
       },
       "required_evidence": {
         "en": "Actual request IDs and input hashes, native Task identity, parser/engine instance lifetimes, raw token IDs, decode settings, cache behavior and parsed responses.",
@@ -742,19 +742,33 @@
         "zh-CN": "保留每个响应、版本、GPU、固定checkpoint哈希和来源范围；先确认同类输出故障，再检验针对原因的修改。"
       },
       "limits": {
-        "en": "Local A100 differs from the reported RTX3090; earliest visible model history follows a squash after the report, so historical byte identity is unverified. The original payload is omitted. No local inference or root cause is verified yet.",
-        "zh-CN": "本机A100不同于报告中的RTX3090；模型历史在报告后被压缩，历史权重字节身份未证实，原始payload也未给出。尚未执行本地推理或确认根因。"
+        "en": "The A100 environment and checkpoint history differ from the RTX 3090 report. The release-source reducer test has component scope. The reported pad collapse and its cause remain unverified.",
+        "zh-CN": "A100 环境与报告的 RTX 3090 不同，历史权重的字节身份也未核实。release 源码的 reducer 对照只覆盖组件。报告中的 pad 故障及其根因仍待验证。"
       },
       "first_step": {
-        "en": "Finish and verify the17.2GB checkpoint transfer, then run the finite sequential/concurrent recipe on one idle A100.",
-        "zh-CN": "完成17.2GB checkpoint传输与哈希核验，再在一张空闲A100上执行有限的串行／并发调用。"
+        "en": "Retry the same inputs on a release with the guard and, if it still fails, capture the first pad token before or after parsing.",
+        "zh-CN": "用已含保护的版本复测相同输入。若仍失败，采集首个 pad token 并确认它出现在解析前还是解析后。"
       },
       "preparation_result": {
         "en": "vLLM0.25.1, Torch2.11.0+cu130 and Transformers5.14.1 are installed; CUDA and real CLI imports pass. Seven collector checks pass, including real uvloop and Task creation persistence before a blocked process exits. Checkpoint transfer is in progress; these checks are not inference results.",
         "zh-CN": "vLLM0.25.1、Torch2.11.0+cu130及Transformers5.14.1已安装，CUDA及真实CLI导入检查通过。七项采集器检查通过，含真实uvloop及阻塞退出前的Task创建落盘；checkpoint仍在传输，这些检查不是推理结果。"
       },
       "last_status_check": "2026-12-01T01:00:33+00:00",
-      "status_check_method": "Rendered issue state / API fallback"
+      "status_check_method": "Rendered issue state / API fallback",
+      "source_review_path": "data/investigations/vllm-39392-evidence/follow-up.json",
+      "fix_screen": "released_guard_verified_original_failure_unverified",
+      "reproduction_result": {
+        "en": "Forty real local A100 requests completed without visible pad output; the 20 instrumented requests had no raw pad ID.",
+        "zh-CN": "A100 本地完成 40 次真实请求，均未出现可见 pad。带采集的 20 次请求也没有原始 pad ID。"
+      },
+      "diagnosis_result": {
+        "en": "CoroPerf joined all 20 instrumented requests to the Gemma4 parser delegate that ran, with exact host/API token agreement before parsing. The 4,096-token outlier already contained the repeated IDs in the host output and contained zero pad IDs.",
+        "zh-CN": "CoroPerf 将 20 条请求逐条接到实际运行的 Gemma4 解析器实例，且解析前的主机 token 与 API 逐个一致。一条 4096 token 的长输出在进入解析器前已出现重复，原始序列中没有 pad。"
+      },
+      "input_gap": {
+        "en": "A still-failing request and healthy control on the reported RTX 3090, or an equivalent request trace that includes the raw token IDs and parser invocation.",
+        "zh-CN": "需要报告所用 RTX 3090 上仍失败的请求和正常对照，或包含原始 token ID 与解析器调用的等价轨迹。"
+      }
     },
     {
       "id": "vllm-project--vllm-ascend--23391",
