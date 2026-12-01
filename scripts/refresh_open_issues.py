@@ -8,6 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from refresh_issue_status import fetch
@@ -16,11 +18,38 @@ from build_open_root_cause_review import main as build
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def check_spark_jira(row, key, observed):
+    method = 'ASF Jira issue API'
+    try:
+        request = Request(f'https://issues.apache.org/jira/rest/api/2/issue/{key}'
+                          '?fields=status,updated,comment,summary',
+                          headers={'User-Agent': 'CoroPerf-Open-Issues', 'Accept': 'application/json'})
+        with urlopen(request, timeout=20) as response:
+            result = json.load(response)
+        fields = result['fields']
+        category = fields['status']['statusCategory']['key']
+        if result['key'] != key or category not in {'new', 'indeterminate', 'done'}:
+            raise ValueError('Unexpected Jira issue identity or status category')
+        return dict(id=row['id'], status='closed' if category == 'done' else 'open',
+                    checked_at=observed, updated_at=fields['updated'], comments=fields['comment']['total'],
+                    title=fields['summary'], method=method)
+    except Exception as error:
+        return dict(id=row['id'], status='unconfirmed', checked_at=observed, method=method,
+                    api_error=str(error))
+
+
 def check(row):
     observed = datetime.now(timezone.utc).isoformat(timespec='seconds')
-    parts = row['url'].split('github.com/', 1)[1].split('/')
-    owner, repository, _, number = parts
+    tracker = urlsplit(row['url'])
+    if tracker.hostname == 'issues.apache.org':
+        match = re.fullmatch(r'/jira/browse/(SPARK-[0-9]+)', tracker.path)
+        if match:
+            return check_spark_jira(row, match.group(1), observed)
+    if tracker.hostname != 'github.com':
+        return dict(id=row['id'], status='unconfirmed', checked_at=observed,
+                    method='Issue tracker', api_error='Unsupported tracker URL')
     try:
+        owner, repository, _, number = tracker.path.strip('/').split('/')
         request = Request(f'https://api.github.com/repos/{owner}/{repository}/issues/{number}',
                           headers={'User-Agent': 'CoroPerf-Open-Issues',
                                    'Accept': 'application/vnd.github+json'})

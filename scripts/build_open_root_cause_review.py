@@ -125,6 +125,19 @@ def render(data, language):
             f'<a href="{prefix}{e(effect["evidence_path"])}">{tr("Audit data", "核验数据")}</a>{developer_link}</p>'
             f'<p class="review-meta">{e(effect["limits"][language])}</p>'
         )
+    abi_html = ''
+    if abi := data.get('abi_examples'):
+        examples = ''.join(
+            f'<li><a href="{e(case["url"])}">{e(case["reference"])}</a> '
+            f'{e(case["summary"][language])}</li>'
+            for case in abi['cases']
+        )
+        abi_html = (
+            f'<section class="diagnosis-protocol" id="cxx-abi-examples">'
+            f'<h2>{tr("C++ ABI examples without debug information or CFI", "无调试信息与 CFI 的 C++ ABI 对照")}</h2>'
+            f'<p>{e(abi["scope"][language])} <a href="{e(prefix + abi["evidence_path"])}">'
+            f'{tr("ELF checks and evidence", "ELF 核查与证据")}</a></p><ul>{examples}</ul></section>'
+        )
     body = f'''<article class="wrap research open-review">
       <h1>{title}</h1>
       <p class="review-meta">{description} <a href="{prefix}data/open-root-cause-review.json">{tr('Review records', '审阅记录')}</a></p>
@@ -135,6 +148,7 @@ def render(data, language):
         <thead><tr><th>Issue</th><th>{tr('Language / execution', '语言／执行机制')}</th><th>{tr('Question, CoroPerf contribution and evidence', '问题、coroperf 价值与证据')}</th><th>{tr('Status / next step', '状态／下一步')}</th></tr></thead>
         <tbody>{''.join(rows)}</tbody>
       </table></div>
+      {abi_html}
       <section class="diagnosis-protocol"><h2>{tr('How to demonstrate faster diagnosis', '怎样证明能更快定位')}</h2>
         <p>{e(protocol['claim'][language])}</p><ol>{steps}</ol>
         <p class="review-meta">{e(protocol['measurement_status'][language])}</p>
