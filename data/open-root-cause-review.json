@@ -194,12 +194,12 @@
         "zh-CN": "外层 handler 带有取消 slot，但 composition_promise 没有连接自己的取消 source，导致内部 accept handler 也没有 slot。co_main 收到 SIGINT 后发出 total cancellation，传播却在 parent slot 停止。reset_cancellation_source(handler.get_cancellation_slot()) 将两段连接起来。"
       },
       "patch": {
-        "en": "Upstream commit 4720832d9e49 connects the composition cancellation source. The inspected develop source includes it. The inspected Boost 1.91.0 tag predates this commit.",
-        "zh-CN": "上游提交 4720832d9e49 接通 composition 的取消源。所查 develop 已包含该改动，所查 Boost 1.91.0 标签早于该提交。"
+        "en": "Upstream commit4720832 (2026-06-20) already makes this change. Its associated-PR endpoint returns no PR. The tested build backports only that cancellation line to1.90.0 and does not establish that every later release or other I/O operation is repaired.",
+        "zh-CN": "上游提交4720832（2026-06-20）已经包含该改动，关联 PR 接口返回空列表。实测构建只向1.90.0回移这一行取消连接，未验证所有后续发布版或其他 I/O 操作。"
       },
       "coroperf_addition": {
-        "en": "CoroPerf identified the outer and nested coroutine frames. Additional source-matched observers show that the signal reached the outer slot with no forwarding handler and the nested accept handler had an empty slot. This independently verifies the upstream one-line initialization on the local Boost 1.90.0 fixture.",
-        "zh-CN": "CoroPerf 识别出外层和内层协程 frame。额外的源码匹配观测点显示，信号到达没有转发 handler 的外层 slot，内层 accept handler 的 slot 为空。这为上游单行修复在本地 Boost 1.90.0 原例上的效果提供独立验证。"
+        "en": "Six captures retain12 actual coroutine creations,12 retirements and6 composition-to-co_main origin edges. CoroPerf admits366 of408 observations to instances;42 remain unowned or rejected. Instruction-only creation unwinding leaves both creators unknown; activation intervals recover the one child origin per capture. The creator of co_main remains unknown.",
+        "zh-CN": "六份采集保留12次实际创建、12次退休及6条 composition 到 co_main 的来源边。CoroPerf 接受366/408条观测的实例归属，其余42条保留为未归属或拒绝。仅指令创建展开未找到创建者；激活区间为每份采集补足一条子协程来源。co_main 的创建者仍未知。"
       },
       "required_evidence": {
         "en": "Binary-selected lifecycle probes and instruction unwinding reuse CoroPerf. Explicit resource observers use matching DWARF promise-member offsets, live frame identities and typed signal/slot fields. A selected native deallocation call retires co_main when it finishes without a separate destroy entry. These are disclosed additions, not universal stripped-binary coverage.",
@@ -214,33 +214,29 @@
         "zh-CN": "Boost/Cobalt1.90.0，固定 Cobalt10fa5994，GCC11.4.0、C++23、O0、Linux x86-64；报告者使用 GCC14.2.0。77 个 Cobalt 头文件均匹配已核验官方 SHA-256 的 Boost 归档。应用主体未修改。"
       },
       "limits": {
-        "en": "Stored runs use GCC 11.4.0 rather than the reporter's GCC 14.2.0. CoroPerf's frame capture and the extra cancellation probes use matching binary and source information. The upstream change predates our analysis. No diagnosis-time measurement.",
-        "zh-CN": "保存的运行使用 GCC 11.4.0，报告使用 GCC 14.2.0。CoroPerf 的 frame 采集和额外取消探针使用匹配的二进制与源码信息。上游提交早于我们的分析。尚未测量定位时间。"
+        "en": "Eighteen unprofiled executions cover both signals and healthy accepts, three repeats per build/condition; six additional SIGINT captures use the same binaries. Baseline signal runs remain pending for the bounded observation window and are then completed by one cleanup connection. Nine corrupt slot/frame/parent controls are rejected. The read/write/timer-race reports, GCC14 environment, production overhead and diagnosis speedup are untested.",
+        "zh-CN": "18次无探针执行覆盖两种信号与正常连接，各构建／条件三次；另有六次同二进制 SIGINT 采集。原版在有界观察窗后仍等待，再由一次清理连接完成。九项破坏 slot／frame／父边的对照全部被拒绝。尚未验证 read／write／timer-race、GCC14环境、生产开销或定位提速。"
       },
       "first_step": {
-        "en": "Track which Boost release includes the upstream commit.",
-        "zh-CN": "跟踪哪个 Boost 版本纳入该上游提交。"
+        "en": "Use or backport the existing upstream change; check cancellation regression coverage before proposing another contribution.",
+        "zh-CN": "使用或回移已有上游改动；提出新的贡献前，先核对取消回归的覆盖。"
       },
       "upstream_state": "open",
-      "new_execution": false,
+      "new_execution": true,
       "root_cause_confirmed": true,
-      "fix_screen": "upstream_commit_verified_locally",
-      "last_source_check": "2026-12-02T01:23:34+00:00",
+      "fix_screen": "existing_upstream_commit_locally_validated",
+      "last_source_check": "2026-12-02T01:12:45.949846+00:00",
       "last_status_check": "2026-12-02T01:00:37+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-04-02T02:29:18Z",
       "upstream_comment_count": 0,
-      "source_review_path": "data/open-issue-cobalt-270-20261202.json",
+      "source_review_path": "data/investigations/cobalt-270-evidence/verification.json",
       "diagnosis_result": {
-        "en": "The baseline frame that owned the pending accept is distinct from the outer frame which received cancellation. The existing upstream fix reattaches the slot used by the inner handler.",
-        "zh-CN": "原版中持有待完成 accept 的 frame 和收到取消的外层 frame 是两个不同实例。已有的上游修复接通了内层 handler 使用的 slot。"
+        "en": "The unchanged Boost1.90.0 accept program reproduces the signal stall locally. Backporting an existing upstream one-line change restores SIGINT and SIGTERM cancellation. This is validation of an existing fix, not a newly authored or accepted PR.",
+        "zh-CN": "未改动的 Boost1.90.0 accept 程序在本地复现信号后挂起；回移已有上游的一行改动后，SIGINT、SIGTERM 取消均恢复。本轮核验已有修复，不计为新编写或被接收的 PR。"
       },
       "investigation_path": "investigations/cobalt-270.html",
-      "upstream_fix_commit": "https://github.com/boostorg/cobalt/commit/4720832d9e4933199096dada5102cbe97a02102d",
-      "reproduction_result": {
-        "en": "The original program stayed in accept after each of the six signals in the stored baseline runs. The same program, with the upstream cancellation-source initialization backported, exited with Operation canceled on all six. Healthy accepts still completed.",
-        "zh-CN": "保存的原版运行中，原程序收到六次信号后都仍停在 accept。回移上游的取消源初始化后，同一原程序在六次信号中都以 Operation canceled 结束。健康 accept 对照仍可通过。"
-      }
+      "upstream_fix_commit": "https://github.com/boostorg/cobalt/commit/4720832d9e4933199096dada5102cbe97a02102d"
     },
     {
       "id": "scylladb--scylladb--22935",
