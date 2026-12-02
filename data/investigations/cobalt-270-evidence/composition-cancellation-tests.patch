@@ -1,0 +1,95 @@
+From bda02b0babd68995dca4557b386708a2829397f5 Mon Sep 17 00:00:00 2001
+From: fzh0u <zhouf@gbu.edu.cn>
+Date: Wed, 2 Dec 2026 09:29:25 +0800
+Subject: [PATCH] Test cancellation propagation through composed operations
+
+---
+ test/composition.cpp | 67 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 67 insertions(+)
+
+diff --git a/test/composition.cpp b/test/composition.cpp
+index 7fb240b..877e5ef 100644
+--- a/test/composition.cpp
++++ b/test/composition.cpp
+@@ -7,6 +7,8 @@
+ 
+ #include <boost/cobalt/composition.hpp>
+ #include <boost/cobalt/race.hpp>
++#include <boost/cobalt/promise.hpp>
++#include <boost/asio/steady_timer.hpp>
+ 
+ 
+ #include "test.hpp"
+@@ -65,4 +67,69 @@ CO_TEST_CASE(composition_race)
+   co_return ;
+ }
+ 
++struct timer_op final : op<boost::system::error_code>
++{
++  explicit timer_op(boost::asio::steady_timer & timer) : timer(timer) {}
++
++  void initiate(completion_handler<boost::system::error_code>)
++  {
++    co_return co_await timer.async_wait(boost::asio::deferred);
++  }
++
++  boost::asio::steady_timer & timer;
++};
++
++struct wrapping_timer_op final : op<boost::system::error_code>
++{
++  explicit wrapping_timer_op(boost::asio::steady_timer & timer) : timer(timer) {}
++
++  void initiate(completion_handler<boost::system::error_code>)
++  {
++    co_return co_await timer_op{timer};
++  }
++
++  boost::asio::steady_timer & timer;
++};
++
++template<typename Op>
++promise<boost::system::error_code> wait_for_op(Op operation)
++{
++  auto [ec] = co_await as_tuple(std::move(operation));
++  co_return ec;
++}
++
++task<void> check_composition_cancellation(bool wrapped)
++{
++  for (auto ct : {boost::asio::cancellation_type::terminal,
++                  boost::asio::cancellation_type::partial,
++                  boost::asio::cancellation_type::total})
++  {
++    BOOST_TEST_CONTEXT("cancellation_type=" << static_cast<unsigned>(ct))
++    {
++      boost::asio::steady_timer timer{co_await this_coro::executor,
++                                     std::chrono::steady_clock::time_point::max()};
++      auto waiting = wrapped ? wait_for_op(wrapping_timer_op{timer})
++                             : wait_for_op(timer_op{timer});
++      waiting.cancel(ct);
++
++      // No wait remains if cancellation reached the timer. This also cleans up
++      // a disconnected wait so that a regression fails without hanging.
++      const auto remaining = timer.cancel();
++      BOOST_CHECK_EQUAL(remaining, 0u);
++      auto ec = co_await waiting;
++      BOOST_CHECK(ec == boost::asio::error::operation_aborted);
++    }
++  }
++}
++
++CO_TEST_CASE(composition_cancellation)
++{
++  co_await check_composition_cancellation(false);
++}
++
++CO_TEST_CASE(wrapped_composition_cancellation)
++{
++  co_await check_composition_cancellation(true);
++}
++
+ 
+-- 
+2.34.1
+

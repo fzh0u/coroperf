@@ -29,3 +29,14 @@ python3 research/open-issue-debug/cobalt-270/verify.py
 ```
 
 构建命令、源文件和二进制哈希、原生输出、原始寄存器／栈快照、额外取消事件、图和核验结果保存在 `perf-out/open-issue-debug/cobalt-270/`。`prepare_capture.py`、`run_capture.py` 与 `analyze_capture.py` 分别配置、执行和分析单次采集；对新采集使用新的输出目录以保留原始观测。
+
+当前 `develop` 的回归测试贡献另见 [PR 说明](PR.md)和 [test-only 补丁](composition-cancellation-tests.patch)。基线为 `028b8605b5ac6e32ad342ac0b9ec0839924f91eb`，本地贡献提交为 `bda02b0babd68995dca4557b386708a2829397f5`。两个新 case 覆盖单层／嵌套 composition，以及 terminal、partial、total 三种取消；清理用 `timer.cancel()` 的剩余等待数判断传播是否到达 timer，并确保断连实现也能退出。测试没有信号、网络、sleep 或耗时阈值。
+
+GCC 11.4.0、C++20、标准 PMR 和官方 Boost 1.90.0 依赖头文件下，完整 basic target 的 133 个 case 全部通过。只撤掉已有取消连接的一行后，新 case 各报三次失败并以 Boost.Test 201 退出；原有三个 composition case 仍通过。构建按上游 CMake 的 basic target 源文件列表执行，测试主文件改用 header-only Boost.Test，其余原有测试和 harness 未改动。该测试贡献未提交、未被接收，也不改变前述 CoroPerf 实验的范围。
+
+```sh
+python3 research/open-issue-debug/cobalt-270/run_regression_validation.py \
+  --full-suite --out perf-out/open-issue-debug/cobalt-270/current-head-regression-new
+```
+
+复跑前需将当前分支基线放在 `perf-out/open-issue-debug/cobalt-270/source/current-develop/` 并应用上述补丁。已完成的 focused 与 full 验证分别保存在 `current-head-regression/`、`current-head-regression-full/`，请使用新的输出目录保留原始证据。GitHub API 本轮返回匿名请求限流，重复 PR 检索未完成；提交前还需重新检查上游。当前没有已认证的 GitHub API 写入连接，PR 状态保留为 prepared。
