@@ -1,0 +1,130 @@
+{
+  "slug": "asio-1575",
+  "url": "https://github.com/chriskohlhoff/asio/issues/1575",
+  "checked_at": "2026-12-02T03:44:02.288992+00:00",
+  "title": {
+    "en": "Asio #1575: pending sends across channel close",
+    "zh-CN": "Asio #1575：channel close 后的等待发送"
+  },
+  "summary": {
+    "en": "The Boost 1.87 close-then-cancel error reproduces on Linux with the reported 20 workers and 50 sends. CoroPerf and channel observations connect each pending operation to its coroutine and show why cancellation reports success. An existing upstream repair corrects this; two new cancellation-slot regression tests are prepared locally.",
+    "zh-CN": "在 Linux 上保留报告的20个 worker和50次发送，复现了 Boost 1.87 先 close 再 cancel 却返回成功的问题。CoroPerf 与 channel 观察点逐项关联操作和协程，解释错误状态的来源。已有上游修复可纠正该结果；本次另准备了两条 cancellation slot 回归测试。"
+  },
+  "cause": {
+    "en": "Boost 1.87 close sets send_state=closed and receive_state=closed while 50 pending send operations remain in waiters_. Cancel distinguishes queued sends from receives using send_state==block. After close that test is false: sends go through the receive-completion path. The concrete send completion receives action=post and constructs error value 0. The existing repair preserves receive_state=waiter while sends remain, distinguishes sends with send_state!=waiter, and restores closed state when the last send is cancelled. The same pending operation objects then receive action=cancel and error value 2.",
+    "zh-CN": "Boost 1.87 的 close 把 send_state 和 receive_state 都改成 closed，但 waiters_ 中仍有50个发送操作。cancel 用 send_state==block 区分等待发送与等待接收；close 后条件为假，发送操作被送入接收完成路径。实际发送完成函数拿到 post 动作，构造错误码0。已有修复在发送尚存时保留 receive_state=waiter，用 send_state!=waiter 识别发送，并在最后一个发送取消后恢复 closed。同一批操作随后获得 cancel 动作和错误码2。"
+  },
+  "controls": {
+    "en": "Three repetitions per cell, 36 ordinary executions. Close alone leaves join pending in all three variants during a four-second window from launch, because close preserves pending sends for later receipt. Close then cancel completes with 50 zero errors on original Boost 1.87 and 50 channel_cancelled errors on the backport and current upstream. Receiving before close succeeds everywhere. Receiving after close remains pending on original Boost 1.87 and succeeds on both repaired variants. Each run reaches all 50 sends; the controller kills and reaps its own pending process.",
+    "zh-CN": "每格重复三次，共36次普通执行。仅 close 时，三版在启动后四秒观察窗口内都仍等待 join，因为 close 保留待后续接收的发送。close 后 cancel：原版50次均为错误码0，回移修复和当前上游50次均为 channel_cancelled。close 前接收三版均成功；close 后接收，原版仍等待，两种修复版均成功。每次均启动全部50次发送；控制器终止并回收自己的等待进程。"
+  },
+  "scope": {
+    "en": "Official SHA-256-verified Boost 1.87 headers; five-condition backport of upstream 2da757b; standalone Asio a512954b. GCC 11.4.0, C++20, O0, Linux x86-64. The ordinary Boost program is preserved, with compiler preincludes for thread and chrono; standalone builds adapt namespace and include paths only. All used official Boost headers are checked against the release archive. The reporter used Visual Studio 2022 on Windows 10; that environment has not been executed.",
+    "zh-CN": "使用已核验官方归档 SHA-256 的 Boost 1.87 头文件、上游2da757b的五个条件回移，以及 standalone Asio a512954b。GCC11.4.0、C++20、O0、Linux x86-64。普通 Boost 程序保持原样，由编译器预包含 thread 和 chrono；standalone 版只适配命名空间与 include 路径。所有实际使用的官方 Boost 头文件均与发行归档逐项比对。报告者使用 Windows10／Visual Studio2022，该环境尚未执行。"
+  },
+  "coroperf": {
+    "en": "Six final diagnostic executions retain 900 compiler-frame creations and retirements, 300 creation edges, and 27,000 admitted observations out of 29,400 raw sample snapshots. Every capture maps 50 concrete queued send operations to 50 distinct source coroutine frames through the native handler/awaiter chain. Its 150 handles exactly match the binary lifetime set. The async-init frame was created by the source send body; that body and its co_spawn frame were separately created from main. Eighteen corrupt operation/frame/creation-parent controls are rejected. Per-call attribution accuracy was not independently scored. All 50 creator links per capture use activation intervals after instruction-only recovery reaches an external-module boundary; instruction-only recovery identifies no creator links in this case.",
+    "zh-CN": "六份最终诊断采集保留900次编译器 frame 创建与退休、300条创建来源边，以及29,400条原始采样中的27,000条有效归属。每份均通过原生 handler／awaiter 链把50个实际排队发送映射到50个不同的源码协程 frame，150个 handle 的集合与二进制生命周期集合完全一致。async-init frame 由发送协程创建；发送协程本身及 co_spawn frame 分别从 main 创建。18项操作／frame／创建父边破坏对照被拒绝；未独立评分每个调用归属的正确率。 每份采集的50条创建父边均在指令恢复到达外部模块边界后使用激活区间；本例仅靠指令未识别出创建父边。"
+  },
+  "instrumentation": {
+    "en": "The send coroutine body is unchanged. In diagnostic main, file gates replace the one-second sleep: release close after all 50 actual queue insertions, then release cancel after close returns. Three compiler-frame types are selected from header candidates with matching ELF actor/destroy clone symbols. Extra GDB/DWARF observers supply queue identities, typed handlers and awaiter chains, state transitions and completion action/error; these records do not feed binary recovery. Instruction unwinding reads no CFI. This is a debug-ELF case with explicit resource bridges.",
+    "zh-CN": "诊断保留完整发送协程体，在 main 用文件门替代一秒 sleep：观察到全部50个真实入队操作后放行 close，记录 close 返回后再放行 cancel。通过 ELF actor／destroy 克隆符号匹配，从头部候选中选择三类编译器 frame。额外 GDB／DWARF 观察点提供队列身份、具体 handler 和 awaiter 链、状态变化及完成动作／错误码；这些记录不输入二进制恢复。指令展开不读取 CFI。这是带显式资源桥的 debug ELF 案例。"
+  },
+  "repair": {
+    "en": "Use an Asio revision containing Christopher Kohlhoff’s existing 2da757b repair, or apply its five condition changes to Boost 1.87. Close keeps pending sends available to receivers; call cancel on the repaired implementation when shutdown intends to abandon them, or continue receiving to drain them. The runtime repair was authored July 12 and committed July 24, 2026, and is already upstream.",
+    "zh-CN": "使用包含 Christopher Kohlhoff 既有2da757b修复的 Asio，或向 Boost1.87 回移其中五个条件变化。close 保留等待发送供接收方领取；若关停要放弃它们，在修复实现上调用 cancel，也可继续接收直至排空。运行库修复于2026年7月12日 authored、7月24日 committed，已经在上游。"
+  },
+  "contribution": {
+    "en": "Our patch adds two tests for per-operation cancellation after close: cancel one of two pending sends and still receive the other payload; cancel the final pending send and then receive channel_closed. Fixed code passes all 5 concurrent_channel cases and 35 existing channel cases. Reverting only cancel_by_key’s discriminator fails both new cases; reverting only its closed-state reset fails the second. All three existing concurrent_channel cases pass in both counterfactuals. The local test-only commit is 631689fe. No new PR has been submitted or accepted.",
+    "zh-CN": "本次补丁新增两条 close 后按单个操作取消的测试：取消两个等待发送中的一个，另一 payload 仍可被接收；取消最后一个发送后，新接收返回 channel_closed。修复版通过全部5个 concurrent_channel 与35个既有 channel 用例。单独回退 cancel_by_key 的区分条件，两条新测试失败；单独回退 closed 状态恢复，第二条失败。两种对照中的三个既有 concurrent_channel 用例均通过。本地测试提交为631689fe，尚未提交或接收新 PR。"
+  },
+  "limits": {
+    "en": "Windows/Visual Studio reproduction remains outstanding. The metrics cover 42 protocol workload executions; three partial instrumented attempts and one breakpoint probe are excluded, for 46 workload executions in the ledger. Unit-test executions are separate. Only the destructor cancellation provides the terminal empty-queue observation; an explicit cancel return is not claimed. Pre-filter instruction and interval counters overlap. General stripped-binary coverage, attribution accuracy, diagnosis speedup and production overhead are unmeasured.",
+    "zh-CN": "仍需 Windows／Visual Studio 验证。指标覆盖42次协议执行；另有三次不完整采集和一次断点探查未计入，共46次工作负载执行，单测执行另计。终态空队列观测来自析构时取消，不据此宣称记录了显式 cancel 返回。过滤前的指令／区间计数存在重叠。通用 stripped binary 覆盖、归属正确率、定位提速和生产开销尚未测量。"
+  },
+  "selected": [
+    {
+      "flavor": "boost187",
+      "channel": "0x7fffffffd458",
+      "operation": "0x7fffe8000e70",
+      "frame": "0x5555555abec0",
+      "awaiter_chain": [
+        "0x7fffe8000d80",
+        "0x5555555abec0",
+        "0x5555555abf80"
+      ],
+      "queued_operations": 50,
+      "send_state_after_close": 3,
+      "receive_state_after_close": 3,
+      "completion_action": 2,
+      "completion_error": 0,
+      "creates": 150,
+      "destroys": 150,
+      "creation_edges": 50,
+      "admitted_samples": 4500,
+      "total_samples": 4900,
+      "name": "queue-boost187-1"
+    },
+    {
+      "flavor": "backport187",
+      "channel": "0x7fffffffd448",
+      "operation": "0x7fffe8000e70",
+      "frame": "0x5555555abec0",
+      "awaiter_chain": [
+        "0x7fffe8000d80",
+        "0x5555555abec0",
+        "0x5555555abf80"
+      ],
+      "queued_operations": 50,
+      "send_state_after_close": 3,
+      "receive_state_after_close": 1,
+      "completion_action": 4,
+      "completion_error": 2,
+      "creates": 150,
+      "destroys": 150,
+      "creation_edges": 50,
+      "admitted_samples": 4500,
+      "total_samples": 4900,
+      "name": "queue-backport187-1"
+    }
+  ],
+  "metrics": {
+    "ordinary_runs": 36,
+    "coroperf_captures": 6,
+    "compiler_frame_lifetimes": 900,
+    "creation_edges": 300,
+    "admitted_samples": 27000,
+    "raw_sample_snapshots": 29400
+  },
+  "source_links": [
+    {
+      "title": "Existing channel close repair",
+      "url": "https://github.com/chriskohlhoff/asio/commit/2da757bb97a7894c9a81505c42c9c0fb2dbb6ac7"
+    },
+    {
+      "title": "Pinned cancel_by_key implementation",
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/impl/channel_service.hpp"
+    },
+    {
+      "title": "Pinned existing channel regression tests",
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/src/tests/unit/channel.cpp"
+    }
+  ],
+  "artifacts": {
+    "PR.md": "abcb2a22dddec247c64f4830685dba2ae0f1f55e6393506119b7f21de5b17326",
+    "Profile.cpp": "4fbc4aaad67c9c7a486b657fa935f2c4f56c1b66a61ab85156780de089991ec6",
+    "README.md": "4b9e4d9006e96d7238a11a11f4619d1de7858f3c32aca65f1229adc6aa58070f",
+    "Reported.cpp": "d827b94981a33a4ba372fbbc1365f899dd08805d4faffee0ff8f5bd33c0bf051",
+    "asio-1575-evidence.zip": "1132f10ec5f5c3654b7b5fd4aadffd8152cd10202d2c3f46cac98b114f16af42",
+    "backport187-representative.json": "0914b8e686dfc02030d9d4425856e24bb2518743388fa2a3a3d02fd7c6c516d8",
+    "boost187-representative.json": "01309a97b77ca465b383818e568226fa1e87fa6f02323efa8ec59f904c2a8bcb",
+    "concurrent-slot-cancellation-tests.patch": "91a6a9957562cdb872fc5ec42f152ed6ac36d2f45ed7e2e9f872960aaf5c7212",
+    "dependencies.json": "d566f75eb93cb8bcefba163de494fdea91e689d1d7bbe0958a2e1955fe2e8b66",
+    "existing-fix.json": "6eb7858b5e6608501d6b867a779e8aaa06a0698bd15de2e9a5c55618acb4c2e1",
+    "existing-upstream-backport.patch": "782b4c2d8ef19a29819c70275a694c823118f65243880be9eef15ac1bcc92b95",
+    "regression-validation.json": "2a4b61129f253df57bb95284b8b40015b6986cdee1f1439802d56f68218688d3",
+    "reproduction.json": "652bf0f1d7ba08520afe0c76e2fe293322ab08f23ae6d5c6f9060eab9d51a675",
+    "review.json": "9d3e8597e9ba797e3d26bc3ff64f2c4b902402906043ab71215e7949250dfbfd",
+    "verification.json": "abbe978101628815d331a7f9109ba5d4300b7e7eff9e686c3b4505de8f2a2b65"
+  }
+}

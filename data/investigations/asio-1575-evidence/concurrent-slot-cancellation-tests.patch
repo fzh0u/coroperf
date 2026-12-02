@@ -1,0 +1,121 @@
+From 631689fe421cc037dcc795b59cf0250926135bb8 Mon Sep 17 00:00:00 2001
+From: fzh0u <zhouf@gbu.edu.cn>
+Date: Wed, 2 Dec 2026 11:33:53 +0800
+Subject: [PATCH] Test per-operation cancellation on closed concurrent channels
+
+---
+ src/tests/unit/concurrent_channel.cpp | 85 +++++++++++++++++++++++++++
+ 1 file changed, 85 insertions(+)
+
+diff --git a/src/tests/unit/concurrent_channel.cpp b/src/tests/unit/concurrent_channel.cpp
+index 8bdafd0..1cff86d 100644
+--- a/src/tests/unit/concurrent_channel.cpp
++++ b/src/tests/unit/concurrent_channel.cpp
+@@ -17,6 +17,8 @@
+ #include "asio/concurrent_channel.hpp"
+ 
+ #include <utility>
++#include "asio/bind_cancellation_slot.hpp"
++#include "asio/cancellation_signal.hpp"
+ #include "asio/error.hpp"
+ #include "asio/io_context.hpp"
+ #include "unit_test.hpp"
+@@ -157,6 +159,87 @@ void buffered_concurrent_channel_test()
+   ASIO_CHECK(!ec2);
+ };
+ 
++void concurrent_channel_cancel_by_key_after_close_test()
++{
++  io_context ctx;
++  concurrent_channel<void(asio::error_code, int)> ch(ctx);
++  asio::cancellation_signal signal;
++
++  asio::error_code ec1 = asio::error::would_block;
++  ch.async_send(asio::error_code(), 1,
++      asio::bind_cancellation_slot(signal.slot(),
++        [&](asio::error_code ec)
++        {
++          ec1 = ec;
++        }));
++
++  asio::error_code ec2 = asio::error::would_block;
++  ch.async_send(asio::error_code(), 2,
++      [&](asio::error_code ec)
++      {
++        ec2 = ec;
++      });
++
++  ch.close();
++  signal.emit(asio::cancellation_type::total);
++  ctx.poll();
++
++  ASIO_CHECK(ec1 == asio::channel_errc::channel_cancelled);
++  ASIO_CHECK(ec2 == asio::error::would_block);
++
++  bool received = ch.try_receive(
++      [](asio::error_code ec, int value)
++      {
++        ASIO_CHECK(!ec);
++        ASIO_CHECK(value == 2);
++      });
++  ASIO_CHECK(received);
++  if (!received)
++    ch.cancel();
++
++  ctx.restart();
++  ctx.run();
++
++  ASIO_CHECK(!ec2);
++}
++
++void concurrent_channel_cancel_last_send_after_close_test()
++{
++  io_context ctx;
++  concurrent_channel<void(asio::error_code, int)> ch(ctx);
++  asio::cancellation_signal signal;
++
++  asio::error_code ec1 = asio::error::would_block;
++  ch.async_send(asio::error_code(), 1,
++      asio::bind_cancellation_slot(signal.slot(),
++        [&](asio::error_code ec)
++        {
++          ec1 = ec;
++        }));
++
++  ch.close();
++  signal.emit(asio::cancellation_type::total);
++
++  bool received = false;
++  asio::error_code ec2 = asio::error::would_block;
++  ch.async_receive(
++      [&](asio::error_code ec, int)
++      {
++        received = true;
++        ec2 = ec;
++      });
++  ctx.poll();
++
++  ASIO_CHECK(ec1 == asio::channel_errc::channel_cancelled);
++  ASIO_CHECK(received);
++  ASIO_CHECK(ec2 == asio::channel_errc::channel_closed);
++
++  // A second close also cleans up a stale receive if the closed state was lost.
++  ch.close();
++  ctx.restart();
++  ctx.run();
++}
++
+ void concurrent_channel_move_test()
+ {
+   io_context ctx;
+@@ -176,5 +259,7 @@ ASIO_TEST_SUITE
+   "concurrent_channel",
+   ASIO_TEST_CASE(unbuffered_concurrent_channel_test)
+   ASIO_TEST_CASE(buffered_concurrent_channel_test)
++  ASIO_TEST_CASE(concurrent_channel_cancel_by_key_after_close_test)
++  ASIO_TEST_CASE(concurrent_channel_cancel_last_send_after_close_test)
+   ASIO_COMPILE_TEST_CASE(concurrent_channel_move_test)
+ )
+-- 
+2.34.1
+

@@ -974,7 +974,7 @@
       "reference": "Asio #1575",
       "url": "https://github.com/chriskohlhoff/asio/issues/1575",
       "language": "C++ / stackless",
-      "stage": "candidate",
+      "stage": "diagnosed",
       "question": {
         "en": "Why do channel senders remain suspended after close, and why does cancel report success?",
         "zh-CN": "关闭 channel 后发送者为何仍挂起，显式取消时又为何收到成功状态？"
@@ -984,47 +984,65 @@
         "zh-CN": "用 Boost 1.87、Visual Studio 2022 和 Windows 10 构建 issue 中的 C++20 程序。在没有接收者时启动 50 个发送协程，等待一秒后关闭 channel，再等待线程池退出。报告者看到关闭消息后程序挂起。若在 close 后调用 cancel，发送会结束，但返回的错误码为 0。"
       },
       "known": {
-        "en": "The original shows a close-only hang and a separate completion-code discrepancy after explicit cancel. Boost 1.87 documents channel_cancelled for outstanding sends completed by cancel.",
-        "zh-CN": "原例报告了仅执行 close 时的挂起，以及显式 cancel 后完成状态异常。Boost 1.87 文档给出的取消中未完成发送的结果是 channel_cancelled。"
+        "en": "Boost 1.87 close sets send_state=closed and receive_state=closed while 50 pending send operations remain in waiters_. Cancel distinguishes queued sends from receives using send_state==block. After close that test is false: sends go through the receive-completion path. The concrete send completion receives action=post and constructs error value 0. The existing repair preserves receive_state=waiter while sends remain, distinguishes sends with send_state!=waiter, and restores closed state when the last send is cancelled. The same pending operation objects then receive action=cancel and error value 2.",
+        "zh-CN": "Boost 1.87 的 close 把 send_state 和 receive_state 都改成 closed，但 waiters_ 中仍有50个发送操作。cancel 用 send_state==block 区分等待发送与等待接收；close 后条件为假，发送操作被送入接收完成路径。实际发送完成函数拿到 post 动作，构造错误码0。已有修复在发送尚存时保留 receive_state=waiter，用 send_state!=waiter 识别发送，并在最后一个发送取消后恢复 closed。同一批操作随后获得 cancel 动作和错误码2。"
       },
       "patch": {
-        "en": "The issue is open with no linked PR or discussion comments. Searches in both Asio repositories found no relevant repair proposal. The explicit cancel experiment changes the hang into a completion with the reported wrong status.",
-        "zh-CN": "Issue 仍开放，没有关联 PR 或讨论评论。在两个 Asio 仓库的定向搜索中未发现相关修复提案。显式 cancel 能结束等待，但报告的完成状态仍有异常。"
+        "en": "Use an Asio revision containing Christopher Kohlhoff’s existing 2da757b repair, or apply its five condition changes to Boost 1.87. Close keeps pending sends available to receivers; call cancel on the repaired implementation when shutdown intends to abandon them, or continue receiving to drain them. The runtime repair was authored July 12 and committed July 24, 2026, and is already upstream.",
+        "zh-CN": "使用包含 Christopher Kohlhoff 既有2da757b修复的 Asio，或向 Boost1.87 回移其中五个条件变化。close 保留等待发送供接收方领取；若关停要放弃它们，在修复实现上调用 cancel，也可继续接收直至排空。运行库修复于2026年7月12日 authored、7月24日 committed，已经在上游。"
       },
       "coroperf_addition": {
-        "en": "Join each pending send to the coroutine frame that submitted it and follow its queue, completion and resume events. The joined trace can show whether close leaves sends queued or a completion fails to reach its awaiter.",
-        "zh-CN": "把每次挂起的发送接回发起协程的 frame，并串起该操作的排队、完成和恢复。用这条链判断 close 后发送仍在队列中，还是完成未送达相应协程。"
+        "en": "Six final diagnostic executions retain 900 compiler-frame creations and retirements, 300 creation edges, and 27,000 admitted observations out of 29,400 raw sample snapshots. Every capture maps 50 concrete queued send operations to 50 distinct source coroutine frames through the native handler/awaiter chain. Its 150 handles exactly match the binary lifetime set. The async-init frame was created by the source send body; that body and its co_spawn frame were separately created from main. Eighteen corrupt operation/frame/creation-parent controls are rejected. Per-call attribution accuracy was not independently scored. All 50 creator links per capture use activation intervals after instruction-only recovery reaches an external-module boundary; instruction-only recovery identifies no creator links in this case.",
+        "zh-CN": "六份最终诊断采集保留900次编译器 frame 创建与退休、300条创建来源边，以及29,400条原始采样中的27,000条有效归属。每份均通过原生 handler／awaiter 链把50个实际排队发送映射到50个不同的源码协程 frame，150个 handle 的集合与二进制生命周期集合完全一致。async-init frame 由发送协程创建；发送协程本身及 co_spawn frame 分别从 main 创建。18项操作／frame／创建父边破坏对照被拒绝；未独立评分每个调用归属的正确率。 每份采集的50条创建父边均在指令恢复到达外部模块边界后使用激活区间；本例仅靠指令未识别出创建父边。"
       },
       "required_evidence": {
-        "en": "Frame generations, channel and send-operation identities, queue membership, close/cancel transitions, completion codes and executor dispatch.",
-        "zh-CN": "frame 代次、channel 与发送操作的身份、队列成员关系、close/cancel 状态转换、完成码和 executor 派发。"
+        "en": "The queue, native operation/frame mapping and completion action/error are captured for all 50 sends on both versions. A Windows/Visual Studio execution remains needed.",
+        "zh-CN": "已在两版采齐全部50次发送的队列、原生操作／frame 映射及完成动作／错误码；仍需 Windows／Visual Studio 执行。"
       },
       "diagnosis_plan": {
-        "en": "Compare close alone, close followed by cancel, and a normal send with a receiver. Inspect the documented close and cancel contracts before classifying each outcome.",
-        "zh-CN": "对比仅 close、close 后 cancel、以及接收者存在时的正常发送。结合对应版本的 close 和 cancel 契约判断这两种异常。"
+        "en": "Ordinary controls distinguish close preserving pending sends from the erroneous post-close cancel and drain paths. The five-condition existing backport fixes the latter two on Linux.",
+        "zh-CN": "普通对照区分 close 保留等待发送与 close 后 cancel／drain 的错误路径；既有五条件回移在 Linux 上纠正后两项。"
       },
       "validation": {
-        "en": "Use thread-pool exit and each sender’s terminal status as independent checks. Keep the original version and workload for the first comparison.",
-        "zh-CN": "分别检查线程池是否退出，以及每个发送协程的终态。首次对照使用原报告的版本和负载。"
+        "en": "Official SHA-256-verified Boost 1.87 headers; five-condition backport of upstream 2da757b; standalone Asio a512954b. GCC 11.4.0, C++20, O0, Linux x86-64. The ordinary Boost program is preserved, with compiler preincludes for thread and chrono; standalone builds adapt namespace and include paths only. All used official Boost headers are checked against the release archive. The reporter used Visual Studio 2022 on Windows 10; that environment has not been executed.",
+        "zh-CN": "使用已核验官方归档 SHA-256 的 Boost 1.87 头文件、上游2da757b的五个条件回移，以及 standalone Asio a512954b。GCC11.4.0、C++20、O0、Linux x86-64。普通 Boost 程序保持原样，由编译器预包含 thread 和 chrono；standalone 版只适配命名空间与 include 路径。所有实际使用的官方 Boost 头文件均与发行归档逐项比对。报告者使用 Windows10／Visual Studio2022，该环境尚未执行。"
       },
       "limits": {
-        "en": "Source review only. The component needs validation on the reported Windows build. Channel queue and operation identity require additional observations.",
-        "zh-CN": "目前仅完成来源核验。应在报告的 Windows 构建上验证，并增加 channel 队列及操作身份的观测。"
+        "en": "Windows/Visual Studio reproduction remains outstanding. The metrics cover 42 protocol workload executions; three partial instrumented attempts and one breakpoint probe are excluded, for 46 workload executions in the ledger. Unit-test executions are separate. Only the destructor cancellation provides the terminal empty-queue observation; an explicit cancel return is not claimed. Pre-filter instruction and interval counters overlap. General stripped-binary coverage, attribution accuracy, diagnosis speedup and production overhead are unmeasured.",
+        "zh-CN": "仍需 Windows／Visual Studio 验证。指标覆盖42次协议执行；另有三次不完整采集和一次断点探查未计入，共46次工作负载执行，单测执行另计。终态空队列观测来自析构时取消，不据此宣称记录了显式 cancel 返回。过滤前的指令／区间计数存在重叠。通用 stripped binary 覆盖、归属正确率、定位提速和生产开销尚未测量。"
       },
       "first_step": {
-        "en": "Confirm both reported outcomes on the original Boost 1.87 Windows fixture.",
-        "zh-CN": "先在原报告的 Boost 1.87 Windows 环境确认两个失败表现。"
+        "en": "Submit the prepared per-operation cancellation tests when GitHub write access is available; validate the reporter’s Windows build.",
+        "zh-CN": "具备 GitHub 写入连接后提交已准备的单操作取消测试，并验证报告者的 Windows 构建。"
       },
       "upstream_state": "open",
-      "new_execution": false,
-      "root_cause_confirmed": false,
-      "fix_screen": "no_repair_proposal_found_in_reviewed_public_sources",
-      "last_source_check": "2026-12-01T11:12:21+00:00",
-      "last_status_check": "2026-12-02T01:00:37+00:00",
-      "status_check_method": "GitHub issue API",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "fix_screen": "existing_upstream_fix_verified_test_only_contribution_prepared",
+      "last_source_check": "2026-12-02T02:22:07.989325+00:00",
+      "last_status_check": "2026-12-02T02:22:07.989325+00:00",
+      "status_check_method": "GitHub public issue and complete timeline",
       "last_upstream_activity": "2024-12-22T23:09:18Z",
       "upstream_comment_count": 0,
-      "source_review_path": "data/open-issue-reproducer-screen-20261201.json"
+      "source_review_path": "data/investigations/asio-1575-evidence/verification.json",
+      "original_workload_reproduced": false,
+      "execution_scope": "reported_program_linux_port",
+      "diagnosis_result": {
+        "en": "The Boost 1.87 close-then-cancel error reproduces on Linux with the reported 20 workers and 50 sends. CoroPerf and channel observations connect each pending operation to its coroutine and show why cancellation reports success. An existing upstream repair corrects this; two new cancellation-slot regression tests are prepared locally.",
+        "zh-CN": "在 Linux 上保留报告的20个 worker和50次发送，复现了 Boost 1.87 先 close 再 cancel 却返回成功的问题。CoroPerf 与 channel 观察点逐项关联操作和协程，解释错误状态的来源。已有上游修复可纠正该结果；本次另准备了两条 cancellation slot 回归测试。"
+      },
+      "reproduction_result": {
+        "en": "Three repetitions per cell, 36 ordinary executions. Close alone leaves join pending in all three variants during a four-second window from launch, because close preserves pending sends for later receipt. Close then cancel completes with 50 zero errors on original Boost 1.87 and 50 channel_cancelled errors on the backport and current upstream. Receiving before close succeeds everywhere. Receiving after close remains pending on original Boost 1.87 and succeeds on both repaired variants. Each run reaches all 50 sends; the controller kills and reaps its own pending process.",
+        "zh-CN": "每格重复三次，共36次普通执行。仅 close 时，三版在启动后四秒观察窗口内都仍等待 join，因为 close 保留待后续接收的发送。close 后 cancel：原版50次均为错误码0，回移修复和当前上游50次均为 channel_cancelled。close 前接收三版均成功；close 后接收，原版仍等待，两种修复版均成功。每次均启动全部50次发送；控制器终止并回收自己的等待进程。"
+      },
+      "investigation_path": "investigations/asio-1575.html",
+      "repair_patch_path": "data/investigations/asio-1575-evidence/existing-upstream-backport.patch",
+      "pr_preparation_path": "data/investigations/asio-1575-evidence/PR.md",
+      "new_fix_authored": false,
+      "new_pr_submitted": false,
+      "new_accepted_pr": false,
+      "upstream_fix": "https://github.com/chriskohlhoff/asio/commit/2da757bb97a7894c9a81505c42c9c0fb2dbb6ac7",
+      "local_test_contribution": "631689fe421cc037dcc795b59cf0250926135bb8"
     },
     {
       "id": "gevent--gevent--1959",

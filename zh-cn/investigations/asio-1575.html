@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="在 Linux 上保留报告的20个 worker和50次发送，复现了 Boost 1.87 先 close 再 cancel 却返回成功的问题。CoroPerf 与 channel 观察点逐项关联操作和协程，解释错误状态的来源。已有上游修复可纠正该结果；本次另准备了两条 cancellation slot 回归测试。">
+  <title>Asio #1575：channel close 后的等待发送 · coroPerf</title>
+  <link rel="alternate" hreflang="en" href="../../investigations/asio-1575.html">
+  <link rel="icon" type="image/png" href="../../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script defer src="../../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#issues">案例证据</a>
+        <a href="../research.html">研究摘要</a>
+        <a href="../discovery.html">搜索进度</a>
+        <a href="../open-issues.html">待分析 Issue</a>
+        <a href="../index.html#method">分析方法</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          选择语言
+        </span>
+        <a href="../../investigations/asio-1575.html" lang="en" hreflang="en">English</a><a href="asio-1575.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">返回 Open Issues</a>
+        <h1>Asio #1575：channel close 后的等待发送</h1><p>在 Linux 上保留报告的20个 worker和50次发送，复现了 Boost 1.87 先 close 再 cancel 却返回成功的问题。CoroPerf 与 channel 观察点逐项关联操作和协程，解释错误状态的来源。已有上游修复可纠正该结果；本次另准备了两条 cancellation slot 回归测试。</p>
+        <p><a href="https://github.com/chriskohlhoff/asio/issues/1575">上游 issue</a> · 2026-12-02T03:44:02.288992+00:00</p></section>
+      <section class="block"><h2>本地 Linux 根因</h2><p>Boost 1.87 的 close 把 send_state 和 receive_state 都改成 closed，但 waiters_ 中仍有50个发送操作。cancel 用 send_state==block 区分等待发送与等待接收；close 后条件为假，发送操作被送入接收完成路径。实际发送完成函数拿到 post 动作，构造错误码0。已有修复在发送尚存时保留 receive_state=waiter，用 send_state!=waiter 识别发送，并在最后一个发送取消后恢复 closed。同一批操作随后获得 cancel 动作和错误码2。</p><p><a href="https://github.com/chriskohlhoff/asio/commit/2da757bb97a7894c9a81505c42c9c0fb2dbb6ac7">Existing channel close repair</a> · <a href="https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/impl/channel_service.hpp">Pinned cancel_by_key implementation</a> · <a href="https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/src/tests/unit/channel.cpp">Pinned existing channel regression tests</a></p></section>
+      <section class="block"><h2>普通执行对照</h2><p>每格重复三次，共36次普通执行。仅 close 时，三版在启动后四秒观察窗口内都仍等待 join，因为 close 保留待后续接收的发送。close 后 cancel：原版50次均为错误码0，回移修复和当前上游50次均为 channel_cancelled。close 前接收三版均成功；close 后接收，原版仍等待，两种修复版均成功。每次均启动全部50次发送；控制器终止并回收自己的等待进程。</p>
+        <div class="review-scroll"><table><thead><tr><th>操作</th><th>Boost 1.87</th><th>五条件回移</th><th>Asio a512954b</th></tr></thead><tbody><tr><th scope="row">仅 close</th><td>仍等待</td><td>仍等待</td><td>仍等待</td></tr><tr><th scope="row">close → cancel</th><td>50 × 0</td><td>50 × 2</td><td>50 × 2</td></tr><tr><th scope="row">close 前接收</th><td>50 × 0</td><td>50 × 0</td><td>50 × 0</td></tr><tr><th scope="row">close 后接收</th><td>仍等待</td><td>50 × 0</td><td>50 × 0</td></tr></tbody></table></div></section>
+      <section class="block"><h2>两份代表性采集</h2>
+        <p>每列为独立进程，只在同一进程内匹配地址。代表性 JSON 为摘录；完整图和快照保存在 ZIP 中。</p>
+        <div class="review-scroll"><table><thead><tr><th>观测</th><th>Boost 1.87</th><th>五条件回移</th></tr></thead><tbody><tr><th scope="row">Channel 实例</th><td>0x7fffffffd458</td><td>0x7fffffffd448</td></tr><tr><th scope="row">一个具体排队操作</th><td>0x7fffe8000e70</td><td>0x7fffe8000e70</td></tr><tr><th scope="row">源码发送协程</th><td>0x5555555abec0</td><td>0x5555555abec0</td></tr><tr><th scope="row">原生 awaiter 链</th><td>0x7fffe8000d80 → 0x5555555abec0 → 0x5555555abf80</td><td>0x7fffe8000d80 → 0x5555555abec0 → 0x5555555abf80</td></tr><tr><th scope="row">close 后等待发送</th><td>50</td><td>50</td></tr><tr><th scope="row">send_state / receive_state</th><td>closed / closed</td><td>closed / waiter</td></tr><tr><th scope="row">完成动作</th><td>post (2)</td><td>cancel (4)</td></tr><tr><th scope="row">完成错误码</th><td>0</td><td>2</td></tr></tbody></table></div></section>
+      <section class="block"><h2>实际执行环境</h2><p>使用已核验官方归档 SHA-256 的 Boost 1.87 头文件、上游2da757b的五个条件回移，以及 standalone Asio a512954b。GCC11.4.0、C++20、O0、Linux x86-64。普通 Boost 程序保持原样，由编译器预包含 thread 和 chrono；standalone 版只适配命名空间与 include 路径。所有实际使用的官方 Boost 头文件均与发行归档逐项比对。报告者使用 Windows10／Visual Studio2022，该环境尚未执行。</p></section><section class="block"><h2>CoroPerf 实例证据</h2><p>六份最终诊断采集保留900次编译器 frame 创建与退休、300条创建来源边，以及29,400条原始采样中的27,000条有效归属。每份均通过原生 handler／awaiter 链把50个实际排队发送映射到50个不同的源码协程 frame，150个 handle 的集合与二进制生命周期集合完全一致。async-init frame 由发送协程创建；发送协程本身及 co_spawn frame 分别从 main 创建。18项操作／frame／创建父边破坏对照被拒绝；未独立评分每个调用归属的正确率。 每份采集的50条创建父边均在指令恢复到达外部模块边界后使用激活区间；本例仅靠指令未识别出创建父边。</p></section><section class="block"><h2>诊断门与资源观察点</h2><p>诊断保留完整发送协程体，在 main 用文件门替代一秒 sleep：观察到全部50个真实入队操作后放行 close，记录 close 返回后再放行 cancel。通过 ELF actor／destroy 克隆符号匹配，从头部候选中选择三类编译器 frame。额外 GDB／DWARF 观察点提供队列身份、具体 handler 和 awaiter 链、状态变化及完成动作／错误码；这些记录不输入二进制恢复。指令展开不读取 CFI。这是带显式资源桥的 debug ELF 案例。</p></section><section class="block"><h2>已有上游修复</h2><p>使用包含 Christopher Kohlhoff 既有2da757b修复的 Asio，或向 Boost1.87 回移其中五个条件变化。close 保留等待发送供接收方领取；若关停要放弃它们，在修复实现上调用 cancel，也可继续接收直至排空。运行库修复于2026年7月12日 authored、7月24日 committed，已经在上游。</p></section><section class="block"><h2>新增测试贡献</h2><p>本次补丁新增两条 close 后按单个操作取消的测试：取消两个等待发送中的一个，另一 payload 仍可被接收；取消最后一个发送后，新接收返回 channel_closed。修复版通过全部5个 concurrent_channel 与35个既有 channel 用例。单独回退 cancel_by_key 的区分条件，两条新测试失败；单独回退 closed 状态恢复，第二条失败。两种对照中的三个既有 concurrent_channel 用例均通过。本地测试提交为631689fe，尚未提交或接收新 PR。</p></section>
+      <section class="block"><h2>待核对范围与下载</h2><p>仍需 Windows／Visual Studio 验证。指标覆盖42次协议执行；另有三次不完整采集和一次断点探查未计入，共46次工作负载执行，单测执行另计。终态空队列观测来自析构时取消，不据此宣称记录了显式 cancel 返回。过滤前的指令／区间计数存在重叠。通用 stripped binary 覆盖、归属正确率、定位提速和生产开销尚未测量。</p><ul><li><a href="../../data/investigations/asio-1575-evidence/PR.md">PR.md</a></li><li><a href="../../data/investigations/asio-1575-evidence/Profile.cpp">Profile.cpp</a></li><li><a href="../../data/investigations/asio-1575-evidence/README.md">README.md</a></li><li><a href="../../data/investigations/asio-1575-evidence/Reported.cpp">Reported.cpp</a></li><li><a href="../../data/investigations/asio-1575-evidence/asio-1575-evidence.zip">asio-1575-evidence.zip</a></li><li><a href="../../data/investigations/asio-1575-evidence/backport187-representative.json">backport187-representative.json</a></li><li><a href="../../data/investigations/asio-1575-evidence/boost187-representative.json">boost187-representative.json</a></li><li><a href="../../data/investigations/asio-1575-evidence/concurrent-slot-cancellation-tests.patch">concurrent-slot-cancellation-tests.patch</a></li><li><a href="../../data/investigations/asio-1575-evidence/dependencies.json">dependencies.json</a></li><li><a href="../../data/investigations/asio-1575-evidence/existing-fix.json">existing-fix.json</a></li><li><a href="../../data/investigations/asio-1575-evidence/existing-upstream-backport.patch">existing-upstream-backport.patch</a></li><li><a href="../../data/investigations/asio-1575-evidence/regression-validation.json">regression-validation.json</a></li><li><a href="../../data/investigations/asio-1575-evidence/reproduction.json">reproduction.json</a></li><li><a href="../../data/investigations/asio-1575-evidence/review.json">review.json</a></li><li><a href="../../data/investigations/asio-1575-evidence/verification.json">verification.json</a></li></ul></section>
+      </article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · 协程证据图谱</span><a href="#main">返回顶部 ↑</a></div></footer>
+</body>
+</html>
