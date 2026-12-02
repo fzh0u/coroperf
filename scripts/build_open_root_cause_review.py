@@ -120,6 +120,9 @@ def render(data, language):
             details += f'<dt>{tr("Reporter profile analysis", "报告者轨迹分析")}</dt><dd>{e(row["offline_review_result"][language])}</dd>'
         if row.get('source_review_result'):
             details += f'<dt>{tr("Source review", "来源复核")}</dt><dd>{e(row["source_review_result"][language])}</dd>'
+        if follow_up := row.get('upstream_follow_up_url'):
+            details += (f'<dt>{tr("Upstream follow-up", "上游跟帖")}</dt>'
+                        f'<dd><a href="{e(follow_up)}">{tr("Public cross-check", "公开对照")}</a></dd>')
         if row.get('input_gap'):
             details += f'<dt>{tr("Input needed to continue diagnosis", "继续定位所需输入")}</dt><dd>{e(row["input_gap"][language])}</dd>'
         if row.get('source_review_path'):
