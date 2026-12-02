@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="固定当前源码的重建呈现了报告中 inline starts_on、task reschedule 与 spawn_future 的关停差异。12次普通执行和6份 CoroPerf 采集解释了一条具体等待依赖。原 scheduler 未公开，历史版本也未给出，原故障仍待核对。">
+  <title>stdexec #1909：当前源码的调度重建 · coroPerf</title>
+  <link rel="alternate" hreflang="en" href="../../investigations/stdexec-1909.html">
+  <link rel="icon" type="image/png" href="../../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script defer src="../../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#issues">案例证据</a>
+        <a href="../research.html">研究摘要</a>
+        <a href="../discovery.html">搜索进度</a>
+        <a href="../open-issues.html">待分析 Issue</a>
+        <a href="../index.html#method">分析方法</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          选择语言
+        </span>
+        <a href="../../investigations/stdexec-1909.html" lang="en" hreflang="en">English</a><a href="stdexec-1909.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">返回 Open Issues</a>
+        <h1>stdexec #1909：当前源码的调度重建</h1><p>固定当前源码的重建呈现了报告中 inline starts_on、task reschedule 与 spawn_future 的关停差异。12次普通执行和6份 CoroPerf 采集解释了一条具体等待依赖。原 scheduler 未公开，历史版本也未给出，原故障仍待核对。</p>
+        <p><a href="https://github.com/NVIDIA/stdexec/issues/1909">上游 issue 与讨论</a> · 2026-12-02T02:12:48.091358+00:00</p></section>
+      <section class="block"><h2>当前源码下的机制</h2><p>当前 __mk_sch_env 在新调度操作 inline 完成时保留环境中的 start scheduler。timer task 继承该 scheduler，await_transform 再通过 continues_on 把 Asio 结果送回它。主调度器停止推进后，取消结果已入队，timer 协程和 scope association 却仍存活。第一个清理任务恢复该 timer 实例，第二个恢复 associated task 并释放 association，join 随后完成。</p><p><a href="https://github.com/NVIDIA/stdexec/blob/d82c1708ccd531a1053f263f78d1d56df4e30587/include/stdexec/__detail/__schedulers.hpp#L640">Current scheduler environment</a> · <a href="https://github.com/NVIDIA/stdexec/blob/d82c1708ccd531a1053f263f78d1d56df4e30587/include/exec/task.hpp#L609">Current task affinity</a> · <a href="https://eel.is/c++draft/exec.associate">Association operation lifetime</a></p></section>
+      <section class="block"><h2>两份采集中的具体身份</h2>
+        <p>每列是独立进程，只在同一进程内匹配身份，不跨列比较地址。</p>
+        <div class="review-scroll"><table><thead><tr><th>观测</th><th>starts_on(inline, associate(...))</th>
+        <th>reschedule_coroutine_on(inline)</th></tr></thead><tbody><tr><th scope="row">timer frame</th><td>0x5555558ffa50</td><td>0x5555558ffc00</td></tr><tr><th scope="row">associated task frame</th><td>0x5555558ff480</td><td>0x5555558ff480</td></tr><tr><th scope="row">Scope</th><td>0x7fffffffd480</td><td>0x7fffffffd480</td></tr><tr><th scope="row">Scheduler</th><td>0x5555558fe0c0</td><td>0x5555558fe0c0</td></tr><tr><th scope="row">等待中的 job 代次</th><td>2</td><td>2</td></tr><tr><th scope="row">等待中的 operation state</th><td>0x5555558ffb40</td><td>0x5555558ffaf0</td></tr><tr><th scope="row">清理前 association 数量</th><td>1</td><td>0</td></tr><tr><th scope="row">清理前 join 已完成</th><td>否</td><td>是</td></tr><tr><th scope="row">清理时首个恢复实例</th><td>timer task</td><td>返回原 scheduler 的 helper</td></tr></tbody></table></div></section>
+      <section class="block"><h2>四种写法与有界清理</h2><p>四种写法在同一二进制中各执行三次。只有 starts_on(inline, associate(...)) 在清理主队列前仍等待 join。task reschedule、显式 inline 环境的 spawn_future，以及 starts_on 前先 reschedule task，均先完成 join。四种写法此时都有一个主队列任务，且外层 task 未完成；排空主队列后均完成外层任务，再销毁对象。</p></section><section class="block"><h2>实际重建的配置</h2><p>stdexec d82c1708、Boost.Asio 1.90.0、Clang19.1.7、C++20、O0、Linux x86-64。481个实际使用的 Boost 头文件匹配已核验官方 SHA-256 的归档。上游未修改的 impulse_scheduler 替代 MainThreadScheduler，std::thread 替代 MyThread；启动边界替代五秒 sleep，timer 仍为十秒。spawn_future 环境使用当前 get_start_scheduler 名称。这些是重建的配置，不能代替历史工作负载。</p></section><section class="block"><h2>CoroPerf 实例证据</h2><p>六份最终采集保留21次编译器 frame 创建与退休、15条创建来源边及435条已归属观测；其中297条由指令数据流识别，138条使用激活区间。事件链关联具体 frame、原生 operation-state 对象与 job 代次、scheduler 身份及同一 scope counter。18项破坏 frame／job／父边的对照被拒绝；未独立评分每个 call-site 归属的正确率。</p></section><section class="block"><h2>编译器 frame 与显式资源桥</h2><p>原始双指针识别还匹配三个 stdexec 原生 continuation 和一个 std::function callable，四项候选均单独保留。通过匹配 ELF 的 .resume／.destroy 克隆符号选择四种编译器 frame。额外 DWARF／GDB 观察点提供队列启动、lambda captured-this dispatch 和 scope counter；源码 frame checkpoint 只用于核验，不输入恢复。因此这是带显式资源桥的 debug ELF 案例；指令展开本身不读取 CFI。</p></section><section class="block"><h2>CoroPerf 掩码分派修复</h2><p>CoroPerf 最初拒绝 Clang 用 and7 约束的 actor 分派。本地展开器补丁让 mask 证明的无符号范围经过 copy／spill 保留下来，call 后放弃可改写局部值的证明，并保守处理符号扩展。它检查只读表、元素步长和可执行目标；对 loaded offset 的比较不能证明原 index 范围。五类原生分派可展开、十类不安全对照被拒绝，21个相关单测通过。工具修复前后使用同一个应用 ELF。</p></section><section class="block"><h2>应用关停方案</h2><p>关停时继续推进主调度器，直到 scope 和外层 task 都完成。若对象寿命与线程要求允许，可显式 reschedule 相应 task，或用带预期 inline 环境的 spawn_future；外层收尾仍须完成。这是在重建中验证的应用关停方案，没有据此宣称 stdexec 实现修复或被接收的 PR。</p></section>
+      <section class="block"><h2>待核对范围与下载</h2><p>原 scheduler、编译器、依赖版本与 ELF 均缺失，历史故障的首个阻塞点可能不同。所列指标覆盖18次协议执行，另有一份较早的未筛选诊断采集未计入，共19次程序执行。原 issue 保留 follow-up，原始根因未确认。尚未验证通用 stripped binary 覆盖、定位提速或生产开销。</p><ul><li><a href="../../data/investigations/stdexec-1909-evidence/coroperf-masked-dispatch.patch">coroperf-masked-dispatch.patch</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/Reconstructed.cpp">Reconstructed.cpp</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/starts-on-resources.jsonl">starts-on-resources.jsonl</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/verification.json">verification.json</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/stdexec-1909-evidence.zip">stdexec-1909-evidence.zip</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/boost-dependencies.json">boost-dependencies.json</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/reschedule-coroperf-graph.json">reschedule-coroperf-graph.json</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/review-receipt.json">review-receipt.json</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/reschedule-coroperf-summary.json">reschedule-coroperf-summary.json</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/starts-on-coroperf-graph.json">starts-on-coroperf-graph.json</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/reschedule-resources.jsonl">reschedule-resources.jsonl</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/README.md">README.md</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/starts-on-coroperf-summary.json">starts-on-coroperf-summary.json</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/reconstruction.json">reconstruction.json</a></li><li><a href="../../data/investigations/stdexec-1909-evidence/masked-dispatch-verification.json">masked-dispatch-verification.json</a></li></ul></section>
+      </article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · 协程证据图谱</span><a href="#main">返回顶部 ↑</a></div></footer>
+</body>
+</html>

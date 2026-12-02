@@ -1,0 +1,135 @@
+{
+  "slug": "stdexec-1909",
+  "url": "https://github.com/NVIDIA/stdexec/issues/1909",
+  "checked_at": "2026-12-02T02:12:48.091358+00:00",
+  "title": {
+    "en": "stdexec #1909: current-source scheduler reconstruction",
+    "zh-CN": "stdexec #1909：当前源码的调度重建"
+  },
+  "summary": {
+    "en": "A reconstruction on pinned current sources reproduces the reported contrast between inline starts_on, task rescheduling and spawn_future. It explains one concrete shutdown dependency, with twelve ordinary runs and six CoroPerf captures. The unpublished original scheduler and historical versions remain unavailable; the original failure is still unconfirmed.",
+    "zh-CN": "固定当前源码的重建呈现了报告中 inline starts_on、task reschedule 与 spawn_future 的关停差异。12次普通执行和6份 CoroPerf 采集解释了一条具体等待依赖。原 scheduler 未公开，历史版本也未给出，原故障仍待核对。"
+  },
+  "cause": {
+    "en": "Current __mk_sch_env preserves the ambient start scheduler when the new schedule operation completes inline. The timer task inherits that scheduler, and its await_transform sends the Asio result back through continues_on. With the main scheduler paused, the cancellation result is queued while the timer coroutine and scope association remain live. The first cleanup job resumes that exact timer; the next resumes the associated task and releases the association. Only then does join finish.",
+    "zh-CN": "当前 __mk_sch_env 在新调度操作 inline 完成时保留环境中的 start scheduler。timer task 继承该 scheduler，await_transform 再通过 continues_on 把 Asio 结果送回它。主调度器停止推进后，取消结果已入队，timer 协程和 scope association 却仍存活。第一个清理任务恢复该 timer 实例，第二个恢复 associated task 并释放 association，join 随后完成。"
+  },
+  "controls": {
+    "en": "All four forms run three times in the same binary. Only starts_on(inline, associate(...)) leaves join pending before queue cleanup. Task reschedule, spawn_future with an explicit inline environment, and adding task reschedule before the starts_on form finish join first. Every form still has one queued main-scheduler job and an unfinished outer task. Draining the queue completes all outer tasks before destruction.",
+    "zh-CN": "四种写法在同一二进制中各执行三次。只有 starts_on(inline, associate(...)) 在清理主队列前仍等待 join。task reschedule、显式 inline 环境的 spawn_future，以及 starts_on 前先 reschedule task，均先完成 join。四种写法此时都有一个主队列任务，且外层 task 未完成；排空主队列后均完成外层任务，再销毁对象。"
+  },
+  "scope": {
+    "en": "stdexec d82c1708, Boost.Asio 1.90.0, Clang 19.1.7, C++20, O0, Linux x86-64. All 481 used Boost headers match the SHA-256-verified official archive. The unmodified upstream impulse_scheduler replaces MainThreadScheduler; std::thread replaces MyThread. A startup boundary replaces the five-second sleep; the timer remains ten seconds. The current spawn_future environment uses get_start_scheduler. These choices define the reconstruction, not the historical workload.",
+    "zh-CN": "stdexec d82c1708、Boost.Asio 1.90.0、Clang19.1.7、C++20、O0、Linux x86-64。481个实际使用的 Boost 头文件匹配已核验官方 SHA-256 的归档。上游未修改的 impulse_scheduler 替代 MainThreadScheduler，std::thread 替代 MyThread；启动边界替代五秒 sleep，timer 仍为十秒。spawn_future 环境使用当前 get_start_scheduler 名称。这些是重建的配置，不能代替历史工作负载。"
+  },
+  "coroperf": {
+    "en": "The six final captures retain 21 compiler-frame creations and retirements, 15 creation edges and 435 admitted observations. Instruction dataflow identifies 297 observations; 138 use activation intervals. The event sequence joins exact frame addresses, native operation-state objects and job generations, scheduler identity, and the matching scope counter. Eighteen corrupt frame/job/parent controls are rejected. Per-call-site attribution accuracy was not independently scored.",
+    "zh-CN": "六份最终采集保留21次编译器 frame 创建与退休、15条创建来源边及435条已归属观测；其中297条由指令数据流识别，138条使用激活区间。事件链关联具体 frame、原生 operation-state 对象与 job 代次、scheduler 身份及同一 scope counter。18项破坏 frame／job／父边的对照被拒绝；未独立评分每个 call-site 归属的正确率。"
+  },
+  "selection": {
+    "en": "Raw two-pointer recognition also matches three native stdexec continuations and one std::function callable. All four candidates are retained separately. Matching ELF .resume/.destroy clone symbols select the four compiler-frame types. DWARF/GDB observers supply queue start, lambda captured-this dispatch and scope-counter events; source frame checkpoints validate results without feeding recovery. This is a debug-ELF case with explicit resource bridges. Instruction unwinding reads no CFI.",
+    "zh-CN": "原始双指针识别还匹配三个 stdexec 原生 continuation 和一个 std::function callable，四项候选均单独保留。通过匹配 ELF 的 .resume／.destroy 克隆符号选择四种编译器 frame。额外 DWARF／GDB 观察点提供队列启动、lambda captured-this dispatch 和 scope counter；源码 frame checkpoint 只用于核验，不输入恢复。因此这是带显式资源桥的 debug ELF 案例；指令展开本身不读取 CFI。"
+  },
+  "tool_repair": {
+    "en": "CoroPerf initially rejects the Clang actor dispatch guarded by and 7. The local unwinder patch retains a mask-proved unsigned range through copies and spills, invalidates mutable locals across calls and handles signed extension conservatively. It checks read-only table storage, element stride and executable targets; a comparison of a loaded offset cannot prove the original index bound. Five native dispatch forms unfold and ten unsafe controls are rejected; 21 related unit tests pass. The same application ELF is used before and after the tool repair.",
+    "zh-CN": "CoroPerf 最初拒绝 Clang 用 and7 约束的 actor 分派。本地展开器补丁让 mask 证明的无符号范围经过 copy／spill 保留下来，call 后放弃可改写局部值的证明，并保守处理符号扩展。它检查只读表、元素步长和可执行目标；对 loaded offset 的比较不能证明原 index 范围。五类原生分派可展开、十类不安全对照被拒绝，21个相关单测通过。工具修复前后使用同一个应用 ELF。"
+  },
+  "repair": {
+    "en": "Keep driving the main scheduler until the scope and outer tasks complete. If object lifetime and thread requirements permit, explicitly reschedule the relevant task, or use spawn_future with the intended inline environment; outer cleanup still needs completion. This is an application shutdown solution verified in the reconstruction. No stdexec implementation repair or accepted PR is claimed.",
+    "zh-CN": "关停时继续推进主调度器，直到 scope 和外层 task 都完成。若对象寿命与线程要求允许，可显式 reschedule 相应 task，或用带预期 inline 环境的 spawn_future；外层收尾仍须完成。这是在重建中验证的应用关停方案，没有据此宣称 stdexec 实现修复或被接收的 PR。"
+  },
+  "limits": {
+    "en": "The original scheduler, compiler, revisions and ELF are missing. The historical failure may stop at a different layer. Reported metrics cover 18 protocol executions; one earlier unfiltered diagnostic capture is excluded, for 19 total program executions. The original issue stays in follow-up with its root cause unconfirmed. General stripped-binary coverage, diagnosis speedup and production overhead are untested.",
+    "zh-CN": "原 scheduler、编译器、依赖版本与 ELF 均缺失，历史故障的首个阻塞点可能不同。所列指标覆盖18次协议执行，另有一份较早的未筛选诊断采集未计入，共19次程序执行。原 issue 保留 follow-up，原始根因未确认。尚未验证通用 stripped binary 覆盖、定位提速或生产开销。"
+  },
+  "source_links": [
+    {
+      "title": "Current scheduler environment",
+      "url": "https://github.com/NVIDIA/stdexec/blob/d82c1708ccd531a1053f263f78d1d56df4e30587/include/stdexec/__detail/__schedulers.hpp#L640"
+    },
+    {
+      "title": "Current task affinity",
+      "url": "https://github.com/NVIDIA/stdexec/blob/d82c1708ccd531a1053f263f78d1d56df4e30587/include/exec/task.hpp#L609"
+    },
+    {
+      "title": "Association operation lifetime",
+      "url": "https://eel.is/c++draft/exec.associate"
+    }
+  ],
+  "selected": [
+    {
+      "form": "starts-on",
+      "roles": {
+        "chain": "0x5555558fe2b0",
+        "associated": "0x5555558ff480",
+        "timer": "0x5555558ffa50"
+      },
+      "helper_frames": [],
+      "scope": "0x7fffffffd480",
+      "scheduler": "0x5555558fe0c0",
+      "pending_job": 2,
+      "pending_opstate": "0x5555558ffb40",
+      "first_resumed_frame": "0x5555558ffa50",
+      "first_resumed_role": "timer",
+      "joined_before_cleanup": false,
+      "association_count_before_cleanup": 1,
+      "name": "starts-on-1",
+      "creates": 3,
+      "samples": 62,
+      "admitted": 62,
+      "instruction_identified": 45,
+      "creation_edges": 2
+    },
+    {
+      "form": "reschedule",
+      "roles": {
+        "chain": "0x5555558fe2b0",
+        "associated": "0x5555558ff480",
+        "timer": "0x5555558ffc00"
+      },
+      "helper_frames": [
+        "0x5555558ffa50"
+      ],
+      "scope": "0x7fffffffd480",
+      "scheduler": "0x5555558fe0c0",
+      "pending_job": 2,
+      "pending_opstate": "0x5555558ffaf0",
+      "first_resumed_frame": "0x5555558ffa50",
+      "first_resumed_role": "restore-original-scheduler helper",
+      "joined_before_cleanup": true,
+      "association_count_before_cleanup": 0,
+      "name": "reschedule-1",
+      "creates": 4,
+      "samples": 83,
+      "admitted": 83,
+      "instruction_identified": 54,
+      "creation_edges": 3
+    }
+  ],
+  "metrics": {
+    "program_runs": 18,
+    "ordinary_runs": 12,
+    "compiler_frame_creations": 21,
+    "admitted_samples": 435,
+    "samples": 435,
+    "creation_edges": 15,
+    "corrupted_identity_controls_rejected": 18
+  },
+  "artifacts": {
+    "coroperf-masked-dispatch.patch": "ca9c3ec55aa604f8b2bccfe6d49238d66a9eb5a26b1645b9f6401153768e6342",
+    "Reconstructed.cpp": "bd1b625ce621982bc0cc878c195df9019f3ef7a5838bdd8ef3c40969b3ca61b0",
+    "starts-on-resources.jsonl": "28af4a7da0aa2229355836fcc6d926f61840ed39e53200aef69cb8e19669804c",
+    "verification.json": "eecf797b0365b9f00df43bf28f21f49e1a5509d91c7ecdfd591b3d6569f7e5cd",
+    "stdexec-1909-evidence.zip": "03ce788490af531930fd54ac9cdb64c9fc5173cae99bdc711456f1284d191342",
+    "boost-dependencies.json": "ec19770c8892ab72fcc5f812d5a3a6198b920aa2c2de3ebbe6c8adab9b56e0b9",
+    "reschedule-coroperf-graph.json": "29d6af97a62a0a8528c9a5a6641c384644b9d3d40a9869be8b3576423d601124",
+    "review-receipt.json": "f8722953239df1e89432e51a3642bf6e0f5122ac734163ca1c9a01c91f89852b",
+    "reschedule-coroperf-summary.json": "2dafc446cd4060cd9f5b1d48402d9e2914dc4ad39b00088b3838f3395a2d7f5f",
+    "starts-on-coroperf-graph.json": "7b37665845151ffadea7bc3ca6105b9c96768506d9a5a9f33f00d1eca19dd6d1",
+    "reschedule-resources.jsonl": "d1d84eb69382a2f409d00e3306bdc27a09ceeeac34922e343a8c2a5d778415c0",
+    "README.md": "80886093b1e23549d0b2d1f774293d75674b7c378dea2076246cceef5311ab4d",
+    "starts-on-coroperf-summary.json": "33f8909e751fe2000ac5b82bc81f2d503ec1da33823a4424de114a07006babeb",
+    "reconstruction.json": "505eba0c00df4c8401499757e324adb212a62664046b566bd8d88736b7069d08",
+    "masked-dispatch-verification.json": "73fdade68c26ca3300aa59be04859a2de5ccc911a2e4ddad26b7027c82a1e2bd"
+  }
+}

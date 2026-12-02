@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="A reconstruction on pinned current sources reproduces the reported contrast between inline starts_on, task rescheduling and spawn_future. It explains one concrete shutdown dependency, with twelve ordinary runs and six CoroPerf captures. The unpublished original scheduler and historical versions remain unavailable; the original failure is still unconfirmed.">
+  <title>stdexec #1909: current-source scheduler reconstruction · coroPerf</title>
+  <link rel="alternate" hreflang="zh-CN" href="../zh-cn/investigations/stdexec-1909.html">
+  <link rel="icon" type="image/png" href="../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script defer src="../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../index.html#issues">Issue evidence</a>
+        <a href="../research.html">Research notes</a>
+        <a href="../discovery.html">Search progress</a>
+        <a href="../open-issues.html">Open investigations</a>
+        <a href="../index.html#method">Method</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          Language
+        </span>
+        <a href="stdexec-1909.html" lang="en" hreflang="en" aria-current="page">English</a><a href="../zh-cn/investigations/stdexec-1909.html" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">Back to Open Issues</a>
+        <h1>stdexec #1909: current-source scheduler reconstruction</h1><p>A reconstruction on pinned current sources reproduces the reported contrast between inline starts_on, task rescheduling and spawn_future. It explains one concrete shutdown dependency, with twelve ordinary runs and six CoroPerf captures. The unpublished original scheduler and historical versions remain unavailable; the original failure is still unconfirmed.</p>
+        <p><a href="https://github.com/NVIDIA/stdexec/issues/1909">Upstream issue and discussion</a> · 2026-12-02T02:12:48.091358+00:00</p></section>
+      <section class="block"><h2>Current-source mechanism</h2><p>Current __mk_sch_env preserves the ambient start scheduler when the new schedule operation completes inline. The timer task inherits that scheduler, and its await_transform sends the Asio result back through continues_on. With the main scheduler paused, the cancellation result is queued while the timer coroutine and scope association remain live. The first cleanup job resumes that exact timer; the next resumes the associated task and releases the association. Only then does join finish.</p><p><a href="https://github.com/NVIDIA/stdexec/blob/d82c1708ccd531a1053f263f78d1d56df4e30587/include/stdexec/__detail/__schedulers.hpp#L640">Current scheduler environment</a> · <a href="https://github.com/NVIDIA/stdexec/blob/d82c1708ccd531a1053f263f78d1d56df4e30587/include/exec/task.hpp#L609">Current task affinity</a> · <a href="https://eel.is/c++draft/exec.associate">Association operation lifetime</a></p></section>
+      <section class="block"><h2>Concrete identities in two captures</h2>
+        <p>Each column is a separate process. Identities are matched within that process; addresses are not compared across columns.</p>
+        <div class="review-scroll"><table><thead><tr><th>Observation</th><th>starts_on(inline, associate(...))</th>
+        <th>reschedule_coroutine_on(inline)</th></tr></thead><tbody><tr><th scope="row">Timer frame</th><td>0x5555558ffa50</td><td>0x5555558ffc00</td></tr><tr><th scope="row">Associated task frame</th><td>0x5555558ff480</td><td>0x5555558ff480</td></tr><tr><th scope="row">Scope</th><td>0x7fffffffd480</td><td>0x7fffffffd480</td></tr><tr><th scope="row">Scheduler</th><td>0x5555558fe0c0</td><td>0x5555558fe0c0</td></tr><tr><th scope="row">Pending job generation</th><td>2</td><td>2</td></tr><tr><th scope="row">Pending operation state</th><td>0x5555558ffb40</td><td>0x5555558ffaf0</td></tr><tr><th scope="row">Association count before cleanup</th><td>1</td><td>0</td></tr><tr><th scope="row">Join completed before cleanup</th><td>No</td><td>Yes</td></tr><tr><th scope="row">First resumed instance on cleanup</th><td>Timer task</td><td>Restore-original-scheduler helper</td></tr></tbody></table></div></section>
+      <section class="block"><h2>Four forms and bounded cleanup</h2><p>All four forms run three times in the same binary. Only starts_on(inline, associate(...)) leaves join pending before queue cleanup. Task reschedule, spawn_future with an explicit inline environment, and adding task reschedule before the starts_on form finish join first. Every form still has one queued main-scheduler job and an unfinished outer task. Draining the queue completes all outer tasks before destruction.</p></section><section class="block"><h2>What was reconstructed</h2><p>stdexec d82c1708, Boost.Asio 1.90.0, Clang 19.1.7, C++20, O0, Linux x86-64. All 481 used Boost headers match the SHA-256-verified official archive. The unmodified upstream impulse_scheduler replaces MainThreadScheduler; std::thread replaces MyThread. A startup boundary replaces the five-second sleep; the timer remains ten seconds. The current spawn_future environment uses get_start_scheduler. These choices define the reconstruction, not the historical workload.</p></section><section class="block"><h2>CoroPerf instance evidence</h2><p>The six final captures retain 21 compiler-frame creations and retirements, 15 creation edges and 435 admitted observations. Instruction dataflow identifies 297 observations; 138 use activation intervals. The event sequence joins exact frame addresses, native operation-state objects and job generations, scheduler identity, and the matching scope counter. Eighteen corrupt frame/job/parent controls are rejected. Per-call-site attribution accuracy was not independently scored.</p></section><section class="block"><h2>Compiler frames and explicit resource bridges</h2><p>Raw two-pointer recognition also matches three native stdexec continuations and one std::function callable. All four candidates are retained separately. Matching ELF .resume/.destroy clone symbols select the four compiler-frame types. DWARF/GDB observers supply queue start, lambda captured-this dispatch and scope-counter events; source frame checkpoints validate results without feeding recovery. This is a debug-ELF case with explicit resource bridges. Instruction unwinding reads no CFI.</p></section><section class="block"><h2>CoroPerf masked-dispatch repair</h2><p>CoroPerf initially rejects the Clang actor dispatch guarded by and 7. The local unwinder patch retains a mask-proved unsigned range through copies and spills, invalidates mutable locals across calls and handles signed extension conservatively. It checks read-only table storage, element stride and executable targets; a comparison of a loaded offset cannot prove the original index bound. Five native dispatch forms unfold and ten unsafe controls are rejected; 21 related unit tests pass. The same application ELF is used before and after the tool repair.</p></section><section class="block"><h2>Application shutdown solution</h2><p>Keep driving the main scheduler until the scope and outer tasks complete. If object lifetime and thread requirements permit, explicitly reschedule the relevant task, or use spawn_future with the intended inline environment; outer cleanup still needs completion. This is an application shutdown solution verified in the reconstruction. No stdexec implementation repair or accepted PR is claimed.</p></section>
+      <section class="block"><h2>Remaining scope and downloads</h2><p>The original scheduler, compiler, revisions and ELF are missing. The historical failure may stop at a different layer. Reported metrics cover 18 protocol executions; one earlier unfiltered diagnostic capture is excluded, for 19 total program executions. The original issue stays in follow-up with its root cause unconfirmed. General stripped-binary coverage, diagnosis speedup and production overhead are untested.</p><ul><li><a href="../data/investigations/stdexec-1909-evidence/coroperf-masked-dispatch.patch">coroperf-masked-dispatch.patch</a></li><li><a href="../data/investigations/stdexec-1909-evidence/Reconstructed.cpp">Reconstructed.cpp</a></li><li><a href="../data/investigations/stdexec-1909-evidence/starts-on-resources.jsonl">starts-on-resources.jsonl</a></li><li><a href="../data/investigations/stdexec-1909-evidence/verification.json">verification.json</a></li><li><a href="../data/investigations/stdexec-1909-evidence/stdexec-1909-evidence.zip">stdexec-1909-evidence.zip</a></li><li><a href="../data/investigations/stdexec-1909-evidence/boost-dependencies.json">boost-dependencies.json</a></li><li><a href="../data/investigations/stdexec-1909-evidence/reschedule-coroperf-graph.json">reschedule-coroperf-graph.json</a></li><li><a href="../data/investigations/stdexec-1909-evidence/review-receipt.json">review-receipt.json</a></li><li><a href="../data/investigations/stdexec-1909-evidence/reschedule-coroperf-summary.json">reschedule-coroperf-summary.json</a></li><li><a href="../data/investigations/stdexec-1909-evidence/starts-on-coroperf-graph.json">starts-on-coroperf-graph.json</a></li><li><a href="../data/investigations/stdexec-1909-evidence/reschedule-resources.jsonl">reschedule-resources.jsonl</a></li><li><a href="../data/investigations/stdexec-1909-evidence/README.md">README.md</a></li><li><a href="../data/investigations/stdexec-1909-evidence/starts-on-coroperf-summary.json">starts-on-coroperf-summary.json</a></li><li><a href="../data/investigations/stdexec-1909-evidence/reconstruction.json">reconstruction.json</a></li><li><a href="../data/investigations/stdexec-1909-evidence/masked-dispatch-verification.json">masked-dispatch-verification.json</a></li></ul></section>
+      </article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · Coroutine Evidence Atlas</span><a href="#main">Back to top ↑</a></div></footer>
+</body>
+</html>

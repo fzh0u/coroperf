@@ -1,0 +1,237 @@
+--- a/scripts/binary_unwind.py
++++ b/scripts/binary_unwind.py
+@@ -386,6 +386,8 @@
+                 return expr
+             if expr and expr[0] == 'const':
+                 return ('const', expr[1] & ((1 << (op.size*8))-1))
++            if expr and expr[0] == 'bounded' and expr[1] <= 1 << (op.size*8):
++                return expr
+             return ('bits', op.size*8)
+         if op.type == xc.X86_OP_IMM:
+             return ('const', op.imm & MASK)
+@@ -396,12 +398,14 @@
+             # Retain a bounded relative jump-table load for the branch handler.
+             base = (('const', 0) if not op.mem.base else
+                     regs.get(self.reg(ins, op.mem.base)))
+-            if base and base[0] == 'const' and op.mem.index and op.size in (4,8):
++            if (base and base[0] == 'const' and op.mem.index
++                    and op.size in (4,8) and op.mem.scale == op.size):
+                 index = self.reg(ins, op.mem.index)
+                 value = regs.get(index)
+                 bits = value[1] if value and value[0] == 'bits' else 64
+                 return ('table', base[1] + op.mem.disp, index, 0,
+-                        op.size, ins.address, bits, False)
++                        op.size, ins.address, bits, False,
++                        value[1] if value and value[0] == 'bounded' else None)
+             # GCC O0 PIE splits index scaling from the table-address LEA.
+             idx=regs.get(self.reg(ins,op.mem.index)) if op.mem.index else None
+             if (base and base[0]=='index' and idx and idx[0]=='const'
+@@ -449,6 +453,11 @@
+             regs['rsp'] = add(sp, 8)
+             handled.update(('rsp', 'rbp'))
+         elif op in ('call', 'callq'):
++            # A dispatch local can have escaped before this call. Do not keep
++            # its mask proof across a callee that might change its storage.
++            for key,value in list(slots.items()):
++                if value[0] in ('bounded','table'):
++                    del slots[key]
+             # A callee may change an address-taken local copy of an argument.
+             # Such copies cannot prove actor identity after the call. ABI save
+             # slots for nonvolatile registers remain governed by the ABI.
+@@ -485,19 +494,23 @@
+                 bits=index_value[1] if index_value and index_value[0]=='bits' else 64
+                 value=('index',index,source.mem.scale,bits,ins.address)
+             if op=='movsxd' and value and value[0]=='table':
+-                value=(*value[:7],True)
++                value=(*value[:7],True,*value[8:])
++            if op in ('movsx', 'movsxd') and value and value[0]=='bounded':
++                if value[1] > 1 << (source.size*8 - 1):
++                    value = None
+             if dest.type == xc.X86_OP_REG:
+                 name = self.reg(ins, dest.reg)
+                 if name:
+                     if op == 'movzx':
+-                        value = ('bits', source.size*8)
++                        if not (value and value[0]=='bounded' and value[1] <= 1 << (source.size*8)):
++                            value = ('bits', source.size*8)
+                     if dest.size == 8:
+                         regs[name] = value
+                     elif dest.size == 4:
+-                        regs[name] = (value if value and value[0] in ('const','table')
++                        regs[name] = (value if value and value[0] in ('const','table','bounded')
+                                       else ('bits', 32))
+                         if op == 'movzx':
+-                            regs[name] = ('bits', source.size*8)
++                            regs[name] = value
+                     else:
+                         regs[name] = None
+                     handled.add(name)
+@@ -510,8 +523,17 @@
+                 elif (regs.get(self.reg(ins,dest.mem.base)) or (None,))[0]=='sp':
+                     slots.clear()
+         elif op=='cdqe' and regs.get('rax') and regs['rax'][0]=='table':
+-            regs['rax']=(*regs['rax'][:7],True)
++            value=regs['rax']
++            regs['rax']=(*value[:7],True,*value[8:])
+             handled.add('rax')
++        elif op=='and' and len(operands)==2 and operands[0].type==xc.X86_OP_REG and operands[1].type==xc.X86_OP_IMM:
++            dest=self.reg(ins,operands[0].reg)
++            mask=operands[1].imm
++            if dest and operands[0].size in (4,8) and 0 <= mask < 4096:
++                # Unlike a generic narrow value, this is an unsigned bound
++                # proved by the mask; signed extensions must preserve it.
++                regs[dest]=('bounded',mask+1)
++                handled.add(dest)
+         elif op in ('add', 'sub') and len(operands) == 2 and operands[0].type == xc.X86_OP_REG:
+             dest = self.reg(ins, operands[0].reg)
+             if dest:
+@@ -561,11 +583,12 @@
+         expr = (self.value(ins,operand,regs,dict(state.slots)) if operand else None)
+         if not expr or expr[0] != 'table':
+             return None
+-        _, base, index, add_base, width, load_pc, index_bits, signed = expr
++        _, base, index, add_base, width, load_pc, index_bits, signed = expr[:8]
++        bounded_count = expr[8] if len(expr)>8 else None
+         # Require an explicit nearby unsigned range guard on the table index.
+         pos = bisect.bisect_left(self.image.addresses, ins.address)
+         preceding = [self.image.insns[a] for a in self.image.addresses[max(0, pos-24):pos]]
+-        count = None
++        count = bounded_count if bounded_count is not None and 0 < bounded_count <= 4096 else None
+         for position in range(len(preceding)-1,-1,-1):
+             item=preceding[position]
+             if item.mnemonic == 'cmp' and len(item.operands) == 2:
+@@ -574,6 +597,7 @@
+                     following=preceding[position+1:]
+                     guard=next((x for x in following if mnemonic(x)!='nop'),None)
+                     if (guard is not None and mnemonic(guard) in ('ja','jae')
++                            and item.address < guard.address < load_pc
+                             and index_bits <= a.size*8 and 0 <= b.imm < 4096):
+                         # A write before the table load invalidates the range
+                         # guard. The load itself may overwrite its index reg.
+--- /dev/null
++++ b/tests/test_binary_unwind_masked_dispatch.py
+@@ -0,0 +1,124 @@
++"""Native masked dispatches: recover stack edges, reject unproved table bounds."""
++from pathlib import Path
++import struct
++import subprocess
++import sys
++import tempfile
++import unittest
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / 'scripts'))
++from binary_unwind import BinaryImage, BinaryUnwinder, GPRS, Memory
++
++
++FORMS = {
++    'masked': ('and $7,%eax', '', 4, False, True),
++    'spilled': ('and $7,%eax', 'mov %rax,-8(%rbp)\nmov -8(%rbp),%rax', 4, False, True),
++    'copy32': ('and $7,%eax', 'mov %eax,%eax', 4, False, True),
++    'signed_safe': ('and $7,%eax', 'movsbq %al,%rax', 4, False, True),
++    'absolute64': ('and $7,%eax', '', 8, False, True),
++    'unmasked': ('', '', 4, False, False),
++    'clobbered': ('and $7,%eax', 'mov %rdi,%rax', 4, False, False),
++    'signed_negative': ('and $255,%eax', 'movsbq %al,%rax', 4, False, False),
++    'call_local': ('and $7,%eax', 'mov %rax,-8(%rbp)\nlea -8(%rbp),%rdi\ncall *%r11\nmov -8(%rbp),%rax', 4, False, False),
++    'call_escaped': ('and $7,%eax', 'mov %rax,-8(%rbp)\ncall *%r11\nmov -8(%rbp),%rax', 4, False, False),
++    'writable': ('and $7,%eax', '', 4, True, False),
++    'bad_entry': ('and $7,%eax', '', 4, False, False),
++    'wrong_stride': ('and $7,%eax', '', 4, False, False),
++    'too_large': ('and $8191,%eax', '', 4, False, False),
++    'postload_guard': ('', '', 4, False, False),
++}
++
++
++def assembly():
++    text = ['.text\n.global leaf_sample\n.type leaf,@function\nleaf:\nleaf_sample: nop\nret\n.size leaf,.-leaf']
++    for name, (mask, extra, width, writable, _) in FORMS.items():
++        labels = [name + '_case_' + str(i) for i in range(8)]
++        dispatch = (f'movslq (%r10,%rax,{8 if name == "wrong_stride" else 4}),%rax\nadd %r10,%rax'
++                    if width == 4 else 'mov (%r10,%rax,8),%rax')
++        if name == 'postload_guard':
++            dispatch = (f'movslq (%r10,%rax,4),%rax\ncmp $7,%rax\nja {name}_guard_exit\n'
++                        'add %r10,%rax')
++        text.append(f'''
++.text
++.global {name}, {name}_caller, {name}_caller_after, {name}_case_0_after
++.type {name}_caller,@function
++{name}_caller: call {name}
++{name}_caller_after: ret
++.size {name}_caller,.-{name}_caller
++.type {name},@function
++{name}:
++push %rbp
++mov %rsp,%rbp
++sub $32,%rsp
++mov %rdi,%rax
++{mask}
++{extra}
++lea {name}_table(%rip),%r10
++{dispatch}
++jmp *%rax
++''')
++        for label in labels:
++            text.append(f'{label}: call leaf\n{label}_after: leave\nret')
++        if name == 'postload_guard':
++            text.append(f'{name}_guard_exit: leave\nret')
++        text.append(f'.size {name},.-{name}\n.section {".data" if writable else ".rodata"}')
++        entries = [(label + '-' + name + '_table') if width == 4 else label for label in labels]
++        if name == 'bad_entry':
++            entries[6] = '0x7fffffff'
++        text.append(f'{name}_table:\n' + ('\n'.join(('.long ' if width == 4 else '.quad ') + item for item in entries)))
++    text.append('.section .note.GNU-stack,"",@progbits')
++    return '\n'.join(text) + '\n'
++
++
++class MaskedDispatchTest(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.temp = tempfile.TemporaryDirectory()
++        cls.directory = Path(cls.temp.name)
++        source = cls.directory / 'dispatch.S'
++        source.write_text(assembly())
++        binary = cls.directory / 'dispatch'
++        subprocess.run(['cc', '-nostdlib', '-no-pie', '-Wl,-e,masked_caller', str(source), '-o', str(binary)], check=True)
++        cls.image = BinaryImage(binary)
++        cls.labels = {s.name: int(s['st_value']) for section in cls.image.elf.iter_sections()
++                      if section['sh_type'] == 'SHT_SYMTAB' for s in section.iter_symbols()}
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.temp.cleanup()
++
++    def test_masked_tables_recover_all_three_native_frames_without_cfi(self):
++        self.assertIsNone(self.image.elf.get_section_by_name('.eh_frame'))
++        for name, (_, _, _, _, accepted) in FORMS.items():
++            if not accepted:
++                continue
++            with self.subTest(name=name):
++                plan = self.image.plan(self.image.functions[self.labels[name]])
++                self.assertEqual(plan.failure, '')
++                entry = 0x3000
++                rsp = entry - 48
++                memory = bytearray(128)
++                for address, value in [(rsp, self.labels[name + '_case_0_after']),
++                                       (entry - 8, 0x6000),
++                                       (entry, self.labels[name + '_caller_after'])]:
++                    struct.pack_into('<Q', memory, address - rsp, value)
++                regs = {reg: 0 for reg in GPRS}
++                regs.update(rsp=rsp, rbp=entry - 8, rip=self.labels['leaf_sample'])
++                chain = BinaryUnwinder(self.image).unwind(regs, Memory(rsp, bytes(memory)))
++                self.assertEqual([frame.pc for frame in chain.frames],
++                                 [self.labels['leaf_sample'], self.labels[name + '_case_0_after'],
++                                  self.labels[name + '_caller_after']])
++                self.assertEqual(chain.verified_edges, 2)
++
++    def test_missing_or_invalid_bounds_are_rejected(self):
++        for name, (_, _, _, _, accepted) in FORMS.items():
++            if accepted:
++                continue
++            with self.subTest(name=name):
++                plan = self.image.plan(self.image.functions[self.labels[name]])
++                self.assertEqual(plan.failure, 'unresolved-indirect-jump')
++
++
++if __name__ == '__main__':
++    unittest.main()

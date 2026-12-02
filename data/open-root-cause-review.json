@@ -560,57 +560,64 @@
       "reference": "NVIDIA stdexec #1909",
       "url": "https://github.com/NVIDIA/stdexec/issues/1909",
       "language": "C++20 / stdexec / Asio",
-      "stage": "candidate",
+      "stage": "follow_up",
       "question": {
         "en": "With the required scope join in place, why does shutdown finish after rescheduling the task itself but hang when the associated sender starts inline?",
         "zh-CN": "按要求 join scope 后，为什么切换 task 自己的 scheduler 可以关停，而让 associated sender 从 inline scheduler 启动仍会挂起？"
       },
       "known": {
-        "en": "After adding the required scope join, the reporter observes completion with reschedule_coroutine_on plus associate and with spawn_future configured for inline scheduling. The starts_on plus associate variant still deadlocks. The report says the original main-thread scheduler is driven only for the initial step.",
-        "zh-CN": "补上必须的 scope join 后，报告者观察到 reschedule_coroutine_on 加 associate 可以结束，配置 inline 调度的 spawn_future 也可以，starts_on 加 associate 依然挂起。报告称原 main-thread scheduler 只推进一次初始工作。"
+        "en": "Current __mk_sch_env preserves the ambient start scheduler when the new schedule operation completes inline. The timer task inherits that scheduler, and its await_transform sends the Asio result back through continues_on. With the main scheduler paused, the cancellation result is queued while the timer coroutine and scope association remain live. The first cleanup job resumes that exact timer; the next resumes the associated task and releases the association. Only then does join finish.",
+        "zh-CN": "当前 __mk_sch_env 在新调度操作 inline 完成时保留环境中的 start scheduler。timer task 继承该 scheduler，await_transform 再通过 continues_on 把 Asio 结果送回它。主调度器停止推进后，取消结果已入队，timer 协程和 scope association 却仍存活。第一个清理任务恢复该 timer 实例，第二个恢复 associated task 并释放 association，join 随后完成。"
       },
       "patch": {
-        "en": "Reviewed all five comments and searched PRs by issue number and the compared scheduler and scope operations. A maintainer explains the join contract. The reporter confirms the remaining starts_on hang after following it. The search found no matching repair or instance-level trace for that remaining branch.",
-        "zh-CN": "核对全部 5 条评论，并按编号、调度及 scope 操作检索 PR。维护者解释了 join 契约，报告者遵循后仍发现 starts_on 分支挂起。所查材料没有该分支的匹配修复或实例级轨迹。"
+        "en": "Keep driving the main scheduler until the scope and outer tasks complete. If object lifetime and thread requirements permit, explicitly reschedule the relevant task, or use spawn_future with the intended inline environment; outer cleanup still needs completion. This is an application shutdown solution verified in the reconstruction. No stdexec implementation repair or accepted PR is claimed.",
+        "zh-CN": "关停时继续推进主调度器，直到 scope 和外层 task 都完成。若对象寿命与线程要求允许，可显式 reschedule 相应 task，或用带预期 inline 环境的 spawn_future；外层收尾仍须完成。这是在重建中验证的应用关停方案，没有据此宣称 stdexec 实现修复或被接收的 PR。"
       },
       "coroperf_addition": {
-        "en": "For a matching x86-64 ELF, derive the resume and destroy entries from machine code, then identify the suspended task with its frame address and lifetime. Correlate the Asio completion, scheduler enqueue, and receiver completion for the same instance using code addresses and object identities. No symbol names or unwind metadata are required for frame recognition.",
-        "zh-CN": "以匹配的 x86-64 ELF 为输入，从机器指令推导 resume 和 destroy 入口，以 frame 地址和生命周期识别挂起任务。按指令地址和对象身份关联同一实例的 Asio 完成、调度入队和 receiver 完成。frame 识别不依赖符号名或展开信息。"
+        "en": "The six final captures retain 21 compiler-frame creations and retirements, 15 creation edges and 435 admitted observations. Instruction dataflow identifies 297 observations; 138 use activation intervals. The event sequence joins exact frame addresses, native operation-state objects and job generations, scheduler identity, and the matching scope counter. Eighteen corrupt frame/job/parent controls are rejected. Per-call-site attribution accuracy was not independently scored.",
+        "zh-CN": "六份最终采集保留21次编译器 frame 创建与退休、15条创建来源边及435条已归属观测；其中297条由指令数据流识别，138条使用激活区间。事件链关联具体 frame、原生 operation-state 对象与 job 代次、scheduler 身份及同一 scope counter。18项破坏 frame／job／父边的对照被拒绝；未独立评分每个 call-site 归属的正确率。"
       },
       "required_evidence": {
-        "en": "Failing executable and matching passing control, module mappings, the task frame and continuation handle, Asio completion outcome, enqueue target identity, and the association release or scope join completion.",
-        "zh-CN": "故障可执行文件与匹配的成功对照、模块映射、task frame 和 continuation handle、Asio 完成结果、入队目标身份、association 释放或 scope join 完成事件。"
+        "en": "The historical executable, original scheduler and exact dependency revisions are still needed to test whether the same first blocked instance explains the original report.",
+        "zh-CN": "仍需历史可执行文件、原 scheduler 和准确依赖版本，才能核对原报告是否也卡在同一个首发实例。"
       },
       "diagnosis_plan": {
         "en": "For the same frame, distinguish a stop request that does not reach the timer, a timer completion left queued on a scheduler no longer driven, and a stopped completion delivered without releasing the scope association. Current source shows separate scheduler paths and scope release. It does not establish which path the reported build used.",
         "zh-CN": "对同一个 frame，区分 stop 没传到 timer、timer 完成后恢复请求进入已停止推进的 scheduler，以及已交付 stopped 但 scope association 还未释放。当前源码能分出调度和 scope 释放的路径，原故障构建走过哪条仍需运行时证据。"
       },
       "validation": {
-        "en": "Compare the failing starts_on form and the passing reschedule_coroutine_on form from the report. A diagnosis needs the first differing event with a matched task, scheduler and scope, checked independently against the same event sequence in a source-aware observation.",
-        "zh-CN": "对照报告中失败的 starts_on 和成功的 reschedule_coroutine_on。定位结果必须指出首个不同事件，并对上 task、scheduler 和 scope，再用同一事件序列的源码级观测独立核验。"
+        "en": "stdexec d82c1708, Boost.Asio 1.90.0, Clang 19.1.7, C++20, O0, Linux x86-64. All 481 used Boost headers match the SHA-256-verified official archive. The unmodified upstream impulse_scheduler replaces MainThreadScheduler; std::thread replaces MyThread. A startup boundary replaces the five-second sleep; the timer remains ten seconds. The current spawn_future environment uses get_start_scheduler. These choices define the reconstruction, not the historical workload.",
+        "zh-CN": "stdexec d82c1708、Boost.Asio 1.90.0、Clang19.1.7、C++20、O0、Linux x86-64。481个实际使用的 Boost 头文件匹配已核验官方 SHA-256 的归档。上游未修改的 impulse_scheduler 替代 MainThreadScheduler，std::thread 替代 MyThread；启动边界替代五秒 sleep，timer 仍为十秒。spawn_future 环境使用当前 get_start_scheduler 名称。这些是重建的配置，不能代替历史工作负载。"
       },
       "limits": {
-        "en": "The issue does not provide the implementation of MainThreadScheduler, exact compiler or build, ELF, or archived process capture. Existing CoroPerf work supports machine-code frame recognition. Asio sender completion and scheduler-queue attribution need additional observations. No workload was executed during screening.",
-        "zh-CN": "Issue 没有附 MainThreadScheduler 实现、准确编译器或构建、ELF 或故障快照。现有 CoroPerf 支持机器码 frame 识别，Asio sender 完成和 scheduler 队列归属仍需补充观测。本轮仅查来源。"
+        "en": "The original scheduler, compiler, revisions and ELF are missing. The historical failure may stop at a different layer. Reported metrics cover 18 protocol executions; one earlier unfiltered diagnostic capture is excluded, for 19 total program executions. The original issue stays in follow-up with its root cause unconfirmed. General stripped-binary coverage, diagnosis speedup and production overhead are untested.",
+        "zh-CN": "原 scheduler、编译器、依赖版本与 ELF 均缺失，历史故障的首个阻塞点可能不同。所列指标覆盖18次协议执行，另有一份较早的未筛选诊断采集未计入，共19次程序执行。原 issue 保留 follow-up，原始根因未确认。尚未验证通用 stripped binary 覆盖、定位提速或生产开销。"
       },
       "first_step": {
-        "en": "Locate the original executable or a complete upstream fixture with its exact scheduler and stdexec/Asio revisions.",
-        "zh-CN": "优先找原 ELF，或带原 scheduler 及 stdexec／Asio 版本的完整上游材料。"
+        "en": "Match the reconstruction against the original scheduler/build if available; do not count the current-source mechanism as a new stdexec repair.",
+        "zh-CN": "取得原 scheduler／构建后与重建对齐；当前源码的机制核验不计为新的 stdexec 修复。"
       },
       "input_gap": {
         "en": "The two reported controls are known. The matching executables and original scheduler implementation are missing from the public issue.",
         "zh-CN": "报告明确给出了两个对照写法，公开材料尚缺匹配的可执行文件和原 scheduler 实现。"
       },
       "upstream_state": "open",
-      "new_execution": false,
+      "new_execution": true,
       "root_cause_confirmed": false,
-      "last_source_check": "2026-12-01T18:54:43.055531+00:00",
-      "last_status_check": "2026-12-02T01:00:35+00:00",
-      "status_check_method": "GitHub issue API",
+      "last_source_check": "2026-12-02T01:41:41.371554+00:00",
+      "last_status_check": "2026-12-02T01:41:41.371554+00:00",
+      "status_check_method": "GitHub public issue and complete timeline",
       "last_upstream_activity": "2026-11-30T01:48:47Z",
       "upstream_comment_count": 5,
-      "source_review_path": "data/open-issues-abi-static-20261202.json",
-      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources"
+      "source_review_path": "data/investigations/stdexec-1909-evidence/verification.json",
+      "fix_screen": "current_source_reconstruction_verified_original_build_pending",
+      "original_workload_reproduced": false,
+      "execution_scope": "current_source_reconstruction",
+      "diagnosis_result": {
+        "en": "A reconstruction on pinned current sources reproduces the reported contrast between inline starts_on, task rescheduling and spawn_future. It explains one concrete shutdown dependency, with twelve ordinary runs and six CoroPerf captures. The unpublished original scheduler and historical versions remain unavailable; the original failure is still unconfirmed.",
+        "zh-CN": "固定当前源码的重建呈现了报告中 inline starts_on、task reschedule 与 spawn_future 的关停差异。12次普通执行和6份 CoroPerf 采集解释了一条具体等待依赖。原 scheduler 未公开，历史版本也未给出，原故障仍待核对。"
+      },
+      "investigation_path": "investigations/stdexec-1909.html"
     },
     {
       "id": "verl-project--verl--7180",
