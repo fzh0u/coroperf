@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="原程序在历史源码重编译环境中三次失败；本地 Waiter 补丁让它持续推进，并修复当前源码下的受控触发。六份 CoroPerf 采集将两个 waiter 接到同一个 greenlet。最终补丁含三条新回归，三个后端各119项通过、2项跳过，无失败。">
+  <title>gevent #1959：唤醒进入了内层 sleep · coroPerf</title>
+  <link rel="alternate" hreflang="en" href="../../investigations/gevent-1959.html">
+  <link rel="icon" type="image/png" href="../../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script defer src="../../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#issues">案例证据</a>
+        <a href="../research.html">研究摘要</a>
+        <a href="../discovery.html">搜索进度</a>
+        <a href="../open-issues.html">待分析 Issue</a>
+        <a href="../index.html#method">分析方法</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          选择语言
+        </span>
+        <a href="../../investigations/gevent-1959.html" lang="en" hreflang="en">English</a><a href="gevent-1959.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">返回 Open Issues</a>
+        <h1>gevent #1959：唤醒进入了内层 sleep</h1><p>原程序在历史源码重编译环境中三次失败；本地 Waiter 补丁让它持续推进，并修复当前源码下的受控触发。六份 CoroPerf 采集将两个 waiter 接到同一个 greenlet。最终补丁含三条新回归，三个后端各119项通过、2项跳过，无失败。</p>
+        <p><a href="https://github.com/gevent/gevent/issues/1959">上游 issue 与报告者分析</a> · 2026-12-02T05:36:12+00:00</p></section>
+      <section class="block"><h2>唤醒机制</h2><p>外层 Waiter.get 查找 hub 的 switch 方法时，GC 可能触发终结器，终结器又在同一个 greenlet 内 sleep。原版外层回调在内层 sleep 挂起时恢复这个 greenlet，导致内层 sleep 收到了外层唤醒。外层结果没有存入，外层 waiter 继续阻塞。补丁先绑定方法，再检查查找期间是否已有结果或异常送达。</p>
+        <p><a href="https://github.com/gevent/gevent/blob/08f09eda118b6ee050f93fe645711f5d7051c2ed/src/gevent/_waiter.py">固定版本的上游 Waiter 源码</a></p></section>
+      <section class="block"><h2>两份代表性受控采集</h2>
+        <p>每列为独立进程，只在同一进程内关联身份。</p>
+        <div class="review-scroll"><table><thead><tr><th>观测</th><th>原版</th><th>最终修复</th></tr></thead><tbody><tr><th scope="row">Greenlet 实例</th><td>0x7ffff67cd9e0</td><td>0x7ffff67c99e0</td></tr><tr><th scope="row">外层 waiter</th><td>0x7ffff6a0f650</td><td>0x7ffff6a57600</td></tr><tr><th scope="row">内层 waiter</th><td>0x7ffff6a0f790</td><td>0x7ffff6a57740</td></tr><tr><th scope="row">外层回调接收者</th><td>Worker</td><td>无：保存值</td></tr><tr><th scope="row">内层回调接收者</th><td>无：保存值</td><td>Worker</td></tr><tr><th scope="row">轨迹结束时外层已保存值</th><td>否</td><td>是</td></tr><tr><th scope="row">Worker 已结束</th><td>否</td><td>是</td></tr></tbody></table></div></section>
+      <section class="block"><h2>未改动原例与普通对照</h2><p>CPython3.9.15、gevent22.10.2、greenlet2.0.2，仅用 Cython3.0.12 重编译 Waiter。原程序在原版扩展上三次于115–116次迭代后失败；最终补丁和仅去掉析构让出的对照各三次持续推进至外部三秒上限。官方 wheel 也三次持续推进。十二次最终对照保留压缩输出、错误与哈希；迭代次数只证明进度，不用于吞吐比较。</p></section><section class="block"><h2>CoroPerf 实例证据</h2><p>报告者已经提出这一唤醒机制。本次补充是本地修复、回归测试和实例核验。每份有效采集有六条观测：CoroPerf 根据切换区间把两个原生 Waiter 入口和内层 sleep 的调用／返回归属到 worker；两个 hub 回调快照不归属到 worker。六份共36条观测中的24条归属，并拒绝18项破坏 waiter／接收者／归属身份的对照。创建父关系未知，未观察存储退休。</p></section><section class="block"><h2>受控采集实际测量的内容</h2><p>六份有效采集使用当前源码08f09eda、CPython3.13.15、greenlet3.5.6、Cython3.2.4。自定义 hub 在方法查找时触发真实 GC，是独立于原程序的机制对照。匹配的 GDB 符号／DWARF 提供原生对象、参数和调用栈，Python profile hook 核对 sleep 边界。sample 事件不携带给定的 worker ID，由通用 CoroPerf 分析器从运行时切换区间恢复归属。本例不使用无符号原生恢复。</p></section><section class="block"><h2>修复与贡献</h2><p>在登记等待 greenlet 前取得 hub 的绑定方法，然后检查已保存的值或异常；保留查找前的并发使用拒绝检查。显式 getattr 在 Cython 下保留 Python override 行为。直接推断的绑定方法候选因跳过 GC 触发而被淘汰。本地提交为1b2e76740f2429053313f2328f38e8121338c49b。尚未提交或接收 PR。</p></section><section class="block"><h2>回归结果</h2><p>libev-cext、libev-cffi、libuv 各通过全部14项重点用例。既有 greenlet 模块完成107项，其中两项只适用于纯 Python 而跳过，合计每后端119项通过、2项跳过。原版两条唤醒回归失败；并发使用检查在两版均通过。当前和历史运行时的原版／修复版文件仅在 Waiter 源码及扩展上存在差异。</p></section>
+      <section class="block"><h2>待核对范围与下载</h2><p>自然 GC 依赖编译器和启动环境。未改动原例在历史 Waiter 源码重编译后复现，发行 wheel 在本次检查中持续推进。六份有效 CoroPerf 采集在当前源码上显式触发 GC，修复组使用最终补丁。自然触发的插桩采集尚无可采信失败：一份受到 SIGALRM 干扰，另一份达到外部上限。原生观察依赖匹配符号／DWARF，其返回 token 不作为生命周期观测。尚未测量定位提速和开销。 持续执行是有界证据，未独立评分每次调用归属的正确率。最终受控修复轨迹使用最终 ELF，三份较早修复采集未计入。</p><ul><li><a href="../../data/investigations/gevent-1959-evidence/PR.md">PR.md</a></li><li><a href="../../data/investigations/gevent-1959-evidence/README.md">README.md</a></li><li><a href="../../data/investigations/gevent-1959-evidence/Reported.py">Reported.py</a></li><li><a href="../../data/investigations/gevent-1959-evidence/Trigger.py">Trigger.py</a></li><li><a href="../../data/investigations/gevent-1959-evidence/WithoutFinalizerYield.py">WithoutFinalizerYield.py</a></li><li><a href="../../data/investigations/gevent-1959-evidence/baseline-graph.json">baseline-graph.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/baseline-terminal.json">baseline-terminal.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/baseline-waiters.jsonl">baseline-waiters.jsonl</a></li><li><a href="../../data/investigations/gevent-1959-evidence/excluded-captures.json">excluded-captures.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/gevent-1959-evidence.zip">gevent-1959-evidence.zip</a></li><li><a href="../../data/investigations/gevent-1959-evidence/ordinary-env39.json">ordinary-env39.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/ordinary-final.json">ordinary-final.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/patched-graph.json">patched-graph.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/patched-terminal.json">patched-terminal.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/patched-waiters.jsonl">patched-waiters.jsonl</a></li><li><a href="../../data/investigations/gevent-1959-evidence/regression-final.json">regression-final.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/regression-greenlet.json">regression-greenlet.json</a></li><li><a href="../../data/investigations/gevent-1959-evidence/upstream-pr.patch">upstream-pr.patch</a></li><li><a href="../../data/investigations/gevent-1959-evidence/verification.json">verification.json</a></li></ul></section>
+      </article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · 协程证据图谱</span><a href="#main">返回顶部 ↑</a></div></footer>
+</body>
+</html>

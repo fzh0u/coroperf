@@ -1,0 +1,174 @@
+From 1b2e76740f2429053313f2328f38e8121338c49b Mon Sep 17 00:00:00 2001
+From: fzh0u <zhouf@gbu.edu.cn>
+Date: Wed, 2 Dec 2026 13:11:58 +0800
+Subject: [PATCH] Preserve waiter wakeups during hub switch method lookup
+
+---
+ docs/changes/1959.bugfix.rst  |   4 ++
+ src/gevent/_waiter.py         |   9 ++-
+ src/gevent/tests/test__hub.py | 100 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 110 insertions(+), 3 deletions(-)
+ create mode 100644 docs/changes/1959.bugfix.rst
+
+diff --git a/docs/changes/1959.bugfix.rst b/docs/changes/1959.bugfix.rst
+new file mode 100644
+index 0000000..37cc096
+--- /dev/null
++++ b/docs/changes/1959.bugfix.rst
+@@ -0,0 +1,4 @@
++Avoid losing a waiter wakeup if binding the hub switch method triggers
++garbage collection and a finalizer yields. Resolve the bound method before
++registering the waiting greenlet, and check any value or exception delivered
++during that lookup.
+diff --git a/src/gevent/_waiter.py b/src/gevent/_waiter.py
+index f081d04..8e08d12 100644
+--- a/src/gevent/_waiter.py
++++ b/src/gevent/_waiter.py
+@@ -142,16 +142,19 @@ class Waiter(object):
+
+     def get(self):
+         """If a value/an exception is stored, return/raise it. Otherwise until switch() or throw() is called."""
++        if self._exception is _NONE and self.greenlet is not None:
++            raise ConcurrentObjectUseError('This Waiter is already used by %r' % (self.greenlet, ))
++        # Binding the hub method may allocate and run a yielding finalizer.
++        # Do this before exposing our greenlet, then check for an early result.
++        hub_switch = getattr(self.hub, 'switch') if self._exception is _NONE else None
+         if self._exception is not _NONE:
+             if self._exception is None:
+                 return self.value
+             getcurrent().throw(*self._exception) # pylint:disable=undefined-variable
+         else:
+-            if self.greenlet is not None:
+-                raise ConcurrentObjectUseError('This Waiter is already used by %r' % (self.greenlet, ))
+             self.greenlet = getcurrent() # pylint:disable=undefined-variable
+             try:
+-                return self.hub.switch()
++                return hub_switch()
+             finally:
+                 self.greenlet = None
+
+diff --git a/src/gevent/tests/test__hub.py b/src/gevent/tests/test__hub.py
+index 4c29df7..267dcce 100644
+--- a/src/gevent/tests/test__hub.py
++++ b/src/gevent/tests/test__hub.py
+@@ -19,6 +19,7 @@
+ # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ # THE SOFTWARE.
+
++import gc
+ import re
+ import time
+ import unittest
+@@ -29,6 +30,9 @@ import gevent.testing.timing
+ import gevent
+ from gevent import socket
+ from gevent.hub import Waiter, get_hub
++from gevent.hub import Hub
++from gevent._hub_local import set_hub
++from gevent.exceptions import ConcurrentObjectUseError
+ from gevent._compat import NativeStrIO
+ from gevent._compat import get_this_psutil_process
+
+@@ -104,6 +108,102 @@ class TestWaiterGet(gevent.testing.timing.AbstractGenericWaitTestCase):
+
+ class TestWaiter(greentest.TestCase):
+
++    def _get_during_finalizer_collection(self, exception=None):
++        class CollectingHub(Hub):
++            armed = False
++            collected = False
++
++            def __getattribute__(self, name):
++                if name == 'switch' and super().__getattribute__('armed'):
++                    self.armed = False
++                    self.collected = True
++                    gc.collect()
++                return super().__getattribute__(name)
++
++        finalized = []
++
++        class Finalizer:
++            def __init__(self):
++                self.cycle = self
++
++            def __del__(self):
++                try:
++                    gevent.sleep(0)
++                except BaseException as error:
++                    finalized.append(error)
++                else:
++                    finalized.append(None)
++
++        original_hub = get_hub()
++        was_enabled = gc.isenabled()
++        hub = CollectingHub(loop=gevent.config.loop(default=False))
++        set_hub(hub)
++        worker = None
++        gc.disable()
++        value = object()
++
++        def wait():
++            Finalizer()
++            waiter = Waiter(hub)
++            if exception is None:
++                hub.loop.run_callback(waiter.switch, value)
++            else:
++                hub.loop.run_callback(waiter.throw, exception)
++            hub.armed = True
++            if exception is None:
++                self.assertIs(waiter.get(), value)
++            else:
++                with self.assertRaises(type(exception)) as raised:
++                    waiter.get()
++                self.assertIs(raised.exception, exception)
++            self.assertTrue(hub.collected)
++            self.assertEqual(finalized, [None])
++            self.assertIsNone(waiter.greenlet)
++
++        try:
++            worker = gevent.spawn(wait)
++            worker.get()
++            self.assertTrue(worker.successful())
++        finally:
++            if worker is not None and not worker.dead:
++                worker.kill()
++            hub.destroy(destroy_loop=True)
++            set_hub(original_hub)
++            if was_enabled:
++                gc.enable()
++
++    def test_get_collecting_finalizer_during_hub_method_lookup(self):
++        self._get_during_finalizer_collection()
++
++    def test_get_exception_during_hub_method_lookup(self):
++        self._get_during_finalizer_collection(ValueError('early waiter exception'))
++
++    def test_get_in_use_rejects_before_hub_lookup(self):
++        class LookupHub(Hub):
++            reject_lookup = False
++
++            def __getattribute__(self, name):
++                if name == 'switch' and super().__getattribute__('reject_lookup'):
++                    raise AssertionError('hub lookup while waiter is in use')
++                return super().__getattribute__(name)
++
++        original_hub = get_hub()
++        hub = LookupHub(loop=gevent.config.loop(default=False))
++        set_hub(hub)
++        waiter = Waiter(hub)
++        worker = gevent.spawn(waiter.get)
++        try:
++            gevent.sleep(0)
++            self.assertIs(waiter.greenlet, worker)
++            hub.reject_lookup = True
++            with self.assertRaises(ConcurrentObjectUseError):
++                waiter.get()
++        finally:
++            hub.reject_lookup = False
++            worker.kill()
++            hub.destroy(destroy_loop=True)
++            set_hub(original_hub)
++
+     def test(self):
+         waiter = Waiter()
+         self.assertEqual(str(waiter), '<Waiter greenlet=None>')

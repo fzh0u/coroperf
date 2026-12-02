@@ -1,0 +1,118 @@
+{
+  "slug": "gevent-1959",
+  "url": "https://github.com/gevent/gevent/issues/1959",
+  "checked_at": "2026-12-02T05:36:12+00:00",
+  "title": {
+    "en": "gevent #1959: a wakeup reaches the nested sleep",
+    "zh-CN": "gevent #1959：唤醒进入了内层 sleep"
+  },
+  "summary": {
+    "en": "The original program fails in three historical source-build runs. A local Waiter repair keeps it advancing and corrects a controlled current-source trigger. Six CoroPerf captures connect the two waiters to one greenlet. The final patch has three new regressions; each of three backends reports 119 passed, two skipped and no failures.",
+    "zh-CN": "原程序在历史源码重编译环境中三次失败；本地 Waiter 补丁让它持续推进，并修复当前源码下的受控触发。六份 CoroPerf 采集将两个 waiter 接到同一个 greenlet。最终补丁含三条新回归，三个后端各119项通过、2项跳过，无失败。"
+  },
+  "cause": {
+    "en": "During the outer Waiter.get, hub switch lookup can trigger GC and a finalizer can suspend again. On the old build the outer callback resumes the greenlet while its nested sleep is suspended. The nested sleep receives that switch; the outer result was never stored, so the outer waiter remains blocked. The patch resolves the method first and handles any result delivered during lookup.",
+    "zh-CN": "外层 Waiter.get 查找 hub 的 switch 方法时，GC 可能触发终结器，终结器又在同一个 greenlet 内 sleep。原版外层回调在内层 sleep 挂起时恢复这个 greenlet，导致内层 sleep 收到了外层唤醒。外层结果没有存入，外层 waiter 继续阻塞。补丁先绑定方法，再检查查找期间是否已有结果或异常送达。"
+  },
+  "controls": {
+    "en": "CPython 3.9.15, gevent 22.10.2 and greenlet 2.0.2; only Waiter is recompiled with Cython 3.0.12. The unmodified baseline fails three times at 115–116 iterations. The final repair and a control omitting only the finalizer yield each advance in three runs until the external three-second cap. The official wheel also advances three times. Twelve final comparison runs retain compressed stdout, errors and hashes. These iteration counts witness progress; they are not throughput comparisons.",
+    "zh-CN": "CPython3.9.15、gevent22.10.2、greenlet2.0.2，仅用 Cython3.0.12 重编译 Waiter。原程序在原版扩展上三次于115–116次迭代后失败；最终补丁和仅去掉析构让出的对照各三次持续推进至外部三秒上限。官方 wheel 也三次持续推进。十二次最终对照保留压缩输出、错误与哈希；迭代次数只证明进度，不用于吞吐比较。"
+  },
+  "attribution": {
+    "en": "The reporter had already proposed this wakeup mechanism. Our addition is the local repair, regression tests and an instance-level check. Every accepted capture has six observations: CoroPerf assigns two native Waiter entries and the inner sleep call/return to the worker using switch intervals. Two hub callback snapshots remain unassigned to the worker. Across six captures this is 24 of 36 observations, with eighteen rejected corrupt waiter/receiver/owner controls. Creator parentage is unknown and storage retirement is not observed.",
+    "zh-CN": "报告者已经提出这一唤醒机制。本次补充是本地修复、回归测试和实例核验。每份有效采集有六条观测：CoroPerf 根据切换区间把两个原生 Waiter 入口和内层 sleep 的调用／返回归属到 worker；两个 hub 回调快照不归属到 worker。六份共36条观测中的24条归属，并拒绝18项破坏 waiter／接收者／归属身份的对照。创建父关系未知，未观察存储退休。"
+  },
+  "protocol": {
+    "en": "The six accepted captures use current source 08f09eda, CPython 3.13.15, greenlet 3.5.6 and Cython 3.2.4. A custom hub forces real GC during method lookup; this controlled trigger is separate from the original program. Matching GDB symbols/DWARF provide native objects, arguments and stacks, and a Python profile hook checks sleep boundaries. Sample events carry no supplied worker ID. The generic CoroPerf analyzer recovers ownership from runtime switch intervals. This case does not use symbol-free native recovery.",
+    "zh-CN": "六份有效采集使用当前源码08f09eda、CPython3.13.15、greenlet3.5.6、Cython3.2.4。自定义 hub 在方法查找时触发真实 GC，是独立于原程序的机制对照。匹配的 GDB 符号／DWARF 提供原生对象、参数和调用栈，Python profile hook 核对 sleep 边界。sample 事件不携带给定的 worker ID，由通用 CoroPerf 分析器从运行时切换区间恢复归属。本例不使用无符号原生恢复。"
+  },
+  "repair": {
+    "en": "Resolve the bound hub method before exposing the waiting greenlet, then check for a stored value or exception. Preserve the existing concurrent-use rejection before lookup. Explicit getattr retains Python override behavior under Cython. Direct inferred-method binding was rejected because it skipped the collection trigger. The local commit is 1b2e76740f2429053313f2328f38e8121338c49b. No PR has been submitted or accepted.",
+    "zh-CN": "在登记等待 greenlet 前取得 hub 的绑定方法，然后检查已保存的值或异常；保留查找前的并发使用拒绝检查。显式 getattr 在 Cython 下保留 Python override 行为。直接推断的绑定方法候选因跳过 GC 触发而被淘汰。本地提交为1b2e76740f2429053313f2328f38e8121338c49b。尚未提交或接收 PR。"
+  },
+  "tests": {
+    "en": "On each of libev-cext, libev-cffi and libuv, the focused 14 cases all pass. The existing greenlet module completes 107 cases with two pure-Python-only skips: 119 passed and two skipped per backend overall. Both wakeup regressions fail on the baseline; the concurrent-use guard test passes on both versions. Current and historical baseline/repaired runtime files differ only in Waiter source and its extension.",
+    "zh-CN": "libev-cext、libev-cffi、libuv 各通过全部14项重点用例。既有 greenlet 模块完成107项，其中两项只适用于纯 Python 而跳过，合计每后端119项通过、2项跳过。原版两条唤醒回归失败；并发使用检查在两版均通过。当前和历史运行时的原版／修复版文件仅在 Waiter 源码及扩展上存在差异。"
+  },
+  "limits": {
+    "en": "Natural GC depends on the compiler and launch environment. The unmodified original reproduces with a source-rebuilt historical Waiter; the published wheel stays live in this check. The six accepted CoroPerf captures use controlled GC on current sources, with the final patch in repaired captures. Natural-GC tracing did not yield an admissible failure: one run was interrupted by SIGALRM and another reached its external limit. Native probes use matching symbols/DWARF; their return tokens are not lifetime observations. Diagnosis speed and overhead remain unmeasured. Continued execution is bounded evidence. Per-call attribution accuracy was not independently scored. The final controlled traces use the final repaired ELF; three earlier patched captures are excluded.",
+    "zh-CN": "自然 GC 依赖编译器和启动环境。未改动原例在历史 Waiter 源码重编译后复现，发行 wheel 在本次检查中持续推进。六份有效 CoroPerf 采集在当前源码上显式触发 GC，修复组使用最终补丁。自然触发的插桩采集尚无可采信失败：一份受到 SIGALRM 干扰，另一份达到外部上限。原生观察依赖匹配符号／DWARF，其返回 token 不作为生命周期观测。尚未测量定位提速和开销。 持续执行是有界证据，未独立评分每次调用归属的正确率。最终受控修复轨迹使用最终 ELF，三份较早修复采集未计入。"
+  },
+  "selected": [
+    {
+      "name": "full-current-baseline-1",
+      "worker": "1016612:greenlet:0x7ffff67cd9e0:1",
+      "raw_worker": "0x7ffff67cd9e0",
+      "outer_waiter": "0x7ffff6a0f650",
+      "inner_waiter": "0x7ffff6a0f790",
+      "outer_callback_argument": "0x7ffff7b809d0",
+      "none": "0x1548d20",
+      "corrupt_identity_controls_rejected": 3,
+      "variant": "baseline",
+      "process_id": "1016612",
+      "outer_callback_receiver": "worker",
+      "inner_callback_receiver": null,
+      "outer_value_saved": false,
+      "worker_finished": false,
+      "program_error": "LoopExit",
+      "sampled_observations": 6,
+      "attributed_to_worker": 4,
+      "artifact_sha256": {
+        "program.json": "c1a1f3ec4669420e676e79138aed932c8fbdf34467dd54d4827a271f2b764f56",
+        "waiters.jsonl": "b697a8000506cc6c09146a25ba72bf48219a7d63c6a37c201772983672713f0a",
+        "sleep-observations.json": "86ab93da1b8fa6f431a822525a2ddc1f2cd69e717e4312ec85b9eb83f34f248d",
+        "switches.json": "2245766a62626c6109f5e4934aec4ea85ef91bfa79a6746245ae61dfa816dbb3",
+        "analysis/graph.json": "fb327a5290ce6327107e5d5d41a63afe3ae705e39d020fe6bea21ea04185b85c",
+        "events.json": "94fa23a0668a8e459e432017e86c4daee6347c6fbdee4e660244806ab6afd7f2"
+      }
+    },
+    {
+      "name": "verified-current-patched-1",
+      "worker": "1019364:greenlet:0x7ffff67c99e0:1",
+      "raw_worker": "0x7ffff67c99e0",
+      "outer_waiter": "0x7ffff6a57600",
+      "inner_waiter": "0x7ffff6a57740",
+      "outer_callback_argument": "0x7ffff7b809d0",
+      "none": "0x1548d20",
+      "corrupt_identity_controls_rejected": 3,
+      "variant": "patched",
+      "process_id": "1019364",
+      "outer_callback_receiver": null,
+      "inner_callback_receiver": "worker",
+      "outer_value_saved": true,
+      "worker_finished": true,
+      "program_error": null,
+      "sampled_observations": 6,
+      "attributed_to_worker": 4,
+      "artifact_sha256": {
+        "program.json": "cff4dc6bd9894761285e56180d9e0926b88e1b0c314b90fc4fb01843cb5c364a",
+        "waiters.jsonl": "aaeef8057a17a003ec21607c2e5da9c75140eaff5effbba849ba9bcbdce028e4",
+        "sleep-observations.json": "2ef9a4968fcac2f9d4833d185a165fa0845076cf6e723208489f5a6b96d72102",
+        "switches.json": "607495471a88d198770275a6460d4711b5b350b41084999e8f0262e165da8297",
+        "analysis/graph.json": "0f7d5d208074b4bb12f82c6cd17551f7c883072588ded26826e55cdc49317d29",
+        "events.json": "97c94caec255b4f292be79f23008cc7dc426f0028b09f16edd6e3859c5c57708"
+      }
+    }
+  ],
+  "artifacts": {
+    "PR.md": "4a888a455c037c41db17e20068fed39a7348efa5234fd57ad7830a1968dc607c",
+    "README.md": "16fd2bac1121a7ec51dee9c0ef0609843ce1e27abdac57c10e17885c4776a985",
+    "Reported.py": "31a75ec51226239d79a7024f8aac2af5f4b5342d7bf626dd7b3a632e5133bd2f",
+    "Trigger.py": "3e7b2e40cb6c192a0bd30ac60d0935c4f6cfad8dbe3607fb3ecea2ca91e2c9c2",
+    "WithoutFinalizerYield.py": "326bcae3b86e3d38f6d3de063fb6ab6525b319e479e7d34fce708cb90c70a4cc",
+    "baseline-graph.json": "fb327a5290ce6327107e5d5d41a63afe3ae705e39d020fe6bea21ea04185b85c",
+    "baseline-terminal.json": "c1a1f3ec4669420e676e79138aed932c8fbdf34467dd54d4827a271f2b764f56",
+    "baseline-waiters.jsonl": "b697a8000506cc6c09146a25ba72bf48219a7d63c6a37c201772983672713f0a",
+    "excluded-captures.json": "c89e9dbca9f166deb82e7f652cf4782b4c2c7acddd67d741f5d6c5b900f76553",
+    "gevent-1959-evidence.zip": "7f0e7e541516956eb9bee7ed921a3b797b3fc69cc7f593ab3a4555cfb365caeb",
+    "ordinary-env39.json": "f298a03977aeeb4ec3563f7f71b6d3c30c8b93a3c59a9ddac70ca6fdfb969e6d",
+    "ordinary-final.json": "dac7918ec215d924745288a6abada57310c78576ec3646ffd84322b8376779ec",
+    "patched-graph.json": "0f7d5d208074b4bb12f82c6cd17551f7c883072588ded26826e55cdc49317d29",
+    "patched-terminal.json": "cff4dc6bd9894761285e56180d9e0926b88e1b0c314b90fc4fb01843cb5c364a",
+    "patched-waiters.jsonl": "aaeef8057a17a003ec21607c2e5da9c75140eaff5effbba849ba9bcbdce028e4",
+    "regression-final.json": "4c2af5ab5c018621153af5d0d6aaae68f37eb5e73b2571e44e63995a960783b3",
+    "regression-greenlet.json": "07c7cbf0d3e6e873c62c779b0242df610cb83b60cb424131270cc1b51a27c05e",
+    "upstream-pr.patch": "3e8b925d30f9e559aa1daaae670089fc6ed8bc0ae5b33f4e9d04b7293e0b2a0b",
+    "verification.json": "1ee8f23cc916815a905b8a7ec1730dc43da82214f2d693adf29157e3ad52ad08"
+  }
+}

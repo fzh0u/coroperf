@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="The original program fails in three historical source-build runs. A local Waiter repair keeps it advancing and corrects a controlled current-source trigger. Six CoroPerf captures connect the two waiters to one greenlet. The final patch has three new regressions; each of three backends reports 119 passed, two skipped and no failures.">
+  <title>gevent #1959: a wakeup reaches the nested sleep · coroPerf</title>
+  <link rel="alternate" hreflang="zh-CN" href="../zh-cn/investigations/gevent-1959.html">
+  <link rel="icon" type="image/png" href="../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script defer src="../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../index.html#issues">Issue evidence</a>
+        <a href="../research.html">Research notes</a>
+        <a href="../discovery.html">Search progress</a>
+        <a href="../open-issues.html">Open investigations</a>
+        <a href="../index.html#method">Method</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          Language
+        </span>
+        <a href="gevent-1959.html" lang="en" hreflang="en" aria-current="page">English</a><a href="../zh-cn/investigations/gevent-1959.html" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">Back to Open Issues</a>
+        <h1>gevent #1959: a wakeup reaches the nested sleep</h1><p>The original program fails in three historical source-build runs. A local Waiter repair keeps it advancing and corrects a controlled current-source trigger. Six CoroPerf captures connect the two waiters to one greenlet. The final patch has three new regressions; each of three backends reports 119 passed, two skipped and no failures.</p>
+        <p><a href="https://github.com/gevent/gevent/issues/1959">Upstream issue and reporter analysis</a> · 2026-12-02T05:36:12+00:00</p></section>
+      <section class="block"><h2>Wakeup mechanism</h2><p>During the outer Waiter.get, hub switch lookup can trigger GC and a finalizer can suspend again. On the old build the outer callback resumes the greenlet while its nested sleep is suspended. The nested sleep receives that switch; the outer result was never stored, so the outer waiter remains blocked. The patch resolves the method first and handles any result delivered during lookup.</p>
+        <p><a href="https://github.com/gevent/gevent/blob/08f09eda118b6ee050f93fe645711f5d7051c2ed/src/gevent/_waiter.py">Pinned upstream Waiter source</a></p></section>
+      <section class="block"><h2>Two representative controlled captures</h2>
+        <p>Each column is a separate process; identities are joined within that process.</p>
+        <div class="review-scroll"><table><thead><tr><th>Observation</th><th>Baseline</th><th>Final repair</th></tr></thead><tbody><tr><th scope="row">Greenlet instance</th><td>0x7ffff67cd9e0</td><td>0x7ffff67c99e0</td></tr><tr><th scope="row">Outer waiter</th><td>0x7ffff6a0f650</td><td>0x7ffff6a57600</td></tr><tr><th scope="row">Inner waiter</th><td>0x7ffff6a0f790</td><td>0x7ffff6a57740</td></tr><tr><th scope="row">Outer callback receiver</th><td>Worker</td><td>None: save value</td></tr><tr><th scope="row">Inner callback receiver</th><td>None: save value</td><td>Worker</td></tr><tr><th scope="row">Outer value saved at trace end</th><td>No</td><td>Yes</td></tr><tr><th scope="row">Worker finished</th><td>No</td><td>Yes</td></tr></tbody></table></div></section>
+      <section class="block"><h2>Unchanged original and ordinary controls</h2><p>CPython 3.9.15, gevent 22.10.2 and greenlet 2.0.2; only Waiter is recompiled with Cython 3.0.12. The unmodified baseline fails three times at 115–116 iterations. The final repair and a control omitting only the finalizer yield each advance in three runs until the external three-second cap. The official wheel also advances three times. Twelve final comparison runs retain compressed stdout, errors and hashes. These iteration counts witness progress; they are not throughput comparisons.</p></section><section class="block"><h2>CoroPerf instance evidence</h2><p>The reporter had already proposed this wakeup mechanism. Our addition is the local repair, regression tests and an instance-level check. Every accepted capture has six observations: CoroPerf assigns two native Waiter entries and the inner sleep call/return to the worker using switch intervals. Two hub callback snapshots remain unassigned to the worker. Across six captures this is 24 of 36 observations, with eighteen rejected corrupt waiter/receiver/owner controls. Creator parentage is unknown and storage retirement is not observed.</p></section><section class="block"><h2>What the controlled capture measures</h2><p>The six accepted captures use current source 08f09eda, CPython 3.13.15, greenlet 3.5.6 and Cython 3.2.4. A custom hub forces real GC during method lookup; this controlled trigger is separate from the original program. Matching GDB symbols/DWARF provide native objects, arguments and stacks, and a Python profile hook checks sleep boundaries. Sample events carry no supplied worker ID. The generic CoroPerf analyzer recovers ownership from runtime switch intervals. This case does not use symbol-free native recovery.</p></section><section class="block"><h2>Repair and contribution</h2><p>Resolve the bound hub method before exposing the waiting greenlet, then check for a stored value or exception. Preserve the existing concurrent-use rejection before lookup. Explicit getattr retains Python override behavior under Cython. Direct inferred-method binding was rejected because it skipped the collection trigger. The local commit is 1b2e76740f2429053313f2328f38e8121338c49b. No PR has been submitted or accepted.</p></section><section class="block"><h2>Regression outcomes</h2><p>On each of libev-cext, libev-cffi and libuv, the focused 14 cases all pass. The existing greenlet module completes 107 cases with two pure-Python-only skips: 119 passed and two skipped per backend overall. Both wakeup regressions fail on the baseline; the concurrent-use guard test passes on both versions. Current and historical baseline/repaired runtime files differ only in Waiter source and its extension.</p></section>
+      <section class="block"><h2>Remaining scope and downloads</h2><p>Natural GC depends on the compiler and launch environment. The unmodified original reproduces with a source-rebuilt historical Waiter; the published wheel stays live in this check. The six accepted CoroPerf captures use controlled GC on current sources, with the final patch in repaired captures. Natural-GC tracing did not yield an admissible failure: one run was interrupted by SIGALRM and another reached its external limit. Native probes use matching symbols/DWARF; their return tokens are not lifetime observations. Diagnosis speed and overhead remain unmeasured. Continued execution is bounded evidence. Per-call attribution accuracy was not independently scored. The final controlled traces use the final repaired ELF; three earlier patched captures are excluded.</p><ul><li><a href="../data/investigations/gevent-1959-evidence/PR.md">PR.md</a></li><li><a href="../data/investigations/gevent-1959-evidence/README.md">README.md</a></li><li><a href="../data/investigations/gevent-1959-evidence/Reported.py">Reported.py</a></li><li><a href="../data/investigations/gevent-1959-evidence/Trigger.py">Trigger.py</a></li><li><a href="../data/investigations/gevent-1959-evidence/WithoutFinalizerYield.py">WithoutFinalizerYield.py</a></li><li><a href="../data/investigations/gevent-1959-evidence/baseline-graph.json">baseline-graph.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/baseline-terminal.json">baseline-terminal.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/baseline-waiters.jsonl">baseline-waiters.jsonl</a></li><li><a href="../data/investigations/gevent-1959-evidence/excluded-captures.json">excluded-captures.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/gevent-1959-evidence.zip">gevent-1959-evidence.zip</a></li><li><a href="../data/investigations/gevent-1959-evidence/ordinary-env39.json">ordinary-env39.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/ordinary-final.json">ordinary-final.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/patched-graph.json">patched-graph.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/patched-terminal.json">patched-terminal.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/patched-waiters.jsonl">patched-waiters.jsonl</a></li><li><a href="../data/investigations/gevent-1959-evidence/regression-final.json">regression-final.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/regression-greenlet.json">regression-greenlet.json</a></li><li><a href="../data/investigations/gevent-1959-evidence/upstream-pr.patch">upstream-pr.patch</a></li><li><a href="../data/investigations/gevent-1959-evidence/verification.json">verification.json</a></li></ul></section>
+      </article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · Coroutine Evidence Atlas</span><a href="#main">Back to top ↑</a></div></footer>
+</body>
+</html>
