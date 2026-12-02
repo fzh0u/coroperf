@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="The unchanged Boost1.90.0 accept program reproduces the signal stall locally. Backporting an existing upstream one-line change restores SIGINT and SIGTERM cancellation. This is validation of an existing fix, not a newly authored or accepted PR.">
+  <title>Cobalt #270: a disconnected cancellation source · coroPerf</title>
+  <link rel="alternate" hreflang="zh-CN" href="../zh-cn/investigations/cobalt-270.html">
+  <link rel="icon" type="image/png" href="../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script defer src="../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../index.html#issues">Issue evidence</a>
+        <a href="../research.html">Research notes</a>
+        <a href="../discovery.html">Search progress</a>
+        <a href="../open-issues.html">Open investigations</a>
+        <a href="../index.html#method">Method</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          Language
+        </span>
+        <a href="cobalt-270.html" lang="en" hreflang="en" aria-current="page">English</a><a href="../zh-cn/investigations/cobalt-270.html" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">Back to Open Issues</a>
+        <h1>Cobalt #270: a disconnected cancellation source</h1><p>The unchanged Boost1.90.0 accept program reproduces the signal stall locally. Backporting an existing upstream one-line change restores SIGINT and SIGTERM cancellation. This is validation of an existing fix, not a newly authored or accepted PR.</p>
+        <p><a href="https://github.com/boostorg/cobalt/issues/270">Upstream issue</a> ·
+        <a href="https://github.com/boostorg/cobalt/commit/4720832d9e4933199096dada5102cbe97a02102d">Existing upstream fix</a> · 2026-12-02T01:16:07.802191+00:00</p>
+      </section>
+      <section class="block"><h2>Cause and repair history</h2><p>The outer handler has a cancellation slot, but composition_promise leaves its cancellation source disconnected. The nested accept handler consequently has no slot. co_main emits total cancellation on SIGINT, but the chain stops at the parent slot. reset_cancellation_source(handler.get_cancellation_slot()) connects the two stages.</p><p>Upstream commit4720832 (2026-06-20) already makes this change. Its associated-PR endpoint returns no PR. The tested build backports only that cancellation line to1.90.0 and does not establish that every later release or other I/O operation is repaired.</p></section>
+      <section class="block"><h2>Unchanged application and controls</h2><p>Boost/Cobalt1.90.0, pinned Cobalt10fa5994, GCC11.4.0, C++23, O0, Linux x86-64. The reporter used GCC14.2.0. All77 Cobalt headers match the SHA-256-verified official Boost archive. The application body is unchanged.</p>
+        <div class="review-scroll"><table><thead><tr><th>Condition</th><th>Original1.90.0</th>
+        <th>Upstream line backported</th></tr></thead><tbody><tr><th scope="row">SIGINT</th><td>3/3 pending after 1s; cleanup connection completes accept</td><td>3/3 cancelled and exited</td></tr><tr><th scope="row">SIGTERM</th><td>3/3 pending after 1s; cleanup connection completes accept</td><td>3/3 cancelled and exited</td></tr><tr><th scope="row">Healthy connection</th><td>3/3 accepted and exited</td><td>3/3 accepted and exited</td></tr></tbody></table></div>
+      </section>
+      <section class="block"><h2>Cancellation identities</h2>
+        <p>Each column is a separate process; addresses are compared within a capture. The original and repaired representative PIDs are 971164 / 971447.</p>
+        <div class="review-scroll"><table><thead><tr><th>Boundary</th><th>Original</th><th>Backport</th></tr></thead><tbody><tr><th scope="row">Parent slot passed by co_main</th><td><code>0x555555673108</code></td><td><code>0x555555673108</code></td></tr><tr><th scope="row">Composition source</th><td><code>0x0</code></td><td><code>0x555555673108</code></td></tr><tr><th scope="row">Composition output slot</th><td><code>0x0</code></td><td><code>0x555555674ac8</code></td></tr><tr><th scope="row">Inner accept handler slot</th><td><code>0x0</code></td><td><code>0x555555674ac8</code></td></tr></tbody></table></div>
+        <p>The original signal reaches the parent slot with no handler. The backport connects that slot to the composition source and its output to the accept handler. The repaired capture observes all three emissions before the operation returns.</p>
+      </section>
+      <section class="block"><h2>CoroPerf evidence and extra observers</h2><p>Six captures retain12 actual coroutine creations,12 retirements and6 composition-to-co_main origin edges. CoroPerf admits366 of408 observations to instances;42 remain unowned or rejected. Instruction-only creation unwinding leaves both creators unknown; activation intervals recover the one child origin per capture. The creator of co_main remains unknown.</p><p>Binary-selected lifecycle probes and instruction unwinding reuse CoroPerf. Explicit resource observers use matching DWARF promise-member offsets, live frame identities and typed signal/slot fields. A selected native deallocation call retires co_main when it finishes without a separate destroy entry. These are disclosed additions, not universal stripped-binary coverage.</p></section>
+      <section class="block"><h2>Scope and downloads</h2><p>Eighteen unprofiled executions cover both signals and healthy accepts, three repeats per build/condition; six additional SIGINT captures use the same binaries. Baseline signal runs remain pending for the bounded observation window and are then completed by one cleanup connection. Nine corrupt slot/frame/parent controls are rejected. The read/write/timer-race reports, GCC14 environment, production overhead and diagnosis speedup are untested.</p><ul><li><a href="../data/investigations/cobalt-270-evidence/verification.json">verification.json</a></li><li><a href="../data/investigations/cobalt-270-evidence/upstream-backport.patch">upstream-backport.patch</a></li><li><a href="../data/investigations/cobalt-270-evidence/cancellation-fix.json">cancellation-fix.json</a></li><li><a href="../data/investigations/cobalt-270-evidence/README.md">README.md</a></li><li><a href="../data/investigations/cobalt-270-evidence/coroperf-graph.json">coroperf-graph.json</a></li><li><a href="../data/investigations/cobalt-270-evidence/coroperf-summary.json">coroperf-summary.json</a></li><li><a href="../data/investigations/cobalt-270-evidence/cancellation.jsonl">cancellation.jsonl</a></li><li><a href="../data/investigations/cobalt-270-evidence/cobalt-270-evidence.zip">cobalt-270-evidence.zip</a></li></ul></section>
+      </article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · Coroutine Evidence Atlas</span><a href="#main">Back to top ↑</a></div></footer>
+</body>
+</html>

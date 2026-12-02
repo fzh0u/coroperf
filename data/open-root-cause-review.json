@@ -176,6 +176,69 @@
       "local_fix_commit": "e108d0189f07444f79849ef1975503da5801a6a7"
     },
     {
+      "id": "boostorg--cobalt--270",
+      "reference": "Boost.Cobalt #270",
+      "url": "https://github.com/boostorg/cobalt/issues/270",
+      "language": "C++ / stackless",
+      "stage": "diagnosed",
+      "question": {
+        "en": "Where does cancellation stop between co_main and an outstanding accept?",
+        "zh-CN": "从 co_main 到尚未完成的 accept，取消在哪一层停止传递？"
+      },
+      "reproducer": {
+        "en": "Build the issue’s standalone program on Linux with Boost 1.90.0 and GCC 14.2.0 in C++23 mode. Run it with no incoming connection and press Ctrl+C while it is awaiting accept. The reported failure is that the process keeps waiting after SIGINT.",
+        "zh-CN": "在 Linux 上用 Boost 1.90.0、GCC 14.2.0 和 C++23 构建 issue 中的独立程序。保持无客户端连接，在 accept 等待期间按 Ctrl+C。报告者观察到 SIGINT 后进程仍在等待。"
+      },
+      "known": {
+        "en": "The outer handler has a cancellation slot, but composition_promise leaves its cancellation source disconnected. The nested accept handler consequently has no slot. co_main emits total cancellation on SIGINT, but the chain stops at the parent slot. reset_cancellation_source(handler.get_cancellation_slot()) connects the two stages.",
+        "zh-CN": "外层 handler 带有取消 slot，但 composition_promise 没有连接自己的取消 source，导致内部 accept handler 也没有 slot。co_main 收到 SIGINT 后发出 total cancellation，传播却在 parent slot 停止。reset_cancellation_source(handler.get_cancellation_slot()) 将两段连接起来。"
+      },
+      "patch": {
+        "en": "Upstream commit4720832 (2026-06-20) already makes this change. Its associated-PR endpoint returns no PR. The tested build backports only that cancellation line to1.90.0 and does not establish that every later release or other I/O operation is repaired.",
+        "zh-CN": "上游提交4720832（2026-06-20）已经包含该改动，关联 PR 接口返回空列表。实测构建只向1.90.0回移这一行取消连接，未验证所有后续发布版或其他 I/O 操作。"
+      },
+      "coroperf_addition": {
+        "en": "Six captures retain12 actual coroutine creations,12 retirements and6 composition-to-co_main origin edges. CoroPerf admits366 of408 observations to instances;42 remain unowned or rejected. Instruction-only creation unwinding leaves both creators unknown; activation intervals recover the one child origin per capture. The creator of co_main remains unknown.",
+        "zh-CN": "六份采集保留12次实际创建、12次退休及6条 composition 到 co_main 的来源边。CoroPerf 接受366/408条观测的实例归属，其余42条保留为未归属或拒绝。仅指令创建展开未找到创建者；激活区间为每份采集补足一条子协程来源。co_main 的创建者仍未知。"
+      },
+      "required_evidence": {
+        "en": "Binary-selected lifecycle probes and instruction unwinding reuse CoroPerf. Explicit resource observers use matching DWARF promise-member offsets, live frame identities and typed signal/slot fields. A selected native deallocation call retires co_main when it finishes without a separate destroy entry. These are disclosed additions, not universal stripped-binary coverage.",
+        "zh-CN": "二进制生命周期探针与指令展开复用 CoroPerf。显式资源观察点使用匹配 DWARF 的 promise 成员偏移、存活 frame 身份及 signal／slot 字段；主协程未经过单独 destroy 入口结束时，由选定的原生释放调用记录退休。这些是额外观察，不代表通用 stripped binary 覆盖。"
+      },
+      "diagnosis_plan": {
+        "en": "Distinguish a signal that never reaches the handler, a cancellation that stops before the I/O operation, and a completed operation whose result never resumes co_main.",
+        "zh-CN": "区分信号未送达处理器、取消未传到 I/O 操作，以及操作完成后结果未恢复 co_main。"
+      },
+      "validation": {
+        "en": "Boost/Cobalt1.90.0, pinned Cobalt10fa5994, GCC11.4.0, C++23, O0, Linux x86-64. The reporter used GCC14.2.0. All77 Cobalt headers match the SHA-256-verified official Boost archive. The application body is unchanged.",
+        "zh-CN": "Boost/Cobalt1.90.0，固定 Cobalt10fa5994，GCC11.4.0、C++23、O0、Linux x86-64；报告者使用 GCC14.2.0。77 个 Cobalt 头文件均匹配已核验官方 SHA-256 的 Boost 归档。应用主体未修改。"
+      },
+      "limits": {
+        "en": "Eighteen unprofiled executions cover both signals and healthy accepts, three repeats per build/condition; six additional SIGINT captures use the same binaries. Baseline signal runs remain pending for the bounded observation window and are then completed by one cleanup connection. Nine corrupt slot/frame/parent controls are rejected. The read/write/timer-race reports, GCC14 environment, production overhead and diagnosis speedup are untested.",
+        "zh-CN": "18次无探针执行覆盖两种信号与正常连接，各构建／条件三次；另有六次同二进制 SIGINT 采集。原版在有界观察窗后仍等待，再由一次清理连接完成。九项破坏 slot／frame／父边的对照全部被拒绝。尚未验证 read／write／timer-race、GCC14环境、生产开销或定位提速。"
+      },
+      "first_step": {
+        "en": "Use or backport the existing upstream change; check cancellation regression coverage before proposing another contribution.",
+        "zh-CN": "使用或回移已有上游改动；提出新的贡献前，先核对取消回归的覆盖。"
+      },
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "fix_screen": "existing_upstream_commit_locally_validated",
+      "last_source_check": "2026-12-02T01:12:45.949846+00:00",
+      "last_status_check": "2026-12-02T01:00:37+00:00",
+      "status_check_method": "GitHub issue API",
+      "last_upstream_activity": "2026-04-02T02:29:18Z",
+      "upstream_comment_count": 0,
+      "source_review_path": "data/investigations/cobalt-270-evidence/verification.json",
+      "diagnosis_result": {
+        "en": "The unchanged Boost1.90.0 accept program reproduces the signal stall locally. Backporting an existing upstream one-line change restores SIGINT and SIGTERM cancellation. This is validation of an existing fix, not a newly authored or accepted PR.",
+        "zh-CN": "未改动的 Boost1.90.0 accept 程序在本地复现信号后挂起；回移已有上游的一行改动后，SIGINT、SIGTERM 取消均恢复。本轮核验已有修复，不计为新编写或被接收的 PR。"
+      },
+      "investigation_path": "investigations/cobalt-270.html",
+      "upstream_fix_commit": "https://github.com/boostorg/cobalt/commit/4720832d9e4933199096dada5102cbe97a02102d"
+    },
+    {
       "id": "scylladb--scylladb--22935",
       "reference": "ScyllaDB #22935",
       "url": "https://github.com/scylladb/scylladb/issues/22935",
@@ -882,63 +945,6 @@
       "last_upstream_activity": "2026-11-11T18:13:52Z",
       "upstream_comment_count": 0,
       "source_review_path": "data/open-issue-reproduction-review-20261201.json"
-    },
-    {
-      "id": "boostorg--cobalt--270",
-      "reference": "Boost.Cobalt #270",
-      "url": "https://github.com/boostorg/cobalt/issues/270",
-      "language": "C++ / stackless",
-      "stage": "candidate",
-      "question": {
-        "en": "Where does cancellation stop between co_main and an outstanding accept?",
-        "zh-CN": "从 co_main 到尚未完成的 accept，取消在哪一层停止传递？"
-      },
-      "reproducer": {
-        "en": "Build the issue’s standalone program on Linux with Boost 1.90.0 and GCC 14.2.0 in C++23 mode. Run it with no incoming connection and press Ctrl+C while it is awaiting accept. The reported failure is that the process keeps waiting after SIGINT.",
-        "zh-CN": "在 Linux 上用 Boost 1.90.0、GCC 14.2.0 和 C++23 构建 issue 中的独立程序。保持无客户端连接，在 accept 等待期间按 Ctrl+C。报告者观察到 SIGINT 后进程仍在等待。"
-      },
-      "known": {
-        "en": "The reporter observed the accept hang on Boost 1.90.0 and develop. The report also raises read, write and timer-race behavior. The complete program exercises accept.",
-        "zh-CN": "报告者在 Boost 1.90.0 和 develop 上观察到 accept 挂起，也提到 read、write 和定时器竞争行为。完整程序覆盖的是 accept。"
-      },
-      "patch": {
-        "en": "The issue is open with no discussion comments or linked PR. Searches by issue number and cancellation terms found no repair proposal. The report asks whether the promise forwards the signal to the operation.",
-        "zh-CN": "Issue 仍开放，没有讨论评论或关联 PR。按编号和取消关键词搜索未发现修复提案。报告者提出待核验的问题是 promise 是否将取消信号传给操作。"
-      },
-      "coroperf_addition": {
-        "en": "Connect the pending accept to its initiating co_main frame and any intermediate Cobalt coroutine. Trace signal handling, cancellation delivery and operation completion on that path to locate the first missing event.",
-        "zh-CN": "把挂起的 accept 接回 co_main 发起点及中间的 Cobalt 协程。沿同一条链记录信号处理、取消交付和操作完成，找到最早缺失的一步。"
-      },
-      "required_evidence": {
-        "en": "Coroutine frame lifetimes, signal-handler entry, promise and cancellation-slot identity, operation identity, and completion-handler dispatch.",
-        "zh-CN": "协程 frame 生命周期、信号处理入口、promise 与取消 slot 的身份，以及操作身份和完成回调的派发。"
-      },
-      "diagnosis_plan": {
-        "en": "Distinguish a signal that never reaches the handler, a cancellation that stops before the I/O operation, and a completed operation whose result never resumes co_main.",
-        "zh-CN": "区分信号未送达处理器、取消未传到 I/O 操作，以及操作完成后结果未恢复 co_main。"
-      },
-      "validation": {
-        "en": "Use the original signal case as the failure criterion and a normal accept as the completion control. Require a terminal result and process exit after the signal when testing a repair.",
-        "zh-CN": "以原始信号触发为失败判据，以正常 accept 为完成对照。验证修复时要求信号后操作进入终态且进程退出。"
-      },
-      "limits": {
-        "en": "Source review only. The Cobalt-specific promise and cancellation observers need validation. The separate read, write and timer-race reports remain outside this reproducer.",
-        "zh-CN": "目前仅完成来源核验。Cobalt 专用的 promise 和取消观察点需要验证。read、write 和定时器竞争现象属于其他复现范围。"
-      },
-      "first_step": {
-        "en": "Run the pinned Linux accept reproducer with a bounded shutdown check.",
-        "zh-CN": "在固定版本的 Linux 环境运行 accept 原例，对退出等待设置时间上限。"
-      },
-      "upstream_state": "open",
-      "new_execution": false,
-      "root_cause_confirmed": false,
-      "fix_screen": "no_repair_proposal_found_in_reviewed_public_sources",
-      "last_source_check": "2026-12-01T11:12:21+00:00",
-      "last_status_check": "2026-12-02T01:00:37+00:00",
-      "status_check_method": "GitHub issue API",
-      "last_upstream_activity": "2026-04-02T02:29:18Z",
-      "upstream_comment_count": 0,
-      "source_review_path": "data/open-issue-reproducer-screen-20261201.json"
     },
     {
       "id": "chriskohlhoff--asio--1575",
@@ -2753,7 +2759,7 @@
   },
   "presentation_updated_at": "2026-12-01T19:07:16.702062+00:00",
   "diagnosis_protocol": {
-    "status": "three_local_causes_validated_repair_scopes_differ",
+    "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
       "en": "Test whether CoroPerf supplies missing execution and resource history that reduces time to a validated cause. These candidates are opportunities to test that claim; no diagnosis speedup has been measured.",
       "zh-CN": "验证 coroperf 提供的执行与资源历史，能否缩短找到已验证根因的时间。列表中的案例用于检验这一主张，目前没有定位提速实测。"
@@ -2785,8 +2791,8 @@
       }
     ],
     "measurement_status": {
-      "en": "Asio1720 and gevent1890 have local cause and source-repair evidence. Kotlin3976 has a local cause, an entry-only generated-code counterfactual (27 runs) and a source-compiled application workaround (3 runs); a compiler repair is pending. Diagnosis-time and overhead measurements remain pending.",
-      "zh-CN": "Asio1720 与 gevent1890 已有本地根因及源码修复证据。Kotlin3976 已有本地根因、仅改变生成产物入口的干预对照（27 次）及源码构建的应用 workaround（3 次），编译器修复仍待完成。定位耗时和开销测量尚待完成。"
+      "en": "Local results cover Asio1720, gevent1890, Kotlin3976 and Cobalt270. Their reports distinguish source repairs, an application workaround and an already-existing upstream fix. Diagnosis-time and overhead measurements remain pending.",
+      "zh-CN": "本地结果覆盖 Asio1720、gevent1890、Kotlin3976 与 Cobalt270；各报告区分源码修复、应用 workaround 及已有上游修复。定位耗时和开销测量仍待完成。"
     },
     "effect_evidence": {
       "case_id": "sqlalchemy--sqlalchemy--5967",

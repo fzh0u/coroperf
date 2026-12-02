@@ -1,0 +1,135 @@
+{
+  "slug": "cobalt-270",
+  "url": "https://github.com/boostorg/cobalt/issues/270",
+  "checked_at": "2026-12-02T01:16:07.802191+00:00",
+  "upstream_fix": "https://github.com/boostorg/cobalt/commit/4720832d9e4933199096dada5102cbe97a02102d",
+  "title": {
+    "en": "Cobalt #270: a disconnected cancellation source",
+    "zh-CN": "Cobalt #270：取消 source 未连接"
+  },
+  "summary": {
+    "en": "The unchanged Boost1.90.0 accept program reproduces the signal stall locally. Backporting an existing upstream one-line change restores SIGINT and SIGTERM cancellation. This is validation of an existing fix, not a newly authored or accepted PR.",
+    "zh-CN": "未改动的 Boost1.90.0 accept 程序在本地复现信号后挂起；回移已有上游的一行改动后，SIGINT、SIGTERM 取消均恢复。本轮核验已有修复，不计为新编写或被接收的 PR。"
+  },
+  "cause": {
+    "en": "The outer handler has a cancellation slot, but composition_promise leaves its cancellation source disconnected. The nested accept handler consequently has no slot. co_main emits total cancellation on SIGINT, but the chain stops at the parent slot. reset_cancellation_source(handler.get_cancellation_slot()) connects the two stages.",
+    "zh-CN": "外层 handler 带有取消 slot，但 composition_promise 没有连接自己的取消 source，导致内部 accept handler 也没有 slot。co_main 收到 SIGINT 后发出 total cancellation，传播却在 parent slot 停止。reset_cancellation_source(handler.get_cancellation_slot()) 将两段连接起来。"
+  },
+  "scope": {
+    "en": "Boost/Cobalt1.90.0, pinned Cobalt10fa5994, GCC11.4.0, C++23, O0, Linux x86-64. The reporter used GCC14.2.0. All77 Cobalt headers match the SHA-256-verified official Boost archive. The application body is unchanged.",
+    "zh-CN": "Boost/Cobalt1.90.0，固定 Cobalt10fa5994，GCC11.4.0、C++23、O0、Linux x86-64；报告者使用 GCC14.2.0。77 个 Cobalt 头文件均匹配已核验官方 SHA-256 的 Boost 归档。应用主体未修改。"
+  },
+  "coroperf": {
+    "en": "Six captures retain12 actual coroutine creations,12 retirements and6 composition-to-co_main origin edges. CoroPerf admits366 of408 observations to instances;42 remain unowned or rejected. Instruction-only creation unwinding leaves both creators unknown; activation intervals recover the one child origin per capture. The creator of co_main remains unknown.",
+    "zh-CN": "六份采集保留12次实际创建、12次退休及6条 composition 到 co_main 的来源边。CoroPerf 接受366/408条观测的实例归属，其余42条保留为未归属或拒绝。仅指令创建展开未找到创建者；激活区间为每份采集补足一条子协程来源。co_main 的创建者仍未知。"
+  },
+  "extra": {
+    "en": "Binary-selected lifecycle probes and instruction unwinding reuse CoroPerf. Explicit resource observers use matching DWARF promise-member offsets, live frame identities and typed signal/slot fields. A selected native deallocation call retires co_main when it finishes without a separate destroy entry. These are disclosed additions, not universal stripped-binary coverage.",
+    "zh-CN": "二进制生命周期探针与指令展开复用 CoroPerf。显式资源观察点使用匹配 DWARF 的 promise 成员偏移、存活 frame 身份及 signal／slot 字段；主协程未经过单独 destroy 入口结束时，由选定的原生释放调用记录退休。这些是额外观察，不代表通用 stripped binary 覆盖。"
+  },
+  "repair": {
+    "en": "Upstream commit4720832 (2026-06-20) already makes this change. Its associated-PR endpoint returns no PR. The tested build backports only that cancellation line to1.90.0 and does not establish that every later release or other I/O operation is repaired.",
+    "zh-CN": "上游提交4720832（2026-06-20）已经包含该改动，关联 PR 接口返回空列表。实测构建只向1.90.0回移这一行取消连接，未验证所有后续发布版或其他 I/O 操作。"
+  },
+  "limits": {
+    "en": "Eighteen unprofiled executions cover both signals and healthy accepts, three repeats per build/condition; six additional SIGINT captures use the same binaries. Baseline signal runs remain pending for the bounded observation window and are then completed by one cleanup connection. Nine corrupt slot/frame/parent controls are rejected. The read/write/timer-race reports, GCC14 environment, production overhead and diagnosis speedup are untested.",
+    "zh-CN": "18次无探针执行覆盖两种信号与正常连接，各构建／条件三次；另有六次同二进制 SIGINT 采集。原版在有界观察窗后仍等待，再由一次清理连接完成。九项破坏 slot／frame／父边的对照全部被拒绝。尚未验证 read／write／timer-race、GCC14环境、生产开销或定位提速。"
+  },
+  "selected": [
+    {
+      "variant": "baseline",
+      "pid": 971164,
+      "main": "0x7fffffffb680",
+      "composition": "0x7fffffffb9d0",
+      "parent_slot": "0x555555673108",
+      "source_slot": "0x0",
+      "output_slot": "0x0",
+      "inner_slot": "0x0",
+      "emissions": [
+        {
+          "event": "cancellation_emit",
+          "timestamp_ns": 2382475091880268,
+          "tid": 971164,
+          "bound_frame": null,
+          "signal": "0x7fffffffb690",
+          "signal_slot": "0x7fffffffb690",
+          "has_handler": true,
+          "cancellation_type": 4
+        },
+        {
+          "event": "cancellation_emit",
+          "timestamp_ns": 2382475092263176,
+          "tid": 971164,
+          "bound_frame": null,
+          "signal": "0x555555673108",
+          "signal_slot": "0x555555673108",
+          "has_handler": false,
+          "cancellation_type": 4
+        }
+      ]
+    },
+    {
+      "variant": "upstream-fix",
+      "pid": 971447,
+      "main": "0x7fffffffb680",
+      "composition": "0x7fffffffb9d0",
+      "parent_slot": "0x555555673108",
+      "source_slot": "0x555555673108",
+      "output_slot": "0x555555674ac8",
+      "inner_slot": "0x555555674ac8",
+      "emissions": [
+        {
+          "event": "cancellation_emit",
+          "timestamp_ns": 2382549285873446,
+          "tid": 971447,
+          "bound_frame": null,
+          "signal": "0x7fffffffb690",
+          "signal_slot": "0x7fffffffb690",
+          "has_handler": true,
+          "cancellation_type": 4
+        },
+        {
+          "event": "cancellation_emit",
+          "timestamp_ns": 2382549286244497,
+          "tid": 971447,
+          "bound_frame": null,
+          "signal": "0x555555673108",
+          "signal_slot": "0x555555673108",
+          "has_handler": true,
+          "cancellation_type": 4
+        },
+        {
+          "event": "cancellation_emit",
+          "timestamp_ns": 2382549286576433,
+          "tid": 971447,
+          "bound_frame": null,
+          "signal": "0x555555674ac8",
+          "signal_slot": "0x555555674ac8",
+          "has_handler": true,
+          "cancellation_type": 4
+        }
+      ]
+    }
+  ],
+  "metrics": {
+    "total_runs": 24,
+    "profiled_runs": 6,
+    "creation_edges": 6,
+    "accepted_samples": 366,
+    "total_samples": 408,
+    "corrupt_evidence_controls_rejected": 9
+  },
+  "artifacts": {
+    "cobalt-270-evidence.zip": "33f3f03e84f45dc620d0f6d8982ac39ceb2edd3f29188ebc0bf839eee694e6d8",
+    "coroperf-graph.json": "45ef3adcd873719dd29ef84ed9dccc9c43f0eb8158bcf562fa2b25fb931e0f45",
+    "cancellation-fix.json": "5c6f2b6b1b612ebdb939bd1ed8059f5343e9e300fe8f4ff3259b1a7a9d9498fc",
+    "boost-archive.json": "d5b4e9bc48b56bd9af1101e302683b37d8a4c5154352a7a55c38e92ebc776fea",
+    "coroperf-summary.json": "4ebfc43a09a5cdcef5dac71de3f9c12c0cc8d081fee950eff6a99e871e71cd5b",
+    "verification.json": "7e8f3d1ebb747cfbab86ae4f9711d57fbd877ea06a9f939d90e7c6d84124913d",
+    "Original.cpp": "ef4728f927e366900dadbb3381605cc2a1aaa1ee459d5c54aa0cce2a5599ba5a",
+    "README.md": "efed117c9cc48450d020073c87232004125787c085e02146311a151c86659d77",
+    "cancellation.jsonl": "f42da1ac629838e1689547430d913d43857297b153d5c93f5555fb4b11261463",
+    "fix-associated-prs.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "upstream-backport.patch": "e98f61dabd8e04de3f112d635b3d237a38ff2ee7b9557cbc37bff96edf22ac89"
+  }
+}

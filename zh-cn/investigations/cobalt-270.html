@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#772f26">
+  <meta name="description" content="未改动的 Boost1.90.0 accept 程序在本地复现信号后挂起；回移已有上游的一行改动后，SIGINT、SIGTERM 取消均恢复。本轮核验已有修复，不计为新编写或被接收的 PR。">
+  <title>Cobalt #270：取消 source 未连接 · coroPerf</title>
+  <link rel="alternate" hreflang="en" href="../../investigations/cobalt-270.html">
+  <link rel="icon" type="image/png" href="../../assets/coroperf-pony.png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script defer src="../../assets/navigation.js"></script>
+
+<link rel="stylesheet" href="../../assets/open-issues.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../index.html"><img class="brand-pony" src="../../assets/coroperf-pony-full.png" width="52" height="52" alt="">coro<em>Perf</em></a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#issues">案例证据</a>
+        <a href="../research.html">研究摘要</a>
+        <a href="../discovery.html">搜索进度</a>
+        <a href="../open-issues.html">待分析 Issue</a>
+        <a href="../index.html#method">分析方法</a>
+      </nav>
+      <nav class="languages" aria-labelledby="language-label">
+        <span class="language-label" id="language-label">
+          <svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.5" ry="9.5"/>
+            <path d="M3.8 7.25h16.4M2.5 12h19M3.8 16.75h16.4"/>
+          </svg>
+          选择语言
+        </span>
+        <a href="../../investigations/cobalt-270.html" lang="en" hreflang="en">English</a><a href="cobalt-270.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main"><article class="wrap research open-review">
+      <section class="block"><a href="../open-issues.html">返回 Open Issues</a>
+        <h1>Cobalt #270：取消 source 未连接</h1><p>未改动的 Boost1.90.0 accept 程序在本地复现信号后挂起；回移已有上游的一行改动后，SIGINT、SIGTERM 取消均恢复。本轮核验已有修复，不计为新编写或被接收的 PR。</p>
+        <p><a href="https://github.com/boostorg/cobalt/issues/270">上游 issue</a> ·
+        <a href="https://github.com/boostorg/cobalt/commit/4720832d9e4933199096dada5102cbe97a02102d">已有上游修复</a> · 2026-12-02T01:16:07.802191+00:00</p>
+      </section>
+      <section class="block"><h2>原因与修复历史</h2><p>外层 handler 带有取消 slot，但 composition_promise 没有连接自己的取消 source，导致内部 accept handler 也没有 slot。co_main 收到 SIGINT 后发出 total cancellation，传播却在 parent slot 停止。reset_cancellation_source(handler.get_cancellation_slot()) 将两段连接起来。</p><p>上游提交4720832（2026-06-20）已经包含该改动，关联 PR 接口返回空列表。实测构建只向1.90.0回移这一行取消连接，未验证所有后续发布版或其他 I/O 操作。</p></section>
+      <section class="block"><h2>未改动的应用与对照</h2><p>Boost/Cobalt1.90.0，固定 Cobalt10fa5994，GCC11.4.0、C++23、O0、Linux x86-64；报告者使用 GCC14.2.0。77 个 Cobalt 头文件均匹配已核验官方 SHA-256 的 Boost 归档。应用主体未修改。</p>
+        <div class="review-scroll"><table><thead><tr><th>条件</th><th>原版1.90.0</th>
+        <th>回移上游一行改动</th></tr></thead><tbody><tr><th scope="row">SIGINT</th><td>3/3 一秒后仍等待；清理连接使 accept 完成</td><td>3/3 取消并退出</td></tr><tr><th scope="row">SIGTERM</th><td>3/3 一秒后仍等待；清理连接使 accept 完成</td><td>3/3 取消并退出</td></tr><tr><th scope="row">正常连接</th><td>3/3 接受连接并退出</td><td>3/3 接受连接并退出</td></tr></tbody></table></div>
+      </section>
+      <section class="block"><h2>取消身份链</h2>
+        <p>每列是独立进程，只在同一采集内比较地址。原版和修复版代表性 PID 分别为 971164 / 971447.</p>
+        <div class="review-scroll"><table><thead><tr><th>边界</th><th>原版</th><th>回移版</th></tr></thead><tbody><tr><th scope="row">co_main 传入的 parent slot</th><td><code>0x555555673108</code></td><td><code>0x555555673108</code></td></tr><tr><th scope="row">composition source</th><td><code>0x0</code></td><td><code>0x555555673108</code></td></tr><tr><th scope="row">composition 输出 slot</th><td><code>0x0</code></td><td><code>0x555555674ac8</code></td></tr><tr><th scope="row">内部 accept handler slot</th><td><code>0x0</code></td><td><code>0x555555674ac8</code></td></tr></tbody></table></div>
+        <p>原版信号到达 parent slot 时已没有 handler。回移改动使该 slot 接入 composition source，再由其输出接入 accept handler。修复版采集在操作返回前观察到三段发出事件。</p>
+      </section>
+      <section class="block"><h2>CoroPerf 证据与额外观察</h2><p>六份采集保留12次实际创建、12次退休及6条 composition 到 co_main 的来源边。CoroPerf 接受366/408条观测的实例归属，其余42条保留为未归属或拒绝。仅指令创建展开未找到创建者；激活区间为每份采集补足一条子协程来源。co_main 的创建者仍未知。</p><p>二进制生命周期探针与指令展开复用 CoroPerf。显式资源观察点使用匹配 DWARF 的 promise 成员偏移、存活 frame 身份及 signal／slot 字段；主协程未经过单独 destroy 入口结束时，由选定的原生释放调用记录退休。这些是额外观察，不代表通用 stripped binary 覆盖。</p></section>
+      <section class="block"><h2>范围与下载</h2><p>18次无探针执行覆盖两种信号与正常连接，各构建／条件三次；另有六次同二进制 SIGINT 采集。原版在有界观察窗后仍等待，再由一次清理连接完成。九项破坏 slot／frame／父边的对照全部被拒绝。尚未验证 read／write／timer-race、GCC14环境、生产开销或定位提速。</p><ul><li><a href="../../data/investigations/cobalt-270-evidence/verification.json">verification.json</a></li><li><a href="../../data/investigations/cobalt-270-evidence/upstream-backport.patch">upstream-backport.patch</a></li><li><a href="../../data/investigations/cobalt-270-evidence/cancellation-fix.json">cancellation-fix.json</a></li><li><a href="../../data/investigations/cobalt-270-evidence/README.md">README.md</a></li><li><a href="../../data/investigations/cobalt-270-evidence/coroperf-graph.json">coroperf-graph.json</a></li><li><a href="../../data/investigations/cobalt-270-evidence/coroperf-summary.json">coroperf-summary.json</a></li><li><a href="../../data/investigations/cobalt-270-evidence/cancellation.jsonl">cancellation.jsonl</a></li><li><a href="../../data/investigations/cobalt-270-evidence/cobalt-270-evidence.zip">cobalt-270-evidence.zip</a></li></ul></section>
+      </article></main>
+  <footer class="site-footer"><div class="wrap"><span>coroPerf · 协程证据图谱</span><a href="#main">返回顶部 ↑</a></div></footer>
+</body>
+</html>
