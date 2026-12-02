@@ -1,12 +1,49 @@
 #!/usr/bin/env python3
 """Render the bilingual, source-reviewed queue without altering verified cases."""
+from datetime import datetime
 from html import escape as e
 import json
 from pathlib import Path
+import re
 
 from build import document
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def tracker_time(value):
+    if not isinstance(value, str):
+        return None
+    # GitHub uses Z, while several Jira snapshots use a compact numeric offset.
+    value = re.sub(r'([+-][0-9]{2})([0-9]{2})$', r'\1:\2', value.replace('Z', '+00:00'))
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else None
+
+
+def pending_upstream_reviews(data):
+    """List public tracker activity newer than each entry's full source review."""
+    pending = []
+    rows = [*data['candidates'], *data.get('closed_investigations', {}).values()]
+    for row in rows:
+        last_review = tracker_time(row.get('last_source_check'))
+        if not last_review or row.get('skip_reason') == 'user_request':
+            continue
+        issue_updates = [row.get('last_upstream_activity'), row.get('last_upstream_state_change_detected')]
+        pull_request = row.get('upstream_pr_status', {})
+        updates = []
+        for kind, url, times in (
+            ('issue', row['url'], issue_updates),
+            ('pull_request', row.get('upstream_pull_request'), [pull_request.get('updated_at')]),
+        ):
+            valid = [(stamp, parsed) for stamp in times if (parsed := tracker_time(stamp)) is not None]
+            if url and valid and (newest := max(valid, key=lambda item: item[1]))[1] > last_review:
+                updates.append(dict(kind=kind, url=url, activity_at=newest[0]))
+        if updates:
+            pending.append(dict(id=row['id'], reference=row['reference'], updates=updates))
+    return pending
 
 
 def validate(data):
@@ -127,6 +164,31 @@ def render(data, language):
     diagnosed = sum(row['stage'] == 'diagnosed' for row in data['candidates'])
     description = tr(f'{diagnosed} locally verified causes; {len(rows) - pending - diagnosed - skipped - input_gaps} diagnosis candidates; {input_gaps} need failing inputs/environments; {pending} awaiting status checks; {skipped} skipped at user request.', f'{diagnosed} 个本地已验证根因，{len(rows) - pending - diagnosed - skipped - input_gaps} 个可继续定位候选，{input_gaps} 个需要失败输入／对应环境，{pending} 个先核验状态，{skipped} 个按用户要求跳过。')
     prefix = '../' if zh else ''
+    refresh_html = ''
+    if refresh := data.get('tracker_refresh'):
+        pending_reviews = pending_upstream_reviews(data)
+        checked = refresh['checked_at']
+        counts = tr(f"{refresh['success']}/{refresh['attempted']} tracker states checked",
+                    f"已核对 {refresh['success']}/{refresh['attempted']} 条上游状态")
+        pending_count = tr(f"{len(pending_reviews)} cases updated since source review",
+                           f"{len(pending_reviews)} 个案例在来源复核后有更新")
+        refresh_html = (
+            f'<p class="review-meta">{tr("Latest tracker refresh", "最近上游巡检")} '
+            f'<time datetime="{e(checked)}">{e(checked)}</time> · {e(counts)} · {e(pending_count)} · '
+            f'<a href="{prefix}data/open-issues-refresh.json">{tr("Refresh data", "巡检数据")}</a></p>'
+        )
+        if pending_reviews:
+            items = []
+            for row in pending_reviews:
+                links = []
+                for update in row['updates']:
+                    label = tr('Issue', 'Issue') if update['kind'] == 'issue' else tr('Pull request', 'PR')
+                    links.append(f'<a href="{e(update["url"])}">{label}</a> {e(update["activity_at"])}')
+                items.append(f'<li>{e(row["reference"])} · {" · ".join(links)}</li>')
+            refresh_html += (
+                f'<details><summary>{tr("Upstream changes awaiting source review", "待复核的上游更新")}</summary>'
+                f'<ul>{"".join(items)}</ul></details>'
+            )
     screening = data.get('latest_screening')
     screening_html = ''
     if screening:
@@ -170,6 +232,7 @@ def render(data, language):
       <h1>{title}</h1>
       <p class="review-meta">{description} <a href="{prefix}data/open-root-cause-review.json">{tr('Review records', '审阅记录')}</a></p>
       <p>{e(data['criteria'][language])}</p>
+      {refresh_html}
       {screening_html}
       <p class="review-meta">{tr('Initial review snapshot', '初次审阅快照')}：{e(data['reviewed_at'])} · {tr('Per-entry source-check times are shown where recorded. Each entry retains its own evidence limits; tracker-state polling does not re-review the complete discussion or validate a repair.', '已记录的逐条来源检查时间见展开详情。各条目保留原审阅范围；tracker 状态轮询不等于重新审阅完整讨论或验证修复。')}</p>
       <div class="review-scroll" id="issues"><table>

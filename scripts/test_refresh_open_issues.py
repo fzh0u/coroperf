@@ -73,5 +73,45 @@ class PullRequestStatusTests(unittest.TestCase):
             self.assertIn(action, rendered)
 
 
+class PendingSourceReviewTests(unittest.TestCase):
+    def test_review_acknowledges_activity_across_tracker_timezones(self):
+        row = dict(id='case', reference='Example #1', url='https://github.com/foo/bar/issues/1',
+                   last_source_check='2026-12-02T09:00:00+08:00',
+                   last_upstream_activity='2026-12-02T01:00:00Z',
+                   upstream_pull_request='https://github.com/foo/bar/pull/2',
+                   upstream_pr_status={'updated_at': '2026-12-02T01:01:00.400+0000'})
+        data = dict(candidates=[row])
+        [pending] = review.pending_upstream_reviews(data)
+        self.assertEqual(['pull_request'], [update['kind'] for update in pending['updates']])
+        self.assertEqual([pending], review.pending_upstream_reviews(data))
+        row['last_source_check'] = '2026-12-02T01:02:00+00:00'
+        self.assertEqual([], review.pending_upstream_reviews(data))
+
+    def test_fallback_detects_state_change_without_advancing_it_on_a_later_poll(self):
+        row = dict(id='case', reference='Example #1', url='https://github.com/foo/bar/issues/1',
+                   last_source_check='2026-12-01T00:00:00Z', upstream_state='open',
+                   last_upstream_activity='2026-11-30T00:00:00Z', root_cause_confirmed=False)
+        first = dict(status='closed', checked_at='2026-12-02T00:00:00Z', method='Rendered state')
+        refresh.apply_issue_status(row, first)
+        refresh.apply_issue_status(row, dict(first, checked_at='2026-12-03T00:00:00Z'))
+        refresh.apply_issue_status(row, dict(status='unconfirmed', api_error='timeout'))
+        data = dict(candidates=[], closed_investigations={'case': row})
+        [pending] = review.pending_upstream_reviews(data)
+        self.assertEqual(first['checked_at'], pending['updates'][0]['activity_at'])
+        self.assertFalse(row['root_cause_confirmed'])
+
+    def test_daily_page_includes_changes_without_reopening_skipped_cases(self):
+        data = json.loads((Path(__file__).resolve().parents[1] /
+                           'data/open-root-cause-review.json').read_text(encoding='utf-8'))
+        row = next(r for r in data['candidates'] if r['id'] == 'dask--distributed--8534')
+        row['last_upstream_activity'] = '2026-12-03T00:00:00Z'
+        data['tracker_refresh'] = dict(checked_at='2026-12-03T01:00:00Z', success=38, attempted=38)
+        for language, label in [('en', 'Upstream changes awaiting source review'),
+                                ('zh-CN', '待复核的上游更新')]:
+            self.assertIn(label, review.render(data, language))
+        row['skip_reason'] = 'user_request'
+        self.assertNotIn(row['id'], [item['id'] for item in review.pending_upstream_reviews(data)])
+
+
 if __name__ == '__main__':
     unittest.main()

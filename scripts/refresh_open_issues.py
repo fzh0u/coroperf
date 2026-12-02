@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from refresh_issue_status import fetch
-from build_open_root_cause_review import main as build
+from build_open_root_cause_review import main as build, pending_upstream_reviews
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -114,6 +114,22 @@ def apply_pull_request_status(row, result):
         row['upstream_pr_status'] = result
 
 
+def apply_issue_status(row, result):
+    if result['status'] not in ('open', 'closed'):
+        row['status_check_error'] = result.get('api_error', 'Tracker state unconfirmed')
+        return
+    row.pop('status_check_error', None)
+    previous = row.get('upstream_state')
+    if previous in ('open', 'closed') and result['status'] != previous:
+        row['last_upstream_state_change_detected'] = result['checked_at']
+    row['last_status_check'] = result['checked_at']
+    row['upstream_state'] = result['status']
+    row['status_check_method'] = result['method']
+    if result.get('updated_at'):
+        row['last_upstream_activity'] = result['updated_at']
+        row['upstream_comment_count'] = result['comments']
+
+
 def main():
     path = ROOT / 'data/open-root-cause-review.json'
     original = path.read_text()
@@ -127,16 +143,9 @@ def main():
         row = entries[result['id']]
         if result.get('pull_request'):
             apply_pull_request_status(row, result['pull_request'])
+        apply_issue_status(row, result)
         if result['status'] not in ('open', 'closed'):
-            row['status_check_error'] = result.get('api_error', 'Tracker state unconfirmed')
             continue
-        row.pop('status_check_error', None)
-        row['last_status_check'] = result['checked_at']
-        row['upstream_state'] = result['status']
-        row['status_check_method'] = result['method']
-        if result.get('updated_at'):
-            row['last_upstream_activity'] = result['updated_at']
-            row['upstream_comment_count'] = result['comments']
         if result['status'] == 'closed':
             archived[row['id']] = row
             data['candidates'] = [item for item in data['candidates'] if item['id'] != row['id']]
@@ -152,6 +161,7 @@ def main():
             data['candidates'].append(row)
     snapshot = dict(checked_at=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                     scope='Issue and linked PR metadata only; local root-cause and repair evidence preserved',
+                    pending_source_reviews=pending_upstream_reviews(data),
                     results=results)
     data['tracker_refresh'] = dict(checked_at=snapshot['checked_at'],
                                    success=sum(r['status'] in ('open', 'closed') for r in results),

@@ -1042,14 +1042,18 @@
       "new_pr_submitted": false,
       "new_accepted_pr": false,
       "upstream_fix": "https://github.com/chriskohlhoff/asio/commit/2da757bb97a7894c9a81505c42c9c0fb2dbb6ac7",
-      "local_test_contribution": "631689fe421cc037dcc795b59cf0250926135bb8"
+      "local_test_contribution": "631689fe421cc037dcc795b59cf0250926135bb8",
+      "source_review_result": {
+        "en": "A separate Linux run uses the Boost 1.87 Asio headers and a stripped ELF. The same 50 queue entries survive close, each linked to a distinct sender frame. The numeric resume and destroy targets agree with the CoroPerf instruction scan. The frame reads use no DWARF or CFI. The queue observation points are specific to this build.",
+        "zh-CN": "另一次 Linux 运行使用 Boost 1.87 的 Asio 头文件和已去符号的 ELF。close 前后的 50 个队列项完全相同，分别对应 50 个独立发送 frame。其 resume、destroy 地址与 CoroPerf 的机器指令扫描一致。frame 读取未用 DWARF 或 CFI，通道队列的观测点针对该构建。"
+      }
     },
     {
       "id": "gevent--gevent--1959",
       "reference": "gevent #1959",
       "url": "https://github.com/gevent/gevent/issues/1959",
       "language": "Python / stackful greenlets",
-      "stage": "candidate",
+      "stage": "diagnosed",
       "question": {
         "en": "Which waiter consumes the wakeup when a finalizer yields inside an existing greenlet sleep?",
         "zh-CN": "对象析构在现有 greenlet 的 sleep 内再次让出执行时，哪个 waiter 消费了唤醒？"
@@ -1059,50 +1063,55 @@
         "zh-CN": "按 issue 中的容器示例使用 Python 3.9 和 gevent 22.10.2。原例启动一个 greenlet，循环分配带自引用的对象并调用 sleep(0)，被回收对象的析构函数也调用 sleep(0)。报告者观察到进度停滞，join 抛出 LoopExit。"
       },
       "known": {
-        "en": "The reporter suspects that a GC-triggered nested sleep occurs between registering the outer wakeup and switching to the hub. The discussion adds a possible explanation for the Python version sensitivity.",
-        "zh-CN": "报告者怀疑 GC 在外层唤醒已注册、但尚未切回 hub 的间隙触发了内层 sleep。讨论还给出了 Python 版本之间触发概率不同的一种解释。"
+        "en": "On a historical rebuild, all three runs of the original program produced LoopExit. The controlled trigger isolates the same premature wakeup mechanism in the current upstream build.",
+        "zh-CN": "历史版本的本地重构建上，报告者原程序三次均抛出 LoopExit。确定性触发在当前上游构建中验证了同一种提前唤醒机制。"
       },
       "patch": {
-        "en": "The issue is open. Its single comment discusses when GC can run. The issue timeline and PR searches showed no relevant repair proposal. The only keyword-search hit concerned the backdoor REPL’s stream switching.",
-        "zh-CN": "Issue 仍开放，唯一评论讨论 GC 的触发时机。Issue 时间线和定向 PR 搜索未发现相关修复提案。关键词搜索的唯一结果涉及 backdoor REPL 的输入输出切换。"
+        "en": "The patch binds switch before publishing the waiting greenlet and checks for early results. The original build fails both wakeup regressions. The final patch passes all 14 tests per backend on libev-cext, libev-cffi and libuv, including a test that concurrent use is rejected before method lookup. Upstream submission is pending.",
+        "zh-CN": "补丁在登记等待者前绑定 switch 方法，并重新检查是否已有结果。原版未通过两条唤醒回归。最终补丁在 libev-cext、libev-cffi、libuv 各通过 14 项测试，其中包含在查找方法前拒绝并发调用的检查。补丁尚未提交上游。"
       },
       "coroperf_addition": {
-        "en": "Record greenlet creation and switch history, then join the two sleep calls to distinct waiter and callback identities. This can show which sleep lost its resume even though both ran on one OS thread.",
-        "zh-CN": "记录 greenlet 的创建与切换历史，再把内外两层 sleep 分别接到各自的 waiter 和回调。即使两次 sleep 都发生在同一 OS 线程，也能追踪哪一次丢失了恢复。"
+        "en": "CoroPerf ties both waiter entries and the nested sleep to the same greenlet lifetime. The native probes show which waiter callback reaches that greenlet. This distinguishes a delivered wakeup consumed by the wrong suspension from a callback that never fired.",
+        "zh-CN": "CoroPerf 将两个 waiter 的进入和内层 sleep 对应到同一个 greenlet 生命周期。原生观测点再核对是哪一个 waiter 的回调恢复了这个 greenlet。这能区分唤醒在错误的挂起点被消费，和回调根本没有执行。"
       },
       "required_evidence": {
-        "en": "Greenlet instance and switch pairs, GC/finalizer entry, waiter generations, and callback registration, execution and consumption.",
-        "zh-CN": "greenlet 实例与切换对、GC/析构入口、waiter 代次，以及回调注册、执行与消费。"
+        "en": "Six controlled captures join greenlet switch intervals, independent waiter and receiver identities, and the worker's terminal state.",
+        "zh-CN": "六份受控采集关联了 greenlet 切换区间、独立观测的 waiter 与接收者身份，以及 worker 的终态。"
       },
       "diagnosis_plan": {
-        "en": "Distinguish an outer waiter with no remaining wakeup from a callback still queued and from a hub failure. Use the same greenlet’s inner and outer sleep histories to identify the ordering.",
-        "zh-CN": "区分外层 waiter 已无后续唤醒、回调仍在队列中，以及 hub 本身出错。通过同一个 greenlet 上两层 sleep 的历史确定顺序。"
+        "en": "Match the callback's receiver to the active suspension, then check whether the outer waiter retained its result and whether the greenlet finished.",
+        "zh-CN": "将回调的接收者与当前挂起点对应，再核对外层 waiter 是否保留了结果及 greenlet 是否结束。"
       },
       "validation": {
-        "en": "Bound the original run externally, record the LoopExit and last iteration, and compare with a control that omits the finalizer yield. Check whether tracing changes reproduction frequency.",
-        "zh-CN": "从进程外限制原例运行时间，记录 LoopExit 和最后一次迭代，并对比取消析构函数内让出的对照。检查插桩是否改变触发频率。"
+        "en": "The baseline outer callback has a receiver and wakes the nested sleep early. In the patched run it stores the result without a receiver; the nested callback resumes its own sleep, then the outer waiter returns. The test covers both stored values and stored exceptions.",
+        "zh-CN": "原版外层回调有接收者，提前唤醒内层 sleep。补丁版外层回调先保存结果，由内层回调恢复自身的 sleep，再让外层 waiter 返回。回归同时验证提前送达的值和异常。"
       },
       "limits": {
-        "en": "The original symptom was reproduced with Python 3.9.15. Both Python and gevent versions changed in the newer comparison. Greenlet and waiter identities remain to be captured.",
-        "zh-CN": "在 Python 3.9.15 上复现原现象。新版对照同时改变了 Python 和 gevent 版本。greenlet 与 waiter 身份仍待采集。"
+        "en": "Natural GC is sensitive to build and runtime. The exact GC trigger was recorded in the controlled runs. Both captures and bounded natural-GC checks used the initial method-order fix. The final patch preserves the already-in-use check before method lookup and has separate regression receipts. The native probes use matching symbols. Diagnosis speed remains unmeasured.",
+        "zh-CN": "自然 GC 触发依赖构建和运行时。精确的触发点来自受控采集。采集和自然触发对照使用最初的调用顺序修复。最终版保留对已占用 waiter 的提前检查，另有回归记录。原生观测点使用匹配符号。尚未测量定位提速。"
       },
       "first_step": {
-        "en": "Capture greenlet switches and both waiter lifetimes on the reproduced setup.",
-        "zh-CN": "在已复现的环境中采集 greenlet 切换和两个 waiter 的生命周期。"
+        "en": "Submit the locally validated fix for upstream review.",
+        "zh-CN": "向上游提交已本地验证的补丁。"
       },
       "upstream_state": "open",
       "new_execution": true,
-      "root_cause_confirmed": false,
-      "fix_screen": "no_repair_proposal_found_in_reviewed_public_sources",
-      "last_source_check": "2026-12-01T11:29:53+00:00",
+      "root_cause_confirmed": true,
+      "fix_screen": "locally_verified_patch",
+      "last_source_check": "2026-12-02T05:11:04+00:00",
       "last_status_check": "2026-12-02T01:00:37+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2023-10-06T17:52:36Z",
       "upstream_comment_count": 1,
-      "source_review_path": "data/open-issue-reproduction-review-20261201.json",
+      "source_review_path": "data/open-issue-gevent-1959-20261202.json",
       "reproduction_result": {
-        "en": "The unchanged program raised LoopExit in all 3 runs on Linux with CPython 3.9.15, gevent 22.10.2 and greenlet 2.0.2. With CPython 3.13.15 and gevent 26.9.0, all 3 runs kept advancing to the external three-second limit.",
-        "zh-CN": "Linux 上用 CPython 3.9.15、gevent 22.10.2 和 greenlet 2.0.2 运行原程序，3 次均抛出 LoopExit。用 CPython 3.13.15 和 gevent 26.9.0 时，3 次均持续推进至外部三秒上限。"
+        "en": "The original program reproduces on the CPython 3.9.15 source build with the baseline waiter. All three patched runs keep progressing until the three-second cap. The distribution wheel also stays live in all three runs. The controlled test triggers on both historical and current source builds.",
+        "zh-CN": "CPython 3.9.15 的原版重构建可以复现原程序。补丁版三次都推进至三秒上限。同版本的发行 wheel 三次也都在推进。受控触发可以在历史和当前源码构建上隔离这一故障。"
+      },
+      "repair_patch_path": "data/gevent-1959-waiter-wakeup.patch",
+      "diagnosis_result": {
+        "en": "During the outer Waiter.get, hub switch lookup can trigger GC and a finalizer can suspend again. On the old build the outer callback resumes the greenlet while its nested sleep is suspended. The nested sleep receives that switch; the outer result was never stored, so the outer waiter remains blocked. The patch resolves the method first and handles any result delivered during lookup.",
+        "zh-CN": "外层 Waiter.get 查找 hub 的 switch 方法时，GC 可能触发终结器，终结器又在同一个 greenlet 内 sleep。原版外层回调在内层 sleep 挂起时恢复这个 greenlet，导致内层 sleep 收到了外层唤醒。外层结果没有存入，外层 waiter 继续阻塞。补丁先绑定方法，再检查查找期间是否已有结果或异常送达。"
       }
     },
     {
@@ -3129,6 +3138,15 @@
         "evidence_path": "data/open-issues-cpp-vendor-elf-20261202.json"
       },
       {
+        "reference": "Asio #1575",
+        "url": "#chriskohlhoff--asio--1575",
+        "summary": {
+          "en": "A separate Linux run uses the Boost 1.87 Asio headers and a stripped ELF. The same 50 queue entries survive close, each linked to a distinct sender frame. The numeric resume and destroy targets agree with the CoroPerf instruction scan. The frame reads use no DWARF or CFI. The queue observation points are specific to this build.",
+          "zh-CN": "另一次 Linux 运行使用 Boost 1.87 的 Asio 头文件和已去符号的 ELF。close 前后的 50 个队列项完全相同，分别对应 50 个独立发送 frame。其 resume、destroy 地址与 CoroPerf 的机器指令扫描一致。frame 读取未用 DWARF 或 CFI，通道队列的观测点针对该构建。"
+        },
+        "evidence_path": "data/asio-1575-numeric-abi-evidence.json"
+      },
+      {
         "reference": "Seastar #3380",
         "url": "https://github.com/scylladb/seastar/issues/3380",
         "summary": {
@@ -3146,8 +3164,8 @@
       }
     ],
     "scope": {
-      "en": "Includes an official production ELF matched to an open issue by Build ID and two earlier local controls. The evidence for each case states which ELF metadata the analysis used.",
-      "zh-CN": "这里包括一个按 Build ID 匹配到 open issue 的官方生产 ELF，以及两项早期本地对照。每个案例注明分析使用了哪些 ELF 信息。"
+      "en": "Includes a vendor ELF from an open ScyllaDB incident and locally built ELF controls from real issues. Each case states which binary metadata the analysis used.",
+      "zh-CN": "包含开放的 ScyllaDB 案例所对应的官方 ELF，以及基于真实 issue 本地构建的 ELF 对照。各案例注明分析使用的二进制信息。"
     }
   }
 }
