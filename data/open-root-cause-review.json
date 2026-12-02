@@ -194,12 +194,12 @@
         "zh-CN": "外层 handler 带有取消 slot，但 composition_promise 没有连接自己的取消 source，导致内部 accept handler 也没有 slot。co_main 收到 SIGINT 后发出 total cancellation，传播却在 parent slot 停止。reset_cancellation_source(handler.get_cancellation_slot()) 将两段连接起来。"
       },
       "patch": {
-        "en": "Upstream commit4720832 (2026-06-20) already makes this change. Its associated-PR endpoint returns no PR. The tested build backports only that cancellation line to1.90.0 and does not establish that every later release or other I/O operation is repaired.",
-        "zh-CN": "上游提交4720832（2026-06-20）已经包含该改动，关联 PR 接口返回空列表。实测构建只向1.90.0回移这一行取消连接，未验证所有后续发布版或其他 I/O 操作。"
+        "en": "Upstream commit 4720832d9e49 connects the composition cancellation source. The inspected develop source includes it. The inspected Boost 1.91.0 tag predates this commit.",
+        "zh-CN": "上游提交 4720832d9e49 接通 composition 的取消源。所查 develop 已包含该改动，所查 Boost 1.91.0 标签早于该提交。"
       },
       "coroperf_addition": {
-        "en": "Six captures retain12 actual coroutine creations,12 retirements and6 composition-to-co_main origin edges. CoroPerf admits366 of408 observations to instances;42 remain unowned or rejected. Instruction-only creation unwinding leaves both creators unknown; activation intervals recover the one child origin per capture. The creator of co_main remains unknown.",
-        "zh-CN": "六份采集保留12次实际创建、12次退休及6条 composition 到 co_main 的来源边。CoroPerf 接受366/408条观测的实例归属，其余42条保留为未归属或拒绝。仅指令创建展开未找到创建者；激活区间为每份采集补足一条子协程来源。co_main 的创建者仍未知。"
+        "en": "CoroPerf identified the outer and nested coroutine frames. Additional source-matched observers show that the signal reached the outer slot with no forwarding handler and the nested accept handler had an empty slot. This independently verifies the upstream one-line initialization on the local Boost 1.90.0 fixture.",
+        "zh-CN": "CoroPerf 识别出外层和内层协程 frame。额外的源码匹配观测点显示，信号到达没有转发 handler 的外层 slot，内层 accept handler 的 slot 为空。这为上游单行修复在本地 Boost 1.90.0 原例上的效果提供独立验证。"
       },
       "required_evidence": {
         "en": "Binary-selected lifecycle probes and instruction unwinding reuse CoroPerf. Explicit resource observers use matching DWARF promise-member offsets, live frame identities and typed signal/slot fields. A selected native deallocation call retires co_main when it finishes without a separate destroy entry. These are disclosed additions, not universal stripped-binary coverage.",
@@ -214,29 +214,33 @@
         "zh-CN": "Boost/Cobalt1.90.0，固定 Cobalt10fa5994，GCC11.4.0、C++23、O0、Linux x86-64；报告者使用 GCC14.2.0。77 个 Cobalt 头文件均匹配已核验官方 SHA-256 的 Boost 归档。应用主体未修改。"
       },
       "limits": {
-        "en": "Eighteen unprofiled executions cover both signals and healthy accepts, three repeats per build/condition; six additional SIGINT captures use the same binaries. Baseline signal runs remain pending for the bounded observation window and are then completed by one cleanup connection. Nine corrupt slot/frame/parent controls are rejected. The read/write/timer-race reports, GCC14 environment, production overhead and diagnosis speedup are untested.",
-        "zh-CN": "18次无探针执行覆盖两种信号与正常连接，各构建／条件三次；另有六次同二进制 SIGINT 采集。原版在有界观察窗后仍等待，再由一次清理连接完成。九项破坏 slot／frame／父边的对照全部被拒绝。尚未验证 read／write／timer-race、GCC14环境、生产开销或定位提速。"
+        "en": "Stored runs use GCC 11.4.0 rather than the reporter's GCC 14.2.0. CoroPerf's frame capture and the extra cancellation probes use matching binary and source information. The upstream change predates our analysis. No diagnosis-time measurement.",
+        "zh-CN": "保存的运行使用 GCC 11.4.0，报告使用 GCC 14.2.0。CoroPerf 的 frame 采集和额外取消探针使用匹配的二进制与源码信息。上游提交早于我们的分析。尚未测量定位时间。"
       },
       "first_step": {
-        "en": "Use or backport the existing upstream change; check cancellation regression coverage before proposing another contribution.",
-        "zh-CN": "使用或回移已有上游改动；提出新的贡献前，先核对取消回归的覆盖。"
+        "en": "Track which Boost release includes the upstream commit.",
+        "zh-CN": "跟踪哪个 Boost 版本纳入该上游提交。"
       },
       "upstream_state": "open",
-      "new_execution": true,
+      "new_execution": false,
       "root_cause_confirmed": true,
-      "fix_screen": "existing_upstream_commit_locally_validated",
-      "last_source_check": "2026-12-02T01:12:45.949846+00:00",
+      "fix_screen": "upstream_commit_verified_locally",
+      "last_source_check": "2026-12-02T01:23:34+00:00",
       "last_status_check": "2026-12-02T01:00:37+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-04-02T02:29:18Z",
       "upstream_comment_count": 0,
-      "source_review_path": "data/investigations/cobalt-270-evidence/verification.json",
+      "source_review_path": "data/open-issue-cobalt-270-20261202.json",
       "diagnosis_result": {
-        "en": "The unchanged Boost1.90.0 accept program reproduces the signal stall locally. Backporting an existing upstream one-line change restores SIGINT and SIGTERM cancellation. This is validation of an existing fix, not a newly authored or accepted PR.",
-        "zh-CN": "未改动的 Boost1.90.0 accept 程序在本地复现信号后挂起；回移已有上游的一行改动后，SIGINT、SIGTERM 取消均恢复。本轮核验已有修复，不计为新编写或被接收的 PR。"
+        "en": "The baseline frame that owned the pending accept is distinct from the outer frame which received cancellation. The existing upstream fix reattaches the slot used by the inner handler.",
+        "zh-CN": "原版中持有待完成 accept 的 frame 和收到取消的外层 frame 是两个不同实例。已有的上游修复接通了内层 handler 使用的 slot。"
       },
       "investigation_path": "investigations/cobalt-270.html",
-      "upstream_fix_commit": "https://github.com/boostorg/cobalt/commit/4720832d9e4933199096dada5102cbe97a02102d"
+      "upstream_fix_commit": "https://github.com/boostorg/cobalt/commit/4720832d9e4933199096dada5102cbe97a02102d",
+      "reproduction_result": {
+        "en": "The original program stayed in accept after each of the six signals in the stored baseline runs. The same program, with the upstream cancellation-source initialization backported, exited with Operation canceled on all six. Healthy accepts still completed.",
+        "zh-CN": "保存的原版运行中，原程序收到六次信号后都仍停在 accept。回移上游的取消源初始化后，同一原程序在六次信号中都以 Operation canceled 结束。健康 accept 对照仍可通过。"
+      }
     },
     {
       "id": "scylladb--scylladb--22935",
@@ -418,57 +422,70 @@
       "reference": "Dask Distributed #8534",
       "url": "https://github.com/dask/distributed/issues/8534",
       "language": "Python / distributed scheduler",
-      "stage": "follow_up",
+      "stage": "diagnosed",
       "question": {
         "en": "Which lifecycle event prevents workers from reconnecting during repeated LocalCluster restarts?",
         "zh-CN": "LocalCluster 多次重启期间，worker 在哪一步未能重新连上 scheduler？"
       },
       "known": {
-        "en": "The reporter provides a small LocalCluster fixture and a scheduler timeout with no workers reconnected. Two other users report the symptom, and one says workers sometimes exit without coming back and reports that manually rescaling restores capacity.",
-        "zh-CN": "报告提供了小型 LocalCluster 原例，scheduler 超时前没有任何 worker 重连。另有两位用户遇到同类症状，其中一位观察到 worker 有时退出后没有回来，手动扩容可恢复容量。"
+        "en": "The original report times out waiting for four workers. Our local run observed the same exception path with two workers still missing. All four nannies had acknowledged the initial restart, and all four started replacement processes.",
+        "zh-CN": "原报告等待四个 worker 重连时超时。本地在同一抛错路径上观测到两个 worker 缺席。四个 nanny 都已确认原 restart 请求，也都启动了替代进程。"
       },
       "patch": {
-        "en": "Reviewed both comments and restart-related PRs. #8550 later refactored restart internals. #8851 concerned workers without a nanny. The 2025 follow-up does not identify its build or establish a fix of the LocalCluster worker-replacement stall.",
-        "zh-CN": "核对两条评论及 restart 相关 PR。#8550 后续重构了 restart 内部机制，#8851 涉及没有 nanny 的 worker。2025 年追报未给依赖构建，也没有证明 LocalCluster 的 worker 替换卡住已经修复。"
+        "en": "A patch against upstream main ddc75157d42b cancels a pending lost-worker timer on re-registration and replaces it on a new removal. Local tests verify the timer fix. Upstream review is pending submission.",
+        "zh-CN": "基于上游 main ddc75157d42b 的补丁在同名 worker 重新注册时取消旧定时器，在下一次移除时创建新定时器。补丁已在本地通过验证，尚未提交上游评审。"
       },
       "coroperf_addition": {
-        "en": "Follow one restart request through scheduler, nanny and worker with old and new process identities. This can show which child exited, whether a replacement was launched, and which registration failed to arrive.",
-        "zh-CN": "用旧、新进程身份将一次 restart 请求关联到 scheduler、nanny 和 worker，找出哪个子进程退出、替代进程是否启动，以及缺的是哪条注册事件。"
+        "en": "CoroPerf joined two Nanny.close task creations to the delayed worker-loss callback in SpecCluster and to the replacement PIDs the nannies were already starting. Both close tasks were created around 1.4 seconds into the sixth restart, about 15.06 seconds after the first restart began.",
+        "zh-CN": "CoroPerf 将两条 Nanny.close 任务的创建关联到 SpecCluster 的掉线清理回调，并对上 nanny 当时已启动的两个替代 PID。两条关闭任务都在第 6 次重启约 1.4 秒时创建，距第 1 次开始约 15.06 秒。"
       },
       "required_evidence": {
-        "en": "Exact package versions and restart sequence, worker and nanny IDs, exit callback and child spawn events, worker registration and scheduler state updates.",
-        "zh-CN": "准确依赖版本和 restart 序号、worker 和 nanny 身份、退出回调和子进程启动，以及 worker 注册和 scheduler 状态更新。"
+        "en": "The capture includes scheduler restart, child startup and registration, and the task creation sites for both nanny shutdowns, tied by PID and coroutine identity.",
+        "zh-CN": "采集已经包含 scheduler restart、子进程启动与注册，以及两个 nanny 关闭任务的创建位置，通过 PID 和协程身份关联。"
       },
       "diagnosis_plan": {
-        "en": "Distinguish an old worker exit with no replacement spawned, a new worker that starts but fails to register, and valid registration under an identity that the wait predicate never observes.",
-        "zh-CN": "区分旧 worker 退出后没有创建替代进程、新进程启动但未注册、以及注册成功却没有被等待条件识别。"
+        "en": "Correlate all four replacement PIDs across restart and worker registration, then match the missing two to the Nanny.close tasks created by the delayed callback.",
+        "zh-CN": "将四个替代进程的 PID 跨 restart 和 worker 注册核对，再将最终缺席的两个和延迟回调创建的 Nanny.close 任务匹配。"
       },
       "validation": {
-        "en": "Compare a failed restart to an adjacent passing restart. Each old/new process pair should match scheduler worker registration or a separately logged missing event.",
-        "zh-CN": "用同一次运行中相邻的成功 restart 作对照，逐一核对旧、新进程与 scheduler 注册，或独立记录的缺失事件。"
+        "en": "Two late registrations were still in progress when the old callbacks initiated close. The new test advances the old and current deadlines independently and checks that a permanent loss still closes the worker. The full SpecCluster test file passes.",
+        "zh-CN": "旧回调发起关闭时，两个较晚启动的进程仍在注册。新回归分别触发旧、新截止时间，并验证持续缺席的 worker 仍会被正常关闭。SpecCluster 测试文件全通过。"
       },
       "limits": {
-        "en": "The historical source reference explains the waiting phases. Exact affected package revisions and post-refactor behavior are unverified. No workload was run.",
-        "zh-CN": "历史源码提供了等待路径。故障依赖的准确版本和重构后的实际行为尚未核验。本轮未运行工作负载。"
+        "en": "The original workload ran once with the collector and selected Python boundaries. The exact timer enqueue was inferred from source and the creation timestamps, then isolated in a deterministic regression. The original workload was not replayed on the patch. Diagnosis speed and collection overhead remain unmeasured.",
+        "zh-CN": "原例只用采集器和指定 Python 观测点运行一次。旧定时器排入队列的时刻由源码和任务创建时间推断，再用确定性回归隔离验证。未在补丁版重跑原例。定位提速与采集开销尚未测量。"
       },
       "first_step": {
-        "en": "Check one archived failing restart for nanny exit, spawn and registration logs.",
-        "zh-CN": "先查找一次已报告失败的 nanny 退出、启动和注册日志。"
-      },
-      "input_gap": {
-        "en": "The discussion lacks a complete worker lifecycle trace for a failed restart.",
-        "zh-CN": "现有讨论没有给出一次失败 restart 的完整 worker 生命周期轨迹。"
+        "en": "Submit the patch and wait for upstream review.",
+        "zh-CN": "提交补丁并跟踪上游评审。"
       },
       "upstream_state": "open",
-      "new_execution": false,
-      "root_cause_confirmed": false,
-      "last_source_check": "2026-12-01T19:07:16.702062+00:00",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "last_source_check": "2026-12-02T01:23:34+00:00",
       "last_status_check": "2026-12-02T01:00:35+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2025-07-17T13:28:59Z",
       "upstream_comment_count": 2,
-      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources",
-      "source_review_path": "data/open-issues-artifact-review-20261202.json"
+      "fix_screen": "locally_verified_patch",
+      "source_review_path": "data/open-issue-dask-8534-20261202.json",
+      "reproducer": {
+        "en": "The original 20-restart Client() program ran unchanged through Python -c.",
+        "zh-CN": "将原始 Client() 和 20 次 restart 循环原样交给 Python -c 运行。"
+      },
+      "reproduction_result": {
+        "en": "The reporter's program ran once with Dask Distributed 2024.2.1, Tornado 6.4 and CPython 3.11.15 on Linux with four workers. On the sixth restart, it raised the reported 120-second timeout with two of four workers returned. The supervisor later ended the remaining teardown.",
+        "zh-CN": "在 Linux 上使用 Dask Distributed 2024.2.1、Tornado 6.4、CPython 3.11.15 和四个 worker 运行一次报告者原例。第 6 次 restart 抛出同类 120 秒超时，4 个 worker 只返回了 2 个。之后由外部监督器结束剩余的清理。"
+      },
+      "diagnosis_result": {
+        "en": "A lost-worker callback can outlive a successful re-registration. When the same logical worker name disappears again, that older callback can close the nanny while the younger replacement is registering. A deterministic remove–register–remove regression fails at this exact cleanup on the pinned upstream main and passes with one cancellable timer per worker name. All 26 tests in test_spec_cluster.py pass with slow tests enabled.",
+        "zh-CN": "掉线清理回调可在同名 worker 成功重新注册后继续存活。这个名字再次暂时消失时，旧回调会在下一代 worker 仍注册的间隙关闭 nanny。确定性的「移除、注册、再移除」回归在固定上游 main 上触发同一关闭路径，按 worker 名维护一个可取消定时器后通过。启用慢测试后，test_spec_cluster.py 的 26 项测试全通过。"
+      },
+      "source_review_result": {
+        "en": "The delayed cleanup in the 2024.2.1 source still exists at the pinned main revision. The regression targets that cleanup in SpecCluster.",
+        "zh-CN": "2024.2.1 的延迟清理逻辑仍在固定的 main 修订中。新增回归覆盖的是 SpecCluster 的这条清理路径。"
+      },
+      "repair_patch_path": "data/dask-8534-lost-worker-timer.patch"
     },
     {
       "id": "kotlin--kotlinx.coroutines--3976",
