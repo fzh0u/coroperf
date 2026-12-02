@@ -913,7 +913,7 @@
       "reference": "Kotlin coroutines #4799",
       "url": "https://github.com/Kotlin/kotlinx.coroutines/issues/4799",
       "language": "Kotlin / JVM",
-      "stage": "candidate",
+      "stage": "diagnosed",
       "question": {
         "en": "Where is the cleanup exception last visible after a child coroutine is cancelled?",
         "zh-CN": "子协程被取消后，清理异常最后在哪一层可见？"
@@ -931,43 +931,47 @@
         "zh-CN": "原报告尚在讨论应由协程异常处理还是 AutoCloseable.use 语义处理这个问题。"
       },
       "patch": {
-        "en": "The issue and its timeline showed no proposed repair. The PR searches found no change targeting this cleanup failure.",
-        "zh-CN": "Issue 及时间线未见修复提案，定向 PR 搜索也未找到处理此清理异常的改动。"
+        "en": "A tested application wrapper reports an ordinary close failure as the final throwable when the body was cancelled. It preserves ordinary cancellation and the precedence of an ordinary body error. The issue remains open and a framework API change is undecided.",
+        "zh-CN": "应用层对照在主体取消、close 抛出普通异常时，将该 close 错误作为最终异常传出。普通取消仍按取消处理，主体的普通异常仍保持优先。Issue 仍开放，框架 API 是否调整待上游决定。"
       },
       "coroperf_addition": {
-        "en": "Keep the child job’s creation stack with its cancellation source and cleanup failure. Follow the same job to completion to see where the suppressed exception ceases to be visible.",
-        "zh-CN": "将子 Job 的创建栈、取消来源与清理异常关联起来，沿同一个 Job 追到终态，确认 suppressed exception 从哪一层开始不可见。"
+        "en": "The Kotlin collector now retains suppressed throwable identity and stack at completion. The five targeted child jobs match separate invocation-completion observations. In the stock case, the close throwable is present only in the cancellation exception's suppressed list.",
+        "zh-CN": "Kotlin 采集器现在在完成点保留 suppressed 异常的身份和栈。五个目标子 Job 都和独立的完成回调观测对上。标准 use 中，close 异常只保留在取消异常的 suppressed 列表里。"
       },
       "required_evidence": {
-        "en": "Child job identity, parent cancelling call, cleanup throw, identity and suppressed list of the delivered cancellation exception, and completion result.",
-        "zh-CN": "子 Job 身份、父协程取消调用、清理抛出的异常、收到的取消异常身份与 suppressed 列表，以及完成结果。"
+        "en": "Child and parent Job identities, the child completion throwable, its suppressed throwable identities, and the throwable observed at the enclosing scope.",
+        "zh-CN": "子父 Job 身份、子 Job 完成异常及其 suppressed 异常身份，以及父作用域收到的结果。"
       },
       "diagnosis_plan": {
-        "en": "Compare the original with a local observer that rethrows the same CancellationException. Track whether its suppressed list survives through job completion.",
-        "zh-CN": "对比原例与记录后原样抛回 CancellationException 的观测版本，跟踪 suppressed 列表是否一直保留到 Job 终态。"
+        "en": "Compare stock use and a resource-boundary policy with cancellation, close failure, and ordinary body failure controls.",
+        "zh-CN": "对照标准 use 和应用层资源关闭策略，分别检查普通取消、close 失败及主体异常。"
       },
       "validation": {
-        "en": "Use explicit counters for cleanup and reporting. Verify behavior for a successful close, a failed close during normal exit, and a failed close during cancellation.",
-        "zh-CN": "分别记录清理执行与异常报告次数。验证正常关闭、正常退出时关闭失败、取消时关闭失败三种情况。"
+        "en": "Stock use retains the close failure under cancellation. The workaround delivers the same close throwable to both child completion and the enclosing scope. A successful close and a close that itself throws cancellation leave the scope successful. An ordinary body exception remains primary.",
+        "zh-CN": "标准 use 将 close 失败保留在取消异常下。应用层对照中的子 Job 和父作用域收到同一个 close 异常对象。正常 close 及 close 自身抛取消异常时，父作用域仍正常结束。主体抛普通异常时，主体异常仍为主异常。"
       },
       "limits": {
-        "en": "The local evidence verifies the reported symptom and exception contents. The desired propagation policy remains open.",
-        "zh-CN": "本地证据验证了报告的表现和异常内容，期望的传播策略仍待讨论。"
+        "en": "The old source reproducer is preserved. The new capture uses a finite controlled JVM fixture and exact Kotlin 2.2.20 and coroutines 1.11.0 artifacts. It leaves generated states outside the selected Job identities unattributed. It does not measure diagnosis speed.",
+        "zh-CN": "原有复现保留。本轮针对有限 JVM 对照，使用 Kotlin 2.2.20 和 coroutines 1.11.0。目标 Job 以外的部分状态进入没有归属。尚未测量定位提速。"
       },
       "first_step": {
-        "en": "Connect the cancellation and close failure to the same child in the coroutine trace.",
-        "zh-CN": "在协程轨迹中把取消与 close 异常接到同一个子 Job。"
+        "en": "Review the exception policy for the application. An upstream API change would need a contract for cancellation and close-error precedence.",
+        "zh-CN": "按应用的异常策略使用对照。若修改上游 API，需要先确定取消与 close 错误的优先级契约。"
       },
       "upstream_state": "open",
       "new_execution": true,
-      "root_cause_confirmed": false,
-      "fix_screen": "no_repair_proposal_found_in_reviewed_public_sources",
-      "last_source_check": "2026-12-01T11:32:38+00:00",
-      "last_status_check": "2026-12-02T05:12:21+00:00",
-      "status_check_method": "GitHub issue API",
+      "root_cause_confirmed": true,
+      "fix_screen": "application_workaround_verified",
+      "last_source_check": "2026-12-02T05:35:28+00:00",
+      "last_status_check": "2026-12-02T05:33:29+00:00",
+      "status_check_method": "GitHub issue and complete public timeline",
       "last_upstream_activity": "2026-11-11T18:13:52Z",
       "upstream_comment_count": 0,
-      "source_review_path": "data/open-issue-reproduction-review-20261201.json"
+      "source_review_path": "data/open-issue-kotlin-4799-20261202.json",
+      "diagnosis_result": {
+        "en": "AutoCloseable.use attaches the close failure to the child's CancellationException. JobSupport sees that cancellation as the final job error and follows normal cancellation handling. CoroPerf matches the retained close throwable to the concrete child Job and confirms the enclosing scope has no failure in the stock case.",
+        "zh-CN": "AutoCloseable.use 把 close 失败附在子协程的 CancellationException 上。JobSupport 将这个取消异常作为 Job 的终态，走正常取消路径。CoroPerf 把仍然存在的 close 异常对应到实际的子 Job，并确认标准 use 对照的父作用域没有收到失败。"
+      }
     },
     {
       "id": "chriskohlhoff--asio--1575",
