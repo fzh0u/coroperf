@@ -61,6 +61,46 @@ def validate(data):
                 assert all(row[field].get(lang) for lang in ('en', 'zh-CN')), (row['id'], field)
 
 
+def render_collection(data, language):
+    batch = data.get('collection_snapshot')
+    if not batch:
+        return ''
+    zh = language == 'zh-CN'
+    opened = {r['id']: r for r in data['candidates']}
+    reviewed = {**data.get('closed_investigations', {}), **opened}
+    measured = batch['investigated']
+    confirmed = sum(reviewed[key]['root_cause_confirmed'] for key in measured)
+    groups = batch['groups']
+    total = sum(len(items) for items in groups.values())
+    count = len(measured)
+    title = '本批收集的 Issue' if zh else 'Collected issues in this batch'
+    status = (f'{len(groups["candidates"])} 个主候选，{len(groups["reserves"])} 个备选。'
+              f'已实测 {count} 个，其中 {confirmed} 个取得本地根因证据。' if zh else
+              f'{len(groups["candidates"])} primary candidates and {len(groups["reserves"])} reserves. '
+              f'{count} tested, {confirmed} with locally verified causes.')
+    results = []
+    for key in measured:
+        row = reviewed[key]
+        href = '#' + key if key in opened else row['url']
+        results.append(f'<li><a href="{e(href)}">{e(row["reference"])}</a> · '
+                       f'{e(row["diagnosis_result"][language])}</li>')
+    pending = []
+    for group, items in groups.items():
+        label = (('主候选' if zh else 'Candidate') if group == 'candidates'
+                 else ('备选' if zh else 'Reserve'))
+        for row in items:
+            if row['id'] in measured:
+                continue
+            ref = f'{row["repository"]} #{row["number"]}'
+            pending.append(f'<li>{label} · <a href="{e(row["url"])}">{e(ref)}</a> · {e(row["title"])}</li>')
+    pending_title = f'本批未实测的 {total-count} 个 Issue' if zh else f'{total-count} issues not tested in this batch'
+    stamp = e(batch['checked_at'])
+    return (f'<section id="collected-issues" class="diagnosis-protocol"><h2>{title}</h2>'
+            f'<p>{status} <time datetime="{stamp}">{stamp[:10]} UTC {stamp[11:16]}</time></p>'
+            f'<ul>{"".join(results)}</ul><details><summary>{pending_title}</summary>'
+            f'<ul>{"".join(pending)}</ul></details></section>')
+
+
 def render(data, language):
     zh = language == 'zh-CN'
     def tr(en, cn):
@@ -235,6 +275,7 @@ def render(data, language):
       <h1>{title}</h1>
       <p class="review-meta">{description} <a href="{prefix}data/open-root-cause-review.json">{tr('Review records', '审阅记录')}</a></p>
       <p>{e(data['criteria'][language])}</p>
+      {render_collection(data, language)}
       {refresh_html}
       {screening_html}
       <p class="review-meta">{tr('Initial review snapshot', '初次审阅快照')}：{e(data['reviewed_at'])} · {tr('Per-entry source-check times are shown where recorded. Each entry retains its own evidence limits; tracker-state polling does not re-review the complete discussion or validate a repair.', '已记录的逐条来源检查时间见展开详情。各条目保留原审阅范围；tracker 状态轮询不等于重新审阅完整讨论或验证修复。')}</p>

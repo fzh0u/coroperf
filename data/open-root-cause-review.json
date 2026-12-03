@@ -36,6 +36,220 @@
   },
   "candidates": [
     {
+      "id": "textualize--textual--6578",
+      "reference": "Textualize/textual #6578",
+      "url": "https://github.com/Textualize/textual/issues/6578",
+      "language": "Python / asyncio",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-02T14:25:30.981201+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/textual-6578-audit.json",
+      "question": {
+        "en": "Why does Esc dismiss the simulated trading dialog but leave the next key unanswered?",
+        "zh-CN": "为什么按 Esc 后交易对话框已消失，界面却不再响应下一个键？"
+      },
+      "known": {
+        "en": "Trader Pro uses the inherited _closing flag to suppress repeat actions. Its _cancel sets the flag before dismiss(). When Textual then posts Prune to the same dialog, MessagePump.post_message returns False. The dialog never enters _close_messages and its pump keeps waiting on the queue.",
+        "zh-CN": "Trader Pro 用继承来的 _closing 字段防止重复操作。_cancel 在 dismiss() 前将它设为 True。随后 Textual 向同一个对话框投递 Prune，MessagePump.post_message 返回 False。对话框没有进入 _close_messages，消息泵继续等队列。"
+      },
+      "patch": {
+        "en": "Renaming the five application references to _trade_action_pending preserves the widget tree and allows the original headless scenario to pass. This change was tested locally.",
+        "zh-CN": "本地仅将应用中的五处字段引用重命名为 _trade_action_pending，保留原控件树和框架代码，原 headless 场景通过。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf links the dialog pump to on_data_table_row_selected → push_screen, and the do_pop Task to _cancel → dismiss. An additional message-and-wait observer shows that do_pop waits for exactly the pump whose Prune was refused.",
+        "zh-CN": "CoroPerf 将对话框消息泵接回 on_data_table_row_selected → push_screen，将 do_pop Task 接回 _cancel → dismiss。附加探针记录消息投递结果和等待目标，证实 do_pop 等待的正是拒收 Prune 的那个消息泵。"
+      },
+      "required_evidence": {
+        "en": "The audit links the creation stacks, sampled stacks, Prune return value and awaited Task token within each process.",
+        "zh-CN": "核验记录保留创建栈、采样栈、Prune 返回值和同一进程内被等待的 Task 标识。"
+      },
+      "diagnosis_plan": {
+        "en": "Trace the first rejected teardown message and check whether the close handler executes.",
+        "zh-CN": "从第一条被拒绝的清理消息查起，核对关闭处理函数是否执行。"
+      },
+      "validation": {
+        "en": "Both unmodified arms timed out at 25 s. With the field rename, the plain arm exited in 1.12 s and the captured arm in 5.42 s. Both printed RESPONSIVE after the original key 2 assertion.",
+        "zh-CN": "原版普通运行和采集运行均达 25 秒超时。字段改名后分别在 1.12 秒和 5.42 秒退出，两次都通过按键 2 切换股票视图的原断言并打印 RESPONSIVE。"
+      },
+      "limits": {
+        "en": "Linux, CPython 3.10.11, Textual 8.2.7, attached Trader Pro application and Esc scenario. Other versions, the buy action and a live terminal were outside these runs.",
+        "zh-CN": "本次覆盖 Linux、CPython 3.10.11、Textual 8.2.7、作者附件和 Esc 路径。其他版本、买入按钮和真实终端仍待核验。"
+      },
+      "first_step": {
+        "en": "Use a separate application field for duplicate-action suppression.",
+        "zh-CN": "应用使用独立字段记录重复操作。"
+      },
+      "diagnosis_result": {
+        "en": "Application flag collision verified. Prune was rejected before the close handler. In the control it was accepted and both the message pump and do_pop closed.",
+        "zh-CN": "已验证应用字段冲突。Prune 在关闭处理函数执行前就被拒绝。改名后 Prune 被接受，消息泵和 do_pop 均结束。"
+      },
+      "repair_patch_path": "data/investigations/textual-6578-app-field.patch"
+    },
+    {
+      "id": "dask--distributed--8644",
+      "reference": "dask/distributed #8644",
+      "url": "https://github.com/dask/distributed/issues/8644",
+      "language": "Python / asyncio",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-02T10:49:35.640213+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/dask-8644-audit.json",
+      "question": {
+        "en": "Why does the program remain alive after the scheduler closes and prints “Done, exiting”?",
+        "zh-CN": "为什么 Scheduler 已关闭并打印 “Done, exiting”，进程仍不退出？"
+      },
+      "known": {
+        "en": "LoopRunner.run_sync submits main() on the I/O thread and waits on a threading.Event. SystemExit escapes main() and the loop thread terminates before the Tornado bridge resumes to signal completion. The main thread remains in distributed.utils.sync waiting on the unset event.",
+        "zh-CN": "LoopRunner.run_sync 将 main() 提交给 I/O 线程，主线程等待一个 threading.Event。SystemExit 从 main() 传播到循环线程，线程退出时 Tornado 的完成回调尚未恢复执行。主线程于是停在 distributed.utils.sync 中等待仍未置位的事件。"
+      },
+      "patch": {
+        "en": "The application control returns from the coroutine and lets run_sync complete. An upstream library patch was not tested.",
+        "zh-CN": "应用对照从协程 return，让 run_sync 完成。上游库补丁的有效性仍待核验。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf identifies the main Task created by sync.f → ensure_future. Additional probes associate that Task with the exact Event on which the main thread waits, and observe SystemExit on the I/O thread.",
+        "zh-CN": "CoroPerf 将 main Task 接回 sync.f → ensure_future。附加探针将该 Task 关联到主线程所等的具体 Event，并记录 SystemExit 在 I/O 线程中的传播。"
+      },
+      "required_evidence": {
+        "en": "The audit includes Task and Event identities, thread observations, process results and capture hashes.",
+        "zh-CN": "核验记录含 Task 和 Event 身份、线程事件、进程结果及捕获哈希。"
+      },
+      "diagnosis_plan": {
+        "en": "Check which thread remains after sys.exit(), and whether the completion Event was signalled.",
+        "zh-CN": "检查 sys.exit() 后仍存活的线程，以及完成事件是否已置位。"
+      },
+      "validation": {
+        "en": "Both sys.exit() arms printed the final marker and timed out at 16 s. Both return arms exited with code 0 in under 0.5 s. Only the return capture recorded the bridge finishing with its Event set.",
+        "zh-CN": "两次 sys.exit() 运行都打印末行并在 16 秒时超时。两次 return 对照均在 0.5 秒内以状态 0 退出。对照采集记录到回调结束且完成事件已置位。"
+      },
+      "limits": {
+        "en": "Dask and distributed 2024.4.2, Tornado 6.6.2, Linux, CPython 3.11.15 (reporter used 3.11.9). The reported program was restricted to loopback and ephemeral ports. The standalone Worker and MPI paths were not run.",
+        "zh-CN": "Dask 与 distributed 2024.4.2，Tornado 6.6.2，Linux、CPython 3.11.15（报告为 3.11.9）。原例的监听地址改为回环临时端口。单独的 Worker 与 MPI 路径仍待核验。"
+      },
+      "first_step": {
+        "en": "Return from main() and handle process exit on the calling thread.",
+        "zh-CN": "让 main() 正常返回，由调用线程处理进程退出。"
+      },
+      "diagnosis_result": {
+        "en": "After the I/O thread caught SystemExit, the main thread waited again on the same still-unset Event about 10 s later. The return control finished the callback and released that wait.",
+        "zh-CN": "I/O 线程捕获 SystemExit 后约 10 秒，主线程再次等待同一未置位 Event。return 对照让完成回调置位并释放等待。"
+      }
+    },
+    {
+      "id": "yakubilik--divan--13",
+      "reference": "yakubilik/divan #13",
+      "url": "https://github.com/yakubilik/divan/issues/13",
+      "language": "Python / asyncio",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-02T17:42:35.471315+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/divan-13-audit.json",
+      "question": {
+        "en": "Does the autoarchive regression stop in asyncio shutdown after its final assertion?",
+        "zh-CN": "自动归档回归测试是否在最后一条断言之后停在 asyncio 关停阶段？"
+      },
+      "known": {
+        "en": "On revision c04500e the plain run reached “the chat starts archived” and timed out before the remaining checks. The observed run passed all 37 checks, printed “all ok”, and exited with code 0 in 2.72 s.",
+        "zh-CN": "在提交 c04500e 上，普通运行的末条输出为 “the chat starts archived”，18 秒时仍未完成后续断言。采集运行则通过全部 37 条检查，打印 “all ok”，2.72 秒后以状态 0 退出。"
+      },
+      "patch": {
+        "en": "No repair validated for the reported shutdown symptom.",
+        "zh-CN": "报告中的关停故障仍缺修复验证。"
+      },
+      "coroperf_addition": {
+        "en": "The completing capture includes Server.follow_tickets and 16 other asyncio Tasks. All 17 had closed by the end of the capture.",
+        "zh-CN": "正常退出的捕获记录到 Server.follow_tickets 等 17 个 asyncio Task，采集结束时这 17 个 Task 均已结束。"
+      },
+      "required_evidence": {
+        "en": "A failure after the last assertion, with the pending Task or subprocess at shutdown, is still needed.",
+        "zh-CN": "仍需要在全部断言完成后确实挂起的那次运行中，捕获未完成 Task 或子进程。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the last assertion, return from asyncio.run and process exit within the same failing run.",
+        "zh-CN": "在同一次失败运行中对齐最后一条断言、asyncio.run 返回和进程退出。"
+      },
+      "validation": {
+        "en": "CPython 3.11.15, Linux, the pinned standalone FakeProvider test and a temporary home. The uninstrumented and captured runs diverged.",
+        "zh-CN": "Linux、CPython 3.11.15，运行固定版本自带的 FakeProvider 测试，使用临时用户目录。普通运行与采集运行的执行阶段不同。"
+      },
+      "limits": {
+        "en": "The issue does not name its revision or dependency lock. The capture emitted an event-loop-closed subprocess-finalizer warning after all ok. Its causal role in the reported hang remains unknown.",
+        "zh-CN": "报告缺少提交号与依赖锁。采集运行在 all ok 之后出现子进程析构时事件循环已关闭的警告，它与报告中挂起的因果关系尚无证据。"
+      },
+      "first_step": {
+        "en": "Obtain the reporter’s revision and a capture after all checks on a hanging run.",
+        "zh-CN": "补齐报告版本以及全部断言通过后进程仍挂起时的轨迹。"
+      },
+      "input_gap": {
+        "en": "Missing a captured failure at the reported shutdown phase.",
+        "zh-CN": "缺少停在报告所述关停阶段的失败捕获。"
+      },
+      "diagnosis_result": {
+        "en": "Different stopping phases prevent a root-cause assignment. The successful capture closes the ticket-follower Task.",
+        "zh-CN": "两次运行的停止阶段不同，根因仍未确认。成功捕获中的票据跟踪 Task 已结束。"
+      }
+    },
+    {
+      "id": "grafana--ai-sdk--1070",
+      "reference": "grafana/ai-sdk #1070",
+      "url": "https://github.com/grafana/ai-sdk/issues/1070",
+      "language": "Go / goroutines",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-03T09:09:36.584438+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/grafana-1070-audit.json",
+      "question": {
+        "en": "Why does PrepareStep occasionally deliver a deadline error to OnError after its caller has already cancelled?",
+        "zh-CN": "为什么调用方已经取消，PrepareStep 偶尔仍把超时错误交给 OnError？"
+      },
+      "known": {
+        "en": "PrepareStep waits for the caller’s Done channel. The SDK decides whether to route its error to abort using a derived operation context. In the failure, the caller channel was closed while the derived channel was still open. The error took the ordinary OnError route.",
+        "zh-CN": "PrepareStep 等待调用方的 Done 通道，SDK 却根据派生操作 context 的状态决定如何处理错误。失败现场中，调用方通道已关闭，派生通道仍开放，错误由普通 OnError 路径分发。"
+      },
+      "patch": {
+        "en": "A local control also checks the caller context in the PrepareStep error branch and uses that context for abort when it has been cancelled.",
+        "zh-CN": "本地对照在 PrepareStep 错误分支补查调用方 context。若调用方已取消，使用该 context 进入 abort。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf imports the failure-time Go stack dump and connects the stream goroutine at error dispatch to streamTextWithConfig and its creator waiting in ToolLoopAgent.Generate. A branch probe measures the two Done channels after the original decision.",
+        "zh-CN": "CoroPerf 将错误分发现场的流处理 goroutine 接回 streamTextWithConfig，并找到当时停在 ToolLoopAgent.Generate 的创建者。附加分支探针在原始判断执行后读取两个 Done 通道。"
+      },
+      "required_evidence": {
+        "en": "The failure preserves the runtime goroutine IDs, creation site, stacks, error route and both channel states.",
+        "zh-CN": "记录保留了故障时的 goroutine 标识、创建点、调用栈、错误分支和两个通道的状态。"
+      },
+      "validation": {
+        "en": "At failed-CI revision d87af22, Go 1.27.4 with -race: the plain run failed on GenerateText and the observed run failed on Agent Generate with the same unexpected callback. With the local control, both entry points passed all 300 repetitions (600 subtest passes).",
+        "zh-CN": "在失败 CI 提交 d87af22 上使用 Go 1.27.4 和 -race。普通运行在 GenerateText 入口失败，采集运行在 Agent Generate 入口出现相同的额外回调。加入调用方检查后，两个入口各通过 300 次，共 600 次子测试。"
+      },
+      "diagnosis_plan": {
+        "en": "Read caller and operation cancellation state in the same failing run and verify the origin of the dispatching goroutine.",
+        "zh-CN": "在同一次失败中核对调用方与操作 context 的取消状态，并追溯错误分发 goroutine 的来源。"
+      },
+      "limits": {
+        "en": "The two PrepareStep entry points were tested with the original local mock and synctest clock. A single captured dump supplies creation sites and current stacks. The failure frequency and CI-wide repair were not measured.",
+        "zh-CN": "原项目 mock 和 synctest 时钟覆盖 PrepareStep 的两个入口。一次故障栈快照提供创建点与当前栈；该实验未测量故障概率或整套 CI 的修复效果。"
+      },
+      "first_step": {
+        "en": "Review cancellation handling against both the operation and caller context.",
+        "zh-CN": "核对错误分发时操作与调用方两个 context 的取消状态。"
+      },
+      "diagnosis_result": {
+        "en": "Confirmed a window in cancellation propagation. The failing error branch saw caller Done closed and operation Done open. Checking caller cancellation also cleared the targeted regression.",
+        "zh-CN": "已验证取消传播存在时间差。错误分支读到调用方 Done 已关闭、操作 Done 仍开放。补查调用方后，所测回归通过。"
+      },
+      "repair_patch_path": "data/investigations/grafana-1070-caller-cancel.patch"
+    },
+    {
       "id": "chriskohlhoff--asio--1720",
       "reference": "Asio #1720",
       "url": "https://github.com/chriskohlhoff/asio/issues/1720",
@@ -3181,5 +3395,294 @@
       "en": "Includes a vendor ELF from an open ScyllaDB incident and locally built ELF controls from real issues. Each case states which binary metadata the analysis used.",
       "zh-CN": "包含开放的 ScyllaDB 案例所对应的官方 ELF，以及基于真实 issue 本地构建的 ELF 对照。各案例注明分析使用的二进制信息。"
     }
+  },
+  "collection_snapshot": {
+    "checked_at": "2026-12-03T19:10:47.175058+00:00",
+    "source_sha256": "9f3e900a5e00a15a166e6a256aa68efc499f87071f6f81b018b8a266af24d1b1",
+    "groups": {
+      "candidates": [
+        {
+          "id": "vllm-project--vllm--71186",
+          "repository": "vllm-project/vllm",
+          "number": 71186,
+          "url": "https://github.com/vllm-project/vllm/issues/71186",
+          "title": "[Bug] Pooling model hangs forever at startup on GB10 (sm_121): engine core blocked in futex_do_wait, GPU utilization 0%"
+        },
+        {
+          "id": "nodejs--undici--6299",
+          "repository": "nodejs/undici",
+          "number": 6299,
+          "url": "https://github.com/nodejs/undici/issues/6299",
+          "title": "fetch over HTTP/2 (Node 26, undici 8.12.4): main thread spins forever in Http2Session::SendPendingData, RSS grows to tens of GB after network stalls"
+        },
+        {
+          "id": "vllm-project--vllm--70591",
+          "repository": "vllm-project/vllm",
+          "number": 70591,
+          "url": "https://github.com/vllm-project/vllm/issues/70591",
+          "title": "[Bug] DeepSeek-V4-Flash-Vision-Exp hangs at vision encoder cache profiling on 2x GB10 (sm_121) TP=2"
+        },
+        {
+          "id": "nats-io--nats.rs--1317",
+          "repository": "nats-io/nats.rs",
+          "number": 1317,
+          "url": "https://github.com/nats-io/nats.rs/issues/1317",
+          "title": "create_consumer stuck"
+        },
+        {
+          "id": "grpc--grpc-rust--1635",
+          "repository": "grpc/grpc-rust",
+          "number": 1635,
+          "url": "https://github.com/grpc/grpc-rust/issues/1635",
+          "title": "GRPC hang after timeout"
+        },
+        {
+          "id": "omnilib--aiosqlite--382",
+          "repository": "omnilib/aiosqlite",
+          "number": 382,
+          "url": "https://github.com/omnilib/aiosqlite/issues/382",
+          "title": "Enabling `WAL` mode at scale increases failures and timeouts"
+        },
+        {
+          "id": "aio-libs--aioodbc--463",
+          "repository": "aio-libs/aioodbc",
+          "number": 463,
+          "url": "https://github.com/aio-libs/aioodbc/issues/463",
+          "title": "Hangs on subsequent connect, timeout ignored"
+        },
+        {
+          "id": "prefecthq--prefect--18121",
+          "repository": "PrefectHQ/prefect",
+          "number": 18121,
+          "url": "https://github.com/PrefectHQ/prefect/issues/18121",
+          "title": "Tasks stuck in \"Running\" state with task.submit() pattern"
+        },
+        {
+          "id": "prefecthq--fastmcp--6934",
+          "repository": "PrefectHQ/fastmcp",
+          "number": 6934,
+          "url": "https://github.com/PrefectHQ/fastmcp/issues/6934",
+          "title": "Proxy over stdio sometimes never delivers a large tool result when it runs inside a macOS sandbox (sandbox-runtime)"
+        },
+        {
+          "id": "prisma--orm--30206",
+          "repository": "prisma/orm",
+          "number": 30206,
+          "url": "https://github.com/prisma/orm/issues/30206",
+          "title": "Batch $transaction() intermittently never settles on driver adapters — query lost inside client engine before adapter's startTransaction; interactive tx with same payload always succeeds"
+        },
+        {
+          "id": "dask--distributed--8644",
+          "repository": "dask/distributed",
+          "number": 8644,
+          "url": "https://github.com/dask/distributed/issues/8644",
+          "title": "`Scheduler`/`Worker` threads hang when calling `sys.exit()`"
+        },
+        {
+          "id": "seanmonstar--reqwest--2133",
+          "repository": "seanmonstar/reqwest",
+          "number": 2133,
+          "url": "https://github.com/seanmonstar/reqwest/issues/2133",
+          "title": "Frequent hangs during GET and POST (client)"
+        },
+        {
+          "id": "grpc--grpc-node--1839",
+          "repository": "grpc/grpc-node",
+          "number": 1839,
+          "url": "https://github.com/grpc/grpc-node/issues/1839",
+          "title": "grpc-js bidirectional client hangs open when server ends stream directly following async iterator"
+        },
+        {
+          "id": "textualize--textual--6578",
+          "repository": "Textualize/textual",
+          "number": 6578,
+          "url": "https://github.com/Textualize/textual/issues/6578",
+          "title": "closing the trade dialog deadlocks Textual's screen teardown — App.pop_screen's do_pop waits forever on the dialog's child widgets to shut down, the event loop goes idle and stops reading input, and Ctrl‑C is dead"
+        },
+        {
+          "id": "yakubilik--divan--13",
+          "repository": "yakubilik/divan",
+          "number": 13,
+          "url": "https://github.com/yakubilik/divan/issues/13",
+          "title": "daemon/scripts/test_autoarchive.py passes every check and then never exits"
+        },
+        {
+          "id": "ristik--bft-core--1440",
+          "repository": "ristik/bft-core",
+          "number": 1440,
+          "url": "https://github.com/ristik/bft-core/issues/1440",
+          "title": "Flaky hang: TestAdmissionCancellationWhileBlockedAtGateDoesNotCommit (30 m timeout)"
+        },
+        {
+          "id": "frankbria--sheetpredict--1245",
+          "repository": "frankbria/sheetpredict",
+          "number": 1245,
+          "url": "https://github.com/frankbria/sheetpredict/issues/1245",
+          "title": "[P2] [testing] The E2E backend's event loop hangs mid-smoke (process alive, /health no answer); intermittent, turns CI Success red"
+        },
+        {
+          "id": "grafana--ai-sdk--1070",
+          "repository": "grafana/ai-sdk",
+          "number": 1070,
+          "url": "https://github.com/grafana/ai-sdk/issues/1070",
+          "title": "test(core): TestGenerateText_StartupAbort/PrepareStep is flaky under -race"
+        },
+        {
+          "id": "netresearch--ofelia--946",
+          "repository": "netresearch/ofelia",
+          "number": 946,
+          "url": "https://github.com/netresearch/ofelia/issues/946",
+          "title": "test(core): TestSchedulerGracefulShutdown is flaky again"
+        },
+        {
+          "id": "freenet--freenet-core--6277",
+          "repository": "freenet/freenet-core",
+          "number": 6277,
+          "url": "https://github.com/freenet/freenet-core/issues/6277",
+          "title": "test_priority_select_concurrent_random_stress intermittent timeout (~1/150 under load)"
+        },
+        {
+          "id": "wingedguardian--genesis-agi--5312",
+          "repository": "WingedGuardian/GENesis-AGI",
+          "number": 5312,
+          "url": "https://github.com/WingedGuardian/GENesis-AGI/issues/5312",
+          "title": "test_native_managed_failover_and_committed_result times out, then its teardown hangs holding the pytest lock"
+        },
+        {
+          "id": "greghaskins--csi-miami--127",
+          "repository": "greghaskins/csi-miami",
+          "number": 127,
+          "url": "https://github.com/greghaskins/csi-miami/issues/127",
+          "title": "volume: Drain tests hang under CPU contention"
+        },
+        {
+          "id": "lightningnetwork--lnd--11656",
+          "repository": "lightningnetwork/lnd",
+          "number": 11656,
+          "url": "https://github.com/lightningnetwork/lnd/issues/11656",
+          "title": "[flake]: itest quiescence (Alice shutdown hang, bitcoind-etcd)"
+        },
+        {
+          "id": "docker--docker-agent--5114",
+          "repository": "docker/docker-agent",
+          "number": 5114,
+          "url": "https://github.com/docker/docker-agent/issues/5114",
+          "title": "[Flaky test] TestServe_ShutdownWaitsForBackgroundAgentCleanup"
+        },
+        {
+          "id": "radius-project--radius--13985",
+          "repository": "radius-project/radius",
+          "number": 13985,
+          "url": "https://github.com/radius-project/radius/issues/13985",
+          "title": "Flaky test: Test_SendStart_Lease/another delivery waits for a live sender"
+        },
+        {
+          "id": "n0-computer--iroh--4691",
+          "repository": "n0-computer/iroh",
+          "number": 4691,
+          "url": "https://github.com/n0-computer/iroh/issues/4691",
+          "title": "Connection never completes when the direct path is one-way during the handshake, although both endpoints hold a relay connection"
+        }
+      ],
+      "reserves": [
+        {
+          "id": "chriskohlhoff--asio--1639",
+          "repository": "chriskohlhoff/asio",
+          "number": 1639,
+          "url": "https://github.com/chriskohlhoff/asio/issues/1639",
+          "title": "deadlock when canceling deadline_timer from another thread (boost::ip::udp::resolver->async_resolve)"
+        },
+        {
+          "id": "chriskohlhoff--asio--1538",
+          "repository": "chriskohlhoff/asio",
+          "number": 1538,
+          "url": "https://github.com/chriskohlhoff/asio/issues/1538",
+          "title": "Hang in the Strand impl during shutdown."
+        },
+        {
+          "id": "actix--actix-web--3382",
+          "repository": "actix/actix-web",
+          "number": 3382,
+          "url": "https://github.com/actix/actix-web/issues/3382",
+          "title": "awc deadlock on some network connections"
+        },
+        {
+          "id": "bytebeamio--rumqtt--978",
+          "repository": "bytebeamio/rumqtt",
+          "number": 978,
+          "url": "https://github.com/bytebeamio/rumqtt/issues/978",
+          "title": "rumqttd broker will start refusing connections after a period of time"
+        },
+        {
+          "id": "vllm-project--vllm--70943",
+          "repository": "vllm-project/vllm",
+          "number": 70943,
+          "url": "https://github.com/vllm-project/vllm/issues/70943",
+          "title": "[Bug]: deepseek-v4-w8a8,vllm,0.23.0,1P1D，服务接收多模态请求导致服务卡死"
+        },
+        {
+          "id": "denoland--deno--36674",
+          "repository": "denoland/deno",
+          "number": 36674,
+          "url": "https://github.com/denoland/deno/issues/36674",
+          "title": "fetch reader.cancel() hang"
+        },
+        {
+          "id": "oven-sh--bun--49481",
+          "repository": "oven-sh/bun",
+          "number": 49481,
+          "url": "https://github.com/oven-sh/bun/issues/49481",
+          "title": "First node:child_process spawn in a bun test process intermittently never fires 'close' under CPU load"
+        },
+        {
+          "id": "tokio-rs--tokio--6463",
+          "repository": "tokio-rs/tokio",
+          "number": 6463,
+          "url": "https://github.com/tokio-rs/tokio/issues/6463",
+          "title": "`block_in_place` + `block_on` can hang on runtime shutdown / runtime drop"
+        },
+        {
+          "id": "nuxt--nuxt--37306",
+          "repository": "nuxt/nuxt",
+          "number": 37306,
+          "url": "https://github.com/nuxt/nuxt/issues/37306",
+          "title": "nuxt build appears to hang at \"Bundling client\" on ARM64 CI, but works on local ARM64 macOS"
+        },
+        {
+          "id": "leadingterm--gang--157",
+          "repository": "leadingterm/gang",
+          "number": 157,
+          "url": "https://github.com/leadingterm/gang/issues/157",
+          "title": "test(aws): IMDS token PUT timeout test intermittently hangs on macOS"
+        },
+        {
+          "id": "nerdobaggins--agent-orb--166",
+          "repository": "NerdoBaggins/agent-orb",
+          "number": 166,
+          "url": "https://github.com/NerdoBaggins/agent-orb/issues/166",
+          "title": "A parallel test run can hang with every worker idle"
+        },
+        {
+          "id": "masa-koz--msquic-async-rs--114",
+          "repository": "masa-koz/msquic-async-rs",
+          "number": 114,
+          "url": "https://github.com/masa-koz/msquic-async-rs/issues/114",
+          "title": "Flaky tests: two unexplained hangs and a loopback QUIC_STATUS_UNREACHABLE, none reproducible"
+        },
+        {
+          "id": "irys-xyz--irys--1879",
+          "repository": "Irys-xyz/irys",
+          "number": 1879,
+          "url": "https://github.com/Irys-xyz/irys/issues/1879",
+          "title": "Flaky test: should_broadcast_message_to_multiple_peers, a gossip server's graceful stop does not return"
+        }
+      ]
+    },
+    "investigated": [
+      "textualize--textual--6578",
+      "dask--distributed--8644",
+      "yakubilik--divan--13",
+      "grafana--ai-sdk--1070"
+    ]
   }
 }
