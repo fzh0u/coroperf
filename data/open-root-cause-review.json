@@ -386,12 +386,12 @@
       "root_cause_confirmed": true,
       "source_review_path": "data/investigations/radius-13985-audit.json",
       "question": {
-        "en": "Why does the second delivery declare a still-running fake sender stopped?",
-        "zh-CN": "第二个投递实例为什么将仍在运行的模拟发送方判为已停止？"
+        "en": "Why does the second delivery mark the sender’s lease stale in this test?",
+        "zh-CN": "测试中，第二个投递实例为什么会把发送方的租约判为过期？"
       },
       "diagnosis_result": {
-        "en": "After five observed renewals, the test stops waiting for the next renewal before it reads. Two reads of the same renewal were 4.96 ms apart, but the test clock advanced the reported age from 5 to 15 minutes, past the 10-minute threshold. The original assertion failed. Keeping the read guard active until the claim left the sending state passed 400/400 runs.",
-        "zh-CN": "测试在观察到 5 次续租后便放开读取限制。两次读取同一续租编号实际只隔 4.96 毫秒，测试时钟却将经过时间从 5 分钟推进到 15 分钟，越过 10 分钟的失效阈值。让读取继续等待下一次续租或发送结束后，400 次对照全部通过。"
+        "en": "After five renewals the test stops holding the reader until the next renewal. In all 182 traced runs with the reported Internal error, two consecutive reads saw the same renewal number. The test clock advanced its age from 5 to 15 minutes across the 10-minute threshold. The median interval between those reads on the Go trace clock was 2.552 ms (range 1.921–11.814 ms). Keeping the reader gated until another renewal or the end of sending eliminated threshold crossings in all 400 control runs.",
+        "zh-CN": "测试观察到五次续租后便放开读取限制。182 次出现报告中 Internal 错误的运行里，两次连续读取都看到了相同的续租编号，测试时钟却把租约年龄从 5 分钟推进到 15 分钟，越过了 10 分钟阈值。两次读取的实际间隔中位数为 2.552 毫秒，范围为 1.921 至 11.814 毫秒。让读取继续等待下一次续租或发送结束后，400 次对照均未越过阈值。"
       },
       "known": {
         "en": "The reported CI revision 7e614ad used an in-memory claim store and fake AWS handler. The original uninstrumented test passed 300/300 in isolation. Sharing four CPUs, 1,080 of 2,400 uninstrumented executions failed with the reported Internal error and 38 failed the preceding claim-state assertion.",
@@ -402,12 +402,12 @@
         "zh-CN": "只修改测试辅助对象 renewedPast。发送方持有租约时，读操作继续等下一次续租；状态离开发送中后，立即返回终态记录。仍然检查前 5 次续租，并保留原来的模拟时钟。"
       },
       "coroperf_addition": {
-        "en": "CoroPerf linked the sender and the competing reader to their common test goroutine, and the renewal worker to the sender. In captured iteration 32, the reader observed renewal 6 twice and recorded the stale decision before the test released the sender and before its fake call returned.",
-        "zh-CN": "CoroPerf 将发送方和第二个读取方连回同一个测试 goroutine，也将续租 goroutine 连回发送方。第 32 次捕获里，读取方连续两次看到续租编号 6，并在测试放行发送方、模拟调用返回之前就判定发送方已停止。"
+        "en": "CoroPerf linked the reader and sender to the same test goroutine. Of the 182 Internal errors, the mock return marker came before the over-limit read in 174 runs (including iteration 2), between that read and the stale_committed marker in 4, and after both in 4 (including iteration 32). These are observation times within each trace.",
+        "zh-CN": "CoroPerf 将读取方和发送方关联到同一个测试 goroutine。按轨迹中的标记顺序，182 次 Internal 错误中有 174 次先记录模拟调用返回、再读到租约越过阈值（如第 2 次）。另有 4 次在越过阈值与记录过期处理结果之间返回，4 次在两个标记之后返回（如第 32 次）。"
       },
       "validation": {
-        "en": "At the same local revision with Go 1.27.4 and -race, the traced original failed 191/400 times. Of these, 182 reached the reported Internal error and nine failed the preceding assertion. In the concurrent comparison the control passed 400/400, with zero stale decisions.",
-        "zh-CN": "同一提交、Go 1.27.4、启用 -race。原测试的 400 次采集中有 191 次失败，其中 182 次出现报告中的 Internal 错误，9 次先在前一条断言失败。同批并发对照的 400 次全部通过，过期判定为 0 次。"
+        "en": "Same revision, Go 1.27.4 with -race. Of 400 original traced runs, 182 had the reported Internal error and 9 failed the earlier claim assertion. Another 10 crossed the threshold, logged no stale_committed marker and passed. All 400 matched test-control iterations passed.",
+        "zh-CN": "同一提交，Go 1.27.4，启用 -race。原测试的 400 次采集中，182 次出现报告中的 Internal 错误，9 次先在前一条断言失败。另有 10 次读到租约越过阈值，但未记录过期处理标记，最终通过。调整测试读取条件后，对照组 400 次全部通过。"
       },
       "required_evidence": {
         "en": "The linked witness includes the claim identifier, renewal counter, two clock domains, Go creation stacks and event order.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T19:03:32+00:00",
+  "presentation_updated_at": "2026-12-04T19:35:42+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {

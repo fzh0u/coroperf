@@ -6,6 +6,7 @@
   "threads": 4,
   "environment": "Local in-memory database and AWS fake, no external services. Eight independent test processes shared four CPUs in the concurrent comparison.",
   "scope": "The control changes only the test store read guard. The original stepped clock and production lease code are identical in both arms.",
+  "threshold_method": "Group runtime events by lease holder and pair each holder with its test outcome in iteration order. Compare the monotonic trace timestamps of the watch at or above the limit, the mock return and the stale_committed log after endClaim. The latter two are observation points. Count an iteration with multiple over-limit reads once. The two watch ages and the limit come from the stepped test clock.",
   "control_sha256": "f1631704f2ac2a16e35a7a439edd7bf8b49b124a53aa4fbcc945539abe1c7530",
   "runs": {
     "native": {
@@ -1043,6 +1044,535 @@
         },
         "graph_sha256": "d4aeb4e0ba9f3347b6c615b425c9c6bca55846d913e37d7963856d0b75dd2520",
         "same_renewal_elapsed_ns": 4961216,
+        "fake_ages_ns": [
+          300000000000,
+          900000000000
+        ],
+        "stale_threshold_ns": 600000000000
+      },
+      "threshold_by_outcome": {
+        "passed": {
+          "iterations": 209,
+          "iterations_at_or_above_limit": 10,
+          "iterations_with_stale_marker": 0
+        },
+        "reported_internal_error": {
+          "iterations": 182,
+          "iterations_at_or_above_limit": 182,
+          "iterations_with_stale_marker": 182,
+          "return_before_crossing_and_marker": 174,
+          "crossing_and_marker_before_return": 4,
+          "return_between_crossing_and_marker": 4,
+          "same_renewal_watch_gap_ns": {
+            "count": 182,
+            "minimum": 1921472,
+            "median": 2552160.0,
+            "maximum": 11814464
+          },
+          "stepped_clock_transitions": [
+            {
+              "previous_age_ns": 300000000000,
+              "current_age_ns": 900000000000,
+              "limit_ns": 600000000000,
+              "iterations": 182
+            }
+          ]
+        },
+        "earlier_claim_assertion": {
+          "iterations": 9,
+          "iterations_at_or_above_limit": 9,
+          "iterations_with_stale_marker": 9,
+          "crossing_and_marker_before_return": 9,
+          "same_renewal_watch_gap_ns": {
+            "count": 9,
+            "minimum": 2029056,
+            "median": 2098112,
+            "maximum": 3831936
+          },
+          "stepped_clock_transitions": [
+            {
+              "previous_age_ns": 300000000000,
+              "current_age_ns": 900000000000,
+              "limit_ns": 600000000000,
+              "iterations": 9
+            }
+          ]
+        }
+      },
+      "after_return_witness": {
+        "iteration": 2,
+        "holder": "b5d8b0e8-7e63-47a6-9662-7545e692a177",
+        "outcome": "reported_internal_error",
+        "actors": {
+          "test": "47",
+          "sender": "48",
+          "reader": "66",
+          "renewer": "49"
+        },
+        "events": [
+          {
+            "goid": "48",
+            "event": "call_enter",
+            "time_ns": 2560740501791168
+          },
+          {
+            "goid": "49",
+            "event": "renew_saved",
+            "time_ns": 2560740533936896
+          },
+          {
+            "goid": "66",
+            "event": "guard",
+            "time_ns": 2560740535616000,
+            "renewal": 9
+          },
+          {
+            "goid": "47",
+            "event": "release",
+            "time_ns": 2560740537190912
+          },
+          {
+            "goid": "48",
+            "event": "call_return",
+            "time_ns": 2560740537235200
+          },
+          {
+            "goid": "66",
+            "event": "watch",
+            "time_ns": 2560740537443584,
+            "renewal": 9,
+            "age_ns": 300000000000,
+            "limit_ns": 600000000000
+          },
+          {
+            "goid": "66",
+            "event": "watch",
+            "time_ns": 2560740540089664,
+            "renewal": 9,
+            "age_ns": 900000000000,
+            "limit_ns": 600000000000
+          },
+          {
+            "goid": "66",
+            "event": "stale_committed",
+            "time_ns": 2560740541265088,
+            "renewal": 9
+          }
+        ],
+        "coroperf_graph": {
+          "schema_version": 1,
+          "language": "go",
+          "runtime": "Go runtime/trace",
+          "frame_order": "leaf_to_root",
+          "segments": [
+            {
+              "id": "1",
+              "coroutine_id": "47",
+              "capture_reason": "create",
+              "timestamp_ns": "2560740497639872",
+              "frames": [
+                {
+                  "function": "testing.(*T).Run",
+                  "file": "testing.go",
+                  "line": 2260
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease",
+                  "file": "start_test.go",
+                  "line": 946
+                },
+                {
+                  "function": "testing.tRunner",
+                  "file": "testing.go",
+                  "line": 2195
+                }
+              ]
+            },
+            {
+              "id": "2",
+              "coroutine_id": "48",
+              "capture_reason": "create",
+              "timestamp_ns": "2560740500690944",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1",
+                  "file": "start_test.go",
+                  "line": 956
+                },
+                {
+                  "function": "testing.tRunner",
+                  "file": "testing.go",
+                  "line": 2195
+                }
+              ],
+              "parent_coroutine_id": "47"
+            },
+            {
+              "id": "3",
+              "coroutine_id": "66",
+              "capture_reason": "create",
+              "timestamp_ns": "2560740501808576",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1",
+                  "file": "start_test.go",
+                  "line": 967
+                },
+                {
+                  "function": "testing.tRunner",
+                  "file": "testing.go",
+                  "line": 2195
+                }
+              ],
+              "parent_coroutine_id": "47"
+            },
+            {
+              "id": "4",
+              "coroutine_id": "49",
+              "capture_reason": "create",
+              "timestamp_ns": "2560740501785536",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.sendClaimed",
+                  "file": "start.go",
+                  "line": 268
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*AwaitController).sendStart",
+                  "file": "start.go",
+                  "line": 162
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*startFixture).send",
+                  "file": "start_test.go",
+                  "line": 110
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1.1",
+                  "file": "start_test.go",
+                  "line": 957
+                }
+              ],
+              "parent_coroutine_id": "48"
+            },
+            {
+              "id": "5",
+              "coroutine_id": "48",
+              "capture_reason": "sample",
+              "timestamp_ns": "2560740501791168",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.sendClaimed",
+                  "file": "start.go",
+                  "line": 297
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*AwaitController).sendStart",
+                  "file": "start.go",
+                  "line": 162
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*startFixture).send",
+                  "file": "start_test.go",
+                  "line": 110
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1.1",
+                  "file": "start_test.go",
+                  "line": 957
+                }
+              ],
+              "sample_kind": "go_runtime_trace_log",
+              "event": "call_enter"
+            },
+            {
+              "id": "6",
+              "coroutine_id": "49",
+              "capture_reason": "sample",
+              "timestamp_ns": "2560740533936896",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.sendClaimed.func3",
+                  "file": "start.go",
+                  "line": 291
+                }
+              ],
+              "sample_kind": "go_runtime_trace_log",
+              "event": "renew_saved"
+            },
+            {
+              "id": "7",
+              "coroutine_id": "66",
+              "capture_reason": "sample",
+              "timestamp_ns": "2560740535616000",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.renewedPast.Get",
+                  "file": "start_test.go",
+                  "line": 932
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/aws/records.(*Store).Get",
+                  "file": "records.go",
+                  "line": 86
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*AwaitController).sendStart",
+                  "file": "start.go",
+                  "line": 103
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*startFixture).send",
+                  "file": "start_test.go",
+                  "line": 110
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1.2",
+                  "file": "start_test.go",
+                  "line": 968
+                }
+              ],
+              "sample_kind": "go_runtime_trace_log",
+              "event": "guard"
+            },
+            {
+              "id": "8",
+              "coroutine_id": "47",
+              "capture_reason": "sample",
+              "timestamp_ns": "2560740537190912",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1",
+                  "file": "start_test.go",
+                  "line": 973
+                },
+                {
+                  "function": "testing.tRunner",
+                  "file": "testing.go",
+                  "line": 2195
+                }
+              ],
+              "sample_kind": "go_runtime_trace_log",
+              "event": "release"
+            },
+            {
+              "id": "9",
+              "coroutine_id": "48",
+              "capture_reason": "sample",
+              "timestamp_ns": "2560740537235200",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.sendClaimed",
+                  "file": "start.go",
+                  "line": 299
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*AwaitController).sendStart",
+                  "file": "start.go",
+                  "line": 162
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*startFixture).send",
+                  "file": "start_test.go",
+                  "line": 110
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1.1",
+                  "file": "start_test.go",
+                  "line": 957
+                }
+              ],
+              "sample_kind": "go_runtime_trace_log",
+              "event": "call_return"
+            },
+            {
+              "id": "10",
+              "coroutine_id": "66",
+              "capture_reason": "sample",
+              "timestamp_ns": "2560740537443584",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*AwaitController).sendStart",
+                  "file": "start.go",
+                  "line": 137
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*startFixture).send",
+                  "file": "start_test.go",
+                  "line": 110
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1.2",
+                  "file": "start_test.go",
+                  "line": 968
+                }
+              ],
+              "sample_kind": "go_runtime_trace_log",
+              "event": "watch"
+            },
+            {
+              "id": "11",
+              "coroutine_id": "66",
+              "capture_reason": "sample",
+              "timestamp_ns": "2560740540089664",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*AwaitController).sendStart",
+                  "file": "start.go",
+                  "line": 137
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*startFixture).send",
+                  "file": "start_test.go",
+                  "line": 110
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1.2",
+                  "file": "start_test.go",
+                  "line": 968
+                }
+              ],
+              "sample_kind": "go_runtime_trace_log",
+              "event": "watch"
+            },
+            {
+              "id": "12",
+              "coroutine_id": "66",
+              "capture_reason": "sample",
+              "timestamp_ns": "2560740541265088",
+              "frames": [
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*AwaitController).sendStart",
+                  "file": "start.go",
+                  "line": 144
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.(*startFixture).send",
+                  "file": "start_test.go",
+                  "line": 110
+                },
+                {
+                  "function": "github.com/radius-project/radius/pkg/ucp/backend/controller/awsresources.Test_SendStart_Lease.func1.2",
+                  "file": "start_test.go",
+                  "line": 968
+                }
+              ],
+              "sample_kind": "go_runtime_trace_log",
+              "event": "stale_committed"
+            },
+            {
+              "id": "13",
+              "coroutine_id": "47",
+              "capture_reason": "exit",
+              "timestamp_ns": "2560740545168960",
+              "frames": [],
+              "exit_reason": "runtime GoEnd"
+            },
+            {
+              "id": "14",
+              "coroutine_id": "48",
+              "capture_reason": "exit",
+              "timestamp_ns": "2560740544901376",
+              "frames": [],
+              "exit_reason": "runtime GoEnd"
+            },
+            {
+              "id": "15",
+              "coroutine_id": "66",
+              "capture_reason": "exit",
+              "timestamp_ns": "2560740541267840",
+              "frames": [],
+              "exit_reason": "runtime GoEnd"
+            },
+            {
+              "id": "16",
+              "coroutine_id": "49",
+              "capture_reason": "exit",
+              "timestamp_ns": "2560740544357632",
+              "frames": [],
+              "exit_reason": "runtime GoEnd"
+            }
+          ],
+          "edges": [
+            {
+              "kind": "coroutine_created_by",
+              "from": "2",
+              "to": "1"
+            },
+            {
+              "kind": "coroutine_created_by",
+              "from": "3",
+              "to": "1"
+            },
+            {
+              "kind": "coroutine_created_by",
+              "from": "4",
+              "to": "2"
+            },
+            {
+              "kind": "base_to_sample",
+              "from": "2",
+              "to": "5"
+            },
+            {
+              "kind": "base_to_sample",
+              "from": "4",
+              "to": "6"
+            },
+            {
+              "kind": "base_to_sample",
+              "from": "3",
+              "to": "7"
+            },
+            {
+              "kind": "base_to_sample",
+              "from": "1",
+              "to": "8"
+            },
+            {
+              "kind": "base_to_sample",
+              "from": "2",
+              "to": "9"
+            },
+            {
+              "kind": "base_to_sample",
+              "from": "3",
+              "to": "10"
+            },
+            {
+              "kind": "base_to_sample",
+              "from": "3",
+              "to": "11"
+            },
+            {
+              "kind": "base_to_sample",
+              "from": "3",
+              "to": "12"
+            },
+            {
+              "kind": "same_task_exit",
+              "from": "8",
+              "to": "13"
+            },
+            {
+              "kind": "same_task_exit",
+              "from": "9",
+              "to": "14"
+            },
+            {
+              "kind": "same_task_exit",
+              "from": "12",
+              "to": "15"
+            },
+            {
+              "kind": "same_task_exit",
+              "from": "6",
+              "to": "16"
+            }
+          ]
+        },
+        "graph_sha256": "450e9dcd6f22632f85a1c117686f63147ea57213f763d3e945be02d72ca8984c",
+        "same_renewal_elapsed_ns": 2646080,
         "fake_ages_ns": [
           300000000000,
           900000000000
@@ -2418,6 +2948,13 @@
           ]
         },
         "graph_sha256": "18597b8a11b3bafe9ba929e8b9261f7e511de51c8f6eb35de05ebb30396fb6c7"
+      },
+      "threshold_by_outcome": {
+        "passed": {
+          "iterations": 400,
+          "iterations_at_or_above_limit": 0,
+          "iterations_with_stale_marker": 0
+        }
       }
     },
     "race-native-0": {
