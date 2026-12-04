@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "hardbyte--awa--877",
+      "reference": "hardbyte/awa #877",
+      "url": "https://github.com/hardbyte/awa/issues/877",
+      "language": "Rust / PostgreSQL",
+      "stage": "follow_up",
+      "new_execution": false,
+      "root_cause_confirmed": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-11-27T12:52:16Z",
+      "last_source_check": "2026-12-04T23:10:31.569255+00:00",
+      "source_review_path": "data/investigations/awa-877-migration-deadlock.json",
+      "upstream_follow_up_url": "https://github.com/hardbyte/awa/pull/876",
+      "question": {
+        "en": "Where can the rolling upgrade first change deferred_jobs while the 0.6.3 worker is still running?",
+        "zh-CN": "0.6.3 工作进程仍在运行时，滚动升级最早在哪一步会修改 deferred_jobs？"
+      },
+      "known": {
+        "en": "PostgreSQL reported 40P01 while the migration altered awa.deferred_jobs. The migration and a 0.6.3 backend were waiting on each other, and PostgreSQL aborted the migration transaction.",
+        "zh-CN": "迁移修改 awa.deferred_jobs 时，PostgreSQL 报告 40P01。迁移事务与 0.6.3 工作进程的数据库会话相互等待，数据库中止了迁移事务。"
+      },
+      "diagnosis_result": {
+        "en": "The rehearsal starts from schema v040. In the reviewed source v042 is the first pending migration to call the default storage installer. The installer adds columns to awa.deferred_jobs. This is a source match for the reported operation. The original server detail identifying the failed step and the worker’s statement was lost.",
+        "zh-CN": "演练从数据库版本 v040 开始。在核对的源码中，v042 首次调用默认存储安装函数，为 awa.deferred_jobs 添加列。这条语句与报告中的操作吻合。原始数据库死锁明细未留存，具体失败步骤和旧进程当时执行的语句仍待确认。"
+      },
+      "source_review_result": {
+        "en": "The same default installer is called again by v043, v047 and v048. PostgreSQL 17 specifies ACCESS EXCLUSIVE for this column change. The migration code at the reviewed revision can retry the entire transaction up to five times after a deadlock. The failure report gives no retry count.",
+        "zh-CN": "v043、v047 和 v048 也调用同一个默认存储安装函数。根据 PostgreSQL 17 文档，这类加列操作需要 ACCESS EXCLUSIVE 表锁。所核对版本的代码允许在死锁后重试整个事务，最多重试五次。失败记录未注明实际重试次数。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf indexed four groups of upstream results. With 0.6.3, five of six cells passed in the full run. The failing binary-first cell then passed both isolated reruns. With 0.6.19, all six cells passed in the reported comparison. The records contain no wait duration or coroutine stacks.",
+        "zh-CN": "CoroPerf 整理了上游四组结果。0.6.3 整套演练通过 5/6，先启动新版程序再迁移的用例失败，同一用例单独重跑通过 2/2。0.6.19 对照演练通过 6/6。现有记录未给出锁等待耗时或协程栈。"
+      },
+      "validation": {
+        "en": "PR #876 also reports six later full 0.6.19 suites passing all 36 cells after a separate readiness change. The release gate now defaults to 0.6.19. The upgrade guide still supports starting from 0.6.2 and later.",
+        "zh-CN": "PR #876 还记录了另一项就绪检查调整之后的六轮 0.6.19 演练，合计 36/36 通过。发布检查已默认使用 0.6.19。升级指南仍支持从 0.6.2 及以上的 0.6 版本升级。"
+      },
+      "patch": {
+        "en": "PR #876 changed the default rehearsal version. The 0.6.3 migration failure remains open.",
+        "zh-CN": "PR #876 更换了默认演练版本。0.6.3 的迁移死锁仍在跟踪。"
+      },
+      "required_evidence": {
+        "en": "A failing migration version marker and the matching database deadlock detail identifying the released backend’s statement and held and requested locks.",
+        "zh-CN": "需要同一次失败的迁移版本日志和数据库死锁明细，以识别旧会话执行的语句以及双方持有和请求的锁。"
+      },
+      "coroperf_addition": {
+        "en": "Correlate the migration version and retry attempt with the two database sessions in the same incident.",
+        "zh-CN": "按同一次故障对齐迁移版本、重试序号和两个数据库会话。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the last recorded migration version with the server detail for the same transaction if a failure log becomes available.",
+        "zh-CN": "如有保留的失败日志，用事务标识核对最后记录的迁移版本与数据库死锁明细。"
+      },
+      "limits": {
+        "en": "The exact failing checkout and the original lock report are unknown. The passing 0.6.19 runs do not establish whether that release can encounter the same cycle.",
+        "zh-CN": "原始失败运行的代码提交和锁明细均未记录。0.6.19 的这些通过记录尚不足以判断该版本能否遇到同一死锁。"
+      },
+      "first_step": {
+        "en": "Match a failing migration version to the database deadlock report.",
+        "zh-CN": "将失败时的迁移版本与数据库死锁报告对齐。"
+      }
+    },
+    {
       "id": "devrandom-labs--bombay--527",
       "reference": "devrandom-labs/bombay #527",
       "url": "https://github.com/devrandom-labs/bombay/issues/527",
