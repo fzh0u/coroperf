@@ -55,6 +55,8 @@ def validate(data):
     collected = {item['id'] for group in batch.get('groups', {}).values() for item in group}
     for key, note in batch.get('pending_evidence', {}).items():
         assert key in collected and all(note.get(lang) for lang in ('en', 'zh-CN')), key
+        if path := note.get('metrics_path'):
+            assert (ROOT / path).is_file(), (key, path)
     for key, path in batch.get('pending_source_stacks', {}).items():
         assert key in collected and (ROOT / path).is_file(), (key, path)
     for row in data['candidates']:
@@ -98,14 +100,19 @@ def render_collection(data, language):
             if row['id'] in measured:
                 continue
             ref = f'{row["repository"]} #{row["number"]}'
-            note = batch.get('pending_evidence', {}).get(row['id'], {}).get(language)
+            review = batch.get('pending_evidence', {}).get(row['id'], {})
+            note = review.get(language)
             evidence = f'<br><small>{e(note)}</small>' if note else ''
+            if path := review.get('metrics_path'):
+                href = ('../' if zh else '') + path
+                caption = '上游启动指标与来源' if zh else 'Reported startup metrics and sources'
+                evidence += f' <a href="{e(href)}">{caption}</a>'
             stack = batch.get('pending_source_stacks', {}).get(row['id'])
             if stack:
                 href = ('../' if zh else '') + stack
                 caption = 'CoroPerf 上游栈分析' if zh else 'CoroPerf analysis of the reported stack'
                 evidence += f' <a href="{e(href)}">{caption}</a>'
-            pending.append(f'<li>{label} · <a href="{e(row["url"])}">{e(ref)}</a> · '
+            pending.append(f'<li id="pending-{e(row["id"])}">{label} · <a href="{e(row["url"])}">{e(ref)}</a> · '
                            f'{e(row["title"])}{evidence}</li>')
     pending_title = f'本批未实测的 {total-count} 个 Issue' if zh else f'{total-count} issues not tested in this batch'
     stamp = e(batch['checked_at'])
