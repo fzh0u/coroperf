@@ -994,16 +994,16 @@
         "zh-CN": "反复打开本地 Access 数据库时，后续连接停在哪一步？"
       },
       "diagnosis_result": {
-        "en": "The upstream traceback reaches pyodbc.connect in an executor worker. With the attached demo database on Linux, the original polling loop finished 100 synchronous and 130 asynchronous reads. The Access driver’s wait on Windows is still unidentified.",
-        "zh-CN": "上游回溯已到达执行器线程里的 pyodbc.connect。使用附件中的演示数据库，原轮询逻辑在 Linux 上完成了 100 次同步读取和 130 次异步读取。仍缺少卡住时 Windows Access 驱动的线程栈。"
+        "en": "The interrupted Windows traceback reaches the connection call in an executor worker. On Linux with MDBTools, the original polling loop completed 100 synchronous and 130 asynchronous reads. In a separate trace of 30 connects, submission to worker return took 2.073 ms on the first connect. The next 29 had a median of 0.956 ms and a maximum of 0.992 ms. The failing Windows driver’s wait remains unidentified.",
+        "zh-CN": "Windows 中断时的回溯到达了工作线程中的连接调用。Linux 上用 MDBTools 完成了 100 次同步和 130 次异步读取。另一次追踪的 30 次连接中，从提交到工作线程返回，首次耗时 2.073 毫秒，后续 29 次的中位数为 0.956 毫秒，最长 0.992 毫秒。Windows 驱动在故障时等待什么仍待确认。"
       },
       "known": {
         "en": "The author supplied the polling script and a demo Access file. After interruption the worker returned ODBC status HY000 without a driver diagnostic. The Python stack records the wait for connection setup.",
         "zh-CN": "报告者提供了轮询脚本和演示数据库。中断后工作线程返回 ODBC 状态 HY000，未给出驱动诊断。Python 栈显示调用方在等待建立连接。"
       },
       "coroperf_addition": {
-        "en": "In another 30 reads CoroPerf sampled the asyncio task in connection and query code. Executor probes paired all 30 connect submissions with worker entry and return. A separate timing control held one submitted call, then observed a cancelled Python task and five loop heartbeats before the worker returned.",
-        "zh-CN": "另 30 次读取中，CoroPerf 采到了 asyncio 任务等待连接和查询的栈。执行器记录将 30 次连接提交逐一对齐到工作线程的进入和返回。另一个对照暂缓了一次已提交的调用，先观测到 Python 任务取消和 5 次事件循环心跳，随后工作线程返回。"
+        "en": "CoroPerf sampled the polling task in connection and query code. Executor events paired all 30 submissions with worker entry and return. On the 29 repeat connects, median submission-to-entry time was 0.085 ms and median time inside the callback was 0.875 ms. In a separate control that held the worker before driver entry, five event-loop heartbeats followed Python task cancellation before the worker returned 59.079 ms after cancellation.",
+        "zh-CN": "CoroPerf 采到了轮询任务等待连接和查询的栈，执行器记录把 30 次连接提交逐一对应到工作线程的进入和返回。后续 29 次连接从提交到进入工作线程的中位数为 0.085 毫秒，线程内调用的中位数为 0.875 毫秒。另一组对照让工作线程在调用驱动前等待。Python 任务取消后，事件循环仍有 5 次心跳，工作线程在取消后 59.079 毫秒返回。"
       },
       "validation": {
         "en": "On CPython 3.13.1 with MDBTools, 100 back-to-back async reads and 30 reads spaced one second apart all succeeded, in addition to 100 synchronous reads. Each read of the attached file returned 60 rows here; the issue shows 356.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T17:15:27+00:00",
+  "presentation_updated_at": "2026-12-04T17:25:40+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -4794,8 +4794,9 @@
         "zh-CN": "后端已记下回包。还需对齐 macOS 沙箱两端的管道读写进度，定位转发停在哪一端。"
       },
       "prisma--orm--30206": {
-        "en": "The batch promise remains pending while interactive transactions complete. Correlate the engine transaction ID with entry to the adapter and its callback.",
-        "zh-CN": "批处理事务的 Promise 未完成，同期交互式事务成功。需用同一事务 ID 对齐引擎、适配器入口和回调。"
+        "en": "During a reported batch stall, all four pool connections were idle, no client was queued and PostgreSQL showed zero active queries or transactions. The last trace marker was js::startTransaction. The expected js::begin marker was absent. Interactive retries of the same operations succeeded 18/18 times. The application’s retry policy added 30–60 s per stall. A transaction ID linking the engine and adapter is still missing.",
+        "zh-CN": "据上游记录，批处理事务停滞时，连接池的 4 个连接全部空闲，排队数为 0，PostgreSQL 的活动查询和事务数也均为 0。最后一条跟踪标记是 js::startTransaction，后续的 js::begin 未出现。改用交互式事务重试相同操作，18 次全部成功。应用重试策略每次停滞额外耗时 30 至 60 秒。仍缺同一事务从引擎到适配器的关联记录。",
+        "metrics_path": "data/investigations/prisma-30206-transaction-metrics.json"
       },
       "seanmonstar--reqwest--2133": {
         "en": "The capture includes a zero receive window. Match that interval with a server-side read and a client body poll to locate where progress stops.",
