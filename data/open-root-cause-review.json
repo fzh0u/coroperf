@@ -1054,12 +1054,12 @@
         "zh-CN": "上游 GDB 栈中，查询的 strand 与下方第 8 帧正在执行的 strand 地址相同，但查询读到的线程局部槽为空。在 Boost 1.86 对照中，共享库独占该槽即可复现：嵌套 dispatch 要等外层回调返回后才执行。原二进制的符号表仍待核对。"
       },
       "known": {
-        "en": "The reporter used Boost 1.86 on Ubuntu. The strand held a ready handler; GDB showed a null TLS value inside contains() while do_complete() was still on the same stack.",
-        "zh-CN": "原环境是 Ubuntu 上的 Boost 1.86。就绪队列里已有回调；同一栈上的 do_complete() 仍在执行，contains() 读到的线程局部值却为空。"
+        "en": "On Ubuntu with Boost 1.86, GDB stopped in the nested dispatch while it was checking whether the callback could run inline. The lookup read an empty thread-local slot for the very strand executing in frame 8. The strand already had an item in its ready queue and an empty waiting queue. At this line the nested dispatch had yet to enqueue its callback.",
+        "zh-CN": "上游使用 Ubuntu 和 Boost 1.86。GDB 停在嵌套 dispatch 判断能否就地执行回调时。第 8 帧正在执行同一个 strand，查询却读到空的线程局部槽。此时就绪队列已有一项，等待队列为空。按该行的源码，当前这次 dispatch 尚未将回调入队。"
       },
       "coroperf_addition": {
-        "en": "CoroPerf imported the GDB frames and local handler observations. The shared library and application queried the same strand on the same OS thread. Only the application lost strand membership when the ELF linker gave the library a private copy of the thread-local symbol.",
-        "zh-CN": "CoroPerf 导入了上游 GDB 帧和本地回调记录。共享库和应用在同一 OS 线程上查询同一个 strand；链接器给共享库单独分配线程局部符号后，只有应用侧把当前线程识别为 strand 之外。"
+        "en": "In two local single-thread controls the library recognized the active strand and the application did not. With the outer handler returning directly, all 30 nested callbacks ran after dispatch returned, with a median interval of 1.48 µs. With a 30 ms wait in the outer handler, the median interval was 30.082 ms across 30 runs. With a shared thread-local slot, all 30 nested callbacks ran before dispatch returned. The original shutdown wait has no measured duration.",
+        "zh-CN": "在本地单线程对照中，共享库识别出了当前 strand，应用侧却未识别。外层回调直接返回时，30 次嵌套回调都在 dispatch 返回后执行，中位间隔为 1.48 微秒。在外层加上 30 毫秒的有界等待后，另 30 次的中位间隔为 30.082 毫秒。两侧共用线程局部槽时，30 次嵌套回调都在 dispatch 返回前执行。上游关停等待的时长仍未知。"
       },
       "validation": {
         "en": "Each of four linkage variants ran 30 times. Hiding just the strand TLS symbol deferred all 30 callbacks beyond the in-handler wait; re-exporting just that symbol restored inline dispatch in all 30. GCC 12.3 reproduced both single-symbol results in 30 further trials each, matching a compiler major version in the report.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T20:43:09+00:00",
+  "presentation_updated_at": "2026-12-04T20:48:44+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
