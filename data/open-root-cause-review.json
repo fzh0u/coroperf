@@ -375,6 +375,115 @@
       }
     },
     {
+      "id": "radius-project--radius--13985",
+      "reference": "radius-project/radius #13985",
+      "url": "https://github.com/radius-project/radius/issues/13985",
+      "language": "Go",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-03T17:07:15.795709+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/radius-13985-audit.json",
+      "question": {
+        "en": "Why does the second delivery declare a still-running fake sender stopped?",
+        "zh-CN": "第二个投递实例为什么将仍在运行的模拟发送方判为已停止？"
+      },
+      "diagnosis_result": {
+        "en": "After five observed renewals, the test stops waiting for the next renewal before it reads. Two reads of the same renewal were 4.96 ms apart, but the test clock advanced the reported age from 5 to 15 minutes, past the 10-minute threshold. The original assertion failed. Keeping the read guard active until the claim left the sending state passed 400/400 runs.",
+        "zh-CN": "测试在观察到 5 次续租后便放开读取限制。两次读取同一续租编号实际只隔 4.96 毫秒，测试时钟却将经过时间从 5 分钟推进到 15 分钟，越过 10 分钟的失效阈值。让读取继续等待下一次续租或发送结束后，400 次对照全部通过。"
+      },
+      "known": {
+        "en": "The reported CI revision 7e614ad used an in-memory claim store and fake AWS handler. The original uninstrumented test passed 300/300 in isolation. Sharing four CPUs, 1,080 of 2,400 uninstrumented executions failed with the reported Internal error and 38 failed the preceding claim-state assertion.",
+        "zh-CN": "报告对应提交 7e614ad 使用内存数据库和模拟 AWS 处理器。原测试单独运行 300 次全部通过。共享 4 个 CPU 时，2,400 次未加探针的原测试中，1,080 次出现报告中的 Internal 错误，另有 38 次先在前一条发送状态断言失败。"
+      },
+      "patch": {
+        "en": "Change only the renewedPast test helper. While the sender holds the claim, wait for the next renewal before returning the record. As soon as the state leaves sending, return the final record. Keep the five-renewal milestone and the stepped clock.",
+        "zh-CN": "只修改测试辅助对象 renewedPast。发送方持有租约时，读操作继续等下一次续租；状态离开发送中后，立即返回终态记录。仍然检查前 5 次续租，并保留原来的模拟时钟。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf linked the sender and the competing reader to their common test goroutine, and the renewal worker to the sender. In captured iteration 32, the reader observed renewal 6 twice and recorded the stale decision before the test released the sender and before its fake call returned.",
+        "zh-CN": "CoroPerf 将发送方和第二个读取方连回同一个测试 goroutine，也将续租 goroutine 连回发送方。第 32 次捕获里，读取方连续两次看到续租编号 6，并在测试放行发送方、模拟调用返回之前就判定发送方已停止。"
+      },
+      "validation": {
+        "en": "At the same local revision with Go 1.27.4 and -race, the traced original failed 191/400 times. Of these, 182 reached the reported Internal error and nine failed the preceding assertion. In the concurrent comparison the control passed 400/400, with zero stale decisions.",
+        "zh-CN": "同一提交、Go 1.27.4、启用 -race。原测试的 400 次采集中有 191 次失败，其中 182 次出现报告中的 Internal 错误，9 次先在前一条断言失败。同批并发对照的 400 次全部通过，过期判定为 0 次。"
+      },
+      "required_evidence": {
+        "en": "The linked witness includes the claim identifier, renewal counter, two clock domains, Go creation stacks and event order.",
+        "zh-CN": "证据文件记录了租约标识、续租计数、真实与模拟时钟、Go 创建栈及事件顺序。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare apparent claim age with actual time between reads and with the lifetime of the same sender.",
+        "zh-CN": "按同一个发送实例对齐模拟租约年龄、两次读取的真实间隔和发送方生命周期。"
+      },
+      "limits": {
+        "en": "This control verifies the in-memory regression test. Production clocks, cloud calls and the historical CI trace were outside the capture.",
+        "zh-CN": "对照验证的是这个内存回归测试。生产时钟、真实云端调用和历史 CI 现场均无对应轨迹。"
+      },
+      "first_step": {
+        "en": "Compare the failing and corrected run for the same test below.",
+        "zh-CN": "可在下方核对原测试的失败轨迹及修正后的对照。"
+      },
+      "repair_patch_path": "data/investigations/radius-13985-fixture.patch"
+    },
+    {
+      "id": "greghaskins--csi-miami--127",
+      "reference": "greghaskins/csi-miami #127",
+      "url": "https://github.com/greghaskins/csi-miami/issues/127",
+      "language": "Go",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-03T14:00:57.678536+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/csi-127-audit.json",
+      "question": {
+        "en": "Which goroutine holds up the volume package when a named Drain test stalls?",
+        "zh-CN": "卷测试包停在报告点名的 Drain 测试时，哪个 goroutine 仍在等待？"
+      },
+      "diagnosis_result": {
+        "en": "All 21 full-package runs passed. In three traces CoroPerf observed execution inside Item.Drain in all four named tests and saw the matching goroutines exit. The reported hang still needs a failing trace.",
+        "zh-CN": "21 次完整包测试均通过。三份轨迹中，CoroPerf 都捕获到报告点名的四项测试进入 Item.Drain，并看到了对应 goroutine 退出。报告中的挂起仍缺失败轨迹。"
+      },
+      "known": {
+        "en": "The report identifies four tests that sometimes stall when the full package runs on a busy eight-core host. Local tests used its base revision 22a915d and the upstream temporary volume fixtures.",
+        "zh-CN": "报告点名了四项 Drain 测试，整包在繁忙的 8 核主机上运行时偶发停滞。本地使用报告中的基线提交 22a915d 和上游临时卷测试数据。"
+      },
+      "patch": {
+        "en": "No locally verified change for the reported timeout.",
+        "zh-CN": "原始超时仍缺经本地验证的修复。"
+      },
+      "coroperf_addition": {
+        "en": "In each traced run, CoroPerf matched eight test-body goroutines (including subtests across the four named tests) to a stack inside Item.Drain, then to the Go runtime exit for that same goroutine.",
+        "zh-CN": "在每份轨迹中，CoroPerf 都把 8 个测试 goroutine（含四项测试中的子测试）与 Item.Drain 内的执行栈及同一 goroutine 的退出事件逐一匹配。"
+      },
+      "validation": {
+        "en": "Linux, Go 1.27.4, 90-second package deadline. One baseline passed. Ten independent full-package runs then shared eight CPUs on tmpfs, and ten shared the same CPUs with local disk fixtures. All concurrent runs finished within 2.73 s.",
+        "zh-CN": "Linux、Go 1.27.4，保留 90 秒的整包超时。单独运行通过一次。随后在相同的 8 个 CPU 上并发运行 10 份完整包测试，tmpfs 和本地磁盘各做一批，20 次均在 2.73 秒内完成。"
+      },
+      "required_evidence": {
+        "en": "A stalled package trace with the active test, its goroutine and the resource it is awaiting.",
+        "zh-CN": "需要卡住的那次整包运行轨迹，包括当时正在执行的测试、对应 goroutine 和等待对象。"
+      },
+      "diagnosis_plan": {
+        "en": "Identify the last Drain frame and its wait target in a run that crosses the original timeout.",
+        "zh-CN": "在超过原始时限的执行里查找最后一个 Drain 栈帧和它的等待对象。"
+      },
+      "limits": {
+        "en": "Same CPU affinity across local runs. The original host workload, storage behavior and scheduling interleaving remain unknown.",
+        "zh-CN": "本地并发运行使用相同的 CPU 集合。报告现场的工作负载、存储行为和调度顺序仍未知。"
+      },
+      "input_gap": {
+        "en": "The timed-out process on the affected host, or its goroutine dump or runtime trace.",
+        "zh-CN": "需要受影响主机上超时进程的 goroutine 转储或运行时轨迹。"
+      },
+      "first_step": {
+        "en": "Compare a timeout dump with the four completed test paths.",
+        "zh-CN": "取得超时转储后，可逐一与四项已完成的测试路径比对。"
+      }
+    },
+    {
       "id": "chriskohlhoff--asio--1720",
       "reference": "Asio #1720",
       "url": "https://github.com/chriskohlhoff/asio/issues/1720",
@@ -3160,7 +3269,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T02:35:48+00:00",
+  "presentation_updated_at": "2026-12-04T02:45:27+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -3809,7 +3918,9 @@
       "yakubilik--divan--13",
       "grafana--ai-sdk--1070",
       "netresearch--ofelia--946",
-      "prefecthq--prefect--18121"
+      "prefecthq--prefect--18121",
+      "radius-project--radius--13985",
+      "greghaskins--csi-miami--127"
     ]
   }
 }
