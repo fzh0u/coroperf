@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "mctlhq--mctl-api--1269",
+      "reference": "mctlhq/mctl-api #1269",
+      "url": "https://github.com/mctlhq/mctl-api/issues/1269",
+      "language": "Go / PostgreSQL",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-04T08:20:28Z",
+      "last_source_check": "2026-12-04T23:23:03.209213+00:00",
+      "source_review_path": "data/investigations/mctl-api-1269-concurrent-create.json",
+      "upstream_follow_up_url": "https://github.com/mctlhq/mctl-api/pull/1262",
+      "question": {
+        "en": "Which database condition caused one of the concurrent create calls to return invalid_transition?",
+        "zh-CN": "并发创建订单时，哪个数据库条件使其中一次调用返回了 invalid_transition？"
+      },
+      "known": {
+        "en": "On the reported clean export, two of three local batches of ten repetitions saw the refusal under load. The author did not give a count of failed repetitions within each batch.",
+        "zh-CN": "上游在有负载的机器上用同一份源码做了三组测试，每组重复十次，两组出现了该错误。每组具体失败几次未记录。"
+      },
+      "diagnosis_result": {
+        "en": "All 20 goroutines had returned before the assertion. The 2 in “create 2” is the array index examined by the test. Slots 0 and 1 had already passed the error and reference checks. The test then stopped before counting database rows. The saved failure provides no count of duplicate orders.",
+        "zh-CN": "报错时，20 个 goroutine 都已返回。“create 2”中的 2 是测试检查的数组下标。下标 0 和 1 已通过错误检查和订单引用一致性检查。测试随后终止，尚未查询数据库行数，因此这次记录无法判断是否出现重复订单。"
+      },
+      "source_review_result": {
+        "en": "The fixture shares one execution identifier across the calls. A violation of its uniqueness constraint (orders_execution) is one candidate. The store maps several integrity errors to invalid_transition, and maps lock timeout to tenant_busy. The reported text omits the SQLSTATE and constraint name.",
+        "zh-CN": "测试中的调用共享一个执行标识，对应的唯一性约束 orders_execution 是一个候选原因。存储层会把多种数据库完整性错误映射为 invalid_transition，锁等待超时则映射为 tenant_busy。原报错没有保留 SQLSTATE 或约束名。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf indexed the batch outcomes, earlier test reports and both CI attempts. On the same commit, the repository build-and-test step failed after 437 s, then passed in 275 s. Neither duration measures an individual order or a database lock wait.",
+        "zh-CN": "CoroPerf 整理了本地批次结果、较早的测试报告和两次 CI 记录。同一提交的整库构建测试步骤首次用时 437 秒并失败，重跑用时 275 秒并通过。单笔创建和数据库锁等待的耗时均未知。"
+      },
+      "validation": {
+        "en": "PR #1262 reports the same index and code in a full run, followed by five passing targeted repetitions. PR #1090 also reports a full-run failure and five targeted passes each on its branch and then-main. The nine files in the orders package match across both PR heads, the reported export, the failed CI head and the reviewed main revision.",
+        "zh-CN": "PR #1262 的整库运行出现同一下标和错误码，单测随后连续五次通过。更早的 PR #1090 也报告整库运行失败，在其分支和当时的主分支上单测各通过五次。两个 PR 的最终提交、报告中的源码、失败 CI 提交及这次核对的主分支中，orders 包的九个文件逐字节相同。"
+      },
+      "patch": {
+        "en": "The same CI commit passed on rerun. The issue is open, and the reviewed evidence contains no fix verified against the failing operation.",
+        "zh-CN": "同一 CI 提交重跑通过。issue 仍开放，现有记录中没有针对该失败操作验证过的修复。"
+      },
+      "required_evidence": {
+        "en": "The original database error for a failing create, including its operation, SQLSTATE and constraint name, matched to that call’s result.",
+        "zh-CN": "需要把一次失败创建的返回值与对应的数据库操作、原始 SQLSTATE 和约束名关联起来。"
+      },
+      "coroperf_addition": {
+        "en": "Correlate the finished Go task with its transaction result and the original database error before application error mapping.",
+        "zh-CN": "将已结束的 Go 任务、事务结果和应用映射前的数据库错误对应起来。"
+      },
+      "diagnosis_plan": {
+        "en": "Check whether the recorded database condition matches the execution-identifier constraint or a different integrity check.",
+        "zh-CN": "用原始数据库错误核对执行标识唯一性约束和其他完整性检查。"
+      },
+      "limits": {
+        "en": "A result index gives no completion order. The reports lack a SQL trace and per-call timestamps, so the exact constraint and the effect of machine load remain unknown.",
+        "zh-CN": "数组下标无法还原调用完成顺序。上游缺少 SQL 轨迹和逐调用时间戳，具体约束和机器负载的影响仍未知。"
+      },
+      "first_step": {
+        "en": "Identify the database error behind the first reported refusal.",
+        "zh-CN": "查明首个被报告的拒绝结果对应的原始数据库错误。"
+      }
+    },
+    {
       "id": "happsie--coqo--778",
       "reference": "happsie/coqo #778",
       "url": "https://github.com/happsie/coqo/issues/778",
