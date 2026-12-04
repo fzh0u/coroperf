@@ -484,6 +484,169 @@
       }
     },
     {
+      "id": "ristik--bft-core--1440",
+      "reference": "ristik/bft-core #1440",
+      "url": "https://github.com/ristik/bft-core/issues/1440",
+      "language": "Go",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-03T05:40:02.882464+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/bft-1440-audit.json",
+      "question": {
+        "en": "Why does the cancellation test stop making progress after it unlocks the test gate?",
+        "zh-CN": "取消操作并解开测试锁后，为什么测试仍无法结束？"
+      },
+      "diagnosis_result": {
+        "en": "The failed CI dump shows a three-way wait. The test waits for Submit to return. Submit waits on the test gate, which ignores cancellation. The worker holds that gate while a test hook waits for the test to release it. A cancellation-aware test gate passed 300/300 runs under the same ordering.",
+        "zh-CN": "原 CI 转储显示三个 goroutine 互相等待。测试等 Submit 返回，Submit 等一把忽略取消的测试锁，持锁的 worker 又在测试钩子里等测试放行。把测试锁改成可响应取消后，同一执行顺序下 300 次全部通过。"
+      },
+      "known": {
+        "en": "The failed job at 162a932 used Go 1.24.13. Its 30-minute timeout dump shows goroutines 89 (test), 44 (submitter) and 43 (worker) in the same waits for 29 minutes.",
+        "zh-CN": "失败 CI 使用提交 162a932 和 Go 1.24.13。30 分钟超时产生的转储显示，测试 G89、提交方 G44 和 worker G43 均已等待 29 分钟。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf linked G44 and G43 to their common creator G89. The test waited at admission_test.go:380, the submitter at the mutex on line 21, and the worker at the release channel on line 361 while still inside the protected callback.",
+        "zh-CN": "CoroPerf 将 G44 和 G43 连回创建它们的 G89。测试停在 admission_test.go 第 380 行接收 done，提交方停在第 21 行获取互斥锁，worker 则在锁内停在第 361 行接收 release。"
+      },
+      "patch": {
+        "en": "A test-only gate preserves mutual exclusion and lets a blocked caller return when its context is canceled. The existing assertions on the worker, cancellation and stored revision remain in the test.",
+        "zh-CN": "用可响应 context 取消的测试锁保留互斥行为。测试仍按原断言检查调用方取消、worker 和已保存的版本号。"
+      },
+      "validation": {
+        "en": "The original test passed 300 ordinary runs on the CI toolchain. A test-only ordering control recreated the three CI stacks and reached a five-second timeout. With only the gate implementation changed, 300 runs with that ordering and 300 ordinary runs passed.",
+        "zh-CN": "在 CI 对应工具链上，原测试自然运行 300 次均通过。通过测试钩子重建 CI 中的执行顺序后，本地捕获到相同的三个等待栈，并触发 5 秒超时。只更换测试锁后，同一顺序运行 300 次、自然运行 300 次均通过。"
+      },
+      "required_evidence": {
+        "en": "The linked evidence preserves the original CI job, artifact digest, normalized stacks and the matched local comparison.",
+        "zh-CN": "证据文件保留了原 CI 作业、归档哈希、三个等待栈和本地对照。"
+      },
+      "diagnosis_plan": {
+        "en": "Match the test, submitter and worker at the same gate in both timeout dumps.",
+        "zh-CN": "在两份超时转储中对齐测试、提交方和持有同一把锁的 worker。"
+      },
+      "limits": {
+        "en": "The lock and pause hook belong to the regression test. The CI dump is one snapshot, and the local comparison explicitly selected its scheduling order.",
+        "zh-CN": "互斥锁和暂停钩子都来自这个回归测试。历史 CI 记录是一份转储，本地对照显式选择了转储对应的调度顺序。"
+      },
+      "first_step": {
+        "en": "Inspect the three CI stacks and the test-only fix below.",
+        "zh-CN": "可在下方核对原 CI 的三个等待栈及测试补丁。"
+      },
+      "upstream_follow_up_url": "https://github.com/ristik/bft-core/actions/runs/47012571040/job/143933967532",
+      "repair_patch_path": "data/investigations/bft-1440-fixture.patch"
+    },
+    {
+      "id": "nerdobaggins--agent-orb--166",
+      "reference": "NerdoBaggins/agent-orb #166",
+      "url": "https://github.com/NerdoBaggins/agent-orb/issues/166",
+      "language": "Python / asyncio + Playwright",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-03T14:00:57.678536+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/orb-166-audit.json",
+      "question": {
+        "en": "Which task keeps asyncio.run from returning after pytest times out during a browser command?",
+        "zh-CN": "pytest 在浏览器命令执行期间超时后，哪个 Task 阻止 asyncio.run 退出？"
+      },
+      "diagnosis_result": {
+        "en": "During shutdown, run_page tries to abort a pending Playwright command. Its reply and transport-error futures both stay pending after the reader task has exited. The local test was still stuck at 125 s. Signaling the transport error on reader cancellation let pytest report its five-second timeout and exit in 6.52 s.",
+        "zh-CN": "关停时，run_page 尝试中止尚未完成的 Playwright 命令。负责读回复的 Task 已退出，回复和传输错误两个 Future 却都未完成。原测试在 125 秒时仍挂起；在读任务取消时通知等待方后，pytest 正常报告 5 秒超时，进程在 6.52 秒退出。"
+      },
+      "known": {
+        "en": "The Mac report places a worker at test_bar_page.py:58 inside asyncio runner shutdown. At PR head be38224 on Linux, a five-second pytest signal during page.wait_for_timeout recreated that shutdown stack. Replacing only the browser wait with asyncio.sleep let the timeout report finish.",
+        "zh-CN": "Mac 报告中的 worker 停在 test_bar_page.py 第 58 行触发的 asyncio 关停流程。在 PR 提交 be38224 的 Linux 环境中，pytest 的 5 秒信号在 page.wait_for_timeout 期间触发，复现了相同的关停栈。只将等待改为 asyncio.sleep，pytest 即可报告超时并退出。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf matched run_page to the Connection.run reader it created. At the final shutdown sample 115 s later, only run_page was still pending. Its Connection._abort frame was waiting on the original command reply and the error future belonging to the canceled reader’s transport.",
+        "zh-CN": "CoroPerf 将 run_page 与它创建的 Connection.run 读任务关联起来。开始关停 115 秒后，等待取消的任务中只剩 run_page。其 Connection._abort 栈帧等待的正是原命令的回复，以及已取消读任务所属传输对象的错误 Future。"
+      },
+      "patch": {
+        "en": "In the local Playwright pipe transport, signal its error future when the reader is canceled, request a driver stop, and await the subprocess. The timed-out assertion is still reported and the driver is reaped.",
+        "zh-CN": "本地 Playwright 管道传输对照在读任务被取消时通知错误 Future，要求驱动停止，并等待子进程退出。原超时仍正常报告，驱动子进程也得到回收。"
+      },
+      "validation": {
+        "en": "The uninstrumented and captured scratch tests both crossed 125 s. The original line-58 test body with only its signal cap shortened to 5 s also crossed a 35 s outer limit. The patched transport returned both five-second failures in 6.52 s without the subprocess-finalizer warning.",
+        "zh-CN": "未加探针和加探针的重建用例都超过 125 秒。对报告第 58 行的原始测试，只把信号超时改为 5 秒，也在 35 秒外部时限到达时仍未结束。修改传输层后，两项测试均在 6.52 秒正常报告超时，且未出现子进程析构警告。"
+      },
+      "required_evidence": {
+        "en": "The linked capture compares the identities of the reader, connection, both pending futures and the last task in runner shutdown.",
+        "zh-CN": "证据文件逐一核对了读任务、连接、两个等待中的 Future 以及关停阶段最后一个 Task 的标识。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the same browser command and timeout with and without reader-cancellation notification.",
+        "zh-CN": "保持浏览器命令与超时条件相同，比较读任务取消时是否通知等待方。"
+      },
+      "limits": {
+        "en": "Linux, CPython 3.12.16, locked Playwright 1.64.1, Chrome 158.0.8127.107. The Mac worker has no original task-level trace. With its normal 60 s cap, the line-58 test completed shutdown locally and then failed a separate toolbar-width assertion in both versions.",
+        "zh-CN": "Linux、CPython 3.12.16、锁定的 Playwright 1.64.1、Chrome 158.0.8127.107。Mac 现场缺少 Task 级轨迹。保留原来的 60 秒时限时，第 58 行测试在两个版本上均完成关停，随后均在另一条工具栏宽度断言上失败。"
+      },
+      "first_step": {
+        "en": "Compare the local wait chain with task identities from a stalled Mac worker if available.",
+        "zh-CN": "若取得 Mac 挂起现场的 Task 标识，可与本地等待链逐一比对。"
+      },
+      "repair_patch_path": "data/investigations/orb-166-playwright-transport.patch"
+    },
+    {
+      "id": "docker--docker-agent--5114",
+      "reference": "docker/docker-agent #5114",
+      "url": "https://github.com/docker/docker-agent/issues/5114",
+      "language": "Go",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-03T17:07:15.795709+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/docker-5114-audit.json",
+      "question": {
+        "en": "Does the CI failure occur while reading the SSE response or while waiting for background agent cleanup?",
+        "zh-CN": "CI 失败发生在读取 SSE 响应时，还是等待后台 agent 清理时？"
+      },
+      "diagnosis_result": {
+        "en": "The CI assertion failed before shutdown. All 116 isolated runs and three full-package runs passed locally. In a traced run the HTTP exchange finished while the hold tool was still blocked. The server returned only after the test released the tool. The CI exchange error remains unknown.",
+        "zh-CN": "CI 的断言在调用 shutdown 前就失败了。本地单独运行 116 次、整包运行 3 次均通过。轨迹中，hold 工具仍在等待时 HTTP 响应已读完；测试放行工具后服务才返回。CI 中的具体请求错误仍未知。"
+      },
+      "known": {
+        "en": "The original job at c3011ab reports a failure after about five seconds at close_test.go:111. It omits the error returned by exchange. The shutdown call follows on line 115.",
+        "zh-CN": "提交 c3011ab 的原始作业约在第 5 秒于 close_test.go 第 111 行失败。日志摘录缺少 exchange 返回的错误值，shutdown 调用在之后的第 115 行。"
+      },
+      "coroperf_addition": {
+        "en": "Runtime trace markers and CoroPerf creation stacks identify the test, serve and hold goroutines. In the completing run, shutdown waited for the test’s release for at least 100 ms. The hold then returned before serve.",
+        "zh-CN": "运行时标记和 CoroPerf 创建栈区分出测试、serve 与 hold 三个 goroutine。在完成的运行中，shutdown 发起后至少等了 100 毫秒，测试才放行 hold；随后 hold 先返回，serve 再返回。"
+      },
+      "patch": {
+        "en": "The report lacks the failing exchange error needed to select a fix.",
+        "zh-CN": "尚缺失败时 exchange 的具体错误，无法验证针对该故障的修复。"
+      },
+      "validation": {
+        "en": "Go 1.27.4, -race, local HTTP, scripted model and in-memory session store. The original target passed 100 plain repetitions, 15 runtime-traced repetitions, and all three full-package runs. One additional phase-marked run passed.",
+        "zh-CN": "Go 1.27.4、启用 -race，使用本地 HTTP、脚本模型与内存会话存储。原测试单跑 100 次、记录运行时轨迹 15 次、随整包运行 3 次，另外记录执行阶段 1 次，均通过。"
+      },
+      "required_evidence": {
+        "en": "Capture the exchange error and last SSE event on a failing request, with the request deadline and hold-tool state.",
+        "zh-CN": "需要失败请求的 exchange 错误、末条 SSE 事件、请求截止时间和 hold 工具状态。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the end of the HTTP response with the later cleanup barrier in the same run.",
+        "zh-CN": "在同一次运行中比对 HTTP 响应结束和随后开始的清理等待。"
+      },
+      "limits": {
+        "en": "The original CI log excerpt contains interleaved output. A roughly five-second duration alone cannot identify the request error.",
+        "zh-CN": "原 CI 摘录混有并行测试日志。仅凭约 5 秒的耗时无法判断请求失败原因。"
+      },
+      "first_step": {
+        "en": "Obtain a failing request trace or the complete assertion error from the CI job.",
+        "zh-CN": "取得 CI 中失败请求的轨迹或完整断言错误。"
+      },
+      "input_gap": {
+        "en": "A failing SSE exchange and its error value.",
+        "zh-CN": "需要一次失败的 SSE 请求及其错误值。"
+      }
+    },
+    {
       "id": "chriskohlhoff--asio--1720",
       "reference": "Asio #1720",
       "url": "https://github.com/chriskohlhoff/asio/issues/1720",
@@ -3269,7 +3432,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T02:45:27+00:00",
+  "presentation_updated_at": "2026-12-04T03:12:48+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -3920,7 +4083,10 @@
       "netresearch--ofelia--946",
       "prefecthq--prefect--18121",
       "radius-project--radius--13985",
-      "greghaskins--csi-miami--127"
+      "greghaskins--csi-miami--127",
+      "ristik--bft-core--1440",
+      "nerdobaggins--agent-orb--166",
+      "docker--docker-agent--5114"
     ]
   }
 }
