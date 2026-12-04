@@ -36,6 +36,68 @@
   },
   "candidates": [
     {
+      "id": "irsync-dev--irsync--501",
+      "reference": "irsync-dev/irsync #501",
+      "url": "https://github.com/irsync-dev/irsync/issues/501",
+      "language": "Rust / Tokio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-04T17:31:48Z",
+      "last_source_check": "2026-12-04T22:48:02.682696+00:00",
+      "source_review_path": "data/investigations/irsync-501-windows-test-timeout.json",
+      "question": {
+        "en": "Which clock expired during the Windows file-transfer test, and how much work did its deadline cover?",
+        "zh-CN": "Windows 文件传输测试触发了哪个时限？这个时限覆盖多少工作？"
+      },
+      "known": {
+        "en": "At the same commit, the Windows CI check passed, failed on the second attempt, then passed. Nextest reported 38.655 s for the failing test process. Its panic reported the test body’s 30 s timeout.",
+        "zh-CN": "同一提交的 Windows CI 检查第一次通过，第二次失败，第三次通过。nextest 记录失败用例耗时 38.655 秒，panic 指向测试体内的 30 秒超时。"
+      },
+      "diagnosis_result": {
+        "en": "One 30 s budget covers six transfers in sequence. Two sets of nonrecursive options each run a push and a pull, followed by a recursive push and pull for comparison. Each round builds a fresh fixture. The failure identifies the shared deadline but gives no round or phase.",
+        "zh-CN": "六轮传输共用 30 秒。两组非递归选项各跑一次推送和拉取，随后再跑一组递归推送和拉取作对照。每轮都重新创建测试环境。故障记录能确定共用时限已到，无法确定当时的轮次或阶段。"
+      },
+      "source_review_result": {
+        "en": "After the client returns, the harness waits for the daemon’s completed-session count to change. That wait checks every 10 ms with a separate 60 s limit. The reported panic came from the outer timer. It could fire while this wait was pending or during an earlier phase.",
+        "zh-CN": "客户端返回后，测试还要等服务端的已完成会话计数发生变化，每隔 10 毫秒检查一次，另设 60 秒上限。此次 panic 来自外层计时器。它可能在等待计数时触发，也可能在更早的阶段触发。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf indexed the reported test time and the start and end of each CI check step. Those combined steps lasted 1,526 s, 604 s and 881 s. They include formatting, lint and other tests. The passing runs have no individual test duration in the records reviewed.",
+        "zh-CN": "CoroPerf 整理了失败用例耗时和三次 CI 检查步骤的起止时间。这三次步骤分别用时 1,526、604 和 881 秒，包含格式检查、lint 和其他测试。已核对的记录未给出两次通过时该用例的单项耗时。"
+      },
+      "validation": {
+        "en": "Nextest starts timing before spawning the test process and reads the timer after exit and output handling. Tokio polls the wrapped future before checking its timer. Subtracting 30 s from 38.655 s gives no measurement of scheduler delay, transfer time or cleanup time.",
+        "zh-CN": "nextest 在启动测试进程前开始计时，在进程退出并处理输出后取值。Tokio 每次先轮询测试 future，再检查计时器。两个数字相差 8.655 秒，现有记录无法将这段差值分配给调度、传输或清理。"
+      },
+      "patch": {
+        "en": "PR #499 changed CI and documentation. The two test and harness files also match the failure revision on the main branch reviewed. A passing rerun supplies no verification of a repair.",
+        "zh-CN": "PR #499 修改了 CI 和文档。本次核对的主分支上，该测试文件及其辅助代码与失败版本一致。重跑通过仍不足以验证修复。"
+      },
+      "required_evidence": {
+        "en": "The active round and the last completed phase of that round at timeout, with timestamps inside the same failed test.",
+        "zh-CN": "同一次失败中，超时发生时的轮次、该轮最后完成的阶段以及对应时间戳。"
+      },
+      "coroperf_addition": {
+        "en": "Associate the test deadline with the active round and the waits for fixture setup, connection, client completion and daemon completion.",
+        "zh-CN": "将测试时限与当时的轮次及创建环境、建立连接、客户端完成和服务端完成各阶段的等待对应起来。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the last completed phase in a failed attempt with the same phase in a successful Windows attempt.",
+        "zh-CN": "比较一次失败与一次成功的 Windows 运行中同一轮次、同一阶段的耗时。"
+      },
+      "limits": {
+        "en": "The report contains no per-round timestamps, task samples or runner-load measurement. It cannot distinguish cumulative slowness from one stalled operation.",
+        "zh-CN": "报告缺少逐轮时间戳、任务采样和运行机负载数据，无法区分多轮累计变慢与单个操作停滞。"
+      },
+      "first_step": {
+        "en": "Identify the option set, direction and last completed phase at timeout.",
+        "zh-CN": "确定超时时使用的选项、传输方向和最后完成的阶段。"
+      }
+    },
+    {
       "id": "3xdevops--cloudfield--1996",
       "reference": "3xDevOps/cloudfield #1996",
       "url": "https://github.com/3xDevOps/cloudfield/issues/1996",
