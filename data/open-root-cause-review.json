@@ -1260,6 +1260,59 @@
       }
     },
     {
+      "id": "nats-io--nats.rs--1317",
+      "reference": "nats-io/nats.rs #1317",
+      "url": "https://github.com/nats-io/nats.rs/issues/1317",
+      "language": "Rust / Tokio / NATS JetStream",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-04T12:02:22+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/nats-1317-audit.json",
+      "question": {
+        "en": "Why does creating a durable consumer time out with async-nats 0.36.0 and NATS Server 2.8?",
+        "zh-CN": "为什么 async-nats 0.36.0 连到 NATS Server 2.8 时，创建持久消费者会超时？"
+      },
+      "diagnosis_result": {
+        "en": "Confirmed for consumer creation. async-nats 0.36.0 sends a JetStream management request to CONSUMER.CREATE.<stream>.<consumer>. NATS Server 2.8.4 expects CONSUMER.DURABLE.CREATE.<stream>.<consumer> for this operation. Stream creation succeeded, but the consumer request got no reply and timed out after 10 s. Restoring only the old subject selection made the same request succeed.",
+        "zh-CN": "已确认持久消费者创建超时的根因。async-nats 0.36.0 将请求发往 CONSUMER.CREATE.<流名>.<消费者名>，NATS Server 2.8.4 为该操作注册的是 CONSUMER.DURABLE.CREATE.<流名>.<消费者名>。流创建成功，消费者请求未收到应答，10 秒后超时。只恢复旧版的主题选择逻辑，同一请求即成功。"
+      },
+      "known": {
+        "en": "The report narrowed the service timeout to the 0.36.0 client with a 2.8 server and also described a simplified example apparently hanging during stream creation. The 0.36.0 changelog links removal of server-version checks to upstream PR #1273.",
+        "zh-CN": "原报告将服务超时缩小到客户端 0.36.0 搭配服务端 2.8，并提到简化示例似乎停在创建流。0.36.0 的变更记录将移除服务端版本判断对应到上游 PR #1273。"
+      },
+      "coroperf_addition": {
+        "en": "On two failing traces, the same Tokio task finished create_stream in 1.10 and 1.37 ms, then create_consumer returned TimedOut after 10.001 and 10.000 s. Matching each request to its reply inbox shows an answer for stream creation and none for consumer creation.",
+        "zh-CN": "两份失败轨迹中，同一个 Tokio 任务分别在 1.10 和 1.37 毫秒内完成 create_stream，随后 create_consumer 分别在 10.001 和 10.000 秒后返回 TimedOut。按请求的应答收件箱匹配服务端记录，创建流收到了回复，创建消费者没有收到。"
+      },
+      "validation": {
+        "en": "40 isolated runs. The unmodified client/server pair 0.36.0/2.8.4 timed out four times, plus twice with probes. Client 0.35.1 succeeded on 2.8.4; both clients succeeded on 2.9.25 and 2.10.20. The 0.36.0 subject-selection control passed 3/3 on each server version. On 2.8.4 the consumer payload was identical before and after that change.",
+        "zh-CN": "共 40 次独立运行。原版 0.36.0 客户端搭配 2.8.4 服务端 4 次均超时，带观测的 2 次也超时。0.35.1 在 2.8.4 上成功，两版客户端在 2.9.25 和 2.10.20 上均成功。仅恢复主题选择逻辑的 0.36.0 在三个服务端版本上各 3 次通过，2.8.4 上改动前后的消费者请求载荷一致。"
+      },
+      "patch": {
+        "en": "The local causal control restores the consumer-subject branch from 0.35.1 in an otherwise identical 0.36.0 client. With stock binaries, either using client 0.35.1 or pairing 0.36.0 with the tested 2.9 or 2.10 server also completed the operation. The maintainer described 2.8 as outside the project support window.",
+        "zh-CN": "本地对照仅在 0.36.0 中恢复 0.35.1 的消费者主题分支。直接使用发布版本时，0.35.1 客户端搭配 2.8.4，以及 0.36.0 客户端搭配实测的 2.9、2.10 服务端，也均能完成该操作。维护者已说明 2.8 超出项目支持范围。"
+      },
+      "required_evidence": {
+        "en": "The audit includes source revisions, server handler definitions, the selected subject, reply status, payload digest and observed task timing.",
+        "zh-CN": "实测记录包含源码版本、服务端处理器定义、实际请求主题、应答状态、载荷摘要及任务耗时。"
+      },
+      "diagnosis_plan": {
+        "en": "Match the waiting future and its request inbox, then change only subject selection on the same server.",
+        "zh-CN": "先对应等待中的 Future 和请求的应答收件箱，再在同一服务端上仅切换主题选择逻辑。"
+      },
+      "limits": {
+        "en": "The reported production trace and exact 2.8 patch release were unavailable. The original sample in this single-node Linux matrix consistently finished stream creation. The separate indefinite stream wait remains unverified.",
+        "zh-CN": "原生产环境缺少协议轨迹及 2.8 的确切补丁版本。原示例在本地单节点 Linux 矩阵中每次均成功创建流。报告另述的创建流无限等待仍未复现。"
+      },
+      "first_step": {
+        "en": "Compare the 0.36.0/2.8.4 wire rows against the legacy-subject controls and the 0.35.1/2.8.4 rows.",
+        "zh-CN": "可在实测记录中对比 0.36.0／2.8.4、恢复旧主题的对照组，以及 0.35.1／2.8.4 的协议记录。"
+      },
+      "upstream_follow_up_url": "https://github.com/nats-io/nats.rs/issues/1317#issuecomment-2352679861"
+    },
+    {
       "id": "chriskohlhoff--asio--1720",
       "reference": "Asio #1720",
       "url": "https://github.com/chriskohlhoff/asio/issues/1720",
@@ -4045,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T11:56:35+00:00",
+  "presentation_updated_at": "2026-12-04T12:02:22+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -4710,7 +4763,8 @@
       "chriskohlhoff--asio--1538",
       "irys-xyz--irys--1879",
       "lightningnetwork--lnd--11656",
-      "wingedguardian--genesis-agi--5312"
+      "wingedguardian--genesis-agi--5312",
+      "nats-io--nats.rs--1317"
     ],
     "pending_evidence": {
       "vllm-project--vllm--71186": {
@@ -4728,10 +4782,6 @@
       "nodejs--undici--6299": {
         "en": "The macOS native samples locate the busy thread in HTTP/2 output. To explain the repeated work, the pending-write and completion state from that same session are needed.",
         "zh-CN": "macOS 原生采样已定位到 HTTP/2 输出路径。还需对齐同一会话中待发送数据与写完成回调的状态，解释线程为何反复执行。"
-      },
-      "nats-io--nats.rs--1317": {
-        "en": "The report narrows the failure to async-nats 0.36 with NATS 2.8. A timestamped management request and matching server reply would distinguish the stream and consumer waits.",
-        "zh-CN": "上游已把现象缩小到 async-nats 0.36 与 NATS 2.8 的组合。还需对齐管理请求及服务端回包，区分创建 stream 和 consumer 的等待。"
       },
       "grpc--grpc-rust--1635": {
         "en": "The reported delay follows a pod restart. A trace separating time spent waiting for channel readiness from the RPC deadline would test the follow-up explanation.",
