@@ -923,6 +923,175 @@
       }
     },
     {
+      "id": "nuxt--nuxt--37306",
+      "reference": "nuxt/nuxt #37306",
+      "url": "https://github.com/nuxt/nuxt/issues/37306",
+      "language": "JavaScript / Nuxt + Rolldown",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T07:16:06+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/nuxt-37306-audit.json",
+      "question": {
+        "en": "What continues to run while the ARM64 CI job prints client-bundling heartbeats?",
+        "zh-CN": "ARM64 CI 持续打印客户端打包心跳时，哪一步还在推进？"
+      },
+      "diagnosis_result": {
+        "en": "At the reported source revision, two Cortex-A76 emulations reached the 6,500-module checkpoint and kept printing client heartbeats without reaching renderStart. In a traced run all monitored JavaScript plugin promises had settled. A separate ARM64 CPU profile completed the client, server and Nitro build. The failing CI worker’s internal wait remains unidentified.",
+        "zh-CN": "使用上游同一提交，两次 Cortex-A76 模拟运行均到达 6500 个模块的进度点，此后仍打印客户端心跳，始终没进入 renderStart。跟踪组里受监测的 JavaScript 插件 Promise 已全部返回。另一组 ARM64 CPU 配置完成了客户端、服务端和 Nitro 构建。原 CI 中具体哪个 worker 在等待什么仍待确认。"
+      },
+      "known": {
+        "en": "The CI log records 55m57s of client bundling in step #25. Server bundling and the plugin timing warning came from the separate step #32. The log identifies the source revision and a multi-platform Alpine build.",
+        "zh-CN": "原 CI 在步骤 #25 记录到客户端打包 55 分 57 秒。服务端打包和插件耗时警告来自另一个步骤 #32。日志给出了源代码提交和多架构 Alpine 构建配置。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf analyzed Vite build hooks with Node async-context IDs. During the local stall the Node main thread slept in epoll and the Rolldown workers were parked. In a separate run wrappers around 109 JavaScript hooks had zero pending promises at the final samples. The last checkpoint is a lower bound on parsed modules.",
+        "zh-CN": "CoroPerf 结合 Node 异步上下文 ID 分析了 Vite 构建回调。本地停滞时，Node 主线程在 epoll 等待，Rolldown 工作线程也处于等待。另一组给 109 个 JavaScript 钩子加了观测，末尾多次采样的待完成 Promise 均为零。6500 是已解析模块数的下界。"
+      },
+      "validation": {
+        "en": "The unmodified configuration also stayed in client bundling to its local cutoff. The native AMD64 build finished in 31.28 s. Under QEMU 10.2.3 with the max CPU model and pointer authentication disabled, ARM64 finished in 484.95 s and produced 434 public files and a server entry. Default emulations also showed a separate SIGILL in the Node executable.",
+        "zh-CN": "原配置的独立运行也在客户端打包阶段达到本地观测时限。原生 AMD64 在 31.28 秒完成。QEMU 10.2.3 选择 max CPU 并关闭指针认证时，ARM64 在 484.95 秒完成，生成 434 个 public 文件和服务端入口。使用默认模拟 CPU 的对照还出现了另一种故障，Node 进程收到 SIGILL。"
+      },
+      "patch": {
+        "en": "The completing CPU-profile comparison is a local control. The reporter’s QEMU version and CPU features were not recorded, so its effect on that CI run is unknown.",
+        "zh-CN": "成功构建的 CPU 配置是本地对照。报告缺少原 CI 的 QEMU 版本与 CPU 特性，仍无法验证该设置在原环境的效果。"
+      },
+      "required_evidence": {
+        "en": "The original CI worker needs phase counters, worker stacks and effective CPU features from the same heartbeat interval.",
+        "zh-CN": "需要在原 CI 出现心跳的同一时间段记录阶段计数、worker 栈以及实际暴露的 CPU 特性。"
+      },
+      "diagnosis_plan": {
+        "en": "Record the last completed hook and worker state in step #25 separately from step #32.",
+        "zh-CN": "单独记录步骤 #25 的最后完成回调和 worker 状态，并核对日志的步骤编号。"
+      },
+      "limits": {
+        "en": "Local runs used user-mode QEMU and four logical CPUs. Some ended at an explicit observation cutoff. The reporter used Buildx on a 10-CPU host. The local SIGILL, the earlier binding initialization panic and the heartbeat stall occurred at different points.",
+        "zh-CN": "本地为四个逻辑核上的用户态 QEMU，部分运行达到设定的观测时限后结束。上游是 10 核主机上的 Buildx。实测中的非法指令退出、初始化时报线程数为零、持续心跳三种现象发生在不同阶段。"
+      },
+      "first_step": {
+        "en": "Compare the failing CI worker’s last build hook and native stacks with the Cortex-A76 runs in the audit.",
+        "zh-CN": "将原 CI 步骤 #25 最后完成的构建回调和原生线程栈与 Cortex-A76 的记录对齐。"
+      },
+      "input_gap": {
+        "en": "A native worker stack and hook checkpoint from the original CI interval.",
+        "zh-CN": "缺少原 CI 停滞期间的原生 worker 栈和构建回调进度点。"
+      }
+    },
+    {
+      "id": "aio-libs--aioodbc--463",
+      "reference": "aio-libs/aioodbc #463",
+      "url": "https://github.com/aio-libs/aioodbc/issues/463",
+      "language": "Python / asyncio + ODBC",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T07:16:06+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/aioodbc-463-audit.json",
+      "question": {
+        "en": "Where does the second or later connection to a local Access database stop making progress?",
+        "zh-CN": "反复打开本地 Access 数据库时，后续连接停在哪一步？"
+      },
+      "diagnosis_result": {
+        "en": "The upstream traceback reaches pyodbc.connect in an executor worker. With the attached demo database on Linux, the original polling loop finished 100 synchronous and 130 asynchronous reads. The Access driver’s wait on Windows is still unidentified.",
+        "zh-CN": "上游回溯已到达执行器线程里的 pyodbc.connect。使用附件中的演示数据库，原轮询逻辑在 Linux 上完成了 100 次同步读取和 130 次异步读取。仍缺少卡住时 Windows Access 驱动的线程栈。"
+      },
+      "known": {
+        "en": "The author supplied the polling script and a demo Access file. After interruption the worker returned ODBC status HY000 without a driver diagnostic. The Python stack records the wait for connection setup.",
+        "zh-CN": "报告者提供了轮询脚本和演示数据库。中断后工作线程返回 ODBC 状态 HY000，未给出驱动诊断。Python 栈显示调用方在等待建立连接。"
+      },
+      "coroperf_addition": {
+        "en": "In another 30 reads CoroPerf sampled the asyncio task in connection and query code. Executor probes paired all 30 connect submissions with worker entry and return. A separate timing control held one submitted call, then observed a cancelled Python task and five loop heartbeats before the worker returned.",
+        "zh-CN": "另 30 次读取中，CoroPerf 采到了 asyncio 任务等待连接和查询的栈。执行器记录将 30 次连接提交逐一对齐到工作线程的进入和返回。另一个对照暂缓了一次已提交的调用，先观测到 Python 任务取消和 5 次事件循环心跳，随后工作线程返回。"
+      },
+      "validation": {
+        "en": "On CPython 3.13.1 with MDBTools, 100 back-to-back async reads and 30 reads spaced one second apart all succeeded, in addition to 100 synchronous reads. Each read of the attached file returned 60 rows here; the issue shows 356.",
+        "zh-CN": "CPython 3.13.1 和 MDBTools 上，100 次连续异步读取、30 次间隔 1 秒的异步读取和 100 次同步读取均通过。这个驱动读取附件每次返回 60 行，上游日志显示 356 行。"
+      },
+      "patch": {
+        "en": "The comparison has yet to validate a repair on the Windows Access driver.",
+        "zh-CN": "尚未在 Windows Access 驱动上验证修复。"
+      },
+      "required_evidence": {
+        "en": "During one Windows stall, pair the asyncio task and executor thread with that thread’s native stack, driver version and login timeout.",
+        "zh-CN": "需要在一次 Windows 挂起期间同时记录 asyncio 任务、工作线程的原生栈、驱动版本及登录超时设置。"
+      },
+      "diagnosis_plan": {
+        "en": "Check whether the connection entered the driver and whether the event loop continues to service timers while the worker waits.",
+        "zh-CN": "核对连接是否已经进入驱动，以及工作线程等待时事件循环能否处理定时器。"
+      },
+      "limits": {
+        "en": "MDBTools and the Microsoft driver differ. The 80 ms Python deadline and 10 s driver login timeout in the held-worker control were set independently; that control does not measure a Windows driver timeout.",
+        "zh-CN": "本地使用 MDBTools。受控实验分别设置了 80 毫秒的 asyncio 等待时限和 10 秒的驱动登录超时，Windows 驱动在故障现场的超时行为仍待实测。"
+      },
+      "first_step": {
+        "en": "Capture both thread stacks before interrupting the failing Windows run.",
+        "zh-CN": "在中断失败的 Windows 进程之前，同时抓取事件循环线程和 ODBC 工作线程的栈。"
+      },
+      "input_gap": {
+        "en": "A native worker stack and concurrent loop heartbeat from the failing Windows run.",
+        "zh-CN": "缺少 Windows 失败现场的原生工作线程栈和同步记录的事件循环心跳。"
+      }
+    },
+    {
+      "id": "chriskohlhoff--asio--1538",
+      "reference": "chriskohlhoff/asio #1538",
+      "url": "https://github.com/chriskohlhoff/asio/issues/1538",
+      "language": "C++ / Boost.Asio",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T07:16:06+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/asio-1538-audit.json",
+      "question": {
+        "en": "Why does a handler running on a strand see running_in_this_thread() return false during shutdown?",
+        "zh-CN": "为什么正在 strand 上执行的回调在关停时会读到 running_in_this_thread() 为假？"
+      },
+      "diagnosis_result": {
+        "en": "The upstream GDB stack looks up the same strand that is active eight frames below, yet the lookup sees an empty thread-local slot. In Boost 1.86 a shared library with its own copy of that slot reproduced this: nested dispatch waited until the outer handler returned. The original binary’s symbol table is still needed to attribute its empty slot to linkage.",
+        "zh-CN": "上游 GDB 栈中，查询的 strand 与下方第 8 帧正在执行的 strand 地址相同，但查询读到的线程局部槽为空。在 Boost 1.86 对照中，共享库独占该槽即可复现：嵌套 dispatch 要等外层回调返回后才执行。原二进制的符号表仍待核对。"
+      },
+      "known": {
+        "en": "The reporter used Boost 1.86 on Ubuntu. The strand held a ready handler; GDB showed a null TLS value inside contains() while do_complete() was still on the same stack.",
+        "zh-CN": "原环境是 Ubuntu 上的 Boost 1.86。就绪队列里已有回调；同一栈上的 do_complete() 仍在执行，contains() 读到的线程局部值却为空。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf imported the GDB frames and local handler observations. The shared library and application queried the same strand on the same OS thread. Only the application lost strand membership when the ELF linker gave the library a private copy of the thread-local symbol.",
+        "zh-CN": "CoroPerf 导入了上游 GDB 帧和本地回调记录。共享库和应用在同一 OS 线程上查询同一个 strand；链接器给共享库单独分配线程局部符号后，只有应用侧把当前线程识别为 strand 之外。"
+      },
+      "validation": {
+        "en": "Each of four linkage variants ran 30 times. Hiding just the strand TLS symbol deferred all 30 callbacks beyond the in-handler wait; re-exporting just that symbol restored inline dispatch in all 30. GCC 12.3 reproduced both single-symbol results in 30 further trials each, matching a compiler major version in the report.",
+        "zh-CN": "四种链接配置各测 30 次。仅隐藏 strand 的 TLS 符号时，30 次嵌套回调都推迟到外层等待结束之后；在原先私有的符号中仅重新导出该符号，30 次均恢复内联执行。再用与原报告主版本一致的 GCC 12.3 各测 30 次，单符号对照的结果一致。"
+      },
+      "patch": {
+        "en": "Sharing this TLS slot restored correct strand recognition in the local two-module build.",
+        "zh-CN": "在本地的双模块构建中，共享该线程局部槽即可恢复 strand 识别。"
+      },
+      "required_evidence": {
+        "en": "Compare the address and ELF binding of the strand TLS slot in the application and library from the original build.",
+        "zh-CN": "需从原构建比对应用与共享库中 strand TLS 槽的运行地址和 ELF 符号绑定。"
+      },
+      "diagnosis_plan": {
+        "en": "Check strand address, OS thread identity and TLS storage separately at handler entry and nested dispatch.",
+        "zh-CN": "在回调入口和嵌套 dispatch 处分别核对 strand 地址、OS 线程与 TLS 存储位置。"
+      },
+      "limits": {
+        "en": "The upstream trace omits module maps, linker options and the owner of the shutdown wait. The two-module fixture isolates one mechanism for the observed lookup result.",
+        "zh-CN": "原现场缺少模块映射、链接选项以及最终等待关停的调用方。本地双模块实验验证了会产生这次查询结果的一种机制。"
+      },
+      "first_step": {
+        "en": "Inspect the TLS slot in the original modules while stopped at GDB frames 0 and 8.",
+        "zh-CN": "在原 GDB 第 0 帧和第 8 帧分别检查对应模块的 TLS 槽。"
+      },
+      "input_gap": {
+        "en": "Original loaded modules or a GDB comparison of the two TLS addresses.",
+        "zh-CN": "需要原进程加载的模块，或同一次 GDB 调试中两个 TLS 地址的对照。"
+      },
+      "upstream_follow_up_url": "https://github.com/chriskohlhoff/asio/issues/1538#issuecomment-2394465319"
+    },
+    {
       "id": "chriskohlhoff--asio--1720",
       "reference": "Asio #1720",
       "url": "https://github.com/chriskohlhoff/asio/issues/1720",
@@ -3708,7 +3877,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T06:48:51+00:00",
+  "presentation_updated_at": "2026-12-04T07:16:06+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -4367,7 +4536,97 @@
       "omnilib--aiosqlite--382",
       "freenet--freenet-core--6277",
       "tokio-rs--tokio--6463",
-      "oven-sh--bun--49481"
-    ]
+      "oven-sh--bun--49481",
+      "nuxt--nuxt--37306",
+      "aio-libs--aioodbc--463",
+      "chriskohlhoff--asio--1538"
+    ],
+    "pending_evidence": {
+      "vllm-project--vllm--71186": {
+        "en": "Two GB10 controls reached startup. The failing host needs an EngineCore stack during the idle interval to identify the futex waiter and its owner.",
+        "zh-CN": "两组 GB10 对照完成了启动。需在失败主机空闲时抓取 EngineCore 栈，识别等待 futex 的线程及其等待对象。"
+      },
+      "vllm-project--vllm--70591": {
+        "en": "Both GB10 ranks need time-aligned stacks and GPU activity at the last completed vision or decoder profiling step. The cache announcement alone leaves that step ambiguous.",
+        "zh-CN": "需对齐两台 GB10 上的进程栈和 GPU 活动，判定最后完成的是视觉编码器还是解码器的性能测量。单条缓存日志无法区分。"
+      },
+      "vllm-project--vllm--70943": {
+        "en": "The Ascend log contains HCCL timeouts. The missing link is the first failing rank and its operation before peers reported waiting.",
+        "zh-CN": "Ascend 日志中出现 HCCL 超时。尚需确定其他 rank 开始报等待前，哪个 rank 的哪项操作首先失败。"
+      },
+      "nodejs--undici--6299": {
+        "en": "The macOS native samples locate the busy thread in HTTP/2 output. To explain the repeated work, the pending-write and completion state from that same session are needed.",
+        "zh-CN": "macOS 原生采样已定位到 HTTP/2 输出路径。还需对齐同一会话中待发送数据与写完成回调的状态，解释线程为何反复执行。"
+      },
+      "nats-io--nats.rs--1317": {
+        "en": "The report narrows the failure to async-nats 0.36 with NATS 2.8. A timestamped management request and matching server reply would distinguish the stream and consumer waits.",
+        "zh-CN": "上游已把现象缩小到 async-nats 0.36 与 NATS 2.8 的组合。还需对齐管理请求及服务端回包，区分创建 stream 和 consumer 的等待。"
+      },
+      "grpc--grpc-rust--1635": {
+        "en": "The reported delay follows a pod restart. A trace separating time spent waiting for channel readiness from the RPC deadline would test the follow-up explanation.",
+        "zh-CN": "故障出现在 Pod 重启后。需分别记录等待通道就绪的时间及 RPC 截止时间，检验上游提出的解释。"
+      },
+      "prefecthq--fastmcp--6934": {
+        "en": "The backend logged its reply. Pipe read/write progress at both sides of the macOS sandbox is needed to locate where forwarding stops.",
+        "zh-CN": "后端已记下回包。还需对齐 macOS 沙箱两端的管道读写进度，定位转发停在哪一端。"
+      },
+      "prisma--orm--30206": {
+        "en": "The batch promise remains pending while interactive transactions complete. Correlate the engine transaction ID with entry to the adapter and its callback.",
+        "zh-CN": "批处理事务的 Promise 未完成，同期交互式事务成功。需用同一事务 ID 对齐引擎、适配器入口和回调。"
+      },
+      "seanmonstar--reqwest--2133": {
+        "en": "The capture includes a zero receive window. Match that interval with a server-side read and a client body poll to locate where progress stops.",
+        "zh-CN": "抓包显示接收窗口曾降为零。需对齐同一时段服务端的读取和客户端对请求体的轮询，确定哪侧先停止推进。"
+      },
+      "grpc--grpc-node--1839": {
+        "en": "The readable side emits end. A timeline of iterator completion, writable finish and final RPC status is needed for the same duplex call.",
+        "zh-CN": "可读端已发出 end。需在同一条双向调用上对齐异步迭代结束、可写端 finish 及最终 RPC 状态。"
+      },
+      "frankbria--sheetpredict--1245": {
+        "en": "PR #1246 added stack capture. The investigation needs the first failing smoke-server-logs artifact produced with that instrumentation.",
+        "zh-CN": "PR #1246 已加入抓栈。仍需取得该改动后首次失败的 smoke-server-logs，才能识别当时阻塞的调用。"
+      },
+      "wingedguardian--genesis-agi--5312": {
+        "en": "Pytest teardown is waiting for cancellation after the managed run times out. The active task stack and last CLI/provider exchange would distinguish the two waits.",
+        "zh-CN": "托管运行超时后，pytest 在清理阶段等待任务取消。还需活跃任务栈与最后一次 CLI／本地提供方交互，区分两处等待。"
+      },
+      "lightningnetwork--lnd--11656": {
+        "en": "Alice’s log stops after the fee estimator shutdown line on the bitcoind/etcd test leg. A goroutine dump during that interval would identify the component still running.",
+        "zh-CN": "bitcoind／etcd 测试中，Alice 的日志止于费率估算器关停。还需这段时间的 goroutine 栈，确定哪个组件仍在运行。"
+      },
+      "n0-computer--iroh--4691": {
+        "en": "Pair path selection and handshake progress from both endpoints with the relay state on the same connection. The upstream relay-only control succeeds.",
+        "zh-CN": "上游仅使用中继的对照可以连接。需对齐同一连接两端的路径选择、握手进度和中继状态。"
+      },
+      "chriskohlhoff--asio--1639": {
+        "en": "The reported thread is waiting on the reactor mutex in schedule_timer. The owner’s stack and the timer and resolver callback order are still missing.",
+        "zh-CN": "上游线程在 schedule_timer 中等 reactor 互斥锁。仍需锁持有者的栈、定时器实例及 resolver 回调顺序。"
+      },
+      "actix--actix-web--3382": {
+        "en": "The failure depends on the network. A failing client trace should distinguish connection acquisition, TLS completion and response-body progress.",
+        "zh-CN": "现象随网络环境变化。需要一次失败连接的轨迹，区分获取连接、完成 TLS 握手和读取响应体的阶段。"
+      },
+      "bytebeamio--rumqtt--978": {
+        "en": "The broker stops accepting new connections after days of operation. A snapshot of its listener, router and open descriptors at that time would narrow the wait.",
+        "zh-CN": "broker 运行数天后停止接受新连接。需要故障时监听任务、路由任务和已打开文件描述符的快照。"
+      },
+      "denoland--deno--36674": {
+        "en": "Pair the pending reader cancellation with the native fetch-resource close callback in the reported inspector session.",
+        "zh-CN": "需要在上游报告的调试会话中对齐 reader 的取消等待与 fetch 原生资源的关闭回调。"
+      },
+      "masa-koz--msquic-async-rs--114": {
+        "en": "The report describes three distinct failures. Keep a separate callback, wakeup and OS trace for each failing test and platform.",
+        "zh-CN": "报告包含三起不同的故障。每项失败测试都需要对应平台上的回调、唤醒和系统轨迹。"
+      },
+      "irys-xyz--irys--1879": {
+        "en": "All four peers received the broadcast. The missing observation is the unfinished worker or connection in the third fixture’s graceful stop.",
+        "zh-CN": "四个节点均已收到广播。缺少第三个测试实例优雅关停期间仍未退出的 worker 或连接记录。"
+      }
+    },
+    "pending_source_stacks": {
+      "chriskohlhoff--asio--1639": "data/investigations/asio-1639-source-stack.json",
+      "nodejs--undici--6299": "data/investigations/undici-6299-source-stack.json",
+      "vllm-project--vllm--70943": "data/investigations/vllm-70943-source-stack.json"
+    }
   }
 }

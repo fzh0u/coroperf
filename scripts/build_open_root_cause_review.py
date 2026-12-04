@@ -51,6 +51,12 @@ def validate(data):
     ids = [row['id'] for row in data['candidates']]
     assert len(ids) == len(set(ids)), 'Duplicate investigation candidate'
     assert not set(ids) & {row['id'] for row in data['not_primary']}
+    batch = data.get('collection_snapshot', {})
+    collected = {item['id'] for group in batch.get('groups', {}).values() for item in group}
+    for key, note in batch.get('pending_evidence', {}).items():
+        assert key in collected and all(note.get(lang) for lang in ('en', 'zh-CN')), key
+    for key, path in batch.get('pending_source_stacks', {}).items():
+        assert key in collected and (ROOT / path).is_file(), (key, path)
     for row in data['candidates']:
         assert row['stage'] in {'candidate', 'follow_up', 'status_check', 'diagnosed'}
         for field in ('question', 'known', 'patch', 'coroperf_addition',
@@ -75,9 +81,9 @@ def render_collection(data, language):
     count = len(measured)
     title = '本批收集的 Issue' if zh else 'Collected issues in this batch'
     status = (f'{len(groups["candidates"])} 个主候选，{len(groups["reserves"])} 个备选。'
-              f'已实测 {count} 个，其中 {confirmed} 个取得本地根因证据。' if zh else
+              f'已实测 {count} 个，其中 {confirmed} 个取得本地根因证据，{count-confirmed} 个仍待确认。' if zh else
               f'{len(groups["candidates"])} primary candidates and {len(groups["reserves"])} reserves. '
-              f'{count} tested, {confirmed} with locally verified causes.')
+              f'{count} tested locally, {confirmed} with verified causes and {count-confirmed} still under investigation.')
     results = []
     for key in measured:
         row = reviewed[key]
@@ -92,11 +98,20 @@ def render_collection(data, language):
             if row['id'] in measured:
                 continue
             ref = f'{row["repository"]} #{row["number"]}'
-            pending.append(f'<li>{label} · <a href="{e(row["url"])}">{e(ref)}</a> · {e(row["title"])}</li>')
+            note = batch.get('pending_evidence', {}).get(row['id'], {}).get(language)
+            evidence = f'<br><small>{e(note)}</small>' if note else ''
+            stack = batch.get('pending_source_stacks', {}).get(row['id'])
+            if stack:
+                href = ('../' if zh else '') + stack
+                caption = 'CoroPerf 上游栈分析' if zh else 'CoroPerf analysis of the reported stack'
+                evidence += f' <a href="{e(href)}">{caption}</a>'
+            pending.append(f'<li>{label} · <a href="{e(row["url"])}">{e(ref)}</a> · '
+                           f'{e(row["title"])}{evidence}</li>')
     pending_title = f'本批未实测的 {total-count} 个 Issue' if zh else f'{total-count} issues not tested in this batch'
     stamp = e(batch['checked_at'])
+    date_label = '收集时间' if zh else 'Collected'
     return (f'<section id="collected-issues" class="diagnosis-protocol"><h2>{title}</h2>'
-            f'<p>{status} <time datetime="{stamp}">{stamp[:10]} UTC {stamp[11:16]}</time></p>'
+            f'<p>{status} {date_label} <time datetime="{stamp}">{stamp[:10]} UTC {stamp[11:16]}</time></p>'
             f'<ul>{"".join(results)}</ul><details><summary>{pending_title}</summary>'
             f'<ul>{"".join(pending)}</ul></details></section>')
 
