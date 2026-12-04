@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "gdeboos--ha-liday-show--572",
+      "reference": "gdeboos/ha-liday-show #572",
+      "url": "https://github.com/gdeboos/ha-liday-show/issues/572",
+      "language": "Python / asyncio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-02T22:32:08Z",
+      "last_source_check": "2026-12-04T23:30:25.398909+00:00",
+      "source_review_path": "data/investigations/ha-liday-show-572-web-stall.json",
+      "upstream_follow_up_url": "https://github.com/gdeboos/ha-liday-show/blob/0f57da041e90cf7b5ded80664bf5b6ef08dcae21/haliday_show/app/halidayshow/mqtt.py#L157-L168",
+      "question": {
+        "en": "How far did the MQTT task progress after the bad file descriptor, and when did HTTP stop responding?",
+        "zh-CN": "文件描述符报错后，MQTT 任务还执行到了哪一步？HTTP 是在何时停止响应的？"
+      },
+      "known": {
+        "en": "Four starts on December 2 lost HTTP responses 5–13 minutes after startup, including one at low host load. Startup normally took about 90 s. Ingress returned 502, a direct request timed out and the container still showed as started.",
+        "zh-CN": "12 月 2 日的四次启动都在 5–13 分钟后失去 HTTP 响应，其中一次机器负载较低。正常启动约需 90 秒。入口代理返回 502，直接请求也超时，容器仍显示已启动。"
+      },
+      "diagnosis_result": {
+        "en": "CoroPerf located the reported callback error in selectors.register, reached from asyncio.add_writer. The subsequent MQTT warning shows that the bridge handled the disconnect after the callback error. It had left the MQTT client context before logging its five-second retry delay. The report ends at that warning.",
+        "zh-CN": "CoroPerf 将回调异常定位在 asyncio 的 add_writer 调用链末端 selectors.register。之后出现的 MQTT 警告表明，桥接任务在回调出错后仍处理了断线，并已退出客户端连接上下文，随后记录了五秒重试间隔。上游日志到此为止。"
+      },
+      "source_review_result": {
+        "en": "The bridge yields to asyncio during the five-second sleep. It emits no log when that sleep finishes or the next connection attempt starts. Its next success message follows connection establishment. A quiet log therefore leaves both the wakeup and the connection attempt unresolved.",
+        "zh-CN": "桥接任务在五秒等待期间把执行权交还给事件循环。等待结束和开始下一次连接时都不打印日志，连接建立后才记录成功。因此从日志静默无法判断任务是否已醒来，或是否已经开始重连。"
+      },
+      "offline_review_result": {
+        "en": "The report supplies one three-frame callback traceback for the sequence seen across four starts. CoroPerf retained that stack once and kept the 5–13 minute range separate from the configured five-second retry. The traceback carries no coroutine identity or HTTP request frames.",
+        "zh-CN": "上游对四次故障提供了一份三帧回调栈。CoroPerf 只导入这份栈一次，并分别记录了 5–13 分钟的故障窗口和配置的五秒重试间隔。栈中没有协程身份或 HTTP 请求帧。"
+      },
+      "validation": {
+        "en": "In v0.2.527, the HTTP application creates the bridge as an asyncio background task. The pinned aiomqtt 2.5.1 message iterator emits the reported disconnect text. HTTP access logging is disabled in the application entry point, so the application log does not time the unresponsive request.",
+        "zh-CN": "v0.2.527 的 HTTP 应用把 MQTT 桥接任务放入同一 asyncio 事件循环。其固定依赖 aiomqtt 2.5.1 的消息迭代器发出报告中的断线错误。应用入口关闭了 HTTP 访问日志，无法从该日志读出超时请求的处理时长。"
+      },
+      "patch": {
+        "en": "The issue remains open. The supervisor eventually forced the process to stop with exit code 137. The report contains no fix validated on this host.",
+        "zh-CN": "issue 仍开放。最终由监督进程强制停止应用，退出码为 137。报告中没有在这台主机上验证过的修复。"
+      },
+      "required_evidence": {
+        "en": "One incident with matching times for the MQTT retry wakeup, connection result, HTTP handler entry and event-loop progress.",
+        "zh-CN": "需要同一次故障中可对齐的重试唤醒、连接结果、HTTP 处理开始时间及事件循环进度。"
+      },
+      "coroperf_addition": {
+        "en": "Associate the active request and MQTT task with samples of event-loop progress over the same interval.",
+        "zh-CN": "将同一时段的事件循环进度与 HTTP 请求、MQTT 任务对应起来。"
+      },
+      "diagnosis_plan": {
+        "en": "Use the first missing timestamp to separate an unscheduled task, a pending reconnect and an HTTP handler wait.",
+        "zh-CN": "用第一个缺失的阶段时间戳区分任务未被调度、重连仍在等待和 HTTP 处理停滞。"
+      },
+      "limits": {
+        "en": "The local build and the last state of either task were unavailable. The existing evidence cannot establish that MQTT caused the HTTP stall.",
+        "zh-CN": "缺少报告者的本地构建及两个任务最后的运行状态，现有证据尚不能确认 MQTT 导致了网页失去响应。"
+      },
+      "first_step": {
+        "en": "Align the first unresponsive HTTP request with the last observed MQTT and event-loop activity.",
+        "zh-CN": "把第一个未获响应的 HTTP 请求与最后一次 MQTT 和事件循环活动对齐。"
+      }
+    },
+    {
       "id": "mctlhq--mctl-api--1269",
       "reference": "mctlhq/mctl-api #1269",
       "url": "https://github.com/mctlhq/mctl-api/issues/1269",
