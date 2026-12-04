@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "vllm-project--vllm-omni--11619",
+      "reference": "vllm-project/vllm-omni #11619",
+      "url": "https://github.com/vllm-project/vllm-omni/issues/11619",
+      "language": "Python / asyncio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 2,
+      "last_upstream_activity": "2026-12-04T03:38:39Z",
+      "last_source_check": "2026-12-04T22:54:22.198459+00:00",
+      "source_review_path": "data/investigations/vllm-omni-11619-encoder-wait.json",
+      "upstream_follow_up_url": "https://buildkite.com/vllm/vllm-omni/builds/21650#01a23ae5-5ce2-43a9-94bd-df44da80c75e",
+      "question": {
+        "en": "When the 60 s timeout fired, had any second-wave request already acquired an encoder slot?",
+        "zh-CN": "60 秒超时时，第二批是否已有请求取得了编码许可？"
+      },
+      "known": {
+        "en": "The CPU test submits two waves of eight requests. It cancels the first wave’s callers, checks that the second wave is still pending, releases the encoder gate and waits up to 60 s for all eight results. The timeout occurred in this last wait.",
+        "zh-CN": "这项 CPU 测试先后提交两批请求，每批八个。它取消第一批的调用者，确认第二批尚未完成，再放开编码器并等待第二批的八个结果。触发超时的是最后这次 60 秒等待。"
+      },
+      "diagnosis_result": {
+        "en": "The Buildkite traceback places at least one second-wave request at chatterbox.py:156, awaiting the shielded result future when cancelled. That request had already acquired a slot. The remaining evidence does not locate the encoder worker or the other seven requests at expiry.",
+        "zh-CN": "Buildkite 的回溯显示，第二批至少一个请求在取消时停在 chatterbox.py 第 156 行，正等待受 shield 保护的结果 future。该请求已取得编码许可。其余七个请求和编码线程在超时时的位置仍未知。"
+      },
+      "source_review_result": {
+        "en": "A new reference holds its slot until the result future completes, so cancelling its caller can leave the work in flight. A drain task submits batches to a single encoder worker, then resolves the futures. Opening the test gate lets computation continue and does not signal result completion.",
+        "zh-CN": "新参考音频的编码许可要等结果 future 完成才会归还，因此调用者取消后，编码工作仍可继续。队列处理任务把批次交给一个编码线程，再写回各请求的结果。测试放开编码器时，结果仍可能在计算。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf imported the exception frames and two pairs of CI log timestamps. From test announcement to result, Buildkite #21650 recorded 85.607 s (failed) and #21649 recorded 1.776 s (passed). The 763.97 s in the issue covers the entire failing pytest shard.",
+        "zh-CN": "CoroPerf 导入了异常栈帧及两组 CI 日志时间戳。用例从出现在日志中到输出结果，构建 #21650 为 85.607 秒（失败），#21649 为 1.776 秒（通过）。issue 中的 763.97 秒覆盖失败分片的全部 pytest 用例。"
+      },
+      "validation": {
+        "en": "The neighboring build passed this test on another commit. Both builds’ shard 3 exited with status 1. The target test and adapter files are byte-identical across the two commits. The timing comparison does not isolate runner load or an individual batch.",
+        "zh-CN": "相邻构建在另一提交上通过了此用例。两个构建的第 3 分片均以状态 1 退出。两提交中的测试文件和适配器文件逐字节相同。耗时对照无法单独量出运行机负载或某一批次的影响。"
+      },
+      "patch": {
+        "en": "No linked repair appears in the issue. The test and adapter files remain unchanged at the main revision checked.",
+        "zh-CN": "该 issue 未关联修复 PR。本次核对的主分支上，测试和适配器文件仍与失败版本相同。"
+      },
+      "required_evidence": {
+        "en": "For the same failed run, timestamps for each batch submitted and returned, result completion callbacks, and the encoder thread’s stack after the gate opens.",
+        "zh-CN": "需要同一次失败中各批次提交及返回的时间戳、结果完成回调的时间，以及放开编码器后的线程栈。"
+      },
+      "coroperf_addition": {
+        "en": "Match each waiting request to its result future and the batch responsible for completing it.",
+        "zh-CN": "将等待中的请求与结果 future、负责完成它的编码批次对应起来。"
+      },
+      "diagnosis_plan": {
+        "en": "Separate time spent computing a batch from time spent waiting for the event loop to deliver the result.",
+        "zh-CN": "分别核对批次计算耗时与事件循环交付结果的等待时间。"
+      },
+      "limits": {
+        "en": "The stack records one cancellation point. The CI logs provide neither an encoder-thread stack nor a sequence of task states during the 60 s wait.",
+        "zh-CN": "异常栈记录了一次取消发生的位置。CI 日志缺少编码线程栈，也缺少 60 秒内连续的任务状态。"
+      },
+      "first_step": {
+        "en": "Identify the last batch completion and the last result delivered before the gather timed out.",
+        "zh-CN": "先找出超时前最后完成的编码批次及最后交付的结果。"
+      }
+    },
+    {
       "id": "irsync-dev--irsync--501",
       "reference": "irsync-dev/irsync #501",
       "url": "https://github.com/irsync-dev/irsync/issues/501",
