@@ -443,8 +443,8 @@
         "zh-CN": "卷测试包停在报告点名的 Drain 测试时，哪个 goroutine 仍在等待？"
       },
       "diagnosis_result": {
-        "en": "All 21 full-package runs passed. In three traces CoroPerf observed execution inside Item.Drain in all four named tests and saw the matching goroutines exit. The reported hang still needs a failing trace.",
-        "zh-CN": "21 次完整包测试均通过。三份轨迹中，CoroPerf 都捕获到报告点名的四项测试进入 Item.Drain，并看到了对应 goroutine 退出。报告中的挂起仍缺失败轨迹。"
+        "en": "All 21 package runs passed. In three traces, 797 intervals inside Item.Drain ran from entry into Syscall or Waiting until the test goroutine ran again. The longest interval in each trace was in unlinkat. The maxima were 0.074 ms in the baseline, 0.642 ms on shared CPUs with tmpfs and 0.575 ms on shared CPUs with local disk. The reported timeout still needs a trace from a failing run.",
+        "zh-CN": "21 次整包测试均通过。三份轨迹共记录 797 段 Item.Drain 内的等待，从测试 goroutine 进入系统调用或等待状态计到它再次运行。三组最长的一段都在 unlinkat，单独运行、共享 CPU 配 tmpfs、共享 CPU 配本地磁盘分别为 0.074、0.642、0.575 毫秒。原报告中的超时仍需失败现场轨迹定位。"
       },
       "known": {
         "en": "The report identifies four tests that sometimes stall when the full package runs on a busy eight-core host. Local tests used its base revision 22a915d and the upstream temporary volume fixtures.",
@@ -455,8 +455,8 @@
         "zh-CN": "原始超时仍缺经本地验证的修复。"
       },
       "coroperf_addition": {
-        "en": "In each traced run, CoroPerf matched eight test-body goroutines (including subtests across the four named tests) to a stack inside Item.Drain, then to the Go runtime exit for that same goroutine.",
-        "zh-CN": "在每份轨迹中，CoroPerf 都把 8 个测试 goroutine（含四项测试中的子测试）与 Item.Drain 内的执行栈及同一 goroutine 的退出事件逐一匹配。"
+        "en": "In each trace CoroPerf linked eight test-body goroutines across the four named tests and their subtests to a stack inside Item.Drain and a runtime exit. Following the same GoIDs through their state transitions also bounds the time spent ready to run after each observed wait. The longest such scheduling delay across all three traces was 6.336 µs.",
+        "zh-CN": "每份轨迹里，CoroPerf 都把四项测试及其子测试中的 8 个 goroutine 与 Item.Drain 执行栈和退出事件对应起来。按同一 GoID 追踪每段等待后从就绪到再次运行的时间，三份轨迹中最长为 6.336 微秒。"
       },
       "validation": {
         "en": "Linux, Go 1.27.4, 90-second package deadline. One baseline passed. Ten independent full-package runs then shared eight CPUs on tmpfs, and ten shared the same CPUs with local disk fixtures. All concurrent runs finished within 2.73 s.",
@@ -938,8 +938,8 @@
         "zh-CN": "ARM64 CI 持续打印客户端打包心跳时，哪一步还在推进？"
       },
       "diagnosis_result": {
-        "en": "At the reported source revision, two Cortex-A76 emulations reached the 6,500-module checkpoint and kept printing client heartbeats without reaching renderStart. In a traced run all monitored JavaScript plugin promises had settled. A separate ARM64 CPU profile completed the client, server and Nitro build. The failing CI worker’s internal wait remains unidentified.",
-        "zh-CN": "使用上游同一提交，两次 Cortex-A76 模拟运行均到达 6500 个模块的进度点，此后仍打印客户端心跳，始终没进入 renderStart。跟踪组里受监测的 JavaScript 插件 Promise 已全部返回。另一组 ARM64 CPU 配置完成了客户端、服务端和 Nitro 构建。原 CI 中具体哪个 worker 在等待什么仍待确认。"
+        "en": "Two instrumented Cortex-A76 builds reached the 6,500-module client checkpoint and kept printing heartbeats until cutoff, with no renderStart event. Between 120 and 360 s from launch, the live process tree gained only 0.05 CPU seconds with the original configuration and 0.05 s with phase probes. With additional JavaScript hook wrappers it gained 3.65 s. The local build used little CPU during this interval. The original CI worker’s wait target remains unknown.",
+        "zh-CN": "两次带探针的 Cortex-A76 构建都到达客户端 6500 个模块的进度点，此后心跳持续到观测结束，仍未进入 renderStart。构建开始后第 120 到 360 秒，原配置和阶段探针组的进程树 CPU 时间都只增加了 0.05 秒，额外跟踪 JavaScript 钩子的组增加了 3.65 秒。本地构建在这四分钟里消耗的 CPU 很少，原 CI 中 worker 等待的对象仍未知。"
       },
       "known": {
         "en": "The CI log records 55m57s of client bundling in step #25. Server bundling and the plugin timing warning came from the separate step #32. The log identifies the source revision and a multi-platform Alpine build.",
@@ -950,8 +950,8 @@
         "zh-CN": "CoroPerf 结合 Node 异步上下文 ID 分析了 Vite 构建回调。本地停滞时，Node 主线程在 epoll 等待，Rolldown 工作线程也处于等待。另一组给 109 个 JavaScript 钩子加了观测，末尾多次采样的待完成 Promise 均为零。6500 是已解析模块数的下界。"
       },
       "validation": {
-        "en": "The unmodified configuration also stayed in client bundling to its local cutoff. The native AMD64 build finished in 31.28 s. Under QEMU 10.2.3 with the max CPU model and pointer authentication disabled, ARM64 finished in 484.95 s and produced 434 public files and a server entry. Default emulations also showed a separate SIGILL in the Node executable.",
-        "zh-CN": "原配置的独立运行也在客户端打包阶段达到本地观测时限。原生 AMD64 在 31.28 秒完成。QEMU 10.2.3 选择 max CPU 并关闭指针认证时，ARM64 在 484.95 秒完成，生成 434 个 public 文件和服务端入口。使用默认模拟 CPU 的对照还出现了另一种故障，Node 进程收到 SIGILL。"
+        "en": "Between 30 and 90 s, the original and phase-probed Cortex-A76 builds accumulated 98.59 and 98.73 CPU seconds respectively. The unmodified configuration also stayed in client bundling to its local cutoff. The native AMD64 build finished in 31.28 s. Under QEMU 10.2.3 with the max CPU model and pointer authentication disabled, ARM64 finished in 484.95 s and produced 434 public files and a server entry. Default emulations also showed a separate SIGILL in the Node executable.",
+        "zh-CN": "在第 30 到 90 秒，Cortex-A76 原配置和阶段探针组的进程树 CPU 时间分别增加了 98.59 和 98.73 秒。原配置的独立运行也在客户端打包阶段达到本地观测时限。原生 AMD64 在 31.28 秒完成。QEMU 10.2.3 选择 max CPU 并关闭指针认证时，ARM64 在 484.95 秒完成，生成 434 个 public 文件和服务端入口。使用默认模拟 CPU 的对照还出现了另一种故障，Node 进程收到 SIGILL。"
       },
       "patch": {
         "en": "The completing CPU-profile comparison is a local control. The reporter’s QEMU version and CPU features were not recorded, so its effect on that CI run is unknown.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T15:45:13+00:00",
+  "presentation_updated_at": "2026-12-04T17:15:27+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
