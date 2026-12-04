@@ -164,16 +164,16 @@
         "zh-CN": "自动归档回归测试是否在最后一条断言之后停在 asyncio 关停阶段？"
       },
       "known": {
-        "en": "On c04500e the plain run timed out before the last assertions. A captured run passed all 37 and exited. On cb1f238, committed 75 seconds before the report, plain and captured runs exited after the same three assertion failures.",
-        "zh-CN": "在 c04500e 上，普通运行在后续断言前超时，采集运行则通过全部 37 项并退出。在报告发出前 75 秒提交的 cb1f238 上，普通与采集运行均因相同的三条断言失败而退出。"
+        "en": "On c04500e, the plain run hit its 18 s limit after the first unarchiving check. The next check precedes creation of the ticket follower. A separate capture passed all 37 checks and exited. On cb1f238, committed 75 s before the report, both the plain and traced tests exited after the same three assertion failures.",
+        "zh-CN": "在 c04500e 上，普通运行在取消归档的第一项检查之后达到 18 秒时限。下一项检查在创建票据跟踪任务之前，日志还没有打印这项结果。另一次采集运行通过全部 37 项检查并退出。在报告发出前 75 秒提交的 cb1f238 上，普通与采集运行均因相同的三条断言失败而退出。"
       },
       "patch": {
         "en": "Upstream commit 5f524a9 changes the expected default from 24 h to 6 h and the young-chat fixture from 23 h to 5 h. Those two changes match the local control that cleared all three assertion failures. The commit also adds an unread-chat rule. Its test main function has the same shutdown sequence, and the script is absent from the daemon CI test list at that revision. The reported hang after all assertions pass still lacks a failing trace.",
         "zh-CN": "上游提交 5f524a9 将默认阈值预期从 24 小时改为 6 小时，并将未到期样本从 23 小时改为 5 小时。这两处与消除三条断言失败的本地对照一致。该提交还增加了未读聊天规则。测试主函数中的关停顺序相同，该版本的 daemon CI 测试清单也未包含此脚本。报告中全部断言通过后仍挂起的现象，仍缺失败轨迹。"
       },
       "coroperf_addition": {
-        "en": "At runner shutdown on cb1f238, six Tasks were pending, including ChatSession._sum_up and _rename, which had launched two subprocesses. All six closed. CoroPerf tracked 17 Tasks in total and all closed by capture end.",
-        "zh-CN": "在 cb1f238 上，asyncio 开始关停时还有 6 个 Task，其中 ChatSession._sum_up 和 _rename 各启动了一个子进程。这 6 个 Task 后来全部结束，CoroPerf 记录到的全部 17 个 Task 也都结束了。"
+        "en": "The report suggests Server.follow_tickets may have held shutdown open. The test calls cancel() in finally. Across three CoroPerf captures on c04500e and cb1f238, that task exited by cancellation before main returned. In both cb1f238 captures, six other tasks were pending when asyncio began shutdown. ChatSession._sum_up and _rename each owned a subprocess. All six tasks exited.",
+        "zh-CN": "报告者怀疑 Server.follow_tickets 阻碍了关停。测试在 finally 中调用 cancel()。CoroPerf 在 c04500e 和 cb1f238 上的三份轨迹都记录到，这个任务因取消而退出，随后 main 才返回。cb1f238 的两份轨迹中，asyncio 开始关停时还有 6 个其他任务，其中 ChatSession._sum_up 和 _rename 各启动了一个子进程。6 个任务随后都已退出。"
       },
       "required_evidence": {
         "en": "A failure after the last assertion, with the pending Task or subprocess at shutdown, is still needed.",
@@ -998,8 +998,8 @@
         "zh-CN": "Windows 中断时的回溯到达了工作线程中的连接调用。Linux 上用 MDBTools 完成了 100 次同步和 130 次异步读取。另一次追踪的 30 次连接中，从提交到工作线程返回，首次耗时 2.073 毫秒，后续 29 次的中位数为 0.956 毫秒，最长 0.992 毫秒。Windows 驱动在故障时等待什么仍待确认。"
       },
       "known": {
-        "en": "The author supplied the polling script and a demo Access file. After interruption the worker returned ODBC status HY000 without a driver diagnostic. The Python stack records the wait for connection setup.",
-        "zh-CN": "报告者提供了轮询脚本和演示数据库。中断后工作线程返回 ODBC 状态 HY000，未给出驱动诊断。Python 栈显示调用方在等待建立连接。"
+        "en": "The reporter described separate attempts with a 10 s connect timeout and a 10 s asyncio.wait_for deadline. The later attached poll script passes only the DSN to connect and sets no outer deadline. Its Windows log shows two completed polls of 356 rows each, then HY000 during the third connect after interruption. It records neither the duration of that connect nor the effective driver timeout.",
+        "zh-CN": "报告者分别尝试过将连接超时设为 10 秒、用 asyncio.wait_for 等待 10 秒。后来附上的轮询脚本只向 connect 传入 DSN，也没有设置外层等待时限。该次 Windows 日志中，前两轮各返回 356 行，第三轮在连接阶段被中断后报 HY000。日志缺少第三次连接的耗时和驱动实际采用的超时值。"
       },
       "coroperf_addition": {
         "en": "CoroPerf sampled the polling task in connection and query code. Executor events paired all 30 submissions with worker entry and return. On the 29 repeat connects, median submission-to-entry time was 0.085 ms and median time inside the callback was 0.875 ms. In a separate control that held the worker before driver entry, five event-loop heartbeats followed Python task cancellation before the worker returned 59.079 ms after cancellation.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T20:30:18+00:00",
+  "presentation_updated_at": "2026-12-04T20:37:02+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
