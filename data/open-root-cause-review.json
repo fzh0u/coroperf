@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "vardy-party--client--186",
+      "reference": "Vardy-Party/Client #186",
+      "url": "https://github.com/Vardy-Party/Client/issues/186",
+      "language": "C# / .NET",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-04T13:40:07Z",
+      "last_source_check": "2026-12-04T21:32:35+00:00",
+      "source_review_path": "data/investigations/vardy-186-priority-wait.json",
+      "upstream_follow_up_url": "https://github.com/Vardy-Party/Client/actions/runs/47344161272/job/145079435370",
+      "question": {
+        "en": "Why can the priority-wait test time out while waiting for its cancellation callback?",
+        "zh-CN": "首轮扫描放行后，测试为什么还会等不到优先等待的取消回调？"
+      },
+      "known": {
+        "en": "On Windows Release the reporter saw one timeout in five runs of the same revision. The failing run took about 14 s and the four passing runs took 1–2 s. The guard on the cancellation signal is 10 s.",
+        "zh-CN": "报告者在 Windows Release 上对同一提交运行五次，一次约 14 秒后失败，其余四次在 1 至 2 秒内通过。测试给取消信号设定了 10 秒时限。"
+      },
+      "coroperf_addition": {
+        "en": "Associate the first-pass task with the selected wake-up task and the cancellation callback.",
+        "zh-CN": "把首轮完成任务、唤醒等待的任务和测试取消回调关联起来。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf indexed the reported timeout at test line 1809. The CI build step passed in 51 s and the test step failed after 53 s across projects. The report supplies no task or callback timestamps for the failing test.",
+        "zh-CN": "CoroPerf 将报告中的超时定位在测试第 1809 行。CI 构建步骤耗时 51 秒并通过，跨项目的单测步骤在 53 秒后失败。原报告未给出失败测试内各任务和回调的时间戳。"
+      },
+      "source_review_result": {
+        "en": "On the first pending priority delay, Task.WhenAny includes firstPassDone before the caller begins the scan that can complete it. The test releases the scan, then waits for its own callback. The usual delay requests slices of at most one second. The test substitutes an infinite delay.",
+        "zh-CN": "优先等待首次进入定时器时，Task.WhenAny 已纳入 firstPassDone，调用方随后才开始能完成该信号的扫描。测试放行扫描后等待自己注册的取消回调。默认定时器每次最多请求 1 秒，测试替身则一直等到取消。"
+      },
+      "diagnosis_result": {
+        "en": "The test registers its observer before Task.Delay registers on the same token. In the .NET 11 reference implementation cancellation runs the newer registration first. If the delay continuation resumes and disposes the observer before its turn, the test signal stays unset even though the delay was cancelled. The failed run has no record of this ordering.",
+        "zh-CN": "测试先注册观察回调，Task.Delay 随后在同一令牌上注册。按 .NET 11 参考实现的逆序分发规则，延迟的取消回调先运行。如果延迟任务恢复后先注销了测试回调，延迟已经取消，测试仍会等到超时。失败现场缺少能确认这个顺序的记录。"
+      },
+      "patch": {
+        "en": "The failed revision and the checked main revision have identical orchestrator, test and guard sources. The report contains no measured fix.",
+        "zh-CN": "故障提交和所核对的 main 提交中，编排器、测试和时限定义逐字节相同。报告尚无修复后的对照数据。"
+      },
+      "required_evidence": {
+        "en": "For one failing delay, capture the first-pass completion, WhenAny winner, token cancellation, observer entry and registration disposal.",
+        "zh-CN": "对同一次失败等待，记录首轮完成、WhenAny 返回的任务、令牌取消、测试回调进入和注册被注销的时刻。"
+      },
+      "diagnosis_plan": {
+        "en": "Identify which caller entered the shared delay first, then compare the time of linked.Cancel with the observer lifetime.",
+        "zh-CN": "先确定第一个调用共享延迟函数的是谁，再把 linked.Cancel 的时刻与测试回调注册的有效期对齐。"
+      },
+      "validation": {
+        "en": "The 10-second guard fired after the earlier wait for delay entry returned. The timeout establishes that the test signal missed its deadline. The state of the linked token at that instant was not captured.",
+        "zh-CN": "延迟入口的等待先返回，随后等待测试回调的 10 秒时限到期。此时测试没有收到回调信号，记录中缺少同一时刻的令牌状态。"
+      },
+      "limits": {
+        "en": "The exact .NET runtime patch and thread schedule of the failed run are unknown. The reporter’s Windows run durations and the Ubuntu CI step durations describe different runs.",
+        "zh-CN": "故障时的 .NET 运行时补丁版本和线程调度未知。Windows 的单次运行耗时与 Ubuntu CI 的步骤耗时来自不同运行。"
+      },
+      "first_step": {
+        "en": "Capture cancellation and observer disposal on the same delay.",
+        "zh-CN": "在同一次等待中捕获令牌取消和测试回调注销的先后顺序。"
+      }
+    },
+    {
       "id": "fbamboo--eaief-product--42",
       "reference": "FBAMBOO/eaief-product #42",
       "url": "https://github.com/FBAMBOO/eaief-product/issues/42",
