@@ -313,8 +313,8 @@
         "zh-CN": "取得 CI 失败轨迹后，可按手动与定时两条创建栈比对。"
       },
       "diagnosis_result": {
-        "en": "The test starts one mock job manually and also schedules it every second. It opens its start gate once. The manual run finishes while the scheduled run is still waiting on startChan, so Stop() times out.",
-        "zh-CN": "同一 mock job 既手动启动又每秒定时启动，测试只发出一次启动信号。手动执行结束后，定时执行还在等 startChan，Stop() 因此超时。"
+        "en": "The test releases one mock job, but both a manual and a scheduled run of that job have started. After the manual run signalled completion, the scheduled run was still waiting on startChan. The final select in the test waited 2.000 s in each of two failing traces and took its timeout branch. With the job set to manual triggering only, this wait ended on stopDone in 0.121 ms and 0.072 ms in the corresponding controls. The historical CI failure lacks a trace.",
+        "zh-CN": "测试只放行一次，但同一个模拟任务已被手动和定时各启动一次。手动执行发出完成信号时，定时执行仍在等 startChan。两份失败轨迹中，测试最后的 select 都等了约 2 秒，走到超时分支。改为仅手动触发后，两组对照在同一处分别只等了 0.121 和 0.072 毫秒，就收到 stopDone。历史 CI 失败仍缺现场轨迹。"
       },
       "repair_patch_path": "data/investigations/ofelia-946-fixture.patch"
     },
@@ -882,12 +882,12 @@
         "zh-CN": "Bun 测试启动的第一个子进程退出后，close 是否送达回调？"
       },
       "diagnosis_result": {
-        "en": "The original case passed in 50 idle and 100 CPU-contended fresh Linux processes. In 30 observed runs both output streams closed and the child emitted close after exit; every test callback resolved. The intermittent Darwin failure remains unverified.",
-        "zh-CN": "原用例在 Linux 上空载 50 次、同核 CPU 竞争下 100 次全部通过，每次均启动新的测试进程。另 30 次追踪中，两条输出流都关闭，子进程在 exit 后发出 close，每次测试回调均完成。原 macOS 间歇性失败仍待定位。"
+        "en": "On Linux all 50 idle and 100 contended runs of the original test passed. In 30 additional traced runs under CPU contention, ChildProcess emitted close 0.748–0.781 ms after exit. Both output streams emitted close in between. The median gap from the last output close to ChildProcess.close was 8.965 µs. The waiting callback ran in every trace. The failed macOS event sequence is still missing.",
+        "zh-CN": "Linux 上原测试空载 50 次、同核 CPU 竞争下 100 次均通过。另 30 份同核竞争轨迹中，ChildProcess 从发出 exit 到发出 close 耗时 0.748 至 0.781 毫秒，stdout 和 stderr 的 close 事件都出现在两者之间。最后一条输出流发出 close 后，到 ChildProcess.close 的中位间隔为 8.965 微秒。30 次均进入测试回调，macOS 失败时的事件顺序仍未知。"
       },
       "known": {
-        "en": "The report used Bun 1.4.5 on macOS arm64. It describes a first-spawn-only failure with the child gone while the test still waited for close.",
-        "zh-CN": "原报告使用 macOS arm64 上的 Bun 1.4.5。首次启动的子进程已消失，测试仍在等 close。"
+        "en": "The reporter used Bun 1.4.5 on macOS arm64. Under CPU load, the child disappeared while the test waited for close in 1 of 20 runs in an empty directory without preload and 4 of 20 in a package with a test preload. Both the directory and preload differed.",
+        "zh-CN": "上游使用 macOS arm64 和 Bun 1.4.5。在 CPU 负载下，子进程已消失而测试仍在等 close 的情况，在无预加载的空目录中出现 1/20 次，在带测试预加载的包中出现 4/20 次。两组的目录和预加载配置均有差异。"
       },
       "coroperf_addition": {
         "en": "A targeted callback graph records the returned ChildProcess PID and its stdin, stdout, stderr, exit and close events. An independent system-call trace matched wait4 exit status zero to the same PID that reached the test callback.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T18:35:42+00:00",
+  "presentation_updated_at": "2026-12-04T18:56:53+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
