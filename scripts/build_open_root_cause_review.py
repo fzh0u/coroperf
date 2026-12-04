@@ -105,7 +105,7 @@ def render_collection(data, language):
             evidence = f'<br><small>{e(note)}</small>' if note else ''
             if path := review.get('metrics_path'):
                 href = ('../' if zh else '') + path
-                caption = '上游启动指标与来源' if zh else 'Reported startup metrics and sources'
+                caption = '上游性能指标与来源' if zh else 'Reported performance metrics and sources'
                 evidence += f' <a href="{e(href)}">{caption}</a>'
             stack = batch.get('pending_source_stacks', {}).get(row['id'])
             if stack:
