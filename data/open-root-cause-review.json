@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "vuka-lang--web--236",
+      "reference": "vuka-lang/web #236",
+      "url": "https://github.com/vuka-lang/web/issues/236",
+      "language": "Go",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-04T00:42:24Z",
+      "last_source_check": "2026-12-04T22:05:38+00:00",
+      "source_review_path": "data/investigations/vuka-web-236-unmount.json",
+      "upstream_follow_up_url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostproto/pool.go#L197-L210",
+      "question": {
+        "en": "What has finished when a stop test reads zero unmount callbacks from the fake host?",
+        "zh-CN": "停止测试读到卸载次数为零时，哪些操作已经完成？"
+      },
+      "known": {
+        "en": "The reporter saw about five failures across 450 race-enabled runs of two stop tests. Reruns passed. Both tests expect one unmount on the fake host.",
+        "zh-CN": "报告者在启用 Go 竞态检测的约 450 次运行中遇到约 5 次失败，涉及两个停止测试，重跑均通过。两项测试都期望模拟宿主记录一次卸载。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf indexed the single aggregate in the issue. It contains no per-test counts, goroutine stacks or timestamps. In the reviewed event-stream test, reaching the count check means the stop reply and engine return were both observed within one second.",
+        "zh-CN": "CoroPerf 整理了 issue 中的汇总记录，其中没有分测试次数、goroutine 栈或时间戳。按所核对的事件流测试源码，只有在 1 秒内收到停止回复并等到引擎返回，才会检查卸载次数。"
+      },
+      "source_review_result": {
+        "en": "With one connection, the pool delegates the unmount notification to Conn.NotifyAsync and returns before adding it to the pool wait group. Pool.Flush checks that group. Shutdown then releases the stop reply and waits for connection-local work, subject to a deadline. The host reader dispatches unmount to a separate goroutine.",
+        "zh-CN": "测试只用一条连接。连接池把卸载通知交给 Conn.NotifyAsync 后直接返回。回复 stop 前的 Pool.Flush() 等待的是池内计数，这条通知未计入。引擎随后放行停止回复，再限时等待连接端的发送工作结束。宿主收到卸载请求后另起 goroutine 执行回调。"
+      },
+      "diagnosis_result": {
+        "en": "The tests read the host call log after the stop reply and engine return. Neither event waits for the fake host to record unmount. The mutex makes the snapshot consistent, but it can still contain zero calls. The report has no later snapshot to tell whether the callback ran after the assertion.",
+        "zh-CN": "两个测试都在收到停止回复、引擎返回后读取宿主调用记录。这两个事件都没有等待模拟宿主记下卸载。记录和读取使用同一把锁，因此断言能读到当时确实为零的次数。失败轮次缺少后续记录，无法确定回调是否稍后执行。"
+      },
+      "coroperf_addition": {
+        "en": "Align one session’s notification write, peer dispatch, callback record and assertion with the stop reply.",
+        "zh-CN": "将同一会话的卸载通知写出、宿主分派、回调记账和测试断言对齐到停止回复。"
+      },
+      "patch": {
+        "en": "A separate bridge test already waits for the fake to record unmount. The issue supplies no change or before-and-after result for either stop test.",
+        "zh-CN": "同一版本的桥接测试会等到模拟宿主记下卸载后再核对调用顺序。该 issue 尚无针对两个停止测试的修复前后对照。"
+      },
+      "validation": {
+        "en": "The event-stream test prints a numeric count. The WebSocket test checks the socket close and stopped HTTP listener before reading the count, and prints the call list on failure. The combined report does not allocate failures to individual tests.",
+        "zh-CN": "事件流测试在失败时打印数字。WebSocket 测试还会检查连接关闭和 HTTP 服务停用，然后读取计数，失败时打印调用列表。报告中的次数无法分配到各测试。"
+      },
+      "required_evidence": {
+        "en": "For the same failed session, the notification write result and its order relative to peer dispatch, callback recording and the count snapshot.",
+        "zh-CN": "同一次失败会话中通知写出的结果，以及宿主分派、回调记账和读取计数的先后顺序。"
+      },
+      "diagnosis_plan": {
+        "en": "Check whether the host recorded the notification after the count snapshot, or whether an earlier send or dispatch failed to complete.",
+        "zh-CN": "核对宿主是否在断言之后才记下卸载，并检查更早的发送和分派是否完成。"
+      },
+      "limits": {
+        "en": "The source snapshot is from main when the issue was filed. Individual failing revisions and event timings were not supplied. The one-second bound applies only to the event-stream test.",
+        "zh-CN": "源码取自提交 issue 时的 main。报告没有各次失败的提交号及事件时间。1 秒的上界仅适用于事件流测试。"
+      },
+      "first_step": {
+        "en": "Compare the fake host’s record time with the assertion for one failed session.",
+        "zh-CN": "对照一次失败会话中模拟宿主的记账时刻与断言时刻。"
+      }
+    },
+    {
       "id": "move-engine--toomanycooks--3",
       "reference": "move-engine/TooManyCooks #3",
       "url": "https://github.com/move-engine/TooManyCooks/issues/3",

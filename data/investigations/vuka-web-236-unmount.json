@@ -1,0 +1,279 @@
+{
+  "issue": "https://github.com/vuka-lang/web/issues/236",
+  "root_cause_confirmed": false,
+  "local_application_execution": false,
+  "report_time_main": "e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d",
+  "head_at_review": "7a6e1dc4451b57b82f74e4ed3c9076b198c449b4",
+  "ui_fake_revision_at_report_time": "eed48429a41cf658723b30c0224ff5f232de2eaf",
+  "matching_git_blobs_at_both_web_revisions": [
+    "internal/hostengine/engine_test.go",
+    "internal/hostengine/stopdrain_test.go",
+    "internal/hostengine/observe.go",
+    "internal/hostengine/processes.go",
+    "internal/hostproto/pool.go",
+    "internal/hostproto/hostproto.go",
+    "internal/hostproto/hostproto_test.go"
+  ],
+  "revision_scope": "The main snapshot was selected on the first-parent history as of the issue creation time. The report does not identify the commits used for the repeated runs.",
+  "coroperf_input": {
+    "schema_version": 1,
+    "language": "Go",
+    "runtime": "reported race-enabled test runs",
+    "frame_order": "leaf_to_root",
+    "segments": [
+      {
+        "id": 0,
+        "capture_reason": "sample",
+        "sample_kind": "reporter aggregate across two named tests",
+        "coroutine_id": null,
+        "frames": [],
+        "approximate_failed_runs": 5,
+        "approximate_total_runs": 450,
+        "reported_unmount_count": 0,
+        "tests_named": [
+          "TestEngineStop",
+          "TestEngineStopEndsEventStreams"
+        ]
+      }
+    ],
+    "edges": []
+  },
+  "coroperf_result": {
+    "observations": 1,
+    "attributed_observations": 0,
+    "instances": 0,
+    "creator_links": 0,
+    "diagnostics": 0
+  },
+  "observation_scope": "One approximate aggregate across both tests. The issue gives no run IDs, per-test split, elapsed measurements, goroutine identities or event frames. Source-derived time bounds apply only to the indicated assertion.",
+  "assertion_bounds": {
+    "TestEngineStopEndsEventStreams": {
+      "stop_helper_deadline_ms": 3000,
+      "maximum_stop_helper_elapsed_ms_to_reach_unmount_assertion": 1000,
+      "expected_unmounts": 1,
+      "basis": "The helper requires a successful stop reply and a nil Run result. An elapsed time above one second fails an earlier assertion. The sample issue text includes a numeric zero, matching this test format."
+    },
+    "TestEngineStop": {
+      "expected_unmounts": 1,
+      "basis": "Successful stop reply, nil Run result, a going-away socket close and a failed HTTP connection check precede the unmount assertion. The test prints the whole call list on mismatch."
+    }
+  },
+  "source_findings": {
+    "local_tracker": "The bridge returns after scheduling a notification. The tracker then removes the session from its local map and signals local idle when the map is empty.",
+    "single_connection": "In this fixture the pool has a target of one and one member. Its notification fast path calls Conn.NotifyAsync and returns before incrementing the pool wait group. Pool.Flush uses that group. The engine releases the stop handler to reply before draining the connection.",
+    "peer_completion": "Conn.Drain waits on connection-local work or its context deadline. At the peer, the reader dispatches a request to a goroutine but can deliver a reply directly to a waiting caller. Returning from the engine does not synchronize with the peer fake recording unmount.",
+    "accounting": "The fake appends under its mutex and snapshots under the same mutex. A zero says that no unmount was present in that snapshot. Whether an unmount was written, dispatched late or eventually recorded in the reported failures is unknown.",
+    "independent_test": "The pinned TestBridge polls the fake until it observes the unmount before checking the recorded call sequence."
+  },
+  "sources": {
+    "internal/hostengine/engine_test.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostengine/engine_test.go#L491-L521",
+      "git_blob": "0b617d979c9920c2a6808651ae83c8bc5ac4d70d",
+      "sha256": "cfa37940fb16e2b65716b7eecc39a447e2b2c0cfa8185dc939271db0da973beb",
+      "line_ranges": [
+        [
+          491,
+          521
+        ],
+        [
+          43,
+          65
+        ],
+        [
+          83,
+          105
+        ]
+      ]
+    },
+    "internal/hostengine/stopdrain_test.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostengine/stopdrain_test.go#L77-L87",
+      "git_blob": "d50721aa2a4c1b6892b2c9326a4843e736f4c7c9",
+      "sha256": "82d6e2a295eb1f4206cf3eb9ce05246fb7ae71978f4f1a29f998900b724c951e",
+      "line_ranges": [
+        [
+          77,
+          87
+        ],
+        [
+          50,
+          70
+        ],
+        [
+          152,
+          153
+        ]
+      ]
+    },
+    "internal/hostengine/engine.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostengine/engine.go#L261-L285",
+      "git_blob": "ccd859ed15573e355d5c0724681e02666d03fd13",
+      "sha256": "c065e1d181123efe8404a1bbf7382510032fb9ea86b80e1656ac019cb88d3d70",
+      "line_ranges": [
+        [
+          261,
+          285
+        ],
+        [
+          224,
+          241
+        ],
+        [
+          622,
+          636
+        ],
+        [
+          727,
+          733
+        ],
+        [
+          1021,
+          1048
+        ]
+      ]
+    },
+    "internal/hostengine/observe.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostengine/observe.go#L593-L598",
+      "git_blob": "9a3f2b1e4c5d569c955456e917321f6fd2cadb04",
+      "sha256": "e94d908fd019d7b412c1ef19b1bbb7c9a3399569da2ec06872d2f05d619bbcb7",
+      "line_ranges": [
+        [
+          593,
+          598
+        ],
+        [
+          615,
+          618
+        ]
+      ]
+    },
+    "internal/hostengine/processes.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostengine/processes.go#L287-L292",
+      "git_blob": "147385e184e8e86255a4d90f2efc562614e0fc69",
+      "sha256": "9fb1c0f81204b3c9a0eda7a29e34d54e4f3019d71f5e60915d2e91efccbcfba6",
+      "line_ranges": [
+        [
+          287,
+          292
+        ],
+        [
+          43,
+          63
+        ],
+        [
+          99,
+          105
+        ]
+      ]
+    },
+    "internal/hostproto/pool.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostproto/pool.go#L197-L210",
+      "git_blob": "697d627bf02dcb136d679313c61b1c2081f16fdb",
+      "sha256": "8d6af13cb0bacb60c45f540481bc5bed8367b9014388f4ce6f7c07ca869a0977",
+      "line_ranges": [
+        [
+          197,
+          210
+        ],
+        [
+          76,
+          79
+        ],
+        [
+          157,
+          165
+        ],
+        [
+          176,
+          176
+        ]
+      ]
+    },
+    "internal/hostproto/hostproto.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostproto/hostproto.go#L398-L406",
+      "git_blob": "aecab974be660a6fd6ccfd58bd67e7c94a7c3016",
+      "sha256": "84a897ef24bfb6b18528b85dee30ee20b28e1cb35c0e7b9c0871f0738089df2f",
+      "line_ranges": [
+        [
+          398,
+          406
+        ],
+        [
+          196,
+          213
+        ],
+        [
+          241,
+          260
+        ],
+        [
+          283,
+          292
+        ],
+        [
+          336,
+          349
+        ],
+        [
+          384,
+          396
+        ]
+      ]
+    },
+    "internal/hostproto/bridge.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostproto/bridge.go#L339-L344",
+      "git_blob": "a3b29e8bd870b0ee1fffd0f3988c37ff488e268b",
+      "sha256": "9e12cffae0915e51db8aa674929bc94c53c9cbe6642534442cdaf226a7d26897",
+      "line_ranges": [
+        [
+          339,
+          344
+        ],
+        [
+          443,
+          449
+        ]
+      ]
+    },
+    "internal/hostproto/hostproto_test.go": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostproto/hostproto_test.go#L351-L364",
+      "git_blob": "39d81047cdc2cb3fde74cc165d5ac1924aea104d",
+      "sha256": "25d6d47dd99771e6dc00a1b01829164803ac080c46421fb0ca975564ce87c257",
+      "line_ranges": [
+        [
+          351,
+          364
+        ]
+      ]
+    },
+    "go.mod": {
+      "url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/go.mod#L3-L11",
+      "git_blob": "cb1a546c4c7ff593eb9ff37ea0c831e2c2bb1e93",
+      "sha256": "c4e045091ae0f58e68089f9912435e676aceee0818c3f51947ff1d939664d7a3",
+      "line_ranges": [
+        [
+          3,
+          11
+        ]
+      ]
+    },
+    "live/host/hosttest/hosttest.go": {
+      "url": "https://github.com/vuka-lang/ui/blob/eed48429a41cf658723b30c0224ff5f232de2eaf/live/host/hosttest/hosttest.go#L239-L242",
+      "git_blob": "8a70350b9e90ff61980b63d96a9d6475e3f4be28",
+      "sha256": "2506e06c8b516dcdfb06323fc5b56b49dbda4be6906002b68cb0b932cdb43f9a",
+      "line_ranges": [
+        [
+          239,
+          242
+        ],
+        [
+          82,
+          98
+        ],
+        [
+          107,
+          111
+        ]
+      ]
+    }
+  }
+}
