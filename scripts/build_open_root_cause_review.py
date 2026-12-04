@@ -144,6 +144,7 @@ def render(data, language):
                   if row.get('investigation_path') else '')
         status = (tr('Skipped at user request', '按用户要求跳过') if row.get('skip_reason') == 'user_request' else
                   tr('Cause verified locally', '本地根因已验证') if row['stage'] == 'diagnosed' else
+                  tr('Bottleneck identified upstream', '上游已定位主要耗时') if row.get('upstream_cause_identified') else
                   tr('Failing input / environment needed', '需要失败输入／对应环境') if row.get('input_gap') else
                   tr('Status check pending', '先核验状态') if row['stage'] == 'status_check' else
                   tr('Reproduced locally', '已在本地复现') if row.get('reproduction_result') else
