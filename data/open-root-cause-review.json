@@ -1223,12 +1223,12 @@
         "zh-CN": "3 次缩短时限的对照中，关停开始时受 shield 保护的会话仍在 run_managed 内等待执行或取消。会话在关停后 18 至 21 毫秒内清理完毕，asyncio 关闭事件循环时待处理任务为 0，pytest 锁也已释放。原现场持续 2 小时 53 分钟的等待仍缺任务栈。"
       },
       "known": {
-        "en": "The report shows two waits. The 50 s wait for the managed session expired, then pytest-asyncio remained in Runner.close → _cancel_all_tasks while holding the host-wide pytest lock.",
-        "zh-CN": "原报告记录了两段等待。托管会话先超过 50 秒，随后 pytest-asyncio 停在 Runner.close → _cancel_all_tasks，并持续持有主机级 pytest 锁。"
+        "en": "On one host the managed run exceeded 50 s. During pytest-asyncio fixture teardown, the main thread was in Runner.close → _cancel_all_tasks. The test session held the host-wide pytest lock for 2 h 53 min. The repository acquires this lock in pytest_configure and releases it at the end of pytest_unconfigure, after fixture teardown. This explains why other test runs were blocked. The task still cancelling on the original host remains unidentified.",
+        "zh-CN": "上游记录来自一台开发主机。托管会话超过 50 秒后，主线程在 pytest-asyncio 清理夹具时停在 Runner.close → _cancel_all_tasks。该次测试会话持有主机级 pytest 锁 2 小时 53 分钟。项目在 pytest_configure 时取锁，正常释放点在夹具清理之后的 pytest_unconfigure 末尾。挂起的会话尚未走到释放点，因此其他测试拿不到锁。原现场仍未识别出哪个任务卡在取消阶段。"
       },
       "coroperf_addition": {
-        "en": "CoroPerf matched the live managed-task identity at shutdown to its sampled asyncio stack in run_managed:319. Teardown probes counted pending tasks at loop close. A separate process observed the test lock in the kernel and acquired it after pytest exited.",
-        "zh-CN": "CoroPerf 将关停入口仍活跃的托管任务与 run_managed 第 319 行的 asyncio 采样栈对应起来。清理探针记录了事件循环关闭时的任务数，独立进程从内核观察到测试锁被持有，并在 pytest 退出后成功获取同一把锁。"
+        "en": "In three local controls with a shortened deadline, CoroPerf captured the active managed task in run_managed at line 319. It had exited by the time the application runner returned from shutdown. Python entered _cancel_all_tasks with zero pending tasks in all three runs. An independent observer sampled the test process holding the lock 23 times per run and acquired the same lock after each process exited.",
+        "zh-CN": "三次缩短时限的本地对照中，CoroPerf 采到了仍在 run_managed 第 319 行等待的托管任务。应用运行器完成关停时，该任务都已退出。随后 Python 进入 _cancel_all_tasks，三次的待取消任务数均为 0。独立进程在每次对照中都从内核采到 23 次持锁记录，并在 pytest 退出后取得同一把锁。"
       },
       "validation": {
         "en": "At the reported commit, five runs using a temporary active systemd parent passed the original 50 s test with a real CLI and the upstream loopback provider. Each asserted three readiness requests, one task request and a committed backup result. Three additional 0.5 s deadline runs reached TimeoutError and exited in 3.35–3.43 s.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T20:48:44+00:00",
+  "presentation_updated_at": "2026-12-04T20:55:39+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
