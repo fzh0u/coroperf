@@ -720,8 +720,8 @@
         "zh-CN": "8 次进程内运行共 1,600 个请求，全部返回 HTTP 200，1,600 行均已入库。两种日志模式各追踪一批 100 个并发请求。按任务从创建到返回的耗时排序，第 95 个在 WAL 模式下为 1.172 秒，在 DELETE 模式下为 3.659 秒。上游断连及数据库打开错误仍缺能对应到具体请求的服务端轨迹。"
       },
       "known": {
-        "en": "The reporter’s 10,000-request WAL benchmark recorded 440 HTTP 2xx responses and 1,312 HTTP 5xx responses. Of the 8,248 other results, 8,228 connections closed before the first response byte and 20 timed out at the client. Linking those outcomes to commits requires per-request server records.",
-        "zh-CN": "上游 WAL 压测共 10,000 个请求，其中 440 个返回 HTTP 2xx，1,312 个返回 5xx。其余 8,248 个中，8,228 个在客户端收到首个响应字节前断连，20 个在客户端超时。这些请求是否已经入库，还需逐请求的服务端记录。"
+        "en": "In the 10,000-request WAL run, 440 requests returned HTTP 2xx, 1,312 returned 5xx, 8,228 closed before the first response byte and 20 timed out. The reported server exception text matches SQLite’s generic SQLITE_CANTOPEN (14) message. SQLite uses distinct messages for lock contention. The report gives no extended code, filename or request ID linking that open failure to a client result or committed row.",
+        "zh-CN": "上游 WAL 压测的 10,000 个请求中，440 个返回 HTTP 2xx，1,312 个返回 5xx，8,228 个在收到首个响应字节前断连，20 个超时。上游给出的服务端异常文本与 SQLite 的文件打开错误 SQLITE_CANTOPEN（14）一致。锁竞争有另外的错误文本。原记录缺少扩展错误码、文件名和请求 ID，无法把这条打开错误对应到具体的客户端结果或已提交的数据行。"
       },
       "coroperf_addition": {
         "en": "In each 100-request trace, CoroPerf linked all 100 request tasks to their caller and recorded zero open tasks at the end. Await-chain observations found pending requests at authentication and event insertion. Sampled process-wide open descriptor counts peaked at 201 in WAL and 108 in DELETE. In the same traces the median request-task lifetimes were 337.6 ms with WAL and 602.2 ms with DELETE.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T19:35:42+00:00",
+  "presentation_updated_at": "2026-12-04T20:22:23+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -4794,8 +4794,8 @@
         "zh-CN": "后端已记下回包。还需对齐 macOS 沙箱两端的管道读写进度，定位转发停在哪一端。"
       },
       "prisma--orm--30206": {
-        "en": "During a reported batch stall, all four pool connections were idle, no client was queued and PostgreSQL showed zero active queries or transactions. The last trace marker was js::startTransaction. The expected js::begin marker was absent. Interactive retries of the same operations succeeded 18/18 times. The application’s retry policy added 30–60 s per stall. A transaction ID linking the engine and adapter is still missing.",
-        "zh-CN": "据上游记录，批处理事务停滞时，连接池的 4 个连接全部空闲，排队数为 0，PostgreSQL 的活动查询和事务数也均为 0。最后一条跟踪标记是 js::startTransaction，后续的 js::begin 未出现。改用交互式事务重试相同操作，18 次全部成功。应用重试策略每次停滞额外耗时 30 至 60 秒。仍缺同一事务从引擎到适配器的关联记录。",
+        "en": "In the published PostgreSQL adapters 7.4.0 and 7.9.0, js::startTransaction is logged inside the adapter, before it asks the pool for a connection. After acquiring a connection, the adapter logs js::execute_raw before sending SQL BEGIN. Neither release defines the js::begin tag the reporter expected. Without a transaction ID, the last marker cannot establish which call stalled. At the snapshot all 4 connections were idle with 0 waiters and 0 active database queries or transactions. Interactive retries succeeded 18/18 times. The application retry policy added 30–60 s per stall.",
+        "zh-CN": "核对已发布的 PostgreSQL 适配器 7.4.0 和 7.9.0 后确认，js::startTransaction 是在适配器内、向连接池取连接前打印的。取得连接后，适配器在发送 SQL BEGIN 前打印 js::execute_raw。报告者预期看到的 js::begin 在这两个版本里都不存在。现有日志缺少事务 ID，无法将最后一条标记归到具体的停滞调用。采样时 4 个连接全部空闲，排队数、数据库活动查询和事务数均为 0。交互式重试 18 次全部成功。应用重试策略每次停滞额外耗时 30 至 60 秒。",
         "metrics_path": "data/investigations/prisma-30206-transaction-metrics.json"
       },
       "seanmonstar--reqwest--2133": {
