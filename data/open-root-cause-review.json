@@ -814,6 +814,115 @@
       "repair_patch_path": "data/investigations/freenet-6277-test-clock.patch"
     },
     {
+      "id": "tokio-rs--tokio--6463",
+      "reference": "tokio-rs/tokio #6463",
+      "url": "https://github.com/tokio-rs/tokio/issues/6463",
+      "language": "Rust / Tokio",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-04T06:48:51+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/tokio-6463-audit.json",
+      "question": {
+        "en": "Why does waiting for a child during task destruction keep runtime shutdown from completing?",
+        "zh-CN": "为什么在任务析构中等待子进程会阻止运行时关停？"
+      },
+      "diagnosis_result": {
+        "en": "Shutdown cancels a task whose destructor synchronously waits for Child::wait on the same runtime. The worker remains inside pre_shutdown while that future needs I/O progress. In a matched Linux trace the child had already exited and its pidfd was readable. Completing that cleanup while the runtime was still running let shutdown return.",
+        "zh-CN": "运行时在关停中取消任务，其析构函数又同步等待同一个运行时上的 Child::wait。worker 停在 pre_shutdown，而该 Future 还需要运行时处理 I/O 就绪事件。本地 Linux 现场中，子进程已经退出，pidfd 也已可读。在运行时仍能处理 I/O 时完成回收，关停即可返回。"
+      },
+      "known": {
+        "en": "The issue names Tokio 1.37.0. The GDB source paths in the linked upstream dump identify 1.36.0. The full worker stack goes through pre_shutdown, owned-task cancellation, the Devimint process destructor, and nested block_on.",
+        "zh-CN": "报告正文标为 Tokio 1.37.0，原 GDB 栈的源码路径指向 1.36.0。完整 worker 栈依次经过 pre_shutdown、任务取消、Devimint 子进程析构和嵌套 block_on。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf imported the historical worker stack and a matching local stack. Separate Tokio task records connect the owning task to the destructor and its pending child wait. Kernel observation found a readable pidfd and zombie child at cutoff; in the live-runtime control the parent reaped that child with wait4.",
+        "zh-CN": "CoroPerf 导入了上游和本地的 worker 栈。本地的 Tokio 任务记录把持有子进程的任务、析构入口和未完成的等待连在一起。截止时子进程是僵尸，pidfd 已可读；调整关停顺序后，父进程通过 wait4 完成回收。"
+      },
+      "validation": {
+        "en": "Using the default Tokio configuration, each version reached the 0.6 s cutoff in all 8 shutdown-first trials, with the child already exited. On each version canceling and joining the owner before shutdown passed 30/30, as did explicitly awaiting child cleanup. The task-identity builds also reproduced with four workers.",
+        "zh-CN": "使用默认配置时，1.36.0 和 1.37.0 各有 8 次先关停实验达到 0.6 秒上限，子进程均已退出。在两个版本上，先取消并等待持有任务结束各 30 次通过，显式等待子进程回收也各 30 次通过。增加到 4 个 worker 的追踪版仍可复现。"
+      },
+      "patch": {
+        "en": "The tested application-level control completes and joins child cleanup before dropping Runtime. A second control joins cancellation of the owning task while the I/O driver is live.",
+        "zh-CN": "实测的应用侧改动把子进程回收和任务等待移到 Runtime 析构之前。另一组对照在 I/O 驱动仍运行时取消并等待持有任务结束。"
+      },
+      "required_evidence": {
+        "en": "The audit includes GDB frame numbers, exact crate versions, task phases and kernel process state.",
+        "zh-CN": "实测记录保留 GDB 帧号、库版本、任务事件及子进程的内核状态。"
+      },
+      "diagnosis_plan": {
+        "en": "Match shutdown and destructor frames, then determine whether the waited-for child has already exited.",
+        "zh-CN": "先对齐关停和析构的栈帧，再核对子进程是否已经退出。"
+      },
+      "limits": {
+        "en": "The upstream dump contains one complete worker backtrace. The readable pidfd and reaping syscall were measured in the local fixture. The historical kernel wait backend and child state were not recorded.",
+        "zh-CN": "上游转储只有一个 worker 的完整栈。pidfd 就绪和回收系统调用来自本地实验；原现场缺少子进程状态及内核等待方式。"
+      },
+      "first_step": {
+        "en": "Compare the two GDB observations and the kernel-drop-kill and kernel-abort-live-kill runs.",
+        "zh-CN": "可对照两份 GDB 栈以及实测记录中的两组 kernel 运行。"
+      },
+      "upstream_follow_up_url": "https://github.com/tokio-rs/tokio/issues/6463#issuecomment-2040386318"
+    },
+    {
+      "id": "oven-sh--bun--49481",
+      "reference": "oven-sh/bun #49481",
+      "url": "https://github.com/oven-sh/bun/issues/49481",
+      "language": "JavaScript / Bun",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T06:48:51+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/bun-49481-audit.json",
+      "question": {
+        "en": "Does the first child exit without delivering close to the Bun test callback?",
+        "zh-CN": "Bun 测试启动的第一个子进程退出后，close 是否送达回调？"
+      },
+      "diagnosis_result": {
+        "en": "The original case passed in 50 idle and 100 CPU-contended fresh Linux processes. In 30 observed runs both output streams closed and the child emitted close after exit; every test callback resolved. The intermittent Darwin failure remains unverified.",
+        "zh-CN": "原用例在 Linux 上空载 50 次、同核 CPU 竞争下 100 次全部通过，每次均启动新的测试进程。另 30 次追踪中，两条输出流都关闭，子进程在 exit 后发出 close，每次测试回调均完成。原 macOS 间歇性失败仍待定位。"
+      },
+      "known": {
+        "en": "The report used Bun 1.4.5 on macOS arm64. It describes a first-spawn-only failure with the child gone while the test still waited for close.",
+        "zh-CN": "原报告使用 macOS arm64 上的 Bun 1.4.5。首次启动的子进程已消失，测试仍在等 close。"
+      },
+      "coroperf_addition": {
+        "en": "A targeted callback graph records the returned ChildProcess PID and its stdin, stdout, stderr, exit and close events. An independent system-call trace matched wait4 exit status zero to the same PID that reached the test callback.",
+        "zh-CN": "CoroPerf 的回调轨迹记录了 ChildProcess 的 PID、三条标准流的事件以及 exit、close。独立系统调用轨迹将 wait4 的退出码 0 与回调中观察到的同一个 PID 对齐。"
+      },
+      "validation": {
+        "en": "Bun 1.4.5 (a7733435c), Linux x86_64. The test, its child and two CPU workers shared one CPU in the loaded comparison. A plain Bun script and Bun.spawn under bun test also passed all 30 runs each.",
+        "zh-CN": "使用 Linux x86_64 上的 Bun 1.4.5（a7733435c）。竞争组的测试进程、子进程和两项 CPU 工作限制在同一核心。普通 Bun 脚本和 bun test 中的 Bun.spawn 两组对照也各 30 次通过。"
+      },
+      "patch": {
+        "en": "There is no verified repair for the Darwin failure.",
+        "zh-CN": "仍缺可在 Darwin 原故障上验证的修复。"
+      },
+      "required_evidence": {
+        "en": "On one failing Mac run, pair the child wait status with stream close events, the ChildProcess close event and the test callback.",
+        "zh-CN": "需要一次失败 Mac 运行中同一 PID 的退出状态、流关闭、ChildProcess.close 和测试回调记录。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the kernel exit with each user-space lifecycle event in the same test.",
+        "zh-CN": "逐项对齐同一次测试中的子进程退出及用户态事件。"
+      },
+      "limits": {
+        "en": "The Linux comparison has a different kernel, architecture and CPU layout from the 11-core Mac. The callback probes observe the JavaScript boundary.",
+        "zh-CN": "Linux 对照的内核、架构和 CPU 布局与原 11 核 Mac 不同。回调观测点位于 JavaScript 层。"
+      },
+      "first_step": {
+        "en": "Obtain the missing Darwin event sequence for a failed first spawn.",
+        "zh-CN": "取得 Darwin 首次启动失败时的事件顺序。"
+      },
+      "input_gap": {
+        "en": "A failing macOS trace with the child PID and stream identities.",
+        "zh-CN": "缺少带有子进程 PID 和标准流标识的 macOS 失败轨迹。"
+      }
+    },
+    {
       "id": "chriskohlhoff--asio--1720",
       "reference": "Asio #1720",
       "url": "https://github.com/chriskohlhoff/asio/issues/1720",
@@ -3599,7 +3708,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T05:09:39+00:00",
+  "presentation_updated_at": "2026-12-04T06:48:51+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -4256,7 +4365,9 @@
       "docker--docker-agent--5114",
       "leadingterm--gang--157",
       "omnilib--aiosqlite--382",
-      "freenet--freenet-core--6277"
+      "freenet--freenet-core--6277",
+      "tokio-rs--tokio--6463",
+      "oven-sh--bun--49481"
     ]
   }
 }
