@@ -1092,6 +1092,174 @@
       "upstream_follow_up_url": "https://github.com/chriskohlhoff/asio/issues/1538#issuecomment-2394465319"
     },
     {
+      "id": "irys-xyz--irys--1879",
+      "reference": "Irys-xyz/irys #1879",
+      "url": "https://github.com/Irys-xyz/irys/issues/1879",
+      "language": "Rust / Tokio / Actix",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T11:56:35+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/irys-1879-audit.json",
+      "question": {
+        "en": "What was the third peer still waiting for after seven idle-worker messages?",
+        "zh-CN": "第三个节点打印 7 条空闲 worker 日志后，关停还在等什么？"
+      },
+      "diagnosis_result": {
+        "en": "Twice the third peer produced exactly seven idle-worker messages, as in CI. Seven workers acknowledged stop and the other five reply channels closed. Actix finished waiting for all 12 receivers and graceful stop returned in 0.837 and 1.046 ms. The original 59 s wait remains unexplained.",
+        "zh-CN": "两次实测中，第三个节点和 CI 一样打印了 7 条空闲 worker 日志。7 个 worker 确认关停，其余 5 个应答通道关闭。Actix 对 12 个接收端的等待全部结束，关停分别在 0.837 和 1.046 毫秒内返回。原 CI 的 59 秒等待仍待定位。"
+      },
+      "known": {
+        "en": "All four peers received the transaction in CI. Two peers stopped normally. The third logged graceful stop, accept-thread exit and seven idle workers before the test timed out.",
+        "zh-CN": "CI 中四个节点均已收到交易。前两个节点正常关停，第三个记录了优雅关停、接收线程退出及 7 个空闲 worker，随后测试超时。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf linked each observed phase to its Tokio task when an ID was available. The worker probes record the stop branch and the coordinator records each receiver result, completion of join_all, the accept-thread join and notification of the caller.",
+        "zh-CN": "CoroPerf 用运行时提供的 Tokio 任务 ID 对齐关停事件。worker 侧记录收到关停时的状态，协调任务侧记录每个应答通道的结果、join_all 完成、接收线程回收以及通知调用方。"
+      },
+      "validation": {
+        "en": "At the reported commit, the original four-peer integration test passed all 36 runs at 12 workers per peer (12 unmodified, 24 observed). Another 18 runs used six workers per peer. The audit includes worker indices and receiver completion times for the two matching seven-idle controls.",
+        "zh-CN": "使用故障提交及每节点 12 个 worker，四节点原测试共 36 次通过，其中 12 次运行原版，24 次带观测。每节点 6 个 worker 的另 18 次也通过。实测记录保留了两次出现 7 条空闲日志时的 worker 编号和应答时间。"
+      },
+      "patch": {
+        "en": "A closed reply channel also completes its receiver. Changing the five-second drain setting has no verified effect on the original hang.",
+        "zh-CN": "应答通道关闭也会结束对应的等待。调整 5 秒排空时限能否解决原故障，尚无实测依据。"
+      },
+      "required_evidence": {
+        "en": "For the failing third peer, capture the 12 receiver outcomes, coordinator progress through join_all and accept-thread join, plus a stack for any pending worker and the coordinator.",
+        "zh-CN": "需要故障中第三个节点的 12 个应答结果、协调任务执行 join_all 和回收接收线程的进度，以及仍在等待的 worker 和协调任务栈。"
+      },
+      "diagnosis_plan": {
+        "en": "Determine which receiver, coordinator step or caller failed to resume in the interval after graceful stop began.",
+        "zh-CN": "将应答接收、协调任务回收线程和调用方恢复逐步对齐，找到故障中最后完成的一步。"
+      },
+      "limits": {
+        "en": "The single-test Linux runs used loopback traffic. The original job ran 5,493 tests and its published excerpt contains no per-worker reply outcomes.",
+        "zh-CN": "本地在 Linux 上单独运行原测试，节点通过回环网络通信。原 CI 作业共运行 5,493 项测试，公开日志节选缺少逐 worker 的应答结果。"
+      },
+      "first_step": {
+        "en": "Compare the failing third peer with match-worker-observed-01 and -08 in the audit.",
+        "zh-CN": "对照实测记录中 match-worker-observed-01 和 -08 的第三个节点。"
+      },
+      "input_gap": {
+        "en": "A failure-time stop trace with per-worker outcomes and coordinator stacks.",
+        "zh-CN": "缺少原故障中逐 worker 的关停结果和协调任务栈。"
+      }
+    },
+    {
+      "id": "lightningnetwork--lnd--11656",
+      "reference": "lightningnetwork/lnd #11656",
+      "url": "https://github.com/lightningnetwork/lnd/issues/11656",
+      "language": "Go / lnd",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T11:56:35+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/lnd-11656-audit.json",
+      "question": {
+        "en": "Which shutdown callback can still be running after Alice logs the fee-estimator stop?",
+        "zh-CN": "Alice 打印费率估算器关停日志后，还会执行哪些清理回调？"
+      },
+      "diagnosis_result": {
+        "en": "Regtest disables the fee cache, so WebAPIEstimator.Stop returns before the update-loop wait. In three traces from the restarted Alice it returned in 0.09–0.14 ms. The shutdown goroutine then closed six etcd-backed databases. The CI log cannot distinguish a stalled close from another later shutdown step.",
+        "zh-CN": "regtest 关闭费率缓存，WebAPIEstimator.Stop 会在等待更新循环之前返回。重启后的 Alice 在 3 次追踪中均于 0.09 至 0.14 毫秒内从该函数返回，随后关停 goroutine 依次关闭 6 个 etcd 数据库句柄。原日志仍无法确定挂起的是哪个关闭回调或后续步骤。"
+      },
+      "known": {
+        "en": "In the bitcoind/etcd CI job Alice restarted during the quiescence test. The estimator-stop line was its last log entry. Alice never logged shutdown completion and the harness timed out waiting for process exit.",
+        "zh-CN": "bitcoind／etcd CI 作业运行 quiescence 用例时，Alice 曾重启。其最后一条日志来自估算器关停，随后测试框架等待进程退出超时。"
+      },
+      "coroperf_addition": {
+        "en": "Go runtime.Stack samples identify goroutine 1 in the restarted Alice process at every instrumented callback. The records distinguish the estimator return, wallet-config cleanup return, and entry and return of six separately named database close callbacks.",
+        "zh-CN": "Go runtime.Stack 将每个观测点定位到重启后 Alice 进程的 goroutine 1。轨迹记录了估算器返回、钱包配置清理返回，以及 6 个具名数据库回调的进入与返回。"
+      },
+      "validation": {
+        "en": "At the CI commit, the original quiescence test passed five unmodified runs and three instrumented runs with bitcoind 31.0 and etcd. Both Alice lifetimes in all eight runs logged cached=false and shutdown completion. The database-cleanup phase took 1.51–1.75 ms in the three traced restarts.",
+        "zh-CN": "使用 CI 对应提交、bitcoind 31.0 和 etcd，原 quiescence 测试的 5 次原版运行和 3 次观测运行全部通过。8 次运行中 Alice 重启前后均记录 cached=false 并完成关停。3 次追踪中的数据库清理耗时 1.51 至 1.75 毫秒。"
+      },
+      "patch": {
+        "en": "The measured path bypasses the estimator update-loop wait. A production change needs the actual outstanding callback or goroutine from a failed shutdown.",
+        "zh-CN": "已验证该配置会跳过估算器更新循环的等待。修复仍需先找出故障时尚未返回的回调或 goroutine。"
+      },
+      "required_evidence": {
+        "en": "Capture all goroutines in the restarted Alice while it is still alive, alongside the last callback entry and return.",
+        "zh-CN": "在故障中重启后的 Alice 仍存活时抓取全部 goroutine 栈，同时保留最后一次回调进入与返回。"
+      },
+      "diagnosis_plan": {
+        "en": "Pair callback entries and returns by PID, goroutine ID and database name. The iteration order of the database map varies across runs.",
+        "zh-CN": "按进程、goroutine 和数据库名称匹配每个进入与返回事件。数据库回调来自 Go map，各次运行的先后顺序会变化。"
+      },
+      "limits": {
+        "en": "The local runs selected one test without coverage instrumentation. The upstream node log has no goroutine dump and does not record the later callback boundaries.",
+        "zh-CN": "本地单独运行该用例，未启用 CI 的覆盖率插桩。原现场缺少 goroutine 转储及后续回调边界。"
+      },
+      "first_step": {
+        "en": "Locate the last entered callback without a recorded return in a failing restarted Alice.",
+        "zh-CN": "在重启后的 Alice 故障轨迹中查找最后一个只有进入、没有返回的回调。"
+      },
+      "input_gap": {
+        "en": "A shutdown-time goroutine dump or callback trace from the failing process.",
+        "zh-CN": "缺少故障进程在关停期间的 goroutine 栈或回调轨迹。"
+      }
+    },
+    {
+      "id": "wingedguardian--genesis-agi--5312",
+      "reference": "WingedGuardian/GENesis-AGI #5312",
+      "url": "https://github.com/WingedGuardian/GENesis-AGI/issues/5312",
+      "language": "Python / asyncio",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T11:56:35+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/genesis-5312-audit.json",
+      "question": {
+        "en": "Which task survives the managed-session timeout and keeps pytest holding the host lock?",
+        "zh-CN": "托管会话超时后，哪个任务仍在运行，导致 pytest 持续占锁？"
+      },
+      "diagnosis_result": {
+        "en": "In three shortened-deadline controls, the shielded session was still active when shutdown started. It was waiting in run_managed for execution or cancellation. Runner shutdown cleared it in 18–21 ms, asyncio loop close found zero pending tasks and the lock was released. The task behind the original 2 h 53 min hang is still unknown.",
+        "zh-CN": "3 次缩短时限的对照中，关停开始时受 shield 保护的会话仍在 run_managed 内等待执行或取消。会话在关停后 18 至 21 毫秒内清理完毕，asyncio 关闭事件循环时待处理任务为 0，pytest 锁也已释放。原现场持续 2 小时 53 分钟的等待仍缺任务栈。"
+      },
+      "known": {
+        "en": "The report shows two waits. The 50 s wait for the managed session expired, then pytest-asyncio remained in Runner.close → _cancel_all_tasks while holding the host-wide pytest lock.",
+        "zh-CN": "原报告记录了两段等待。托管会话先超过 50 秒，随后 pytest-asyncio 停在 Runner.close → _cancel_all_tasks，并持续持有主机级 pytest 锁。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf matched the live managed-task identity at shutdown to its sampled asyncio stack in run_managed:319. Teardown probes counted pending tasks at loop close. A separate process observed the test lock in the kernel and acquired it after pytest exited.",
+        "zh-CN": "CoroPerf 将关停入口仍活跃的托管任务与 run_managed 第 319 行的 asyncio 采样栈对应起来。清理探针记录了事件循环关闭时的任务数，独立进程从内核观察到测试锁被持有，并在 pytest 退出后成功获取同一把锁。"
+      },
+      "validation": {
+        "en": "At the reported commit, five runs using a temporary active systemd parent passed the original 50 s test with a real CLI and the upstream loopback provider. Each asserted three readiness requests, one task request and a committed backup result. Three additional 0.5 s deadline runs reached TimeoutError and exited in 3.35–3.43 s.",
+        "zh-CN": "使用原提交、真实 CLI、上游回环服务和临时运行的 systemd 父单元，5 次测试均在原 50 秒时限内通过，并验证了 3 次就绪请求、1 次任务请求及备用提供方结果成功写入。另 3 次将外层等待缩至 0.5 秒，均触发 TimeoutError，并在 3.35 至 3.43 秒内退出。"
+      },
+      "patch": {
+        "en": "The local timeout alone left no task pending at loop close. A change to cancellation or finalization needs a stack from the task that survived shutdown on the original host.",
+        "zh-CN": "本地触发超时后，事件循环关闭时已无待处理任务。要确定取消或收尾逻辑应改在哪里，还需原故障主机关停后残留的任务栈。"
+      },
+      "required_evidence": {
+        "en": "Collect live task stacks at the 50 s deadline, after runner shutdown and on entry to _cancel_all_tasks, along with the last provider request and CLI state.",
+        "zh-CN": "需要 50 秒到期、runner 关停返回及进入 _cancel_all_tasks 三个时刻的任务栈，并与最后一次提供方请求及 CLI 状态对齐。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the active managed supervisor with any child task or finalizer that remains at loop close.",
+        "zh-CN": "对比托管会话的监督任务与事件循环关闭时残留的子任务或收尾任务。"
+      },
+      "limits": {
+        "en": "The deployed genesis-server.service was absent locally. With the original service name systemd reported the missing unit and the test failed before its first provider request. The successful runs used a disposable parent unit; the timeout controls shortened only the outer test deadline and used an isolated test-home lock.",
+        "zh-CN": "本机未安装 genesis-server.service。使用原服务名时，systemd 报告父单元缺失，测试在首个提供方请求前失败。通过组使用临时父单元，超时组缩短了测试外层等待时限，并在隔离测试目录内观察锁。"
+      },
+      "first_step": {
+        "en": "Identify the task still pending at _cancel_all_tasks on the failing installation, then follow its coroutine stack back to the session.",
+        "zh-CN": "在原安装环境的 _cancel_all_tasks 入口确认残留任务，再沿协程栈回溯到对应会话。"
+      },
+      "input_gap": {
+        "en": "The pending-task stack and last CLI or provider event on the failing host.",
+        "zh-CN": "缺少原故障主机的残留任务栈及对应 CLI 或提供方的最后一个事件。"
+      }
+    },
+    {
       "id": "chriskohlhoff--asio--1720",
       "reference": "Asio #1720",
       "url": "https://github.com/chriskohlhoff/asio/issues/1720",
@@ -3877,7 +4045,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T07:16:06+00:00",
+  "presentation_updated_at": "2026-12-04T11:56:35+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -4539,7 +4707,10 @@
       "oven-sh--bun--49481",
       "nuxt--nuxt--37306",
       "aio-libs--aioodbc--463",
-      "chriskohlhoff--asio--1538"
+      "chriskohlhoff--asio--1538",
+      "irys-xyz--irys--1879",
+      "lightningnetwork--lnd--11656",
+      "wingedguardian--genesis-agi--5312"
     ],
     "pending_evidence": {
       "vllm-project--vllm--71186": {
@@ -4586,14 +4757,6 @@
         "en": "PR #1246 added stack capture. The investigation needs the first failing smoke-server-logs artifact produced with that instrumentation.",
         "zh-CN": "PR #1246 已加入抓栈。仍需取得该改动后首次失败的 smoke-server-logs，才能识别当时阻塞的调用。"
       },
-      "wingedguardian--genesis-agi--5312": {
-        "en": "Pytest teardown is waiting for cancellation after the managed run times out. The active task stack and last CLI/provider exchange would distinguish the two waits.",
-        "zh-CN": "托管运行超时后，pytest 在清理阶段等待任务取消。还需活跃任务栈与最后一次 CLI／本地提供方交互，区分两处等待。"
-      },
-      "lightningnetwork--lnd--11656": {
-        "en": "Alice’s log stops after the fee estimator shutdown line on the bitcoind/etcd test leg. A goroutine dump during that interval would identify the component still running.",
-        "zh-CN": "bitcoind／etcd 测试中，Alice 的日志止于费率估算器关停。还需这段时间的 goroutine 栈，确定哪个组件仍在运行。"
-      },
       "n0-computer--iroh--4691": {
         "en": "Pair path selection and handshake progress from both endpoints with the relay state on the same connection. The upstream relay-only control succeeds.",
         "zh-CN": "上游仅使用中继的对照可以连接。需对齐同一连接两端的路径选择、握手进度和中继状态。"
@@ -4617,10 +4780,6 @@
       "masa-koz--msquic-async-rs--114": {
         "en": "The report describes three distinct failures. Keep a separate callback, wakeup and OS trace for each failing test and platform.",
         "zh-CN": "报告包含三起不同的故障。每项失败测试都需要对应平台上的回调、唤醒和系统轨迹。"
-      },
-      "irys-xyz--irys--1879": {
-        "en": "All four peers received the broadcast. The missing observation is the unfinished worker or connection in the third fixture’s graceful stop.",
-        "zh-CN": "四个节点均已收到广播。缺少第三个测试实例优雅关停期间仍未退出的 worker 或连接记录。"
       }
     },
     "pending_source_stacks": {
