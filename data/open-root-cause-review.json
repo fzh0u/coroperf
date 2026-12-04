@@ -140,8 +140,8 @@
         "zh-CN": "让 main() 正常返回，由调用线程处理进程退出。"
       },
       "diagnosis_result": {
-        "en": "After the I/O thread caught SystemExit, the main thread waited again on the same still-unset Event about 10 s later. The return control finished the callback and released that wait.",
-        "zh-CN": "I/O 线程捕获 SystemExit 后约 10 秒，主线程再次等待同一未置位 Event。return 对照让完成回调置位并释放等待。"
+        "en": "CoroPerf recorded main exiting with an exception. When the main thread next waited on the same completion event, 9.861 s had passed since task exit and the event was still unset. The 10 s wait in distributed.utils.sync repeats while the event is unset. With return in place of sys.exit(), the bridge callback observed the event set 0.882 ms after the task returned and the process exited.",
+        "zh-CN": "CoroPerf 记录到 main 任务已因异常退出。9.861 秒后，主线程再次等待同一个完成事件，事件仍未置位。distributed.utils.sync 每次等待 10 秒，事件未置位就继续等。把 sys.exit() 换成 return 后，任务正常返回，0.882 毫秒后回调处已观测到完成事件置位，进程随后退出。"
       },
       "last_status_check": "2026-12-04T01:00:14+00:00",
       "status_check_method": "GitHub issue API",
@@ -716,16 +716,16 @@
         "zh-CN": "在进程内运行原事件路由，WAL 模式下能否重现并发写入失败？"
       },
       "diagnosis_result": {
-        "en": "All 1,600 requests to the original FastAPI route returned HTTP 200 and all 1,600 rows were stored. Each journal mode accounted for 800 writes, including 700 at concurrency 100. The report’s database-open error and client disconnects remain unexplained.",
-        "zh-CN": "原 FastAPI 路由处理了 1,600 个请求，全部返回 HTTP 200，且 1,600 行均已入库。两种日志模式各写入 800 行，其中各有 700 行在并发 100 时写入。原报告中的数据库打开错误和客户端断连仍待定位。"
+        "en": "Across eight in-process runs, all 1,600 requests returned HTTP 200 and all 1,600 rows were stored. In one traced batch of 100 concurrent requests per journal mode, the 95th of 100 request-task lifetimes was 1.172 s for WAL and 3.659 s for DELETE. The upstream connection closures and database-open errors still lack a matching server trace.",
+        "zh-CN": "8 次进程内运行共 1,600 个请求，全部返回 HTTP 200，1,600 行均已入库。两种日志模式各追踪一批 100 个并发请求。按任务从创建到返回的耗时排序，第 95 个在 WAL 模式下为 1.172 秒，在 DELETE 模式下为 3.659 秒。上游断连及数据库打开错误仍缺能对应到具体请求的服务端轨迹。"
       },
       "known": {
-        "en": "The issue reports 440 successes, 1,312 server errors and 8,248 other outcomes in 10,000 network requests with WAL. The supplied app checks the user and inserts one event using Piccolo and aiosqlite.",
-        "zh-CN": "上游在 WAL 模式下发出 10,000 个网络请求，记录到 440 个成功、1,312 个服务端错误及 8,248 个其他结果。原应用通过 Piccolo 和 aiosqlite 查询用户并插入事件。"
+        "en": "The reporter’s 10,000-request WAL benchmark recorded 440 HTTP 2xx responses and 1,312 HTTP 5xx responses. Of the 8,248 other results, 8,228 connections closed before the first response byte and 20 timed out at the client. Linking those outcomes to commits requires per-request server records.",
+        "zh-CN": "上游 WAL 压测共 10,000 个请求，其中 440 个返回 HTTP 2xx，1,312 个返回 5xx。其余 8,248 个中，8,228 个在客户端收到首个响应字节前断连，20 个在客户端超时。这些请求是否已经入库，还需逐请求的服务端记录。"
       },
       "coroperf_addition": {
-        "en": "In each 100-request trace, CoroPerf linked all 100 request tasks to their caller and recorded zero open tasks at the end. Await-chain observations found pending requests at authentication and event insertion. Sampled process-wide open descriptor counts peaked at 201 in WAL and 108 in DELETE.",
-        "zh-CN": "两次并发 100 的采集中，CoroPerf 均将 100 个请求任务关联到调用方，结束时未完成任务数为 0。等待链采样命中了鉴权和事件插入。进程文件描述符的采样峰值在 WAL 下为 201，在 DELETE 下为 108。"
+        "en": "In each 100-request trace, CoroPerf linked all 100 request tasks to their caller and recorded zero open tasks at the end. Await-chain observations found pending requests at authentication and event insertion. Sampled process-wide open descriptor counts peaked at 201 in WAL and 108 in DELETE. In the same traces the median request-task lifetimes were 337.6 ms with WAL and 602.2 ms with DELETE.",
+        "zh-CN": "两次并发 100 的采集中，CoroPerf 均将 100 个请求任务关联到调用方，结束时未完成任务数为 0。等待链采样命中了鉴权和事件插入。进程文件描述符的采样峰值在 WAL 下为 201，在 DELETE 下为 108。这两份轨迹中，请求任务耗时的中位数在 WAL 模式下为 337.6 毫秒，在 DELETE 模式下为 602.2 毫秒。"
       },
       "validation": {
         "en": "Used the linked Chapter 8 app at 0fd2d02, a fresh fixture database per run, the project runtime lock (aiosqlite 0.22.1, Piccolo 1.30.0), and its 10-second SQLite busy timeout. Reversed journal-mode order in the repeated 100-concurrency comparison.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T18:56:53+00:00",
+  "presentation_updated_at": "2026-12-04T19:03:32+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
