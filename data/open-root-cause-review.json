@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "ascasso--homeassistant-pge--110",
+      "reference": "ascasso/homeassistant-pge #110",
+      "url": "https://github.com/ascasso/homeassistant-pge/issues/110",
+      "language": "Python / asyncio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-04T01:38:16Z",
+      "last_source_check": "2026-12-04T22:31:00+00:00",
+      "source_review_path": "data/investigations/homeassistant-pge-110-test-waits.json",
+      "upstream_follow_up_url": "https://github.com/ascasso/homeassistant-pge/pull/127",
+      "question": {
+        "en": "Which waits can outlast the recorder timeout, and what do the successful reruns establish about the component-suite stalls?",
+        "zh-CN": "录制器测试里的哪些等待可能超过 15 秒？后续通过的运行能说明两次组件测试停顿的原因吗？"
+      },
+      "known": {
+        "en": "With several suites sharing one machine, the reporter saw a recorder reload run exceed 120 s, one component run last several minutes and another exceed 9 min. The recorder selection passed in 3 s alone. Five later component runs passed in about 9.4 s each.",
+        "zh-CN": "多套测试共用一台机器时，上游观察到录制器 reload 测试超过 120 秒，一次组件测试持续数分钟，另一次超过 9 分钟。录制器筛选项单独重跑耗时 3 秒，后续五轮组件测试各约 9.4 秒通过。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf indexed the reported local durations and the public CI step boundaries separately. The full-suite steps on PRs 109, 127 and 134 passed in 87, 105 and 107 s. Those timings include Python, type checks and frontend checks. The failed local runs supplied no stack or per-test timing.",
+        "zh-CN": "CoroPerf 分别整理了上游本地耗时和公开 CI 的步骤时间。PR #109、#127、#134 的完整测试步骤分别用时 87、105、107 秒，包含 Python 测试、类型检查和前端检查。本地停顿没有留下栈或单项测试耗时。"
+      },
+      "diagnosis_result": {
+        "en": "Both reload-named tests use a helper with a 15 s budget. It applies the remaining time to named integration tasks, then waits for Home Assistant tasks without passing that deadline. The core logs pending tasks every 60 s and keeps waiting. Both tests also wait for the recorder queue. The original blocking point is unknown.",
+        "zh-CN": "分支源码中，两项名称含 reload 的测试都调用了带 15 秒时限的辅助函数。它把剩余时间用于等待集成任务，随后等待 Home Assistant 任务时没有传递该时限。核心每隔 60 秒记录仍未完成的任务并继续等待。两项测试还会等待录制器队列。原运行具体停在哪一步仍未知。"
+      },
+      "source_review_result": {
+        "en": "The recorder test helper dispatches a queue wait to an executor. That thread waits for the recorder worker to process a marker and signal an event. The component suite uses a separate fixture with a mock Home Assistant instance and disables the recorder suite’s HA plugin by default.",
+        "zh-CN": "录制器测试辅助函数把队列等待交给执行器线程，该线程等待录制器处理队列标记并发出完成信号。组件测试使用单独的模拟 Home Assistant 实例，默认禁用了录制器测试使用的 HA 插件。"
+      },
+      "coroperf_addition": {
+        "en": "Match the last pytest item and phase to its pending asyncio task, executor thread or recorder queue marker.",
+        "zh-CN": "将最后一个 pytest 用例及阶段与仍在等待的 asyncio 任务、执行器线程或录制器队列标记对应起来。"
+      },
+      "patch": {
+        "en": "PR #127 added a 120 s stack dump for an individual test and a 15-minute deadline for the full CI suite step. PR #134 removed the old Store test that had separately failed an assertion in parallel. The original stalls have no verified repair.",
+        "zh-CN": "PR #127 为单项测试增加了 120 秒栈转储，为整段 CI 测试步骤设置了 15 分钟时限。PR #134 移除了另一次并行断言失败涉及的旧 Store 测试。原三次停顿仍无经过验证的修复。"
+      },
+      "validation": {
+        "en": "Pytest arms the dump timer for each item’s setup, call and teardown, then cancels it. Collection and work after the last item fall outside that timer. The 4 s sleep probe in PR #127 verified the dump mechanism with a 2 s threshold.",
+        "zh-CN": "pytest 为每个用例的准备、执行和清理阶段启动转储计时器，用例结束即取消。收集用例和最后一个用例结束后的工作都不在该时限内。PR #127 的 4 秒休眠对照只验证了 2 秒阈值下能输出栈。"
+      },
+      "required_evidence": {
+        "en": "The last active test item or collection/exit phase, thread stacks and a pending-task snapshot from the same local stall.",
+        "zh-CN": "同一次本地停顿中的最后活动用例或收集／退出阶段、线程栈，以及未完成任务快照。"
+      },
+      "diagnosis_plan": {
+        "en": "Determine the affected suite and pytest phase first, then correlate the task wait or queue marker with its owner.",
+        "zh-CN": "先确定停顿的测试套件和 pytest 阶段，再核对等待中的任务或队列标记由谁负责完成。"
+      },
+      "limits": {
+        "en": "The report gives no exact failing revision or load measurement. PR #109 provides branch context. Successful CI timings cannot identify a task in one of the failed local processes.",
+        "zh-CN": "报告缺少失败修订号和负载测量。PR #109 只提供分支源码背景，成功 CI 的时长无法还原本地失败进程中的任务。"
+      },
+      "first_step": {
+        "en": "Identify the last active pytest item and whether its setup, body or teardown was running.",
+        "zh-CN": "确定最后活动的 pytest 用例，以及当时处于准备、测试体还是清理阶段。"
+      }
+    },
+    {
       "id": "ferni-ai--voiceai--4724",
       "reference": "ferni-ai/voiceai #4724",
       "url": "https://github.com/ferni-ai/voiceai/issues/4724",
