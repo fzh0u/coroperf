@@ -194,7 +194,7 @@ def render(data, language):
             details += f'<dt>{tr("Measured diagnosis result", "定位实测结果")}</dt><dd>{e(evidence[language])}</dd>'
         else:
             details += f'<dt>{tr("Measured diagnosis result", "定位实测结果")}</dt><dd>{tr("Not measured: diagnosis time, speedup and a validated cause remain unavailable.", "尚未测量：定位耗时、提速和已验证根因均无结果。")}</dd>'
-        contribution = tr('Observed CoroPerf contribution', 'CoroPerf 已补充的定位证据') if row['stage'] == 'diagnosed' else tr('Proposed CoroPerf contribution', 'CoroPerf 拟补充的定位证据')
+        contribution = tr('Observed CoroPerf contribution', 'CoroPerf 已补充的定位证据') if row['stage'] == 'diagnosed' or row.get('new_execution') else tr('Proposed CoroPerf contribution', 'CoroPerf 拟补充的定位证据')
         rows.append(f'<tr id="{e(row["id"])}"><th scope="row"><a href="{e(target)}">{e(row["reference"])}</a>{source}</th>'
                     f'<td>{e(row["language"])}</td><td><p>{e(row["question"][language])}</p>'
                     f'<p><strong>{contribution}</strong><br>{e(row["coroperf_addition"][language])}</p>'

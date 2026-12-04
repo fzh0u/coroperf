@@ -164,16 +164,16 @@
         "zh-CN": "自动归档回归测试是否在最后一条断言之后停在 asyncio 关停阶段？"
       },
       "known": {
-        "en": "On revision c04500e the plain run reached “the chat starts archived” and timed out before the remaining checks. The observed run passed all 37 checks, printed “all ok”, and exited with code 0 in 2.72 s.",
-        "zh-CN": "在提交 c04500e 上，普通运行的末条输出为 “the chat starts archived”，18 秒时仍未完成后续断言。采集运行则通过全部 37 条检查，打印 “all ok”，2.72 秒后以状态 0 退出。"
+        "en": "On c04500e the plain run timed out before the last assertions. A captured run passed all 37 and exited. On cb1f238, committed 75 seconds before the report, plain and captured runs exited after the same three assertion failures.",
+        "zh-CN": "在 c04500e 上，普通运行在后续断言前超时，采集运行则通过全部 37 项并退出。在报告发出前 75 秒提交的 cb1f238 上，普通与采集运行均因相同的三条断言失败而退出。"
       },
       "patch": {
         "en": "No repair validated for the reported shutdown symptom.",
         "zh-CN": "报告中的关停故障仍缺修复验证。"
       },
       "coroperf_addition": {
-        "en": "The completing capture includes Server.follow_tickets and 16 other asyncio Tasks. All 17 had closed by the end of the capture.",
-        "zh-CN": "正常退出的捕获记录到 Server.follow_tickets 等 17 个 asyncio Task，采集结束时这 17 个 Task 均已结束。"
+        "en": "At runner shutdown on cb1f238, six Tasks were pending, including ChatSession._sum_up and _rename, which had launched two subprocesses. All six closed. CoroPerf tracked 17 Tasks in total and all closed by capture end.",
+        "zh-CN": "在 cb1f238 上，asyncio 开始关停时还有 6 个 Task，其中 ChatSession._sum_up 和 _rename 各启动了一个子进程。这 6 个 Task 后来全部结束，CoroPerf 记录到的全部 17 个 Task 也都结束了。"
       },
       "required_evidence": {
         "en": "A failure after the last assertion, with the pending Task or subprocess at shutdown, is still needed.",
@@ -184,12 +184,12 @@
         "zh-CN": "在同一次失败运行中对齐最后一条断言、asyncio.run 返回和进程退出。"
       },
       "validation": {
-        "en": "CPython 3.11.15, Linux, the pinned standalone FakeProvider test and a temporary home. The uninstrumented and captured runs diverged.",
-        "zh-CN": "Linux、CPython 3.11.15，运行固定版本自带的 FakeProvider 测试，使用临时用户目录。普通运行与采集运行的执行阶段不同。"
+        "en": "On Linux with CPython 3.11.15, the issue-day checkout used a six-hour default while its test expected 24 and treated a 23-hour chat as young. Adjusting only the expected default and the young age (to five hours) made the fixture pass and exit.",
+        "zh-CN": "Linux、CPython 3.11.15。报告当天的代码默认 6 小时归档，测试却预期 24 小时，并把 23 小时的聊天当作未到期。只将预期改为 6 小时、未到期样本改为 5 小时，测试即全部通过并退出。"
       },
       "limits": {
-        "en": "The issue does not name its revision or dependency lock. The capture emitted an event-loop-closed subprocess-finalizer warning after all ok. Its causal role in the reported hang remains unknown.",
-        "zh-CN": "报告缺少提交号与依赖锁。采集运行在 all ok 之后出现子进程析构时事件循环已关闭的警告，它与报告中挂起的因果关系尚无证据。"
+        "en": "The reporter did not identify the exact checkout. The earlier c04500e capture emitted a subprocess-finalizer warning after all checks. Neither revision yielded a captured hang after the final assertion.",
+        "zh-CN": "报告未给出确切提交。此前 c04500e 的采集在通过全部断言后出现子进程析构警告。两个提交都没有捕获到全部断言通过后仍挂起的现场。"
       },
       "first_step": {
         "en": "Obtain the reporter’s revision and a capture after all checks on a hanging run.",
@@ -200,8 +200,8 @@
         "zh-CN": "缺少停在报告所述关停阶段的失败捕获。"
       },
       "diagnosis_result": {
-        "en": "Different stopping phases prevent a root-cause assignment. The successful capture closes the ticket-follower Task.",
-        "zh-CN": "两次运行的停止阶段不同，根因仍未确认。成功捕获中的票据跟踪 Task 已结束。"
+        "en": "The issue-day checkout exposed stale test expectations about the archive threshold. After correcting those expectations the process exited. The reported hang after all checks still lacks a failing shutdown trace.",
+        "zh-CN": "报告当天的版本有可验证的归档阈值预期错误，修正测试数据后进程正常退出。报告所述的“全部断言通过后挂起”仍缺失败轨迹，根因未确认。"
       },
       "last_status_check": "2026-12-04T01:00:14+00:00",
       "status_check_method": "GitHub issue API",
@@ -264,6 +264,115 @@
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-12-02T23:28:15Z",
       "upstream_comment_count": 0
+    },
+    {
+      "id": "netresearch--ofelia--946",
+      "reference": "netresearch/ofelia #946",
+      "url": "https://github.com/netresearch/ofelia/issues/946",
+      "language": "Go",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-03T11:57:50.151988+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/ofelia-946-audit.json",
+      "question": {
+        "en": "Why does Stop() still wait after the mock job signals completion?",
+        "zh-CN": "mock job 已发出完成信号，Stop() 为什么还在等待？"
+      },
+      "known": {
+        "en": "The v1.2.1 CI report names the two-second shutdown assertion. At its commit c63741d, one ordinary run and 50 traced runs passed without controlling the start phase.",
+        "zh-CN": "v1.2.1 的 CI 报告指出关停断言在两秒后超时。在对应提交 c63741d 上，自然启动的 1 次普通运行和 50 次带轨迹运行均通过。"
+      },
+      "patch": {
+        "en": "Use @triggered for this manually started test job. The existing completion check and two-second shutdown deadline then pass under both timing controls.",
+        "zh-CN": "将这个由测试手动启动的 job 设为 @triggered。保留原来的完成检查和两秒关停时限，两组时序对照均通过。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf joined the two Go creation stacks to the same cron goroutine. triggerEntry started the manual execution and processDueEntries started the scheduled one. Only the manual execution returned.",
+        "zh-CN": "CoroPerf 将两个执行实例的创建栈关联到同一个 cron goroutine。triggerEntry 创建了手动执行，processDueEntries 创建了定时执行。只有手动执行返回。"
+      },
+      "required_evidence": {
+        "en": "The local trace includes both triggers, the shared job identity, the completion signal and the blocked channel receive. An equivalent failing CI trace would test the historical attribution.",
+        "zh-CN": "本地轨迹记录了两种触发、同一 job 的标识、完成信号和阻塞的通道接收。要核实历史 CI 是否同因，还需该次失败的对应轨迹。"
+      },
+      "diagnosis_plan": {
+        "en": "Match the completed execution to the job that Stop() is still waiting for.",
+        "zh-CN": "将已完成的执行实例与 Stop() 仍在等待的执行实例逐一对齐。"
+      },
+      "validation": {
+        "en": "On Linux and Go 1.27.4, releasing the test just before a one-second cron tick (target lead 220 µs) produced the reported assertion. Switching only the schedule to @triggered passed at the same target. A second pair delayed Stop by 1.1 s and gave the same failure/control split.",
+        "zh-CN": "Linux、Go 1.27.4。将测试启动时刻对齐到 cron 整秒前（目标提前 220 µs）后，出现报告中的关停断言。只改为 @triggered，在同一目标时刻通过。另一组将 Stop 延迟 1.1 秒，也得到同样的失败与对照结果。"
+      },
+      "limits": {
+        "en": "The tested commit matches the CI revision. The original CI run had no goroutine trace available for comparison. The timing controls establish the mechanism in this mock test.",
+        "zh-CN": "实测提交与 CI 一致。原 CI 缺少可比对的 goroutine 轨迹，时序对照验证的范围是这个 mock 测试。"
+      },
+      "first_step": {
+        "en": "Compare the two trigger paths if a CI trace becomes available.",
+        "zh-CN": "取得 CI 失败轨迹后，可按手动与定时两条创建栈比对。"
+      },
+      "diagnosis_result": {
+        "en": "The test starts one mock job manually and also schedules it every second. It opens its start gate once. The manual run finishes while the scheduled run is still waiting on startChan, so Stop() times out.",
+        "zh-CN": "同一 mock job 既手动启动又每秒定时启动，测试只发出一次启动信号。手动执行结束后，定时执行还在等 startChan，Stop() 因此超时。"
+      },
+      "repair_patch_path": "data/investigations/ofelia-946-fixture.patch"
+    },
+    {
+      "id": "prefecthq--prefect--18121",
+      "reference": "PrefectHQ/prefect #18121",
+      "url": "https://github.com/PrefectHQ/prefect/issues/18121",
+      "language": "Python / asyncio + threads",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-02T10:00:04.791170+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/prefect-18121-audit.json",
+      "question": {
+        "en": "Which task stops advancing between submission, worker completion and future.result()?",
+        "zh-CN": "从提交、工作线程执行到 future.result() 返回，哪个任务最先停止推进？"
+      },
+      "known": {
+        "en": "The original flat flow submits ten one-second tasks to five workers. With an isolated local server and SQLite, both the plain and captured runs returned ten results.",
+        "zh-CN": "原脚本在 5 个工作线程上提交 10 个一秒任务。使用独立的本地服务和 SQLite，普通运行和采集运行均返回 10 个结果。"
+      },
+      "patch": {
+        "en": "A repair comparison requires a run that leaves a submitted future unresolved.",
+        "zh-CN": "需要先捕获已提交的 future 一直未返回的运行，才能验证修复。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf recorded 317 client-side asyncio Tasks. The two still open at capture end belonged to EventLoopThread._run_until_shutdown. A separate task-run ID ledger joined all ten synchronous bodies, futures and database rows.",
+        "zh-CN": "CoroPerf 记录了客户端 317 个 asyncio Task，采集结束时仍在运行的两个均为 EventLoopThread._run_until_shutdown。另按 task-run ID 将 10 个同步任务函数、future 和数据库记录逐一匹配。"
+      },
+      "required_evidence": {
+        "en": "A failing run with a task-run ID, its last worker event, the future and the corresponding state row.",
+        "zh-CN": "一条真实挂起任务的 task-run ID、最后一次工作线程事件、对应 future 和状态记录。"
+      },
+      "diagnosis_plan": {
+        "en": "For each stalled ID, compare body return, state transition and future completion.",
+        "zh-CN": "对每个停滞 ID 比较任务函数返回、终态写入和 future 返回三个时点。"
+      },
+      "validation": {
+        "en": "Prefect 3.4.2 and CPython 3.10.14 match the report. The original script ran unmodified in two fresh environments. Each SQLite database contained one completed flow and ten completed task runs.",
+        "zh-CN": "Prefect 3.4.2 和 CPython 3.10.14 与报告一致。原脚本在两个独立环境中原样执行。两个 SQLite 数据库均记录了 1 个已完成 flow 和 10 个已完成 task run。"
+      },
+      "limits": {
+        "en": "The reporter’s service configuration, database and dependency lock are unknown. An initial observer error on synchronous threads was corrected and its run excluded. The measured client trace does not cover the server.",
+        "zh-CN": "报告未给出服务配置、数据库和依赖锁。首次探针处理同步线程出错，已修正并排除该次运行。CoroPerf 的采集范围是客户端。"
+      },
+      "input_gap": {
+        "en": "A stalled flow with the reporter’s backend or a trace from the affected environment.",
+        "zh-CN": "需要在报告所用后端上挂起的 flow，或受影响环境中的失败轨迹。"
+      },
+      "first_step": {
+        "en": "Use a stalled task-run ID to align the worker, future and backend state.",
+        "zh-CN": "用一个挂起任务的 task-run ID 对齐工作线程、future 和后端状态。"
+      },
+      "diagnosis_result": {
+        "en": "Both runs returned all ten results. Every captured task-run ID reached COMPLETED and its future returned the expected value. The reported intermittent hang remains unconfirmed.",
+        "zh-CN": "两次运行均返回 10 个结果。采集中每个 task-run ID 都进入 COMPLETED，对应 future 均返回预期值。报告中的偶发挂起仍未复现。"
+      }
     },
     {
       "id": "chriskohlhoff--asio--1720",
@@ -3051,7 +3160,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-01T19:07:16.702062+00:00",
+  "presentation_updated_at": "2026-12-04T02:35:48+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -3698,7 +3807,9 @@
       "textualize--textual--6578",
       "dask--distributed--8644",
       "yakubilik--divan--13",
-      "grafana--ai-sdk--1070"
+      "grafana--ai-sdk--1070",
+      "netresearch--ofelia--946",
+      "prefecthq--prefect--18121"
     ]
   }
 }
