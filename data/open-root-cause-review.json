@@ -36,6 +36,68 @@
   },
   "candidates": [
     {
+      "id": "logabell--dewarr--115",
+      "reference": "logabell/dewarr #115",
+      "url": "https://github.com/logabell/dewarr/issues/115",
+      "language": "Python / asyncio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 1,
+      "last_upstream_activity": "2026-12-04T01:14:12Z",
+      "last_source_check": "2026-12-04T22:36:09.319060+00:00",
+      "source_review_path": "data/investigations/dewarr-115-control-queues.json",
+      "question": {
+        "en": "Which pool served the two stalled queues, and why could the container stay healthy for nearly 13 days?",
+        "zh-CN": "两条积压队列由哪个工作池消费？积压近 13 天期间，容器为何持续显示健康？"
+      },
+      "known": {
+        "en": "Before restart, the reporter found 44,632 pending system jobs and 18,597 pending notification jobs. Other queues had no pending work. No job was running. Five workers had current heartbeats. After restart the reporter saw six workers and the backlog cleared in under 90 s.",
+        "zh-CN": "上游在重启前看到 system 队列有 44,632 项待办，notifications 队列有 18,597 项。其余队列没有待办，当时也没有任务正在执行。五个 worker 有近期心跳。重启后出现六个 worker，积压在 90 秒内清空。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf indexed nine reported measurements. Pending work totaled 63,229 jobs. Within that total, 18,596 periodic confirmation jobs at one per minute correspond to about 12.9 days. The snapshots contain no task IDs or individual job timings.",
+        "zh-CN": "CoroPerf 整理了上游报告的九项指标。两条队列共积压 63,229 项，其中周期确认任务有 18,596 项，按每分钟一项折合约 12.9 天。快照缺少协程标识和单项任务耗时。"
+      },
+      "diagnosis_result": {
+        "en": "Both queues belong exclusively to the control pool. In v0.3.9, readiness only checks that the API can connect to the database and resolve two tables. The container supervisor watches whole processes. Both checks can pass while the control queues stop draining.",
+        "zh-CN": "两条队列均由 control 工作池独占。v0.3.9 的就绪检查只验证 API 能连接数据库并找到两张表，容器监督程序只检查子进程是否退出。即使控制队列停止消费，这两项检查仍可通过。"
+      },
+      "source_review_result": {
+        "en": "The recovery loop retries jobs that have entered the doing state and whose worker is missing or stale. All 63,229 jobs in the snapshot were still todo. The pool group starts each pool once and has no replacement path if a child returns normally.",
+        "zh-CN": "自动重试会查找已进入 doing 状态且 worker 标识为空或心跳过期的任务。快照中的 63,229 项都还处于 todo 状态。启动时每个工作池各创建一次，子任务正常返回后没有补建路径。"
+      },
+      "coroperf_addition": {
+        "en": "Link the named pool task to its registration ID, most recent fetch and heartbeat, and eventual return, exception or cancellation.",
+        "zh-CN": "将有名称的工作池任务与注册 ID、最近一次取任务和心跳、最终返回或异常或取消记录关联。"
+      },
+      "patch": {
+        "en": "Restart restored service. The issue records no code change with a verified effect on the incident.",
+        "zh-CN": "重启恢复了服务。该 issue 尚无经过原故障验证的代码修复。"
+      },
+      "validation": {
+        "en": "The heartbeat registry records an ID and a timestamp. The incident snapshot has no ID-to-pool mapping. Queue ownership identifies the affected pool, while the missing heartbeat alone cannot establish that its task exited.",
+        "zh-CN": "心跳表记录 ID 和时间戳。事故快照缺少 ID 与工作池的对应关系。队列归属可以定位受影响的工作池，缺少一条心跳无法证明其任务已经退出。"
+      },
+      "required_evidence": {
+        "en": "The control task’s last fetch, wait or exit alongside its worker registration and last heartbeat, from before restart.",
+        "zh-CN": "重启前 control 任务的最后一次取任务、等待或退出记录，以及对应注册 ID 和最后一次心跳。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the last successful control fetch with the next worker registration, heartbeat and task lifecycle event in the same process.",
+        "zh-CN": "将最后一次成功取任务与同一进程中的 worker 注册、心跳及任务生命周期记录对齐。"
+      },
+      "limits": {
+        "en": "Recreating the container removed the original logs. The exact incident image digest and worker stacks are unavailable. The reason control stopped consuming remains open.",
+        "zh-CN": "容器重建时原始日志丢失，现场镜像摘要和 worker 调用栈均缺失。控制工作池最初为何停止消费仍待确认。"
+      },
+      "first_step": {
+        "en": "Associate the control task with its worker registration before reading its last lifecycle event.",
+        "zh-CN": "先核对 control 任务对应的注册 ID，再查看其最后一次生命周期记录。"
+      }
+    },
+    {
       "id": "ascasso--homeassistant-pge--110",
       "reference": "ascasso/homeassistant-pge #110",
       "url": "https://github.com/ascasso/homeassistant-pge/issues/110",
