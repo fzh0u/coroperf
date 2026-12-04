@@ -606,16 +606,16 @@
         "zh-CN": "CI 失败发生在读取 SSE 响应时，还是等待后台 agent 清理时？"
       },
       "diagnosis_result": {
-        "en": "The CI assertion failed before shutdown. All 116 isolated runs and three full-package runs passed locally. In a traced run the HTTP exchange finished while the hold tool was still blocked. The server returned only after the test released the tool. The CI exchange error remains unknown.",
-        "zh-CN": "CI 的断言在调用 shutdown 前就失败了。本地单独运行 116 次、整包运行 3 次均通过。轨迹中，hold 工具仍在等待时 HTTP 响应已读完；测试放行工具后服务才返回。CI 中的具体请求错误仍未知。"
+        "en": "CI failed at the request assertion before shutdown. All 100 isolated uninstrumented tests passed. Their server-side request latency had a median of 11.708 ms and a maximum of 544.945 ms. In one instrumented pass, the test waited 100.648 ms after starting shutdown before releasing the hold. The server returned 1.632 ms after release. The error from the CI request is still missing.",
+        "zh-CN": "CI 在发起关停前的请求断言处失败。100 次单独运行的原测试均通过，服务端请求耗时中位数为 11.708 毫秒，最长 544.945 毫秒。一次带观测的运行中，测试发起关停后过了 100.648 毫秒才放行后台任务，放行后 1.632 毫秒服务就返回了。仍缺 CI 请求的具体错误。"
       },
       "known": {
         "en": "The original job at c3011ab reports a failure after about five seconds at close_test.go:111. It omits the error returned by exchange. The shutdown call follows on line 115.",
         "zh-CN": "提交 c3011ab 的原始作业约在第 5 秒于 close_test.go 第 111 行失败。日志摘录缺少 exchange 返回的错误值，shutdown 调用在之后的第 115 行。"
       },
       "coroperf_addition": {
-        "en": "Runtime trace markers and CoroPerf creation stacks identify the test, serve and hold goroutines. In the completing run, shutdown waited for the test’s release for at least 100 ms. The hold then returned before serve.",
-        "zh-CN": "运行时标记和 CoroPerf 创建栈区分出测试、serve 与 hold 三个 goroutine。在完成的运行中，shutdown 发起后至少等了 100 毫秒，测试才放行 hold；随后 hold 先返回，serve 再返回。"
+        "en": "Six timed Go events span the test, hold tool and server. In the captured pass the HTTP exchange returned 5.835 ms after the hold tool entered. Once the test released that tool, it returned in 0.040 ms and the server returned another 1.592 ms later. The test deliberately waits 100 ms before release.",
+        "zh-CN": "6 个带时间戳的 Go 事件覆盖测试、hold 工具和服务端。成功样本中，hold 工具进入后 5.835 毫秒，HTTP 交换返回。测试主动等待 100 毫秒再放行；放行后工具用时 0.040 毫秒返回，随后服务端又过了 1.592 毫秒返回。"
       },
       "patch": {
         "en": "The report lacks the failing exchange error needed to select a fix.",
@@ -4799,8 +4799,9 @@
         "metrics_path": "data/investigations/prisma-30206-transaction-metrics.json"
       },
       "seanmonstar--reqwest--2133": {
-        "en": "The capture includes a zero receive window. Match that interval with a server-side read and a client body poll to locate where progress stops.",
-        "zh-CN": "抓包显示接收窗口曾降为零。需对齐同一时段服务端的读取和客户端对请求体的轮询，确定哪侧先停止推进。"
+        "en": "The attached client log contains one 100 GiB PUT. After its last logged byte flush, Hyper recorded another 102 buffer appends of 4 KiB each (408 KiB). The log ends in that same second. This locates the last observed client progress in upload buffering. The later wait duration and server read position are unknown.",
+        "zh-CN": "上游日志里有一次 100 GiB 的 PUT 上传。最后一次记录到刷出字节后，Hyper 又记录了 102 次向缓冲区追加 4 KiB，共 408 KiB。日志在同一秒结束。最后可见的客户端进展是上传数据进入缓冲区，后续等待时长和服务端读取位置仍未知。",
+        "metrics_path": "data/investigations/reqwest-2133-upload-metrics.json"
       },
       "grpc--grpc-node--1839": {
         "en": "The readable side emits end. A timeline of iterator completion, writable finish and final RPC status is needed for the same duplex call.",
@@ -4812,16 +4813,18 @@
         "metrics_path": "data/investigations/sheetpredict-1245-ci-metrics.json"
       },
       "n0-computer--iroh--4691": {
-        "en": "Pair path selection and handshake progress from both endpoints with the relay state on the same connection. The upstream relay-only control succeeds.",
-        "zh-CN": "上游仅使用中继的对照可以连接。需对齐同一连接两端的路径选择、握手进度和中继状态。"
+        "en": "The reporter compared eight network and path configurations. Six completed and two timed out. In one paired comparison, the relay-only connection completed in 2 ms and the connection offered both paths timed out after 30 s. The table gives no repeat counts or per-path handshake timestamps. It locates the delay before connection establishment but cannot identify the stalled endpoint.",
+        "zh-CN": "上游对比了 8 种网络与路径配置，6 种完成连接，2 种超时。其中一组对照里，仅使用中继时 2 毫秒连通，同时提供两条路径时 30 秒后超时。各配置的重复次数和分路径握手时间均未记录。停顿发生在连接建立前，具体卡在哪一端仍未知。",
+        "metrics_path": "data/investigations/iroh-4691-connection-metrics.json"
       },
       "chriskohlhoff--asio--1639": {
-        "en": "The reported thread is waiting on the reactor mutex in schedule_timer. The owner’s stack and the timer and resolver callback order are still missing.",
-        "zh-CN": "上游线程在 schedule_timer 中等 reactor 互斥锁。仍需锁持有者的栈、定时器实例及 resolver 回调顺序。"
+        "en": "The 13 frames from one thread place Socket.cpp:543 inside timer registration, waiting for the reactor mutex in schedule_timer. The caller sets a 2 s expiry. The sample has no wait duration, owner thread or callback timestamps, so it cannot establish a cancellation deadlock.",
+        "zh-CN": "上游同一线程的 13 帧显示，Socket.cpp 第 543 行正在登记定时器，线程在 schedule_timer 中等待 reactor 互斥锁。调用方配置的定时期限为 2 秒。栈中缺少实际等待时长、持锁线程和回调时间，尚无法确认取消操作是否导致死锁。"
       },
       "actix--actix-web--3382": {
-        "en": "The failure depends on the network. A failing client trace should distinguish connection acquisition, TLS completion and response-body progress.",
-        "zh-CN": "现象随网络环境变化。需要一次失败连接的轨迹，区分获取连接、完成 TLS 握手和读取响应体的阶段。"
+        "en": "The reporter observed the stall on two Wi-Fi networks where curl and the browser completed the downloads. The build uses awc 3.5.0 with a 5 s request deadline up to the response headers. It then reads the body stream with its separate timeout disabled. There is no timestamp for headers or the last chunk from the stalled download, so the failing phase remains open.",
+        "zh-CN": "报告者在两个 Wi-Fi 网络上遇到停顿，同一网络下 curl 和浏览器能完成下载。构建使用 awc 3.5.0，请求的默认 5 秒期限覆盖到收到响应头；之后逐块读取响应体，单独的读取期限未启用。故障记录缺少响应头和最后一个数据块的时间，尚无法判定停在哪个阶段。",
+        "metrics_path": "data/investigations/actix-3382-client-timing.json"
       },
       "bytebeamio--rumqtt--978": {
         "en": "The broker stops accepting new connections after days of operation. A snapshot of its listener, router and open descriptors at that time would narrow the wait.",
@@ -4832,8 +4835,9 @@
         "zh-CN": "需要在上游报告的调试会话中对齐 reader 的取消等待与 fetch 原生资源的关闭回调。"
       },
       "masa-koz--msquic-async-rs--114": {
-        "en": "The report describes three distinct failures. Keep a separate callback, wakeup and OS trace for each failing test and platform.",
-        "zh-CN": "报告包含三起不同的故障。每项失败测试都需要对应平台上的回调、唤醒和系统轨迹。"
+        "en": "On macOS the cargo test step was cancelled after 39 min 2 s while test_write_chunks was outstanding. The same step passed in 71 s on the same commit. A separate Linux test_poll_write snapshot showed 3 s of CPU in 496 s elapsed across a 34-thread process. Five isolated reruns passed. The third incident returned an error during connection startup. The stalled write operation has no callback trace.",
+        "zh-CN": "macOS 上，test_write_chunks 尚未完成，cargo test 步骤在 39 分 2 秒后被取消；同一提交重跑该步骤用时 71 秒并通过。另一次 Linux test_poll_write 停顿中，34 线程进程经过 496 秒，只消耗 3 秒 CPU，单独重跑 5 次全部通过。第三起故障在连接启动时返回错误。两次写入停顿均缺少故障时的回调轨迹。",
+        "metrics_path": "data/investigations/msquic-114-test-metrics.json"
       }
     },
     "pending_source_stacks": {
