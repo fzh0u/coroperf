@@ -447,16 +447,16 @@
         "zh-CN": "21 次整包测试均通过。三份轨迹共记录 797 段 Item.Drain 内的等待，从测试 goroutine 进入系统调用或等待状态计到它再次运行。三组最长的一段都在 unlinkat，单独运行、共享 CPU 配 tmpfs、共享 CPU 配本地磁盘分别为 0.074、0.642、0.575 毫秒。原报告中的超时仍需失败现场轨迹定位。"
       },
       "known": {
-        "en": "The report identifies four tests that sometimes stall when the full package runs on a busy eight-core host. Local tests used its base revision 22a915d and the upstream temporary volume fixtures.",
-        "zh-CN": "报告点名了四项 Drain 测试，整包在繁忙的 8 核主机上运行时偶发停滞。本地使用报告中的基线提交 22a915d 和上游临时卷测试数据。"
+        "en": "The reporter saw 4 timeouts in 4 full-package runs on a busy 8-core host with 90 s or 120 s limits. Each of the four named Drain tests passed in isolation. At the reported baseline 22a915d, none of the four calls t.Parallel(). In all 21 local package logs, each named test finished before the next one started. Only two socket tests entered parallel mode, after all four Drain tests had finished.",
+        "zh-CN": "上游在繁忙的 8 核主机上跑了 4 次整包测试，4 次都达到 90 秒或 120 秒的超时上限。点名的四项 Drain 测试单独运行均通过。在报告中的基线提交 22a915d 上，这四项测试均未调用 t.Parallel()。本地 21 份整包日志中，每一项都在下一项开始前结束。仅有两项套接字测试进入并行模式，且都在这四项结束之后。"
       },
       "patch": {
         "en": "No locally verified change for the reported timeout.",
         "zh-CN": "原始超时仍缺经本地验证的修复。"
       },
       "coroperf_addition": {
-        "en": "In each trace CoroPerf linked eight test-body goroutines across the four named tests and their subtests to a stack inside Item.Drain and a runtime exit. Following the same GoIDs through their state transitions also bounds the time spent ready to run after each observed wait. The longest such scheduling delay across all three traces was 6.336 µs.",
-        "zh-CN": "每份轨迹里，CoroPerf 都把四项测试及其子测试中的 8 个 goroutine 与 Item.Drain 执行栈和退出事件对应起来。按同一 GoID 追踪每段等待后从就绪到再次运行的时间，三份轨迹中最长为 6.336 微秒。"
+        "en": "Each of the three CoroPerf traces linked eight test-body goroutines to Item.Drain. Their lifetimes, measured from GoCreate to GoEnd, never overlapped within a trace. The longest time a sampled Drain goroutine spent runnable before it ran again was 6.336 µs. Work started by an earlier test might still have been running when the upstream suite timed out. Identifying it requires the goroutine dump from that run.",
+        "zh-CN": "三份 CoroPerf 轨迹各记录了 8 个进入 Item.Drain 的测试 goroutine。从 GoCreate 到 GoEnd 逐对比对，每份轨迹内这 8 个 goroutine 的生命周期均无重叠。采到的 Drain 等待中，从就绪到再次运行最长为 6.336 微秒。要判断上游超时时是否还有早先测试留下的后台任务，需要该次运行的 goroutine 转储。"
       },
       "validation": {
         "en": "Linux, Go 1.27.4, 90-second package deadline. One baseline passed. Ten independent full-package runs then shared eight CPUs on tmpfs, and ten shared the same CPUs with local disk fixtures. All concurrent runs finished within 2.73 s.",
@@ -890,8 +890,8 @@
         "zh-CN": "上游使用 macOS arm64 和 Bun 1.4.5。在 CPU 负载下，子进程已消失而测试仍在等 close 的情况，在无预加载的空目录中出现 1/20 次，在带测试预加载的包中出现 4/20 次。两组的目录和预加载配置均有差异。"
       },
       "coroperf_addition": {
-        "en": "A targeted callback graph records the returned ChildProcess PID and its stdin, stdout, stderr, exit and close events. An independent system-call trace matched wait4 exit status zero to the same PID that reached the test callback.",
-        "zh-CN": "CoroPerf 的回调轨迹记录了 ChildProcess 的 PID、三条标准流的事件以及 exit、close。独立系统调用轨迹将 wait4 的退出码 0 与回调中观察到的同一个 PID 对齐。"
+        "en": "The trace recorded the returned PID and all three standard streams. A separate syscall trace matched wait4 exit status 0 to the PID seen in its callbacks. In all 30 Linux event traces, stderr was the last output stream to close. In Bun 1.4.5 its close listener directly emits ChildProcess.close once all required notifications have arrived. The median 8.965 µs between those two observed events includes synchronous logging and listener execution. The failed macOS run has no corresponding event sequence.",
+        "zh-CN": "轨迹记录了子进程 PID 和三条标准流的事件，另一次系统调用采集将 wait4 退出码 0 与当次回调的 PID 对齐。在 30 份 Linux 事件轨迹中，最后关闭的输出流都是 stderr。Bun 1.4.5 的源码显示，所需通知收齐时，该流的 close 监听器会在同一次调用中发出 ChildProcess.close。两条事件记录之间的中位数 8.965 微秒包含同步写日志和执行监听器的时间。macOS 故障时的事件顺序仍未知。"
       },
       "validation": {
         "en": "Bun 1.4.5 (a7733435c), Linux x86_64. The test, its child and two CPU workers shared one CPU in the loaded comparison. A plain Bun script and Bun.spawn under bun test also passed all 30 runs each.",
@@ -4098,7 +4098,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T20:22:23+00:00",
+  "presentation_updated_at": "2026-12-04T20:30:18+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
