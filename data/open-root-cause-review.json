@@ -647,6 +647,173 @@
       }
     },
     {
+      "id": "leadingterm--gang--157",
+      "reference": "leadingterm/gang #157",
+      "url": "https://github.com/leadingterm/gang/issues/157",
+      "language": "Rust / Tokio",
+      "stage": "diagnosed",
+      "last_source_check": "2026-12-04T05:04:23+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": true,
+      "source_review_path": "data/investigations/gang-157-audit.json",
+      "question": {
+        "en": "Can the SDK finish before the fake server receives the PUT that should release the test?",
+        "zh-CN": "SDK 能否在模拟服务器收到 PUT 并放行测试之前就返回？"
+      },
+      "diagnosis_result": {
+        "en": "With the paused Tokio clock, the SDK can exhaust its 10-second operation-attempt budget before the token PUT is sent. The test keeps waiting for a notification only the PUT handler can send. A bounded pre-dispatch delay reproduced this wait in five of five local runs.",
+        "zh-CN": "Tokio 的虚拟时钟可在令牌 PUT 发出前走完 SDK 的 10 秒尝试期限。SDK 已返回，测试仍在等待只有 PUT 处理函数才会发出的通知。给发送前加一段有上限的延迟后，5 次本地运行都停在这里。"
+      },
+      "known": {
+        "en": "The macOS arm64 report identifies the one unfinished test when Bazel stopped at 60.1 s. The same test target passed on an unchanged retry. The reporter supplied the failing revision 277a0bf.",
+        "zh-CN": "macOS arm64 的 Bazel 日志在 60.1 秒超时，同组只有这个测试没有结束记录。相同源码重跑通过，报告给出了失败版本 277a0bf。"
+      },
+      "coroperf_addition": {
+        "en": "Source phase probes and Tokio task identities link the server and SDK tasks back to the test. The SDK recorded OperationAttempt at 10 virtual seconds. The last test event was its wait for notification; the dispatch and handler events never occurred in those runs.",
+        "zh-CN": "通过源码观测点和 Tokio 任务 ID，CoroPerf 把服务端任务与 SDK 任务关联到同一个测试。SDK 在虚拟时间第 10 秒返回 OperationAttempt 超时。测试的最后一个事件是等待通知，5 次运行都没有出现请求发出或处理函数进入的事件。"
+      },
+      "validation": {
+        "en": "All 100 unmodified runs passed on Linux. A 50 ms real delay before dispatch selected the failing order five times (2 s wall-clock cutoff). With the same delay and automatic clock advance held until the handler signaled, 30/30 reached the intended 24-hour virtual HTTP read deadline and passed. A local backport of the upstream test change passed 100/100.",
+        "zh-CN": "Linux 上原测试自然运行 100 次均通过。在发送前加入 50 毫秒实际延迟后，5 次都达到外层 2 秒上限。保留相同延迟，让虚拟时钟在处理函数通知前保持不动后，30 次都触发预期的 24 小时虚拟 HTTP 读超时并通过。适配到该版本的上游测试修改另跑 100 次，全部通过。"
+      },
+      "patch": {
+        "en": "The linked upstream change gives a test connector and the SDK a shared clock. The local patch adapts two Rust API calls for the locked Cargo build and checks the transport error class.",
+        "zh-CN": "上游修改让测试连接器和 SDK 共用测试时钟，并断言传输层错误类型。下方本地补丁适配了锁定 Cargo 依赖所需的两处 Rust API 调用。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare SDK completion, PUT dispatch and handler notification on the same Tokio timeline.",
+        "zh-CN": "在同一条 Tokio 时间线上比对 SDK 返回、PUT 发出和处理函数通知。"
+      },
+      "required_evidence": {
+        "en": "The audit contains measured task IDs, observed phase order, virtual deadlines and comparison outcomes.",
+        "zh-CN": "记录包含实测任务 ID、事件顺序、虚拟时钟期限及对照结果。"
+      },
+      "limits": {
+        "en": "The local test runs under Linux and Cargo. The macOS Bazel timeout lacks a task trace. The pre-dispatch delay deliberately selects a scheduling order.",
+        "zh-CN": "本地使用 Linux 和 Cargo。原 macOS Bazel 现场缺少任务轨迹，发送前的延迟用于选定一种执行顺序。"
+      },
+      "first_step": {
+        "en": "Inspect the SDK return event in before-dispatch and dispatch-clock-held in the evidence.",
+        "zh-CN": "在实测记录中对照 before-dispatch 和 dispatch-clock-held 两组的 SDK 返回事件。"
+      },
+      "upstream_follow_up_url": "https://github.com/leadingterm/gang/commit/a77c65ef0de53dc449c129b3e3931ea68cf9e7b3",
+      "repair_patch_path": "data/investigations/gang-157-test-clock.patch"
+    },
+    {
+      "id": "omnilib--aiosqlite--382",
+      "reference": "omnilib/aiosqlite #382",
+      "url": "https://github.com/omnilib/aiosqlite/issues/382",
+      "language": "Python / FastAPI + aiosqlite",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T05:04:23+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/sqlite-382-audit.json",
+      "question": {
+        "en": "Does WAL cause failed writes in the original event route when the database and application run in-process?",
+        "zh-CN": "在进程内运行原事件路由，WAL 模式下能否重现并发写入失败？"
+      },
+      "diagnosis_result": {
+        "en": "All 1,600 requests to the original FastAPI route returned HTTP 200 and all 1,600 rows were stored. Each journal mode accounted for 800 writes, including 700 at concurrency 100. The report’s database-open error and client disconnects remain unexplained.",
+        "zh-CN": "原 FastAPI 路由处理了 1,600 个请求，全部返回 HTTP 200，且 1,600 行均已入库。两种日志模式各写入 800 行，其中各有 700 行在并发 100 时写入。原报告中的数据库打开错误和客户端断连仍待定位。"
+      },
+      "known": {
+        "en": "The issue reports 440 successes, 1,312 server errors and 8,248 other outcomes in 10,000 network requests with WAL. The supplied app checks the user and inserts one event using Piccolo and aiosqlite.",
+        "zh-CN": "上游在 WAL 模式下发出 10,000 个网络请求，记录到 440 个成功、1,312 个服务端错误及 8,248 个其他结果。原应用通过 Piccolo 和 aiosqlite 查询用户并插入事件。"
+      },
+      "coroperf_addition": {
+        "en": "In each 100-request trace, CoroPerf linked all 100 request tasks to their caller and recorded zero open tasks at the end. Await-chain observations found pending requests at authentication and event insertion. Sampled process-wide open descriptor counts peaked at 201 in WAL and 108 in DELETE.",
+        "zh-CN": "两次并发 100 的采集中，CoroPerf 均将 100 个请求任务关联到调用方，结束时未完成任务数为 0。等待链采样命中了鉴权和事件插入。进程文件描述符的采样峰值在 WAL 下为 201，在 DELETE 下为 108。"
+      },
+      "validation": {
+        "en": "Used the linked Chapter 8 app at 0fd2d02, a fresh fixture database per run, the project runtime lock (aiosqlite 0.22.1, Piccolo 1.30.0), and its 10-second SQLite busy timeout. Reversed journal-mode order in the repeated 100-concurrency comparison.",
+        "zh-CN": "在 0fd2d02 版本的 Chapter 8 应用上，每次使用独立数据库副本，按项目锁文件安装 aiosqlite 0.22.1、Piccolo 1.30.0，并保留 SQLite 的 10 秒忙等待超时。两轮并发 100 的对照交换了日志模式的执行顺序。"
+      },
+      "patch": {
+        "en": "The measured runs completed in both modes. There is no validated fix for the reported failure.",
+        "zh-CN": "两种日志模式的实测均完成，原故障仍缺少可验证的修复。"
+      },
+      "required_evidence": {
+        "en": "A failing run needs an SQLite extended error or OS error and the corresponding request outcome in the server and client logs.",
+        "zh-CN": "需要同一失败请求的 SQLite 扩展错误码或系统错误码，以及对应的服务端和客户端日志。"
+      },
+      "diagnosis_plan": {
+        "en": "Keep application and database results aligned per request and compare them with transport outcomes.",
+        "zh-CN": "按请求对齐应用结果、数据库写入与传输层结果。"
+      },
+      "limits": {
+        "en": "In-process ASGI omits Uvicorn sockets and Bombardier. The lower request count and host also differ. Descriptor samples do not identify an exhausted limit.",
+        "zh-CN": "进程内 ASGI 调用省去了 Uvicorn 套接字和 Bombardier。请求总量和主机也与原报告不同。采样记录的描述符数量不足以判断原现场是否耗尽了系统资源。"
+      },
+      "first_step": {
+        "en": "Match one original database-open exception to its OS error and its client outcome.",
+        "zh-CN": "取得原现场一次数据库打开异常，关联其系统错误和对应的客户端结果。"
+      },
+      "input_gap": {
+        "en": "A server/SQLite error paired with a client failure in the original network setup.",
+        "zh-CN": "缺少原网络环境中一组能相互对应的客户端失败、服务端和 SQLite 错误。"
+      }
+    },
+    {
+      "id": "freenet--freenet-core--6277",
+      "reference": "freenet/freenet-core #6277",
+      "url": "https://github.com/freenet/freenet-core/issues/6277",
+      "language": "Rust / Tokio",
+      "stage": "follow_up",
+      "last_source_check": "2026-12-04T05:09:39+00:00",
+      "upstream_state": "open",
+      "new_execution": true,
+      "root_cause_confirmed": false,
+      "source_review_path": "data/investigations/freenet-6277-audit.json",
+      "question": {
+        "en": "Does a 100 ms timeout mean the priority stream stopped waking up?",
+        "zh-CN": "优先级流触发 100 毫秒超时后，流本身还能继续收消息吗？"
+      },
+      "diagnosis_result": {
+        "en": "A scheduler pause is sufficient to trip the original 100 ms assertion. In five controlled runs the receiver timed out on iteration 6, then read a real message from the same stream within 0.16 ms. The original incident has no scheduler trace to identify its cause.",
+        "zh-CN": "调度停顿足以触发原测试的 100 毫秒断言。在 5 次受控运行中，接收方均在第 6 次迭代超时，随后在 0.16 毫秒内从同一个流读到了实际消息。原始失败缺少调度记录，根因仍待确认。"
+      },
+      "known": {
+        "en": "Upstream observed one timeout in 150 mixed-suite runs on a busy host. The test uses a single-thread Tokio runtime, six local sender tasks, seeded inter-message sleeps and one wall-time deadline per receive.",
+        "zh-CN": "上游在繁忙主机上运行混合测试组，150 次中出现 1 次超时。该测试在单线程 Tokio 运行时启动 6 个本地发送任务，随机种子决定发送间隔，每次接收都有一个实际时间期限。"
+      },
+      "coroperf_addition": {
+        "en": "Tokio task IDs link all six senders to the test. The receiver was pending at iteration 6 when the process was stopped. After resumption the deadline fired, then the next poll sequence obtained a message in 0.136–0.153 ms. With paused Tokio time the same suspension consumed zero virtual milliseconds in all five runs.",
+        "zh-CN": "CoroPerf 通过 Tokio 任务 ID 将 6 个发送任务关联到测试。进程暂停时，接收方在第 6 次迭代等待消息。恢复后期限先到，随后在 0.136 至 0.153 毫秒内取到消息。换用虚拟时钟后，相同停顿在 5 次对照中消耗的虚拟时间均为 0 毫秒。"
+      },
+      "validation": {
+        "en": "The untouched test passed 12/12 ordinary runs at nice 19. In a matched 220 ms process-stop comparison the original assertion failed in 11/12 runs and the one-line paused-clock test passed 12/12. The latter also passed 40 ordinary runs. A separate traced comparison kept the deadline, all five seeds and the 1,700-message checks per seed.",
+        "zh-CN": "nice 19 下原测试自然运行 12 次均通过。对两版测试在相同时间窗口暂停进程 220 毫秒，原测试 12 次中 11 次超时，仅切换测试时钟后 12/12 通过，另有 40 次自然运行通过。带轨迹的对照保留了 100 毫秒期限、5 个种子和每个种子 1,700 条消息的检查。"
+      },
+      "patch": {
+        "en": "The linked local test control sets start_paused on the existing Tokio test. It preserves the assertion and the stream implementation. The upstream scheduling conditions remain unverified.",
+        "zh-CN": "本地对照只为原 Tokio 测试设置 start_paused，保留原断言和流实现。上游失败时的调度条件仍待核实。"
+      },
+      "diagnosis_plan": {
+        "en": "Check the first pending poll, the deadline and the next delivery on the same stream, alongside the producer tasks.",
+        "zh-CN": "在同一个流上对齐首次等待、期限触发和随后到达的消息，并核对发送任务。"
+      },
+      "required_evidence": {
+        "en": "A trace of a naturally failing mixed-suite run needs runnable intervals and the last send, wake and poll around the first missed deadline.",
+        "zh-CN": "需要在混合测试组自然失败时记录线程何时可运行，以及首次超时前后的发送、唤醒和轮询。"
+      },
+      "limits": {
+        "en": "The local stop was deliberate. Upstream did not record how long its process was descheduled. A missed wakeup in that historical run remains possible.",
+        "zh-CN": "本地停顿由实验主动引入。上游未记录进程实际失去调度的时长，历史失败是否另有唤醒遗漏仍待验证。"
+      },
+      "first_step": {
+        "en": "Inspect the five same-stream delivery timings and the matched clock comparison in the evidence.",
+        "zh-CN": "证据文件列出了 5 次超时后同一流的消息到达时间及两种时钟的对照。"
+      },
+      "input_gap": {
+        "en": "Scheduler and wake events from the actual intermittent failure.",
+        "zh-CN": "缺少原间歇性失败现场的调度与唤醒事件。"
+      },
+      "repair_patch_path": "data/investigations/freenet-6277-test-clock.patch"
+    },
+    {
       "id": "chriskohlhoff--asio--1720",
       "reference": "Asio #1720",
       "url": "https://github.com/chriskohlhoff/asio/issues/1720",
@@ -3432,7 +3599,7 @@
     "en": "Locally verified causes appear first, with source repairs distinguished from local counterfactuals. Pending investigations retain their own evidence limits.",
     "zh-CN": "已验证的本地根因排在前面，并区分源码修复与局部干预对照。待调查条目保留各自的证据范围。"
   },
-  "presentation_updated_at": "2026-12-04T03:12:48+00:00",
+  "presentation_updated_at": "2026-12-04T05:09:39+00:00",
   "diagnosis_protocol": {
     "status": "local_causes_and_repair_scopes_recorded",
     "claim": {
@@ -4086,7 +4253,10 @@
       "greghaskins--csi-miami--127",
       "ristik--bft-core--1440",
       "nerdobaggins--agent-orb--166",
-      "docker--docker-agent--5114"
+      "docker--docker-agent--5114",
+      "leadingterm--gang--157",
+      "omnilib--aiosqlite--382",
+      "freenet--freenet-core--6277"
     ]
   }
 }
