@@ -30,7 +30,7 @@
     "https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/v1/worker/gpu/mm/encoder_runner.py#L128-L144",
     "https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/v1/worker/gpu/model_runner.py#L961-L974"
   ],
-  "interpretation": "The TP0 message describes the planned encoder workload before the encoder call. The EngineCore warning gives a 60 s wait interval, not a kernel duration. The reported GPU and CPU percentages lack per-rank series. The older same-hardware control uses a different build and runtime recipe.",
+  "interpretation": "The TP0 message precedes its encoder call. The separate TileLang warning is consistent with compilation on the decoder path but has no rank label. The 60 s warning interval and the unscoped GPU/CPU percentages do not identify the operation holding up either worker.",
   "missing": "Last completed encoder/decoder phase and time-aligned samples for both ranks. Exact elapsed time for the incomplete launch was not published.",
   "source_body_sha256": "7e907834625d8220ed165791b326d89801cb73b2ce3f798ce8555c91a43c8181",
   "local_application_execution": false,
@@ -51,6 +51,18 @@
       "event": "encoder profile input budget"
     },
     {
+      "reporter_process": null,
+      "reporter_pid": null,
+      "event": "NCCL version banner"
+    },
+    {
+      "reporter_process": null,
+      "reporter_pid": null,
+      "event": "TileLang vectorization warning",
+      "loop_variable": "i_hci",
+      "extent": 4
+    },
+    {
       "reporter_process": "EngineCore",
       "reporter_pid": 170,
       "source_file": "shm_broadcast.py",
@@ -59,10 +71,98 @@
     }
   ],
   "coroperf": {
-    "observations": 3,
+    "observations": 5,
     "attributed_observations": 0,
     "creator_links": 0,
     "diagnostics": 0
   },
-  "method": "CoroPerf imported one source location per distinct published log marker. Repeated warnings were counted once. Clock values for separate runs were not aligned. No thread stack, coroutine identity, owner or task edge was inferred. All performance values are reported by the linked upstream sources."
+  "method": "CoroPerf imported the five distinct printed startup messages in the excerpt. The repeat annotation refers to the same warning. Source order is preserved, without inferring cross-process chronology, task ownership or causal edges. The kernel source match is static.",
+  "compiler_warning": {
+    "reported_order": "After the TP0 encoder budget message in the combined excerpt.",
+    "worker_rank": null,
+    "timestamp": null,
+    "known_matching_source": [
+      {
+        "source": "https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/model_executor/kernels/mhc/tilelang_kernels.py#L789-L835",
+        "file_sha256": "61a384a091344d8207a04b2b7c74d30a81626eec4c068cf1dd034699cbfc34b5"
+      },
+      {
+        "source": "https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/model_executor/kernels/mhc/tilelang.py#L791-L813",
+        "file_sha256": "204e19209db5b19eb3dd25ea6ae10c84425dee02ef5bc896eca3f83da6149a8e"
+      },
+      {
+        "source": "https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/models/deepseek_v4/nvidia/model.py#L1603-L1628",
+        "file_sha256": "5d5a74e339cd110def9b5e37a56fa602a42cdece98811013fb69700a0274a224"
+      },
+      {
+        "source": "https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/v1/worker/gpu/model_runner.py#L961-L975",
+        "file_sha256": "725c47114e148ade3a26b4cc9c5f7295588fdd387afc3cb5fdb2d16513a1bb5c"
+      }
+    ],
+    "upstream_discussion": "https://github.com/vllm-project/vllm/issues/70591#issuecomment-7254182211",
+    "interpretation": "The named vectorized loop matches the TileLang MHC post kernel called by the DeepSeek text model. The runner can reach the decoder dummy run after the encoder profiling call. The warning is evidence of compilation, with no issuing rank, return event or kernel duration."
+  },
+  "coroperf_input": {
+    "schema_version": 1,
+    "language": "python",
+    "runtime": "vLLM upstream startup log",
+    "frame_order": "leaf_to_root",
+    "producer": {
+      "name": "Published startup messages",
+      "observation_kind": "source_log_marker"
+    },
+    "segments": [
+      {
+        "id": 0,
+        "coroutine_id": null,
+        "capture_reason": "sample",
+        "frames": [
+          {
+            "function": "utils.py:343 KV layout selection"
+          }
+        ]
+      },
+      {
+        "id": 1,
+        "coroutine_id": null,
+        "capture_reason": "sample",
+        "frames": [
+          {
+            "function": "encoder_runner.py:131 encoder profile input budget"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "coroutine_id": null,
+        "capture_reason": "sample",
+        "frames": [
+          {
+            "function": "NCCL version banner"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "coroutine_id": null,
+        "capture_reason": "sample",
+        "frames": [
+          {
+            "function": "TileLang vectorization warning for i_hci"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "coroutine_id": null,
+        "capture_reason": "sample",
+        "frames": [
+          {
+            "function": "shm_broadcast.py:812 shared-memory wait warning"
+          }
+        ]
+      }
+    ],
+    "edges": []
+  }
 }
