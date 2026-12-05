@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "fedibtc--manifold--467",
+      "reference": "fedibtc/manifold #467",
+      "url": "https://github.com/fedibtc/manifold/issues/467",
+      "language": "Rust / Tokio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-03T16:16:29Z",
+      "last_source_check": "2026-12-05T00:32:51.383986+00:00",
+      "source_review_path": "data/investigations/manifold-467-daemon-shutdown.json",
+      "upstream_follow_up_url": "https://github.com/fedibtc/manifold/actions/runs/47140040810/job/144372703126",
+      "question": {
+        "en": "Why did workers keep progressing after SIGTERM, and where did the process exceed the 45-second shutdown deadline?",
+        "zh-CN": "为什么工作任务在 SIGTERM 之后仍有进展？哪一段关停等待超过了测试的 45 秒期限？"
+      },
+      "known": {
+        "en": "The test passed its allocation assertions. The issue reports exits for shutdown_signal, admin_api and public_api, worker activity for about 5 s after SIGTERM, and forced cleanup at the 45 s process-exit deadline.",
+        "zh-CN": "测试的分配断言全部通过。上游记录了 shutdown_signal、admin_api 和 public_api 退出，SIGTERM 后约 5 秒内仍有后台工作，进程到 45 秒期限仍未退出，随后由测试清理。"
+      },
+      "diagnosis_result": {
+        "en": "The gateway and stability allocation workers check cancellation between passes. Once the timer selects a pass, their shared loop awaits its completion. A pass already selected can therefore continue through several steps after SIGTERM. The report does not identify the final task holding the process open.",
+        "zh-CN": "网关和稳定池的分配任务都在两轮工作之间检查取消信号。定时器一旦选中一轮工作，公共循环就会等待这轮工作返回。因此，已选中的一轮可以在 SIGTERM 后继续推进多个步骤。现有记录无法确定进程最后在等哪个任务。"
+      },
+      "source_review_result": {
+        "en": "On ordinary shutdown, runtime_generations cancels the generation, closes its task tracker and waits for all tracked tasks. This wait has no local deadline. The function then returns before the explicit client shutdown call cited in the test comment. Among the three top-level tasks, only runtime_generations has no exit in the issue summary.",
+        "zh-CN": "正常关停时，runtime_generations 取消本代任务，关闭任务跟踪器，然后等待所有登记的任务结束。这段等待没有单独的超时。函数随后直接返回，跳过测试注释中提到的显式客户端关闭调用。三个顶层任务中，只有 runtime_generations 的退出未出现在上游摘要里。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf aligned four observations from the issue and six CI step timestamps at the failing commit. The full Run selfci step failed in 7 min 27 s and 7 min 49 s, then passed in 4 min 58 s. Only the first attempt is linked to this shutdown failure.",
+        "zh-CN": "CoroPerf 核对了上游报告中的四项观察和同一提交的六个 CI 步骤时间戳。整个 Run selfci 步骤前两次分别用时 7 分 27 秒、7 分 49 秒并失败，第三次用时 4 分 58 秒并通过。只有第一次能与本次关停超时对应。"
+      },
+      "validation": {
+        "en": "At the failing revision, stop() starts the 45 s clock after signalling the process and checks for exit every 50 ms. The locked tokio-util 0.7.18 source confirms that closing the tracker lets wait() finish once all tracked tasks exit.",
+        "zh-CN": "失败版本的 stop() 在发送信号后开始计算 45 秒，每 50 毫秒检查进程是否退出。按 Cargo.lock 校验的 tokio-util 0.7.18 源码显示，跟踪器关闭后，仍要等所有登记的任务结束，wait() 才能返回。"
+      },
+      "patch": {
+        "en": "The issue is open. The third whole CI check passed at the same commit. Its public step timing does not measure daemon shutdown.",
+        "zh-CN": "此 issue 仍开放。同一提交的第三次整套 CI 检查通过，公开的步骤耗时无法衡量守护进程的关停时长。"
+      },
+      "required_evidence": {
+        "en": "Timestamps for tracker drain entry and exit, plus the identities and last progress or exit times of tasks still registered during the failed shutdown.",
+        "zh-CN": "需要失败现场进入和离开跟踪器等待的时间戳，以及当时仍登记的任务名、最后进展或退出时间。"
+      },
+      "coroperf_addition": {
+        "en": "Align the cancellation signal, each worker pass end, the end of the task drain and process exit on the same shutdown timeline.",
+        "zh-CN": "在同一次关停中对齐取消信号、各轮后台工作完成、跟踪器等待结束以及进程退出的时间。"
+      },
+      "diagnosis_plan": {
+        "en": "Determine whether the tracker was still populated at the deadline or had finished before a later cleanup delay.",
+        "zh-CN": "核对截止时跟踪器内是否还有任务。若已清空，再定位随后哪段清理仍未结束。"
+      },
+      "limits": {
+        "en": "The 5 s window is approximate and the 45 s is a whole-process budget. No failed-run task stack or drain timing identifies the last wait.",
+        "zh-CN": "约 5 秒来自上游日志摘要，45 秒是整个进程的退出期限。失败记录缺少任务栈和跟踪器等待时长，最后一个等待点仍待确认。"
+      },
+      "first_step": {
+        "en": "Match the generation drain boundaries to the last tracked worker exit in the failing run.",
+        "zh-CN": "将失败现场的跟踪器等待起止时间与最后一个后台任务的退出时间对齐。"
+      }
+    },
+    {
       "id": "formosa-ventures--arneb--440",
       "reference": "formosa-ventures/arneb #440",
       "url": "https://github.com/formosa-ventures/arneb/issues/440",
