@@ -1,0 +1,130 @@
+{
+  "checked_at": "2026-12-05T18:06:41.132611+00:00",
+  "discovery_issue_id": "huggingface--text-embeddings-inference--274",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The example requests a 500-second sleep between two synchronous loops. Each loop can submit up to six queries. Indexing each question selects one character, and the client wraps it as a single input. The reported library versions do not configure a 500-second request timeout. The client reported a connection reset (10054). The report provides no per-request timing or server trace identifying which component reset the connection.",
+    "zh-CN": "示例在两轮同步查询之间显式休眠 500 秒，每轮最多提交六次查询。代码从每个问题中取出一个字符，客户端将它作为单条输入发送。所列版本的客户端没有配置 500 秒的请求超时。报告记录了连接重置错误 10054；缺少逐请求计时和服务端跟踪，无法确定哪个组件重置了连接。"
+  },
+  "issue": "https://github.com/huggingface/text-embeddings-inference/issues/274",
+  "source_issue_body_sha256": "ab58e1c4d01a9df37691d14dc4f9efe1dd9ad20ff7578fac6c8dfc5e819ed5d3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-06-17T15:20:57Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The issue records the reset and the caller-specified pause. The loop bounds, indexed inputs, wrapper payload and client timeout are identifiable in the historical sources.",
+  "source_lines": [
+    {
+      "url": "https://github.com/langchain-ai/langchain/blob/169f525cfb309f774624e34a7cffd82932db010b/libs/community/langchain_community/embeddings/huggingface_hub.py#L65-L70",
+      "file_sha256": "b32ce11667d85da339364966074b0dc5676d2544f9faff1c6599fdec794c95f2",
+      "scope": "The synchronous wrapper constructs the client without passing a timeout."
+    },
+    {
+      "url": "https://github.com/langchain-ai/langchain/blob/169f525cfb309f774624e34a7cffd82932db010b/libs/community/langchain_community/embeddings/huggingface_hub.py#L126-L136",
+      "file_sha256": "b32ce11667d85da339364966074b0dc5676d2544f9faff1c6599fdec794c95f2",
+      "scope": "The wrapper submits one input string per synchronous embed_query call."
+    },
+    {
+      "url": "https://github.com/langchain-ai/langchain/blob/169f525cfb309f774624e34a7cffd82932db010b/libs/community/langchain_community/embeddings/huggingface_hub.py#L101-L107",
+      "file_sha256": "b32ce11667d85da339364966074b0dc5676d2544f9faff1c6599fdec794c95f2",
+      "scope": "The payload for the synchronous call contains the list of inputs."
+    },
+    {
+      "url": "https://github.com/huggingface/huggingface_hub/blob/12b34d7a218421ed68f0c75ae749e6db655b55e1/src/huggingface_hub/inference/_client.py#L153-L159",
+      "file_sha256": "36f78058bde1c7c770b1ed2dff4537765449a04b59d46d764f1671bd68a6305d",
+      "scope": "This release gives InferenceClient a default timeout value of None."
+    },
+    {
+      "url": "https://github.com/huggingface/huggingface_hub/blob/12b34d7a218421ed68f0c75ae749e6db655b55e1/src/huggingface_hub/inference/_client.py#L255-L267",
+      "file_sha256": "36f78058bde1c7c770b1ed2dff4537765449a04b59d46d764f1671bd68a6305d",
+      "scope": "The synchronous client passes its timeout to the HTTP session."
+    },
+    {
+      "url": "https://github.com/huggingface/huggingface_hub/blob/12b34d7a218421ed68f0c75ae749e6db655b55e1/src/huggingface_hub/utils/_http.py#L133-L140",
+      "file_sha256": "f95ba9871fa95fd76f54151ff804b67440a33b41c906c717ce2b61fc528e80ee",
+      "scope": "The library caches a session per thread; the actual connection used during this incident is unknown."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Windows 11, Python 3.9, langchain-community 0.2.0 and huggingface-hub 0.23.1",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/huggingface/text-embeddings-inference/issues/274",
+          "sample_kind": "Control flow in the reported client",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "synchronous_loops": 2,
+          "max_calls_per_loop": 6,
+          "characters_selected_per_input": 1,
+          "completed_calls_in_report": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/huggingface/text-embeddings-inference/issues/274",
+          "sample_kind": "Idle interval specified by the caller",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_sleep_between_loops_s": 500,
+          "measured_request_latency_s": null,
+          "measured_idle_interval_s": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/langchain-ai/langchain/blob/169f525cfb309f774624e34a7cffd82932db010b/libs/community/langchain_community/embeddings/huggingface_hub.py#L126-L136",
+          "sample_kind": "Versioned wrapper payload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "strings_per_embed_query_call": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/huggingface/huggingface_hub/blob/12b34d7a218421ed68f0c75ae749e6db655b55e1/src/huggingface_hub/inference/_client.py#L153-L159",
+          "sample_kind": "Synchronous client timeout setting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_request_timeout_s": null,
+          "wrapper_passes_explicit_timeout": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/huggingface/text-embeddings-inference/issues/274",
+          "sample_kind": "Exception reported by the client",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "windows_connection_reset_code": 10054,
+          "resetting_component": null,
+          "failed_call_index": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report omits request timestamps, completed-call counts and corresponding server logs. Neither the single-character inputs nor session reuse can be identified as the cause of the reset.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "langchain-community 0.2.0": "169f525cfb309f774624e34a7cffd82932db010b",
+    "huggingface-hub v0.23.1": "12b34d7a218421ed68f0c75ae749e6db655b55e1"
+  },
+  "investigation_kind": "unresolved transport reset; client workload and timing scope verified"
+}
