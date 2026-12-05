@@ -1,0 +1,109 @@
+{
+  "checked_at": "2026-12-05T09:17:42.665176+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--1108",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Generic io::split acquires shared access on each read or write poll. In the implementation merged by PR #2270, TcpStream::into_split gives separate tasks owned halves backed by one Arc allocation. These halves poll the TCP stream directly. The borrowed TcpStream::split variant avoids that heap allocation.",
+    "zh-CN": "通用 io::split 的读半部和写半部在每次轮询时获取同一把锁。PR #2270 合并的 TcpStream::into_split 通过一次 Arc 分配共享 TCP 流，使两个半部可以各自移入独立任务，直接轮询读写。借用式 TcpStream::split 可以省去这次堆分配。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/1108",
+  "source_issue_body_sha256": "2684326d2a54be837dbae86365d1156aa385fea40156efe9df88c6d810af5d32",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-05-12T07:13:11Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Versioned implementations establish the per-poll serialization and the ownership/allocation choice offered by the TCP-specific paths.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/092155399c54ff27049a60aa193e3cc632837721/tokio/src/io/split.rs#L101-L131",
+      "file_sha256": "da44112c70436841d8ce04695ba61aec2c1fe41d449bb6c098f7d40c875bb32b",
+      "scope": "Generic read and write halves acquire shared access around each poll."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/092155399c54ff27049a60aa193e3cc632837721/tokio/src/net/tcp/split_owned.rs#L48-L56",
+      "file_sha256": "755ee9adafbc2cb9c61b3ba75ebc9da3aed4a232c2d2a17b619670b0807552fc",
+      "scope": "The owned TCP halves share one allocation holding the stream."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/092155399c54ff27049a60aa193e3cc632837721/tokio/src/net/tcp/split_owned.rs#L176-L183",
+      "file_sha256": "755ee9adafbc2cb9c61b3ba75ebc9da3aed4a232c2d2a17b619670b0807552fc",
+      "scope": "The owned read half polls the TCP stream directly."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/092155399c54ff27049a60aa193e3cc632837721/tokio/src/net/tcp/split_owned.rs#L213-L222",
+      "file_sha256": "755ee9adafbc2cb9c61b3ba75ebc9da3aed4a232c2d2a17b619670b0807552fc",
+      "scope": "The owned write half polls the TCP stream directly."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/092155399c54ff27049a60aa193e3cc632837721/tokio/src/net/tcp/stream.rs#L617-L636",
+      "file_sha256": "9b9117cea8fdbd0883c38d101c79c3a30282d12b1c5ad2ec0f6dd6863b7f0c1a",
+      "scope": "The borrowed and owned TCP variants have different lifetime and allocation costs."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio historical generic I/O and TCP split",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/blob/092155399c54ff27049a60aa193e3cc632837721/tokio/src/io/split.rs#L101-L131",
+          "sample_kind": "Generic I/O split",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shared_poll_lock": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/blob/092155399c54ff27049a60aa193e3cc632837721/tokio/src/net/tcp/split_owned.rs#L48-L56",
+          "sample_kind": "Specialized owned TCP split",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "arc_backed_streams": 1,
+          "independently_movable_halves": 2
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/blob/092155399c54ff27049a60aa193e3cc632837721/tokio/src/net/tcp/split_owned.rs#L213-L222",
+          "sample_kind": "Owned TCP read/write forwarding",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_generic_split_lock": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The sources provide no matched throughput or lock-wait measurements. The TCP-specific conclusions do not cover other stream types.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/1108#issuecomment-618252670": "a06c84d285309a8f58cd9c705d76ecdec664b627c9954d2f446338da6f52d0cf"
+  },
+  "discussion_coverage": {
+    "captured_comments": 37,
+    "upstream_comment_count": 37
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "092155399c54ff27049a60aa193e3cc632837721",
+  "pull_provenance": {
+    "head": "092155399c54ff27049a60aa193e3cc632837721",
+    "base": "19a87e090ed528001e0363a30f6165304a710d49",
+    "merge": "8f3a26597270871a2adbf4f8da80a82961e9e296",
+    "merged": true,
+    "url": "https://github.com/tokio-rs/tokio/pull/2270"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/tokio-rs/tokio/pull/2270",
+    "body_sha256": "51bc50aaeb6eda41bf31c3c94fd2aa5809f459ca81257da3df2976c417b3000f"
+  }
+}

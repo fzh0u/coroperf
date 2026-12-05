@@ -1,0 +1,103 @@
+{
+  "checked_at": "2026-12-05T09:17:43.676347+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--2596",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The issue concerned the size and complexity of the scheduler’s event dispatcher. PR #2643 moved its branches into handlers. A queue_job failure now returns to the dispatch timer, so it can produce a slow-event warning when timing is enabled. The change has no published before/after scheduling benchmark.",
+    "zh-CN": "该 issue 关注调度器分派方法的长度和复杂度。PR #2643 将分支提取为处理方法。任务入队失败后会返回外层计时逻辑，开启计时且达到阈值时也可记录慢事件告警。上游未给出调度耗时的前后对照。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/2596",
+  "source_issue_body_sha256": "4a14291a720b76d7539be6ab85966fff728bf04221de3a7d29cdc9b6c71cf35d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-31T13:59:16Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Static code verifies one change in coverage of the timer. The stated motivation and change are a maintainability refactor.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/87dc777827f88eb800622fed47d188af00b1783f/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L291-L299",
+      "file_sha256": "672fbe671b86fea46f4da933bd8d0bf1a72b9164c9db59e7063488fcf8e4f6fe",
+      "scope": "The old timing starts after the event-log pre-pass and before dispatch."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/87dc777827f88eb800622fed47d188af00b1783f/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L310-L317",
+      "file_sha256": "672fbe671b86fea46f4da933bd8d0bf1a72b9164c9db59e7063488fcf8e4f6fe",
+      "scope": "A queue_job error returned from the entire timed receiver before its slow-event check."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/4dd8be6cf4950b94ba40e5498d077e64d9a34b7a/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L456-L464",
+      "file_sha256": "15ba90c6ba811eb3f7d2de409c4993cb23e9e9e4ecaa29b5a943e88a81e157b9",
+      "scope": "The moved queue_job failure exits the dedicated handler."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/4dd8be6cf4950b94ba40e5498d077e64d9a34b7a/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L181-L199",
+      "file_sha256": "15ba90c6ba811eb3f7d2de409c4993cb23e9e9e4ecaa29b5a943e88a81e157b9",
+      "scope": "The refactored receiver logs events first, times dispatch and performs the slow-event check afterward."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista QueryStageScheduler event dispatch",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/blob/87dc777827f88eb800622fed47d188af00b1783f/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L291-L299",
+          "sample_kind": "Original event-processing timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "includes_event_log_prepass": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/87dc777827f88eb800622fed47d188af00b1783f/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L310-L317",
+          "sample_kind": "Original queue_job failure path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reaches_slow_event_check": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/4dd8be6cf4950b94ba40e5498d077e64d9a34b7a/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L181-L199",
+          "sample_kind": "Refactored queue_job failure path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reaches_slow_event_check": true,
+          "threshold_must_be_enabled": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The versioned timer starts after the optional event-log pre-pass. No benchmark establishes a scheduler speedup or a runtime bottleneck.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "4dd8be6cf4950b94ba40e5498d077e64d9a34b7a",
+  "pull_provenance": {
+    "head": "4dd8be6cf4950b94ba40e5498d077e64d9a34b7a",
+    "base": "87dc777827f88eb800622fed47d188af00b1783f",
+    "merge": "2342897fa57371802a5b4996b9735326c1eae4d9",
+    "merged": true,
+    "url": "https://github.com/apache/datafusion-ballista/pull/2643"
+  },
+  "review_outcome": "Maintainability refactor with one timing-coverage change. No measured scheduler performance regression or speedup.",
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/2643",
+    "body_sha256": "fcec376142c60b8ff9cd51f942b163eb733b91d3322faf585f73f1d84c7a6aa4"
+  }
+}

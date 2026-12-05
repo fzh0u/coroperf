@@ -1,0 +1,91 @@
+{
+  "checked_at": "2026-12-05T09:17:42.994137+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--338",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The example scheduled five tasks but used one asyncpg connection for their queries. In v0.17.0 a connection guards its in-flight query and rejects overlapping use. Pool.fetch checks out a connection for each operation, and the reporter confirmed that using a pool resolved the symptom.",
+    "zh-CN": "示例启动了 5 个任务，却共用一条 asyncpg 连接执行查询。v0.17.0 会保护连接上的在途查询，拒绝重叠操作。Pool.fetch 会为每项操作借出连接，报告者确认改用连接池后现象消失。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/338",
+  "source_issue_body_sha256": "7978905e87a3ff1bc0a7ca39011f71da6ec74720323a4a31cd461a20e5a1f824",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-08-13T16:25:49Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The connection guard, checkout path and reporter follow-up explain the shared-connection limitation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1376-L1382",
+      "file_sha256": "4ecf164f2de68e3a3829a0154a69aba23ac2f906d7037d48145e2ad275814311",
+      "scope": "The fetch execution path holds a connection-specific exclusivity guard around the database operation."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1755-L1766",
+      "file_sha256": "4ecf164f2de68e3a3829a0154a69aba23ac2f906d7037d48145e2ad275814311",
+      "scope": "Overlapping entry raises an interface error in v0.17.0."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L521-L534",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "Pool.fetch acquires a connection to execute the query."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L578-L595",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "Checkout awaits an available connection holder."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg v0.17.0 connection and pool",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1376-L1382",
+          "sample_kind": "Connection query concurrency",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "simultaneous_guarded_operations": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L521-L534",
+          "sample_kind": "Pooled fetch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "acquires_connection_per_operation": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/338#issuecomment-412577605",
+          "sample_kind": "Issue author follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_resolved_with_pool": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No event-loop trace or query timing was supplied. The report does not establish a thread-wide scheduling stall.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/338#issuecomment-412530137": "947a00bdfa5797c08f14ef3949c7fad14918fc5bd44daa0008db3d5cb727a018",
+    "https://github.com/MagicStack/asyncpg/issues/338#issuecomment-412577605": "4c381ef18f9478ef172132643d68d1f7041f08b2acd4568d0fa92e43f32a1428"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  }
+}
