@@ -1,0 +1,116 @@
+{
+  "checked_at": "2026-12-05T08:20:15.430850+00:00",
+  "discovery_issue_id": "pytorch--pytorch--137481",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The October nightly reported the DDP optimizer’s explicit error for higher-order operators. By 2.6.0 the guard was gone, and the graph splitter handled module-valued inputs. One user reported about 2% higher throughput across several runs. Another found DDP worked on the November nightly but ran slower with the optimizer enabled.",
+    "zh-CN": "10 月的每夜构建版触发了 DDP 优化器针对高阶算子的显式检查。到 2.6.0 版本，这项检查已移除，计算图划分器可以处理模块类型的输入。一位使用者报告多次运行后吞吐量约提高 2%。另一位在 11 月的每夜构建版上确认 DDP 能运行，但开启优化器时更慢。"
+  },
+  "issue": "https://github.com/pytorch/pytorch/issues/137481",
+  "source_issue_body_sha256": "b922d96b8ef7d7f643af8e2001aa5ee97af44ca4e8f6668e6a84ecaca7e02e0f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-03-03T05:19:08Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original error matches the historical guard. The versioned splitter and successful release report confirm support for the discussed FlexAttention path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/32f585d9346e316e554c8d9bf7548af9f62141fc/torch/_dynamo/backends/distributed.py#L416-L431",
+      "file_sha256": "3ab8b50acfa052a17a022a6d07e128eabc3534c9cd4c8e03677f6b3bb7870fef",
+      "scope": "The v2.5.0 implementation contains the same explicit higher-order-op guard and error message as the reported nightly."
+    },
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/d21fc91961064449e8dc7baadf29c7baae5b5f92/torch/fx/passes/split_module.py#L421-L438",
+      "file_sha256": "6eb0819ce53f648ee541103a9d8a5d69a44957898854378cffbe4b1b2404fa5b",
+      "scope": "In the reviewed change, a referenced module is attached to the partition and accessed with get_attr."
+    },
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/1eba9b3aa3c43f86f4a2c807ac8e12c4a7767340/torch/_dynamo/backends/distributed.py#L405-L420",
+      "file_sha256": "ec73560834fa7435eb2ac6274cefee8313b00a8aefa938beb7e387e472de2624",
+      "scope": "The v2.6.0 DDP compiler proceeds to graph partitioning at the old guard location."
+    },
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/1eba9b3aa3c43f86f4a2c807ac8e12c4a7767340/torch/fx/passes/split_module.py#L421-L438",
+      "file_sha256": "d8f1b9acd80d49e03950c58efe78ac975d3c93dd37d60e9852d02023814dfb8a",
+      "scope": "The release splitter handles module-valued partition inputs."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "PyTorch FlexAttention, Dynamo DDPOptimizer and FX partitioning",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pytorch/pytorch/issues/137481",
+          "sample_kind": "Original FlexAttention and DDP compiler outcome",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "2.6.0.dev20241007+cu121",
+          "compilation_completed": false,
+          "higher_order_op_rejected": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pytorch/pytorch/issues/137481#issuecomment-2452760089",
+          "sample_kind": "Follow-up run after support was added, author-reported throughput",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "throughput_change_pct_approx": 2,
+          "repeat_count_unspecified": true,
+          "baseline_configuration_unspecified": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pytorch/pytorch/issues/137481#issuecomment-2622735088",
+          "sample_kind": "Separate November nightly report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "2.6.0.dev20241112+cu121",
+          "ddp_worked": true,
+          "reported_with_optimizer_enabled": "slower",
+          "throughput_change_pct": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pytorch/pytorch/issues/137481#issuecomment-2693303906",
+          "sample_kind": "Separate release-version report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release": "2.6.0",
+          "flex_attention_with_ddp_worked": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The initial nightly is identified by its build label. The cited v2.5.0 source carries the matching guard. The approximately 2% improvement and the separate slower run have no common hardware, workload or baseline in the reports.",
+  "upstream_comment_sha256": {
+    "https://github.com/pytorch/pytorch/issues/137481#issuecomment-2438763424": "dfd8351514023295960d05e7c567fcfdc85ecaa68f61e1fd19e7f319c68f7808",
+    "https://github.com/pytorch/pytorch/issues/137481#issuecomment-2452760089": "71e1030f248a25af2f50c4ef4940c12adfcbc9dfbfb158e28c6e11aea7e4138c",
+    "https://github.com/pytorch/pytorch/issues/137481#issuecomment-2622735088": "364ca194c6a469d128ba38059305be6bc24bc75a6fc93a3797611e781222a2b7",
+    "https://github.com/pytorch/pytorch/issues/137481#issuecomment-2693303906": "c339f24f354331914896799faeb7e62b32ea00c4e08311ea2b725d5aa5fc64a8"
+  },
+  "reviewed_pull_head": "d21fc91961064449e8dc7baadf29c7baae5b5f92",
+  "reviewed_pull_state": "closed",
+  "discussion_coverage": {
+    "captured_comments": 12,
+    "upstream_comment_count": 12
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/pytorch/pytorch/pull/138787",
+    "body_sha256": "b564ae0c02237fe67fcd20cd7605f0f34f36df28e5c9b368400341002a6e1b13"
+  }
+}
