@@ -1,0 +1,106 @@
+{
+  "checked_at": "2026-12-05T13:19:28.782638+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1155",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "asyncpg 0.32.0 wraps its sequential address attempts in one timeout. A follow-up reported 5.0 s and 80.1 s for budgets of 5 s and 80 s. In the original environment, one 80 s budget left about 5 s after a 75 s first attempt. The time available to later hosts depends on what earlier attempts consume.",
+    "zh-CN": "asyncpg 0.32.0 按顺序尝试地址，整个连接调用共用一个超时预算。后续报告中，预算设为 5 秒和 80 秒时，调用分别历时 5.0 秒和 80.1 秒。原报告的环境里，首个地址耗时约 75 秒，80 秒预算还剩约 5 秒可用于后续地址。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1155",
+  "source_issue_body_sha256": "7da4ac3552abb27a5e330bcbaf8a3474fcb152a12b1cbafa77fd959093089027",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-15T10:03:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The enclosing timeout and sequential address loop explain why later addresses receive only the remaining connection budget.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/connection.py#L2494-L2504",
+      "file_sha256": "155747e55e0fdfc69ee749f231f77825ac25eb71b57f086a5704ac9c0508b0d6",
+      "scope": "A single timeout context encloses the internal connect call."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/connect_utils.py#L1269-L1293",
+      "file_sha256": "e7a447a4ceec3dc4c709135a7aa8099ee01c95f82c6fa0fd0a5154dd48daad76",
+      "scope": "The driver awaits addresses in sequence inside the outer timeout."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/connection.py#L2259-L2264",
+      "file_sha256": "155747e55e0fdfc69ee749f231f77825ac25eb71b57f086a5704ac9c0508b0d6",
+      "scope": "The command timeout is documented as a default for operations on the connection."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.32.0 connection entry point and address loop; original and follow-up reports",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1155",
+          "sample_kind": "Original report, remaining connection budget",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_total_s": 80,
+          "reported_first_attempt_s": 75,
+          "reported_remaining_s": 5
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1155#issuecomment-6188997166",
+          "sample_kind": "0.32.0 follow-up, elapsed connection-call durations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_timeouts_s": [
+            5,
+            80
+          ],
+          "reported_elapsed_s": [
+            5.0,
+            80.1
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/connection.py#L2494-L2504",
+          "sample_kind": "Public connect entry point in 0.32.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timeout_contexts_around_connect": 1,
+          "scope": "whole connection call"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/connect_utils.py#L1269-L1293",
+          "sample_kind": "Address selection in 0.32.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "address_attempts": "awaited sequentially",
+          "fresh_timeout_per_address": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Elapsed times are upstream observations from two environments. The original report does not give a per-address trace of the follow-up runs. These observations concern connection setup, not SQL execution or coroutine scheduling.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/1155#issuecomment-6188997166": "5f90201e2fe707fbef087225c7c7b0527208280204eeb4a391a340affb0074b3"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  }
+}
