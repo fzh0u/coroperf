@@ -1,0 +1,92 @@
+{
+  "checked_at": "2026-12-05T04:51:04.989539+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Upstream traced the telemetry-test hang to subscriber destruction while tracing-core still holds its dispatcher lock. Dropping the final logger provider emits another trace event, whose first registration needs the same lock. The isolated tests hung twice in about 120 runs. A later 100 runs passed after an unrelated change. The author kept this deadlock open.",
+    "zh-CN": "上游定位到遥测订阅器析构时的死锁。tracing-core 仍持有分发器锁时释放最后一个引用，日志提供器在析构中再次记录事件，首次注册该事件时又需要同一把锁。单独运行遥测测试约 120 轮出现 2 次挂起。另一项改动后 100 轮通过，作者明确说明该改动没有修复此死锁。"
+  },
+  "issue": "https://github.com/alexconrey/deckwatch/issues/454",
+  "upstream_state": "OPEN",
+  "upstream_updated_at": "2026-12-03T20:18:10Z",
+  "upstream_investigation": "https://github.com/alexconrey/deckwatch/pull/444",
+  "source_revision": "d1d899a347eeee5a59abb68ba15ca8e8b27115db",
+  "source_lines": [
+    {
+      "url": "https://github.com/alexconrey/deckwatch/blob/d1d899a347eeee5a59abb68ba15ca8e8b27115db/src/telemetry_tests.rs#L407-L415",
+      "file_sha256": "db27b29cb8f8a9ad280b44f86c8b6f67f8e72edc344351bcc055ed24a4f4a778",
+      "scope": "The telemetry fixture attaches real providers."
+    },
+    {
+      "url": "https://github.com/alexconrey/deckwatch/blob/d1d899a347eeee5a59abb68ba15ca8e8b27115db/src/telemetry_tests.rs#L497-L501",
+      "file_sha256": "db27b29cb8f8a9ad280b44f86c8b6f67f8e72edc344351bcc055ed24a4f4a778",
+      "scope": "The test scopes a default subscriber."
+    },
+    {
+      "url": "https://github.com/alexconrey/deckwatch/blob/d1d899a347eeee5a59abb68ba15ca8e8b27115db/src/telemetry.rs#L318-L322",
+      "file_sha256": "d570c68d4abc863d812da69d487d648df80018da879326b84e304b373314d6e7",
+      "scope": "Attaching signals rebuilds callsite interest."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tracing/blob/10a9e838a35e6ded79d66af246be2ee05417136d/tracing-core/src/callsite.rs#L544-L557",
+      "file_sha256": "5379f10b434562dc431488b5206b291d5770337cc932b0dc4ee28c2901c53903",
+      "scope": "Registering a dispatcher upgrades weak handles under the registry write lock."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tracing/blob/10a9e838a35e6ded79d66af246be2ee05417136d/tracing-core/src/callsite.rs#L562-L573",
+      "file_sha256": "5379f10b434562dc431488b5206b291d5770337cc932b0dc4ee28c2901c53903",
+      "scope": "The registry guard lives across iteration and destruction of the temporary dispatch handles."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tracing/blob/10a9e838a35e6ded79d66af246be2ee05417136d/tracing-core/src/callsite.rs#L222-L224",
+      "file_sha256": "5379f10b434562dc431488b5206b291d5770337cc932b0dc4ee28c2901c53903",
+      "scope": "Interest rebuilding also goes through the registry."
+    },
+    {
+      "url": "https://github.com/open-telemetry/opentelemetry-rust/blob/372ebbc74d4dba71bb9820732f57f7316b4e7a1e/opentelemetry-sdk/src/logs/logger_provider.rs#L165-L173",
+      "file_sha256": "e021692ace04fb5fe9960d9cccb4ee255a3030990f84f6d9bf353a1b4b30dc9c",
+      "scope": "On final drop, an active logger provider logs before shutting down."
+    }
+  ],
+  "root_cause_confirmed": true,
+  "confirmation_basis": "Upstream diagnosis in #444 and #454, corroborated by the project revision and both Cargo.lock-verified dependency sources.",
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Deckwatch upstream telemetry test counts",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/alexconrey/deckwatch/pull/444",
+          "sample_kind": "reported isolated telemetry test repetitions",
+          "runs_approx": 120,
+          "hangs": 2,
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": []
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/alexconrey/deckwatch/pull/444",
+          "sample_kind": "later non-targeted repetitions",
+          "runs": 100,
+          "hangs": 0,
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": []
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "source_issue_body_sha256": "c4dde0a177d032a904c0e1e166f6fc86df248f8d011f5fb93978003c310c84f3",
+  "limits": "Only aggregate repetition counts were supplied. No lock-acquisition timeline, task IDs or measured repair for this lock cycle were available."
+}

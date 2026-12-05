@@ -1,0 +1,76 @@
+{
+  "checked_at": "2026-12-05T04:51:55.737447+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Two failing acknowledgement callbacks can deadlock while reporting Python exceptions. Upstream describes one native thread holding stderr and waiting to reacquire Python’s GIL, while the other holds the GIL and waits for stderr. Draft PR #1287 formats the error before taking stderr. Under the reported comparison, 4 of 5 runs hung before the change and all 5 completed afterward, with all 40 expected error lines per run.",
+    "zh-CN": "两个确认回调同时报告 Python 异常时可能死锁。上游记录显示，一个原生线程持有标准错误输出锁，等待重新获取 Python 全局解释器锁（GIL）。另一个线程持有 GIL，等待标准错误输出锁。草案 PR #1287 改为先格式化异常，再获取输出锁。上游对照中旧版 5 次有 4 次挂起，修改后 5 次均完成，每次都输出了预期的 40 条错误日志。"
+  },
+  "issue": "https://github.com/databricks/zerobus-sdk/issues/1284",
+  "upstream_state": "OPEN",
+  "upstream_updated_at": "2026-12-01T14:09:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_basis": "The reporter describes opposing ownership in a native stack dump. The draft changes the two implicated error paths and its author reports paired controls.",
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust/Python",
+      "runtime": "Zerobus Python callback failure controls",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/databricks/zerobus-sdk/pull/1287",
+          "sample_kind": "before-change upstream control",
+          "runs": 5,
+          "hangs": 4,
+          "frames": [],
+          "coroutine_id": null,
+          "capture_reason": "sample"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/databricks/zerobus-sdk/pull/1287",
+          "sample_kind": "after-change upstream control",
+          "runs": 5,
+          "completed": 5,
+          "expected_error_lines_per_run": 40,
+          "observed_error_lines_per_run": 40,
+          "frames": [],
+          "coroutine_id": null,
+          "capture_reason": "sample"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "source_lines": [
+    {
+      "url": "https://github.com/databricks/zerobus-sdk/blob/00402a221952221279cae819e2cd633c07ea7a38/python/rust/src/common.rs#L305-L322",
+      "file_sha256": "63a1ffb9d23ae884fabfdc80cf07db010604dd766605c55baa1dc3ca794cb9ca",
+      "scope": "Both callbacks format the Python exception inside the Rust stderr print."
+    },
+    {
+      "url": "https://github.com/databricks/zerobus-sdk/blob/30ca245e60f57ef75ac7079e1b9e6b9961515e9b/python/rust/src/common.rs#L305-L313",
+      "file_sha256": "370ad5becbbec26becdf58f93c6e5d737112a4ab3ebf4ad02e746659cb0e6b15",
+      "scope": "The draft finishes Python exception formatting before locking stderr for output."
+    },
+    {
+      "url": "https://github.com/databricks/zerobus-sdk/blob/30ca245e60f57ef75ac7079e1b9e6b9961515e9b/python/rust/src/common.rs#L315-L332",
+      "file_sha256": "370ad5becbbec26becdf58f93c6e5d737112a4ab3ebf4ad02e746659cb0e6b15",
+      "scope": "Both error paths use the reordered helper."
+    }
+  ],
+  "upstream_fix": "https://github.com/databricks/zerobus-sdk/pull/1287",
+  "upstream_fix_state": "DRAFT",
+  "base_revision": "00402a221952221279cae819e2cd633c07ea7a38",
+  "proposal_revision": "30ca245e60f57ef75ac7079e1b9e6b9961515e9b",
+  "source_issue_body_sha256": "f99dacac63ce50c0841e8242d80e556b702e4f8a97386763fb338fc92171e3c5",
+  "limits": "The report describes the native dump but supplies no individual native frame listing, thread IDs or lock-wait durations. CoroPerf received the published control counts only."
+}

@@ -82340,6 +82340,51 @@
       "summary_zh": "生产者结束时，如果有界输入队列已满，部分 worker 会收不到结束标记。它们处理完现有工作后继续等下一项，任务组因此无法退出。待合并的 PR #870 改为等队列腾出位置后逐个投递结束标记。上游报告并发模块修复前有 4 项失败，修改后 15 项全过，其中也包含另一项参数绑定修复。",
       "path": "data/investigations/docbuild-869-worker-shutdown-markers.json",
       "checked_at": "2026-12-05T04:46:05.927601+00:00"
+    },
+    {
+      "id": "deckwatch-454-subscriber-drop-under-dispatcher-lock",
+      "title": "Deckwatch #454 · subscriber teardown re-enters the dispatcher lock",
+      "title_zh": "Deckwatch #454 · 订阅器析构时再次申请分发器锁",
+      "summary": "Upstream traced the telemetry-test hang to subscriber destruction while tracing-core still holds its dispatcher lock. Dropping the final logger provider emits another trace event, whose first registration needs the same lock. The isolated tests hung twice in about 120 runs. A later 100 runs passed after an unrelated change. The author kept this deadlock open.",
+      "summary_zh": "上游定位到遥测订阅器析构时的死锁。tracing-core 仍持有分发器锁时释放最后一个引用，日志提供器在析构中再次记录事件，首次注册该事件时又需要同一把锁。单独运行遥测测试约 120 轮出现 2 次挂起。另一项改动后 100 轮通过，作者明确说明该改动没有修复此死锁。",
+      "path": "data/investigations/deckwatch-454-subscriber-drop-under-dispatcher-lock.json",
+      "checked_at": "2026-12-05T04:51:04.989539+00:00"
+    },
+    {
+      "id": "zerobus-1284-stderr-and-python-lock-order",
+      "title": "Zerobus #1284 · lock order while printing callback errors",
+      "title_zh": "Zerobus #1284 · 打印回调异常时的锁顺序",
+      "summary": "Two failing acknowledgement callbacks can deadlock while reporting Python exceptions. Upstream describes one native thread holding stderr and waiting to reacquire Python’s GIL, while the other holds the GIL and waits for stderr. Draft PR #1287 formats the error before taking stderr. Under the reported comparison, 4 of 5 runs hung before the change and all 5 completed afterward, with all 40 expected error lines per run.",
+      "summary_zh": "两个确认回调同时报告 Python 异常时可能死锁。上游记录显示，一个原生线程持有标准错误输出锁，等待重新获取 Python 全局解释器锁（GIL）。另一个线程持有 GIL，等待标准错误输出锁。草案 PR #1287 改为先格式化异常，再获取输出锁。上游对照中旧版 5 次有 4 次挂起，修改后 5 次均完成，每次都输出了预期的 40 条错误日志。",
+      "path": "data/investigations/zerobus-1284-stderr-and-python-lock-order.json",
+      "checked_at": "2026-12-05T04:51:55.737447+00:00"
+    },
+    {
+      "id": "anyio-1402-shielded-checkpoint-overhead",
+      "title": "AnyIO #1402 · cancellation-scope cost per checkpoint",
+      "title_zh": "AnyIO #1402 · 每次检查点的取消作用域开销",
+      "summary": "In an uncontended asyncio loop, each shielded checkpoint creates, enters and exits a cancellation scope around the same yield used by an ordinary checkpoint. On CPython 3.12, upstream measured 1.29 s for 200,000 shielded calls versus 0.73 s for ordinary calls. With the proposed change those times were 0.79 s and 0.74 s. Both optimization PRs closed without merging.",
+      "summary_zh": "在无竞争的 asyncio 循环中，普通检查点和带取消屏蔽的检查点都会让出执行权一次。带屏蔽的路径每次还要创建、进入并退出一个取消作用域。上游在 CPython 3.12 上测得 20 万次调用分别耗时 1.29 秒（带屏蔽）和 0.73 秒（普通），提案修改后分别为 0.79 秒和 0.74 秒。两份优化提案均已关闭，未合并。",
+      "path": "data/investigations/anyio-1402-shielded-checkpoint-overhead.json",
+      "checked_at": "2026-12-05T04:53:02.471965+00:00"
+    },
+    {
+      "id": "swath-783-resume-fixture-flush-wait",
+      "title": "Swath #783 · the resume test waited for a partial batch to flush",
+      "title_zh": "Swath #783 · 恢复测试等待未满批次写出",
+      "summary": "The 15.49 s CI failure occurred in the first listing, before the resume check. The fixture waited for a published part while the listing path had buffered only 4,000 rows, below its 4,096-row flush threshold. Each side was waiting for the other to progress until the test deadline expired. PR #806 removed that dependency. Upstream reports 3 failures in 3 runs with the old fixture and 5 passes in 5 with the new one.",
+      "summary_zh": "CI 用例在 15.49 秒时失败，停在首次列举阶段，尚未开始验证恢复。测试要等第一份结果发布才继续，但当时只缓冲了 4,000 行，还没有达到 4,096 行的写出阈值。双方相互等待直到测试期限耗尽。已合并的 PR #806 解除了这项依赖，同一上游对照下旧测试 3 次全失败，新测试 5 次全通过。",
+      "path": "data/investigations/swath-783-resume-fixture-flush-wait.json",
+      "checked_at": "2026-12-05T04:53:43.589865+00:00"
+    },
+    {
+      "id": "dittofs-7564-spare-pool-accounting",
+      "title": "DittoFS #7564 · spare-pool counts at segment retirement",
+      "title_zh": "DittoFS #7564 · 段退役时的备用池计数",
+      "summary": "On one macOS host, two of four full-suite runs failed at different assertions. In the first, segment 5 was recycled. The reference code takes that branch only when at least one spare class is below target at retirement. The test waited for the pool before the roll, observed a directory sync, then reopened the journal. The report gives no class counters at retirement or timeline for the separate reopen failure.",
+      "summary_zh": "同一台 macOS 主机的 4 次完整测试中有 2 次失败，触发了不同的断言。第一次将 5 号段回收利用。按核查版本的代码，只有退役时至少一类备用段低于目标才会走这条分支。测试在滚动前等待备用池就绪，随后观测到目录同步，又重新打开了日志。报告缺少退役时各类别的计数，也缺少另一次重开失败的事件顺序。",
+      "path": "data/investigations/dittofs-7564-spare-pool-accounting.json",
+      "checked_at": "2026-12-05T04:57:21.628748+00:00"
     }
   ],
   "deferred_registry": [

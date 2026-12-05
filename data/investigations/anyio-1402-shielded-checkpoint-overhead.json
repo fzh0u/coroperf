@@ -1,0 +1,143 @@
+{
+  "checked_at": "2026-12-05T04:53:02.471965+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In an uncontended asyncio loop, each shielded checkpoint creates, enters and exits a cancellation scope around the same yield used by an ordinary checkpoint. On CPython 3.12, upstream measured 1.29 s for 200,000 shielded calls versus 0.73 s for ordinary calls. With the proposed change those times were 0.79 s and 0.74 s. Both optimization PRs closed without merging.",
+    "zh-CN": "在无竞争的 asyncio 循环中，普通检查点和带取消屏蔽的检查点都会让出执行权一次。带屏蔽的路径每次还要创建、进入并退出一个取消作用域。上游在 CPython 3.12 上测得 20 万次调用分别耗时 1.29 秒（带屏蔽）和 0.73 秒（普通），提案修改后分别为 0.79 秒和 0.74 秒。两份优化提案均已关闭，未合并。"
+  },
+  "issue": "https://github.com/agronholm/anyio/issues/1402",
+  "upstream_state": "OPEN",
+  "upstream_updated_at": "2026-12-02T10:02:05Z",
+  "root_cause_confirmed": true,
+  "confirmation_basis": "Matched fast paths at the reported revision and upstream measurements isolating the scope cost on the uncontended, uncancelled path.",
+  "source_revision": "159ffdffa5888831b0758bc2a656ff76480a77ca",
+  "source_lines": [
+    {
+      "url": "https://github.com/agronholm/anyio/blob/159ffdffa5888831b0758bc2a656ff76480a77ca/src/anyio/_backends/_asyncio.py#L2620-L2622",
+      "file_sha256": "8a7ee8b025dd43889d184b1d6e4107d6e3afe4a1be8bf80a4d70883b3841e751",
+      "scope": "An ordinary checkpoint yields once."
+    },
+    {
+      "url": "https://github.com/agronholm/anyio/blob/159ffdffa5888831b0758bc2a656ff76480a77ca/src/anyio/_backends/_asyncio.py#L2643-L2646",
+      "file_sha256": "8a7ee8b025dd43889d184b1d6e4107d6e3afe4a1be8bf80a4d70883b3841e751",
+      "scope": "The shielded path wraps that same yield in a newly created scope."
+    },
+    {
+      "url": "https://github.com/agronholm/anyio/blob/159ffdffa5888831b0758bc2a656ff76480a77ca/src/anyio/_backends/_asyncio.py#L428-L452",
+      "file_sha256": "8a7ee8b025dd43889d184b1d6e4107d6e3afe4a1be8bf80a4d70883b3841e751",
+      "scope": "Entering the scope changes the task’s current cancellation scope."
+    },
+    {
+      "url": "https://github.com/agronholm/anyio/blob/159ffdffa5888831b0758bc2a656ff76480a77ca/src/anyio/_backends/_asyncio.py#L488-L500",
+      "file_sha256": "8a7ee8b025dd43889d184b1d6e4107d6e3afe4a1be8bf80a4d70883b3841e751",
+      "scope": "Exiting restores the enclosing task and scope state."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "AnyIO reported asyncio checkpoint benchmark comparisons",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/agronholm/anyio/pull/1425",
+          "sample_kind": "reported aggregate checkpoint benchmark",
+          "variant": "original shielded",
+          "iterations": 200000,
+          "elapsed_s": 2.662,
+          "derived_microseconds_per_call": 13.31,
+          "frames": [],
+          "coroutine_id": null,
+          "capture_reason": "sample"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/agronholm/anyio/pull/1425",
+          "sample_kind": "reported aggregate checkpoint benchmark",
+          "variant": "proposed shielded",
+          "iterations": 200000,
+          "elapsed_s": 1.035,
+          "derived_microseconds_per_call": 5.175,
+          "frames": [],
+          "coroutine_id": null,
+          "capture_reason": "sample"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/agronholm/anyio/pull/1500",
+          "sample_kind": "reported aggregate checkpoint benchmark",
+          "variant": "original shielded",
+          "iterations": 200000,
+          "elapsed_s": 1.29,
+          "derived_microseconds_per_call": 6.45,
+          "frames": [],
+          "coroutine_id": null,
+          "capture_reason": "sample"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/agronholm/anyio/pull/1500",
+          "sample_kind": "reported aggregate checkpoint benchmark",
+          "variant": "original ordinary checkpoint",
+          "iterations": 200000,
+          "elapsed_s": 0.73,
+          "derived_microseconds_per_call": 3.65,
+          "frames": [],
+          "coroutine_id": null,
+          "capture_reason": "sample"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/agronholm/anyio/pull/1500",
+          "sample_kind": "reported aggregate checkpoint benchmark",
+          "variant": "proposed shielded",
+          "iterations": 200000,
+          "elapsed_s": 0.79,
+          "derived_microseconds_per_call": 3.95,
+          "frames": [],
+          "coroutine_id": null,
+          "capture_reason": "sample"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/agronholm/anyio/pull/1500",
+          "sample_kind": "reported aggregate checkpoint benchmark",
+          "variant": "proposed ordinary checkpoint",
+          "iterations": 200000,
+          "elapsed_s": 0.74,
+          "derived_microseconds_per_call": 3.7,
+          "frames": [],
+          "coroutine_id": null,
+          "capture_reason": "sample"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "upstream_comparisons": [
+    {
+      "url": "https://github.com/agronholm/anyio/pull/1425",
+      "state": "closed_unmerged"
+    },
+    {
+      "url": "https://github.com/agronholm/anyio/pull/1500",
+      "state": "closed_unmerged"
+    }
+  ],
+  "within_comparison_ratios": {
+    "pr1500_original_shielded_over_ordinary": 1.767,
+    "pr1500_proposed_shielded_over_ordinary": 1.068,
+    "pr1425_original_over_proposed_shielded": 2.572
+  },
+  "source_issue_body_sha256": "1957544f2e74092bddf8fad6b7070e5a41c777430e2021bb41c2b5ba2946fea6",
+  "limits": "The PRs report separate benchmark environments. Their aggregate times should be compared within each report. These timings do not establish equivalent behaviour when a task is cancelled."
+}
