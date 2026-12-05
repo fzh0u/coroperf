@@ -1,0 +1,176 @@
+{
+  "checked_at": "2026-12-05T11:33:07.055283+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--6068",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The storage benchmark divides successful bytes by the sum of backend call durations across workers. Its wall timer also includes buffer verification. A separate single-node dialogue benchmark reports 6.82 s average time to first token and 9,829 input tokens/s with an 80 GB Mooncake pool. Adding SSD offload yielded 4.52 s and 15,307 input tokens/s. The issue supplies no matched run with a corrected storage timer.",
+    "zh-CN": "存储基准用成功传输的字节数除以各线程后端调用耗时之和，并发重叠的时间会重复计入。用整轮耗时计算又会包含缓冲区校验。另一组单机多轮对话测试中，80 GB Mooncake 内存池的平均首 token 延迟为 6.82 秒，输入吞吐为每秒 9,829 token。启用 SSD 卸载后分别为 4.52 秒和每秒 15,307 token。上游尚无修正计时口径后的同条件存储基准结果。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/6068",
+  "source_issue_body_sha256": "79ef004329a851570f969ee888192358f52aa39fae8e1ee39acc501bd541318d",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T02:49:48Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The storage benchmark denominator and the timed verification boundary are confirmed from source. The application results are a separate measurement of cache offload.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/mooncake-store/benchmarks/storage_backend_bench.cpp#L380-L391",
+      "file_sha256": "40306ebbfc7eaba8114e93325d29e879a63d0bd9e7acce77a2dab88e4b933660",
+      "scope": "The finalization loop adds the latency of each operation from every worker."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/mooncake-store/benchmarks/storage_backend_bench.cpp#L396-L423",
+      "file_sha256": "40306ebbfc7eaba8114e93325d29e879a63d0bd9e7acce77a2dab88e4b933660",
+      "scope": "The printed byte and operation rates both divide by the sum of the call durations."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/mooncake-store/benchmarks/storage_backend_bench.cpp#L484-L490",
+      "file_sha256": "40306ebbfc7eaba8114e93325d29e879a63d0bd9e7acce77a2dab88e4b933660",
+      "scope": "The summary table uses the same denominator as the detailed throughput output."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/mooncake-store/benchmarks/storage_backend_bench.cpp#L1540-L1563",
+      "file_sha256": "40306ebbfc7eaba8114e93325d29e879a63d0bd9e7acce77a2dab88e4b933660",
+      "scope": "Each worker times BatchLoad, records successful bytes and then verifies the returned buffers."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/mooncake-store/benchmarks/storage_backend_bench.cpp#L1568-L1582",
+      "file_sha256": "40306ebbfc7eaba8114e93325d29e879a63d0bd9e7acce77a2dab88e4b933660",
+      "scope": "The wall timer stops only after all workers finish verifying their buffers."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/performance/mooncake/ssd-offload-benchmark-results.md#L3-L18",
+      "file_sha256": "56a607da54c11080516a179709929d1b24cae1c83580a75eb969b087bf9cddd0",
+      "scope": "The separate application benchmark compares four KV-cache configurations on one DGX node."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/performance/mooncake/ssd-offload-benchmark-results.md#L22-L28",
+      "file_sha256": "56a607da54c11080516a179709929d1b24cae1c83580a75eb969b087bf9cddd0",
+      "scope": "The report attributes the late-round divergence to eviction from the memory pool and the availability of evicted entries on SSD."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/performance/mooncake/ssd-offload-benchmark-results.md#L48-L61",
+      "file_sha256": "56a607da54c11080516a179709929d1b24cae1c83580a75eb969b087bf9cddd0",
+      "scope": "These are published workload settings for the application measurements."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake local storage benchmark and published SGLang multi-turn results",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/mooncake-store/benchmarks/storage_backend_bench.cpp#L396-L423",
+          "sample_kind": "Throughput denominator in the storage benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "numerator": "successful bytes",
+          "denominator": "sum of timed backend call durations across workers",
+          "overlapping_calls_counted_separately": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/mooncake-store/benchmarks/storage_backend_bench.cpp#L1540-L1563",
+          "sample_kind": "Concurrent load measurement windows",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timed_call": "BatchLoad",
+          "verification_inside_call_timer": false,
+          "verification_inside_wall_timer": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/performance/mooncake/ssd-offload-benchmark-results.md#L48-L61",
+          "sample_kind": "Application benchmark settings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clients": 20,
+          "max_parallel": 4,
+          "output_tokens": 1,
+          "request_length": 4096
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/image/ssd_offload_overall.png",
+          "sample_kind": "Overall application results, in the order shown by the upstream figure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configurations": [
+            "GPU only",
+            "+ L2",
+            "+ Mooncake",
+            "+ Mooncake + SSD"
+          ],
+          "average_ttft_seconds": [
+            10.55,
+            9.49,
+            6.82,
+            4.52
+          ],
+          "input_tokens_per_second": [
+            6402,
+            7057,
+            9829,
+            15307
+          ]
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/image/ssd_offload_per_turn.png",
+          "sample_kind": "Later rounds in the application benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rounds": [
+            7,
+            8
+          ],
+          "ssd_ttft_seconds_as_reported_in_text": [
+            7.4,
+            9.4
+          ],
+          "no_ssd_hit_rate_round7_approx_percent": 36,
+          "ssd_hit_rate_round7_approx_percent": 86
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report and its figures describe one workload. The evidence supplies no corrected aggregate storage bandwidth, matched fio comparison or general speedup factor.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/6068#issuecomment-7430582499": "0ab49f17f83be6e61fc6f993d1334847d86718bee7f2793a376e17a3efcb119d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "upstream_figures": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/image/ssd_offload_overall.png",
+      "file_sha256": "5e4ab64ade033e8c9e1d9919d6bfc2920e68fcf83055ab9336d9d8d0f7c369d5",
+      "local_file": "overall.png",
+      "report": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/performance/mooncake/ssd-offload-benchmark-results.md#L3-L18"
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/image/ssd_offload_per_turn.png",
+      "file_sha256": "0fe5ea9600b20592c0757136135dad8bbd37188af51511ae9b052c746af37c49",
+      "local_file": "per_turn.png",
+      "report": "https://github.com/kvcache-ai/Mooncake/blob/d392d19751051afab59223f4f2ffd5a8e89ed943/docs/source/performance/mooncake/ssd-offload-benchmark-results.md#L3-L18"
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T11:33:07.365546+00:00",
+  "discovery_issue_id": "apache--datafusion--27923",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "When Bloom pruning runs, its builder takes ownership of the file reader, so DataFusion creates a replacement for later decoding. Open PR #27924 borrows the existing reader and removes one factory call each time a file enters that branch. The issue and PR provide no query timings or physical read counts.",
+    "zh-CN": "启用 Bloom 过滤且仍有行组需要判定时，构造器接管已有 reader，DataFusion 为后续解码额外创建一个 reader。待合并的 PR #27924 改为借用已有 reader，每个进入该分支的文件可少调用一次工厂。上游尚未给出查询耗时或物理读取次数。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/27923",
+  "source_issue_body_sha256": "561163a98ca6e99b84f9e1f9b8333a4a2bebbbda0344bb24d235cd2063a71486",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-01T21:02:48Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The ownership requirement explains the extra reader factory invocation on the conditional Bloom pruning branch.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/4b9d354429bde6b778f20889ddf70d29f0096ae5/datafusion/datasource-parquet/src/opener/mod.rs#L825-L835",
+      "file_sha256": "219c3b3cc17cb9bf4c3db843bd797f210cad254dd746a8484c192b13f7e4430c",
+      "scope": "File preparation obtains an async reader from the factory."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/4b9d354429bde6b778f20889ddf70d29f0096ae5/datafusion/datasource-parquet/src/opener/mod.rs#L1498-L1525",
+      "file_sha256": "219c3b3cc17cb9bf4c3db843bd797f210cad254dd746a8484c192b13f7e4430c",
+      "scope": "Once this conditional pruning branch runs, it creates a replacement reader and moves the original into an owning builder."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/4b9d354429bde6b778f20889ddf70d29f0096ae5/datafusion/datasource-parquet/src/opener/mod.rs#L1557-L1565",
+      "file_sha256": "219c3b3cc17cb9bf4c3db843bd797f210cad254dd746a8484c192b13f7e4430c",
+      "scope": "The old builder reads each candidate column’s Bloom filter."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/689680b12e6a2506152caa5502ddceb31bde3cf5/datafusion/datasource-parquet/src/opener/mod.rs#L1537-L1547",
+      "file_sha256": "417e19f6f505e0cc63cd603b1e795fdc83f5243794504d80732f78db2edb00bb",
+      "scope": "The proposed arrow-rs API borrows the existing reader for the filter read."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion Parquet opener at PR #27924 base and head",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/blob/4b9d354429bde6b778f20889ddf70d29f0096ae5/datafusion/datasource-parquet/src/opener/mod.rs#L825-L835",
+          "sample_kind": "Reader prepared before Bloom pruning",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_factory_calls_on_this_path": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/blob/4b9d354429bde6b778f20889ddf70d29f0096ae5/datafusion/datasource-parquet/src/opener/mod.rs#L1498-L1525",
+          "sample_kind": "Reader ownership on the conditional Bloom pruning path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "additional_factory_calls_when_branch_runs": 1,
+          "scope": "once on branch entry for the file",
+          "original_reader_moved_into": "ParquetRecordBatchStreamBuilder"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/blob/689680b12e6a2506152caa5502ddceb31bde3cf5/datafusion/datasource-parquet/src/opener/mod.rs#L1537-L1547",
+          "sample_kind": "Proposed borrowing implementation for the same branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "additional_factory_calls_when_branch_runs": 0,
+          "existing_reader_borrowed": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/pull/27924",
+          "sample_kind": "Upstream proposal at review",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "state": "open",
+          "merged": false,
+          "query_timing_supplied": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Static call counts cover the file-open path that actually enters the branch. Their I/O and timing costs depend on the reader factory and workload.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "proposed_change": {
+    "base": "4b9d354429bde6b778f20889ddf70d29f0096ae5",
+    "head": "689680b12e6a2506152caa5502ddceb31bde3cf5",
+    "url": "https://github.com/apache/datafusion/pull/27924",
+    "state": "open",
+    "merged": false,
+    "files": [
+      "datafusion/datasource-parquet/src/opener/mod.rs"
+    ],
+    "body_sha256": "333689796d6bf81f089819855d94b5aec0e18080aea3c817a9046f04815e4537"
+  }
+}
