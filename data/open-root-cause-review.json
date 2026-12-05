@@ -5891,12 +5891,12 @@
         "zh-CN": "用缩减后的失败数据集、collate 函数及原 worker／多进程配置，重现相同的未完成 batch 特征。再对怀疑停滞的阶段做单因素对照。"
       },
       "limits": {
-        "en": "The last substantive thread activity was in 2024. The original training fixture is incomplete, and the report does not establish a failure in a current PyTorch release. No local reproduction or diagnosis measurement was made.",
-        "zh-CN": "讨论的最近实质更新在 2024 年。原训练输入不完整，现行 PyTorch 版本是否仍受影响待测。本轮未做本地复现或定位计时。"
+        "en": "The interrupt is one snapshot. The number and duration of prior polls, the missing batch ID and the worker state are unknown. The later report provides neither its exact 2.4 patch version nor the caller of the queue read. No local training run was performed.",
+        "zh-CN": "原报告只给出一次中断快照，缺少此前轮询的次数和时长、未返回的 batch 编号以及 worker 状态。后续报告也缺少 2.4 的具体补丁版本和队列读取的上层栈。本轮使用已有记录，未运行训练。"
       },
       "first_step": {
-        "en": "Obtain a reduced failing dataset and collate function before attributing the queue wait to a component.",
-        "zh-CN": "先拿到能触发卡住的最小数据与 collate 函数，再归因到具体组件。"
+        "en": "Look for an existing worker-side trace keyed by batch ID, then align fetch, collation and queue delivery with the trainer's wait.",
+        "zh-CN": "优先查找带 batch 编号的既有 worker 记录，将读取数据、整理 batch 和入队时刻对齐到训练进程的等待。"
       },
       "input_gap": {
         "en": "A failing dataset slice, transforms, collate function, and multiprocessing configuration from a specific report.",
@@ -5906,18 +5906,27 @@
       "upstream_state": "open",
       "root_cause_confirmed": false,
       "new_execution": false,
-      "last_source_check": "2026-12-01T16:45:52.288165+00:00",
+      "last_source_check": "2026-12-05T01:59:06.231949+00:00",
       "last_status_check": "2026-12-05T01:00:34+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2024-08-28T07:46:46Z",
       "upstream_comment_count": 32,
       "upstream_reaction_count": 29,
       "fix_screen": "no_matching_cause_or_fix_found_in_scope",
-      "source_review_path": "data/open-issues-popular-20261202.json",
+      "source_review_path": "data/investigations/pytorch-33296-result-queue-polling.json",
       "source_review_result": {
-        "en": "GitHub shows 29 issue reactions and 32 comments. The public discussion and related pull requests were reviewed for the scoped failure.",
-        "zh-CN": "GitHub 主帖有 29 个表态、32 条评论。已通读公开讨论，并按本条所述故障检查相关 PR。"
-      }
+        "en": "All four DataLoader frames match build ab14375. Line 808 selects the loop with loader timeout 0 and effective pin-memory off. Each read uses the 5 s worker-status interval. On an empty read the code checks worker liveness and can retry. In v2.4.0 and v2.4.1 the queue-read line quoted later is shared by three branches.",
+        "zh-CN": "原报告的四个 DataLoader 栈帧逐行匹配构建 ab14375。第 808 行对应加载器 timeout 为 0、pin-memory 未生效的循环。单次队列读取使用 5 秒的 worker 状态检查间隔，读空后检查 worker 是否存活，再决定是否重试。v2.4.0 和 v2.4.1 中有三个分支共用后续报告引用的队列读取行。"
+      },
+      "diagnosis_result": {
+        "en": "The original main process was polling its result queue after iteration 201, with the next batch absent from its buffer. The loader could keep retrying empty reads without a batch deadline. The trace ends before it identifies which worker or delivery stage held up the batch.",
+        "zh-CN": "原报告最后打印了第 201 次迭代。按下 Ctrl-C 时，主进程的缓冲区还没有下一批数据，DataLoader 正在轮询结果队列。这个分支可以反复读取空队列，整批等待没有时限。栈停在消费端，尚无法定位哪个 worker 或交付环节拖住了这一批。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf processed the nine visible frames from the original interrupt and the queue-read site from the four-worker 2.4 report as two separate observations. Neither supplied a worker stack, timestamps or a batch identifier for attribution.",
+        "zh-CN": "CoroPerf 分别整理了两条观测：原报告中断时可见的 9 个栈帧，以及 2.4 报告在使用 4 个 worker 时给出的单行队列读取。两条记录都缺少可关联的 worker 栈、时间戳和 batch 编号。"
+      },
+      "upstream_follow_up_url": "https://github.com/pytorch/pytorch/issues/33296#issuecomment-2294422395"
     },
     {
       "id": "vllm-project--vllm--37729",
