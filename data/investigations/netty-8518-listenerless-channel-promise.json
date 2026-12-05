@@ -1,0 +1,138 @@
+{
+  "checked_at": "2026-12-05T10:05:18.253773+00:00",
+  "discovery_issue_id": "netty--netty--8518",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The old void promise skipped listener bookkeeping and rejected listener registration. In the base of PR #11348, six calls to close, deregister or shut down output in AbstractChannel passed voidPromise(). In the merged revision all six use newPromise(), which constructs a DefaultChannelPromise. These are source call sites; the issue gives no allocation rate or timing.",
+    "zh-CN": "旧的 void promise 省去了监听器管理，也不接受监听器注册。PR #11348 合并前，AbstractChannel 有六处在关闭、撤销注册或关闭输出时传入 voidPromise()。合并后这六处改用 newPromise()，创建普通的 DefaultChannelPromise。六处是源码调用点数量；上游未提供运行时分配速率或耗时。"
+  },
+  "issue": "https://github.com/netty/netty/issues/8518",
+  "source_issue_body_sha256": "eabb33973a04e9345482c8e70d284f4a22df04501c87a67566682c26245ef1b2",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-23T07:42:38Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The old special case and the merged code change are verified at specific revisions.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/1a28c26b4bc0d1e2f38cfc38488c9c5fe64a45f8/transport/src/main/java/io/netty/channel/VoidChannelPromise.java#L59-L69",
+      "file_sha256": "f6fd636742631d35cfa0c0a394d4ebce9609ffa0c94fdd799a4660ed502a676b",
+      "scope": "The void promise cannot accept listener registrations."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/1a28c26b4bc0d1e2f38cfc38488c9c5fe64a45f8/transport/src/main/java/io/netty/channel/VoidChannelPromise.java#L216-L225",
+      "file_sha256": "f6fd636742631d35cfa0c0a394d4ebce9609ffa0c94fdd799a4660ed502a676b",
+      "scope": "Converting to a promise that accepts listeners constructs a normal channel promise."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/1a28c26b4bc0d1e2f38cfc38488c9c5fe64a45f8/transport/src/main/java/io/netty/channel/AbstractChannel.java#L741-L744",
+      "file_sha256": "08e69ed7300174c37377dd3c0b98e2c07bbba656e175a73f56d75555b22cf1d0",
+      "scope": "One example of the six matched direct calls in AbstractChannel. Line numbers in the observation cover the entire file."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/7b4d5bcf4c3641ad687e3d8f67d89e00456dc95e/transport/src/main/java/io/netty/channel/AbstractChannel.java#L735-L738",
+      "file_sha256": "db6c414bcae4eca030141f76d594713dfc48d6178c0586f856d4ac01d8975666",
+      "scope": "One example of the six matched direct calls in AbstractChannel. Line numbers in the observation cover the entire file."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/7b4d5bcf4c3641ad687e3d8f67d89e00456dc95e/transport/src/main/java/io/netty/channel/AbstractChannel.java#L333-L336",
+      "file_sha256": "db6c414bcae4eca030141f76d594713dfc48d6178c0586f856d4ac01d8975666",
+      "scope": "The replacement method constructs a regular promise."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty future-design PR #11348, AbstractChannel call sites",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/8518",
+          "sample_kind": "Purpose given in the issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "intended_saving": "listener notification and bookkeeping"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/blob/1a28c26b4bc0d1e2f38cfc38488c9c5fe64a45f8/transport/src/main/java/io/netty/channel/AbstractChannel.java#L741-L744",
+          "sample_kind": "Direct close, shutdownOutput or deregister calls passing the named promise in AbstractChannel",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "base",
+          "promise_method": "voidPromise",
+          "static_call_sites": 6,
+          "line_numbers": [
+            743,
+            828,
+            939,
+            942,
+            945,
+            997
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/7b4d5bcf4c3641ad687e3d8f67d89e00456dc95e/transport/src/main/java/io/netty/channel/AbstractChannel.java#L735-L738",
+          "sample_kind": "Direct close, shutdownOutput or deregister calls passing the named promise in AbstractChannel",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "head",
+          "promise_method": "newPromise",
+          "static_call_sites": 6,
+          "line_numbers": [
+            737,
+            822,
+            933,
+            936,
+            939,
+            984
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/7b4d5bcf4c3641ad687e3d8f67d89e00456dc95e/transport/src/main/java/io/netty/channel/AbstractChannel.java#L333-L336",
+          "sample_kind": "Promise construction in merged source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "newPromise",
+          "constructed_type": "DefaultChannelPromise"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No runtime frequency, measured allocation rate or speed change is established. The count includes only the three named methods in AbstractChannel.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/8518#issuecomment-901211640": "13c5bb2ccfd0b682f3c40f42c77cc4b1ae3b485a0de8bc4685cffe41eea47fad"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "7b4d5bcf4c3641ad687e3d8f67d89e00456dc95e",
+  "pull_provenance": {
+    "head": "7b4d5bcf4c3641ad687e3d8f67d89e00456dc95e",
+    "base": "1a28c26b4bc0d1e2f38cfc38488c9c5fe64a45f8",
+    "merge": "abdaa769dec37976dfac1d570045db56914d2dca",
+    "merged": true,
+    "url": "https://github.com/netty/netty/pull/11348"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/netty/netty/pull/11348",
+    "body_sha256": "d4b6d755d3a33d32879516198b4f22b569bc3774133bc7e152930aea68447174"
+  }
+}

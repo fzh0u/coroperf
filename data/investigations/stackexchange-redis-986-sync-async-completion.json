@@ -1,0 +1,101 @@
+{
+  "checked_at": "2026-12-05T10:05:17.872917+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--986",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In StackExchange.Redis 2.0.519, StringGet and StringGetAsync both submit GET through the multiplexer. The synchronous response path waits on a monitor. The async path returns a task for the reply. The 50 ms mentioned in the question was a recalled guideline; the issue gives no measured latency or crossover point.",
+    "zh-CN": "在 StackExchange.Redis 2.0.519 中，StringGet 和 StringGetAsync 都经由连接复用器提交 GET。同步路径等待监视器通知，异步路径把用于接收响应的任务返回给调用方。提问中的 50 毫秒来自作者回忆的经验说法，上游没有测量两种方式的延迟或性能交叉点。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/986",
+  "source_issue_body_sha256": "c22926847c96ce7ff26c721e9288f4f618f7cb03affe22defe03875edd58dddd",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-03-14T18:53:48Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The tagged source and maintainer comment establish how the ordinary reply-bearing calls wait.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/RedisDatabase.cs#L2248-L2253",
+      "file_sha256": "081250472e73adb203a35d4eb8637def8e941ce8e214871a1760db19b96c7d27",
+      "scope": "The synchronous single-key StringGet constructs GET."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/RedisDatabase.cs#L2268-L2272",
+      "file_sha256": "081250472e73adb203a35d4eb8637def8e941ce8e214871a1760db19b96c7d27",
+      "scope": "The asynchronous single-key StringGetAsync constructs the same command."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2192-L2203",
+      "file_sha256": "e78b65ef20f11305c1fd99050a2967db5f4f9d374fd1e7a1314facf483685314",
+      "scope": "The ordinary sync response path submits to the bridge and blocks for completion."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2118-L2128",
+      "file_sha256": "e78b65ef20f11305c1fd99050a2967db5f4f9d374fd1e7a1314facf483685314",
+      "scope": "The ordinary async response path submits to the bridge and returns the task."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis 2.0.519 StringGet and StringGetAsync completion paths",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/RedisDatabase.cs#L2248-L2253",
+          "sample_kind": "Redis command produced by API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "api_path": "sync",
+          "command": "GET"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/RedisDatabase.cs#L2268-L2272",
+          "sample_kind": "Redis command produced by API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "api_path": "async",
+          "command": "GET"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2192-L2203",
+          "sample_kind": "Pending response in synchronous API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "completion": "monitor wait"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2118-L2128",
+          "sample_kind": "Pending response in asynchronous API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "completion": "task"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The question describes no measured performance defect. No Redis latency threshold or runtime speedup is inferred.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/986#issuecomment-450458545": "fba451b6596ab65a0a22406f38ce26560ce88e3504eb64ad73d6d38a20511463"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  }
+}
