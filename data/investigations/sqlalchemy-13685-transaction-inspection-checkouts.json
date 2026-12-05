@@ -1,0 +1,126 @@
+{
+  "checked_at": "2026-12-05T12:31:13.534045+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--13685",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Session.connection() can acquire a connection solely to answer an inspection query. In 2.1.7, transaction.connections and bound_connection() read existing entries without a checkout. The async test expects zero held connections after begin, then one after explicit acquisition. A bound lookup returns that same connection or raises if the bind has no entry.",
+    "zh-CN": "原先调用 Session.connection() 查看事务连接时，可能为此从池中借出一条连接。2.1.7 的事务接口 connections 和 bound_connection() 直接读取已持有的连接。异步测试预期开始事务后为 0 条，显式借出后为 1 条，此后查询返回同一条连接。未持有指定绑定的连接时，查询会报错，额外签出数为 0。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/13685",
+  "source_issue_body_sha256": "db62c2f23865579a2a5797f5be0d0e7fcdfa11e7766d9e1d6428b5c7ddc5de34",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-03T19:18:08Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The released implementation establishes when inspection avoids connection acquisition. The upstream async test supplies the expected zero-to-one transition.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/lib/sqlalchemy/orm/session.py#L1275-L1285",
+      "file_sha256": "033f4db70569eb6194d642121df76235f28861adbcbbe7ff94b2cdc4e256d425",
+      "scope": "On its ordinary engine-acquisition path Session can open a connection when none is held."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/lib/sqlalchemy/orm/session.py#L1088-L1092",
+      "file_sha256": "033f4db70569eb6194d642121df76235f28861adbcbbe7ff94b2cdc4e256d425",
+      "scope": "Entries from the transaction connection map are deduplicated in a frozenset."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/lib/sqlalchemy/orm/session.py#L1122-L1129",
+      "file_sha256": "033f4db70569eb6194d642121df76235f28861adbcbbe7ff94b2cdc4e256d425",
+      "scope": "Bound lookup reads the existing entry and raises when absent, with no pool checkout."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/test/ext/asyncio/test_session.py#L700-L715",
+      "file_sha256": "0e816363b00616bd7e9519b612e9d427d2155f1e5a4018ef01a51d38352e0cbb",
+      "scope": "The test expects zero held connections before explicit acquisition, then exactly one and the same object on a bound lookup."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/test/ext/asyncio/test_session.py#L728-L739",
+      "file_sha256": "0e816363b00616bd7e9519b612e9d427d2155f1e5a4018ef01a51d38352e0cbb",
+      "scope": "A lookup for a different bind in the async test raises without acquiring that bind."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy rel_2_1_7 ORM and async session tests",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/lib/sqlalchemy/orm/session.py#L1275-L1285",
+          "sample_kind": "Ordinary acquiring method",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "engine_without_held_connection": "calls bind.connect()"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/lib/sqlalchemy/orm/session.py#L1088-L1092",
+          "sample_kind": "Read-only collection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "element": "unique held connection",
+          "additional_pool_checkouts": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/lib/sqlalchemy/orm/session.py#L1122-L1129",
+          "sample_kind": "Read-only bound lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "additional_pool_checkouts": 0,
+          "if_entry_absent": "InvalidRequestError"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/test/ext/asyncio/test_session.py#L700-L715",
+          "sample_kind": "Release test expectations before and after explicit acquisition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "held_connections_before": 0,
+          "held_connections_after": 1,
+          "same_proxy_returned": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/test/ext/asyncio/test_session.py#L728-L739",
+          "sample_kind": "Lookup for a bind without an entry",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected": "InvalidRequestError"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The counts are operation and test expectations. The discussion supplies no latency or pool-contention benchmark. The capture covers 20 of the 25 listed comments.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/13685#issuecomment-6451825829": "97cd1ce1d9496799eabded5b19b7576d0da5e3e08753af931d5abffcb34f8d2f",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/13685#issuecomment-6443312575": "22b07faf13fa30dcd3419d65c914f403fae8a0dd8894a69151fe2ad5e64fd387"
+  },
+  "discussion_coverage": {
+    "captured_comments": 20,
+    "upstream_comment_count": 25
+  },
+  "upstream_change": {
+    "url": "https://github.com/sqlalchemy/sqlalchemy/pull/13735",
+    "head": "f026f952fcc2c6dac29d4092329fc95f67c3c6b9",
+    "patch_sha256": "f032e7058c1d87ed81497c1dc2619831fb0d7fb5a15e658b718784326fc7baae",
+    "page_sha256": "de18bf923f57b09440cb9087c713cfd84de2edcdc6042e3b128a1bab02d5a739"
+  },
+  "discussion_scope": "20 of 25 comments captured. Released sources and tests are pinned to the SQLAlchemy 2.1.7 tag."
+}

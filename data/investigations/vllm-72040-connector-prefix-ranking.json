@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-05T12:31:13.227343+00:00",
+  "discovery_issue_id": "vllm-project--vllm--72040",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The TPU plugin PR illustrates what a local-only ranking misses. For two 10,000-token prompts, its test expects 1,000 local plus 8,000 externally loadable tokens to outrank 5,000 local tokens. Another test caps the estimate for a 1,000-token prompt at 999. The PR reports no matched throughput or latency measurement.",
+    "zh-CN": "关联的 TPU 插件 PR 说明了只看本地缓存会漏掉什么。两个提示均为 10,000 个 token 时，测试预期本地命中 1,000、主机预计可加载 8,000 个 token 的请求，排在本地命中 5,000 个的请求前面。另一项测试将 1,000 token 提示的可用前缀上限设为 999。PR 没有给出开关此功能后的吞吐或延迟对照。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/72040",
+  "source_issue_body_sha256": "808e82e68bd5311fd75eab9301c8418ea3359379015f4c450f27a92804dca81d",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T05:48:56Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source and test expectations establish how the plugin ranking accounts for loadable external tokens. The vLLM issue proposes a shared optional interface.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/src/vllm_torchtpu/core/prefix_aware_scheduler.py#L62-L75",
+      "file_sha256": "e62736b093137dcdcfd6d5bdd2668dc6c991bb661f33f838b25b426c167504d9",
+      "scope": "Probe answers are refreshed after eight ranking passes. The ranking window covers at most 64 requests."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/src/vllm_torchtpu/core/prefix_aware_scheduler.py#L129-L154",
+      "file_sha256": "e62736b093137dcdcfd6d5bdd2668dc6c991bb661f33f838b25b426c167504d9",
+      "scope": "The scheduler reuses an estimate if its local hit, block-hash count and age still match, and clamps estimates to the usable prefix."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/tests/test_prefix_aware_scheduler.py#L265-L277",
+      "file_sha256": "ef1d51384376076da7fa156df5138eaccef0a5e70b04df5fcc17270dcac7c355",
+      "scope": "Two equal-length test prompts are ranked using local hits and the connector estimate."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/tests/test_prefix_aware_scheduler.py#L280-L294",
+      "file_sha256": "ef1d51384376076da7fa156df5138eaccef0a5e70b04df5fcc17270dcac7c355",
+      "scope": "Two reads within the window share one probe, and the test expects another call after advancing the step counter."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/tests/test_prefix_aware_scheduler.py#L319-L330",
+      "file_sha256": "ef1d51384376076da7fa156df5138eaccef0a5e70b04df5fcc17270dcac7c355",
+      "scope": "A request that skips external KV is ranked on its local hit only."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "vLLM interface proposal and vllm-torchtpu PR #3177",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/src/vllm_torchtpu/core/prefix_aware_scheduler.py#L62-L75",
+          "sample_kind": "Ranking cadence in the plugin PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_waiting_requests_scored": 64,
+          "refresh_after_ranking_passes": 8
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/tests/test_prefix_aware_scheduler.py#L265-L277",
+          "sample_kind": "Expected ordering of the two test prompts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens_each": 10000,
+          "local_only_hit_tokens": 5000,
+          "other_local_hit_tokens": 1000,
+          "other_external_estimate_tokens": 8000,
+          "expected_first": "host",
+          "other_total_estimated_tokens": 9000
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/tests/test_prefix_aware_scheduler.py#L280-L294",
+          "sample_kind": "Clamp and request-level reuse in the test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens": 1000,
+          "external_estimate": 50000,
+          "expected_usable_prefix": 999,
+          "expected_probe_calls_after_two_reads": 1,
+          "expected_calls_after_100_more_ranking_steps": 2
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm-torchtpu/blob/70e574df4658fc55329ef72c0503c7b585dc381d/tests/test_prefix_aware_scheduler.py#L319-L330",
+          "sample_kind": "Request with an explicit cache hit limit in the test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "local_hit_tokens": 100,
+          "advertised_external_tokens": 900,
+          "expected_probe_calls": 0,
+          "expected_ranked_hit_tokens": 100
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/vllm-project/vllm-torchtpu/pull/3177",
+          "sample_kind": "Scope of the PR performance evidence",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "matched_on_off_timing": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The ranks and token counts come from upstream test cases. The connector estimate does not establish an actual transfer, latency saving or throughput improvement.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "upstream_change": {
+    "url": "https://github.com/vllm-project/vllm-torchtpu/pull/3177",
+    "head": "70e574df4658fc55329ef72c0503c7b585dc381d",
+    "patch_sha256": "030631d6b8d4b2aeef480468c793d1efb4b9a47968cee93c2f1d311da11fb11e",
+    "page_sha256": "8035582554a4a5cb8ea861b31f21988419f15c1332fe63bf9ade99e9fe32fdef",
+    "observed_state": "open",
+    "body_sha256": "b12d70034354fd962aea97a2e397861a0cd460123cb323769db9a7adf2b2c5bc"
+  }
+}

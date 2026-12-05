@@ -1,0 +1,92 @@
+{
+  "checked_at": "2026-12-05T12:31:13.833516+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1540",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter checked three keys, one present and two absent, and saw that execution did not reach the return after await. Keeping the caller alive confirmed the early-exit diagnosis for that run. The historical client path builds one MGET message for a nonempty key array. The thread gives no request timing or final returned array.",
+    "zh-CN": "报告者检查了 3 个键，其中 1 个存在、2 个缺失。调试时没有执行到 await 后的返回语句，延长调用方生命周期后，报告者确认原进程在读取完成前已退出。核对的客户端版本为非空键数组构造一条 MGET 消息。讨论没有记录最终返回的数组或请求耗时。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1540",
+  "source_issue_body_sha256": "4e0d67d1947bad07fe788e6fead8f4637fb5369a639f8edc771812bafde4c5cb",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-07-26T22:04:42Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The early caller exit is attributed by the reporter using the caller-lifetime control. Source inspection establishes the client message count.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/118698d486fed50fb0092e8d7274022812a4f737/src/StackExchange.Redis/RedisDatabase.cs#L2403-L2409",
+      "file_sha256": "f912d4795c0e47c5cb7c9facef31a0c09d458685d4d964449d8c15f684277493",
+      "scope": "On the reviewed 2.1.58 path a nonempty key array creates one MGET message, whose async task returns an array of values."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis issue report and client source at 2.1.58",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1540#issuecomment-663998262",
+          "sample_kind": "Caller key and debugger observations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_csv_rows": 3,
+          "keys_confirmed_present_in_console": 1,
+          "keys_confirmed_absent_in_console": 2,
+          "post_await_return_reached_in_debugger": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/118698d486fed50fb0092e8d7274022812a4f737/src/StackExchange.Redis/RedisDatabase.cs#L2403-L2409",
+          "sample_kind": "Nonempty multi-key call in the pinned client",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_mget_message_objects_per_invocation": 1,
+          "result_shape": "one array"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/118698d486fed50fb0092e8d7274022812a4f737/src/StackExchange.Redis/RedisDatabase.cs#L2403-L2409",
+          "sample_kind": "Empty multi-key call in the pinned client",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_keys": 0,
+          "client_mget_message_objects_per_invocation": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1540#issuecomment-664046208",
+          "sample_kind": "Reporter follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "caller_lifetime": "main thread exited before the read completed",
+          "control": "kept caller alive for console input"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter does not specify the exact client version or provide a task timeline. The array contents after keeping the process alive were not published. No Redis server bottleneck was measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/1540#issuecomment-663998262": "73e0ce141f92c99cebfc5583418bbba6cc9d5b6bcac0400e757dd2f2a6456c45",
+    "https://github.com/seredis/StackExchange.Redis/issues/1540#issuecomment-664046208": "207f3415ab87c750e5c3c7597356997e0f73a18c302e85b9fa638f411b750c14"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  }
+}
