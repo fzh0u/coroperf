@@ -1,0 +1,189 @@
+{
+  "checked_at": "2026-12-05T16:57:39.472094+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--3388",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the first-stage implementation, a test sets a 10-second window and a 0.2 QPS threshold. Two replica-list lookups trigger one asynchronous copy task with one target. The client makes a separate choice on each read. Given the same ordered list of complete remote MEMORY replicas and no local candidate, default selection keeps the first. Scoring also keeps the first when scores tie. Readers receiving that order can therefore keep using one node after replication. The RFC and first-stage PR provide no per-node traffic, throughput or tail-latency measurements.",
+    "zh-CN": "第一阶段实现的上游测试将热度窗口设为 10 秒，阈值设为 0.2 QPS。两次副本列表查询触发一个异步复制任务，目标为一个节点。客户端在每次读取时另行选择副本。没有本地候选、可用远程内存副本的返回顺序固定时，默认策略总选第一个；启用评分后，同分也保留首项。因此新增副本后，这些读请求仍可能集中在同一节点。RFC 和首阶段 PR 未给出各节点流量、吞吐或尾延迟实测。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/3388",
+  "source_issue_body_sha256": "3432ba2a8f1f36f43d65d1a322b90d1882e3a3a96800e3b5b7eedc091c36ea62",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-12T05:51:37Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The merge and its test fixtures establish asynchronous copy admission and deterministic selection for a fixed candidate order.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/src/master_service.cpp#L7939-L7943",
+      "file_sha256": "0f0a97cffe6e874f00441ab40fb8fc21dfca68c1d51316064fdb96455106302b",
+      "scope": "Master rounds the configured QPS times the heat-window duration up to a hit count, with a minimum of one."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/src/master_service.cpp#L7996-L8004",
+      "file_sha256": "0f0a97cffe6e874f00441ab40fb8fc21dfca68c1d51316064fdb96455106302b",
+      "scope": "An access increments the counter and signals when that window reaches the minimum hit count."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/src/master_service.cpp#L8030-L8044",
+      "file_sha256": "0f0a97cffe6e874f00441ab40fb8fc21dfca68c1d51316064fdb96455106302b",
+      "scope": "Observe mode returns after recording heat. Enforce mode queues a proposal for asynchronous processing."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/dynamic_replication_test.cpp#L296-L322",
+      "file_sha256": "63459171fc4601f33a8f13534e5da6b52ab6bbc5a026ec31dfb30d23e3fac300",
+      "scope": "The enforce-mode test makes two metadata reads and expects one copy task with one target."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/dynamic_replication_test.cpp#L358-L378",
+      "file_sha256": "63459171fc4601f33a8f13534e5da6b52ab6bbc5a026ec31dfb30d23e3fac300",
+      "scope": "The observe-mode test makes three metadata reads and expects an empty task list."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/src/real_client.cpp#L2796-L2808",
+      "file_sha256": "a840a638bd8e2ef3f2abe23dae5d902a1bdfb92649aaf0c581e56ac8bf313eea",
+      "scope": "The client selects a single replica from the queried descriptors for this read."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/src/real_client.cpp#L3153-L3162",
+      "file_sha256": "a840a638bd8e2ef3f2abe23dae5d902a1bdfb92649aaf0c581e56ac8bf313eea",
+      "scope": "The batch read path also selects a single replica for each key."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/include/replica_selection.h#L84-L92",
+      "file_sha256": "8803a2a423b3a988189f7161b876d231d38f04a26484e69bc84d1c6b4e00f4f7",
+      "scope": "Scoring is opt-in through an environment option or a registered scorer."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/include/replica_selection.h#L128-L154",
+      "file_sha256": "8803a2a423b3a988189f7161b876d231d38f04a26484e69bc84d1c6b4e00f4f7",
+      "scope": "When no local replica is selected, the client keeps the first complete remote MEMORY candidate unless scoring chooses another."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/include/replica_selection.h#L103-L115",
+      "file_sha256": "8803a2a423b3a988189f7161b876d231d38f04a26484e69bc84d1c6b4e00f4f7",
+      "scope": "Among eligible remote MEMORY replicas, a strict score improvement is needed to replace the first candidate."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/replica_selection_test.cpp#L100-L114",
+      "file_sha256": "708f05cf17147253492470e4acf31a99b1574ee9afdcd889c55ae567166bbd55",
+      "scope": "With two remote candidates and no scoring, the test expects the first endpoint."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/replica_selection_test.cpp#L183-L196",
+      "file_sha256": "708f05cf17147253492470e4acf31a99b1574ee9afdcd889c55ae567166bbd55",
+      "scope": "With two equal-scoring RDMA endpoints, the test expects the first one in Master order."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/replica_selection_test.cpp#L87-L98",
+      "file_sha256": "708f05cf17147253492470e4acf31a99b1574ee9afdcd889c55ae567166bbd55",
+      "scope": "With one local and one remote MEMORY descriptor in this test, the client selects the local one."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake Store, merge of PR #3389 at 596f744bafc39100c46da3b9e420052d56a3f310",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/dynamic_replication_test.cpp#L296-L322",
+          "sample_kind": "Enforce-mode test configuration and expected asynchronous task",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "window_s": 10,
+          "configured_admission_qps": 0.2,
+          "max_memory_replicas": 2,
+          "metadata_reads": 2,
+          "expected_copy_tasks": 1,
+          "expected_targets": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/dynamic_replication_test.cpp#L358-L378",
+          "sample_kind": "Observe-mode test configuration and expected task count",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "window_s": 10,
+          "configured_admission_qps": 0.1,
+          "metadata_reads": 3,
+          "expected_copy_tasks": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/replica_selection_test.cpp#L100-L114",
+          "sample_kind": "Default selection test with no local replicas",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "eligible_remote_memory": 2,
+          "selected_position_one_based": 1,
+          "selected_endpoint": "nodeA"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/replica_selection_test.cpp#L183-L196",
+          "sample_kind": "Equal-score RDMA test with no local replicas",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "eligible_remote_memory": 2,
+          "score_per_replica": 5,
+          "selected_position_one_based": 1,
+          "selected_endpoint": "nodeA"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/596f744bafc39100c46da3b9e420052d56a3f310/mooncake-store/tests/replica_selection_test.cpp#L87-L98",
+          "sample_kind": "Locality test with a second-position local replica",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "eligible_memory": 2,
+          "local_candidates": 1,
+          "selected_position_one_based": 2,
+          "selected_endpoint": "nodeB"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/3389",
+          "sample_kind": "Author-reported first-stage test coverage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dynamic_replication_test_reported_pass": true,
+          "measured_throughput_change": null,
+          "measured_tail_latency_change": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue is a design proposal. The configuration and counts are for upstream functional tests. No per-node production traffic or benchmark comparison establishes the effect on a deployed hot object.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "pull_requests": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/pull/3389",
+      "number": 3389,
+      "merged": true,
+      "merged_at": "2026-08-17T04:15:52Z",
+      "merge_commit_sha": "596f744bafc39100c46da3b9e420052d56a3f310",
+      "body_sha256": "77b109882e9cea4438ab881474c1e814f076c384c5d9f3ff3a64639407fd4924"
+    }
+  ]
+}

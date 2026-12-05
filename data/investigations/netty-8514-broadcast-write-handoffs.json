@@ -1,0 +1,161 @@
+{
+  "checked_at": "2026-12-05T16:57:48.713994+00:00",
+  "discovery_issue_id": "netty--netty--8514",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A contributor recalled lower CPU after grouping each room’s channels on one event loop and broadcasting from that loop. The 60-member room was an example. In Netty 4.1.24.Final, a write from the next outbound handler’s executor invokes it directly. A write from another executor submits a task, and the NIO loop can coalesce pending selector wakeups. The report has no CPU samples or wakeup counts. The separate Netty 5 change exposed I/O handling for instrumentation and provides no benchmark of the room broadcast.",
+    "zh-CN": "一位贡献者回忆，将同一房间的连接放到同一个事件循环，并在该循环内发起广播后，CPU 占用下降。60 人是说明场景的例子。在用于对照的 Netty 4.1.24.Final 中，写操作已处于下一个出站处理器的执行线程时会直接调用，否则会提交任务；NIO 循环可以合并尚待处理的唤醒。报告未提供 CPU 样本或实际唤醒次数。另行合入的 Netty 5 改动开放了 I/O 处理接口以便插桩，该改动未测量上述广播。"
+  },
+  "issue": "https://github.com/netty/netty/issues/8514",
+  "source_issue_body_sha256": "80a71ae3c624e35eec695f0d5670889032a112172c53975a64600dc3ce2e8e08",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-23T07:42:31Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The contributor’s account describes a lower-CPU routing choice. The tagged outbound path explains where task submissions can be saved. The Netty 5 merge establishes the separate instrumentation change.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/04fac00c8c98ed26c5a75887c8e7e53b1e1b68d0/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L808-L826",
+      "file_sha256": "c90a84c7fab9199eb167ea3a3990eba4675b5071f39282e9210ca83e4814da6b",
+      "scope": "The comparison tag directly invokes the outbound handler on its executor thread and otherwise submits a write task."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/04fac00c8c98ed26c5a75887c8e7e53b1e1b68d0/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L1005-L1008",
+      "file_sha256": "c90a84c7fab9199eb167ea3a3990eba4675b5071f39282e9210ca83e4814da6b",
+      "scope": "The cross-executor path hands the task to the next handler executor."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/04fac00c8c98ed26c5a75887c8e7e53b1e1b68d0/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L764-L775",
+      "file_sha256": "f8bb74c858d76a853f9bdb22980746d6f2fb552739ae23119c0f7a2c5487f802",
+      "scope": "Submission enqueues the task and requests wakeup only when the executor and task policy require it."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/04fac00c8c98ed26c5a75887c8e7e53b1e1b68d0/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L705-L710",
+      "file_sha256": "1283a619340a313914a3d445d6049b90625566379ad60624985f29a7fc2c46fa",
+      "scope": "A NIO selector notification from another thread is gated by an atomic flag, allowing already-pending wakeups to coalesce."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/04fac00c8c98ed26c5a75887c8e7e53b1e1b68d0/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L55-L58",
+      "file_sha256": "1283a619340a313914a3d445d6049b90625566379ad60624985f29a7fc2c46fa",
+      "scope": "This Netty 4 comparison tag makes the NIO loop final."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/3d6e6136a95e8938ed9fcb2302b8cb340c8d6a9a/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L190-L211",
+      "file_sha256": "bf4a4288e50a0884f4c7466ee35f22900db3b822303969a2cc6d6d0b3e5f973e",
+      "scope": "The merged extensibility change delegates the I/O phase to an IoHandler and runs queued tasks in a separate phase of the same loop."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/3d6e6136a95e8938ed9fcb2302b8cb340c8d6a9a/transport/src/main/java/io/netty/channel/IoHandler.java#L23-L32",
+      "file_sha256": "14a6beda262af1899ade4370e221ade66c427f0d9638b66162317cccd4432601",
+      "scope": "The new transport interface exposes the processing of I/O for one event-loop iteration."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.1.24.Final source comparison and Netty 5 development PR #8680",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/7020#issuecomment-388007409",
+          "sample_kind": "Illustrative room size in the linked application account",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example_room_members": 60,
+          "measured_channel_count": null,
+          "measured_wakeups": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/issues/7020#issuecomment-388007409",
+          "sample_kind": "Qualitative CPU report after grouping room channels on an event loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_cpu_direction": "decreased",
+          "cpu_before_percent": null,
+          "cpu_after_percent": null,
+          "netty_version_reported": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/04fac00c8c98ed26c5a75887c8e7e53b1e1b68d0/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L808-L826",
+          "sample_kind": "Netty 4.1.24.Final next outbound handler dispatch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "same_executor_submits_write_task": false,
+          "other_executor_submits_write_task": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/04fac00c8c98ed26c5a75887c8e7e53b1e1b68d0/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L705-L710",
+          "sample_kind": "NIO wakeup gate in the comparison tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requires_external_thread": true,
+          "requires_transition_from_clear": true,
+          "actual_selector_wakeup_count": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/blob/3d6e6136a95e8938ed9fcb2302b8cb340c8d6a9a/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L190-L211",
+          "sample_kind": "Event-loop phases in the Netty 5 development merge",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "io_phase_delegated_to_handler": true,
+          "queued_tasks_run_in_same_loop": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/issues/8514#issuecomment-456927400",
+          "sample_kind": "Upstream issue disposition after the extensibility change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_extensibility_request": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The contributor did not identify the deployed build, pipeline executors, measured room size, CPU readings or wakeup counts. The 4.x tag is a source comparison. The available evidence cannot attribute a measured speedup or quantify OS wakeups.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/8514#issuecomment-438341106": "c50c848af45d72b4c6f9250627b3ab8806a5dad9d0a5fc41bb53780177096b7d",
+    "https://github.com/netty/netty/issues/8514#issuecomment-456927400": "47022d74fe2136199ed9cbce8c0b425d3436bb4f7070e3b88c7b01ddccc52d08"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "pull_requests": [
+    {
+      "url": "https://github.com/netty/netty/pull/8680",
+      "number": 8680,
+      "merged": true,
+      "merged_at": "2019-01-23T07:32:05Z",
+      "merge_commit_sha": "3d6e6136a95e8938ed9fcb2302b8cb340c8d6a9a",
+      "body_sha256": "5292597983600cf2a5d16b9653bf58f9e3d630062201718cccd3bb2f31e524a1"
+    }
+  ],
+  "source_revisions": {
+    "netty-4.1.24.Final": "04fac00c8c98ed26c5a75887c8e7e53b1e1b68d0",
+    "merge": "3d6e6136a95e8938ed9fcb2302b8cb340c8d6a9a"
+  },
+  "linked_application_report": {
+    "url": "https://github.com/netty/netty/issues/7020#issuecomment-388007409",
+    "body_sha256": "6a0848390637e0f71d662c8441128698abecf892b473687b7bd99d44325914c0"
+  }
+}
