@@ -5511,12 +5511,12 @@
         "zh-CN": "选定一条静默 worker 报告，保留精确构建、模型与负载；比较正常／停顿轨迹，再验证针对原因的修复，分开处理异常退出与仅超时的其他子案例。"
       },
       "limits": {
-        "en": "The incident remains unreproduced. Preparation checks use explicit collector fixtures, not vLLM inference. Collection overhead, trace effects on the rare schedule, device completion and root cause are unmeasured.",
-        "zh-CN": "原故障尚未复现。准备检查使用明确的采集器fixture，不是vLLM推理；采集开销、对罕见时序的影响、设备完成及根因均未测得。"
+        "en": "The timestamps have one-second precision and omit RPC entry and per-rank execution. The two snapshots report KV usage at failure only. The available traceback starts in the shared response reader, and does not identify the calling method or the rank that first stopped advancing.",
+        "zh-CN": "时间戳精确到秒，缺少 RPC 进入时刻和各 rank 的执行记录。两组 KV 占用率均为报错时的快照。现有栈从共用的响应读取路径开始，无法确定该次 RPC 的调用方法或最先停止推进的 rank。"
       },
       "first_step": {
-        "en": "Collect the same failing H200/model/request workload with the prepared host probes plus worker/native/device progress. Compare matching RPC generations and rank budgets before testing an adaptive-verification change.",
-        "zh-CN": "在同一H200／模型／请求负载上，结合已准备的主机探针与worker原生／设备进展采集；匹配RPC代次和rank预算后，再检验adaptive verification改动。"
+        "en": "Match the last completed scheduler step and the next RPC to per-rank dispatch, completion and reply publication on one affected replica.",
+        "zh-CN": "在同一故障副本上，将最后完成的调度步和下一次 RPC 与各 rank 的派发、完成及发布响应时刻对齐。"
       },
       "upstream_state": "open",
       "new_execution": false,
@@ -5541,7 +5541,22 @@
       "input_gap": {
         "en": "The selected H200/model/request failure or its per-rank worker/native traces. The source-only component and collector checks do not supply those incident traces.",
         "zh-CN": "所选H200／模型／请求故障的复现环境，或各rank的worker／原生轨迹；源码组件与采集器检查不能替代原始故障轨迹。"
-      }
+      },
+      "diagnosis_result": {
+        "en": "In the 0.33.0 four-H200 report, both replicas reached EngineCore failure 239 s after the first of four warnings. The fatal stack is in the executor reading a worker response from shared memory. At expiry neither replica had queued requests. A had 13 running and 0.84% KV-cache use. B had eight running and 2.02%. The timeout identifies the missing reply at the reader. The first worker or GPU operation to stall remains unknown.",
+        "zh-CN": "在 0.33.0 的四卡 H200 报告中，两个副本都出现 4 次警告，从首条警告到 EngineCore 报错均为 239 秒。失败栈显示执行器正在从共享内存读取 worker 响应。报错时两个副本的等待请求数均为 0。A 有 13 个运行中请求，KV 缓存占用率 0.84%。B 有 8 个，占用率 2.02%。已定位到响应读取超时，最先停滞的 worker 或 GPU 操作仍未知。"
+      },
+      "source_review_result": {
+        "en": "At the reported build, the executor broadcasts the RPC, then passes the remaining deadline to its response queue. The local reader waits for a fresh block at its current position. The source defaults are 60 s between warnings and 300 s for the model-execution RPC. The 239 s intervals start at the first warning.",
+        "zh-CN": "对应构建先广播 RPC，再用剩余时限读取响应队列。本地读取端等待当前位置出现可读的新块。源码默认每 60 秒输出一次警告，模型执行 RPC 默认时限为 300 秒。报告中的 239 秒从首条警告开始计时。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf imported eight warning times and two fatal times. The successive intervals were 60, 60, 60 and 59 s on A, and 60, 61, 60 and 58 s on B. At the fatal step A scheduled only cached requests. B scheduled a new 22,201-token prefill. A new prefill at that step was therefore present in only one occurrence.",
+        "zh-CN": "CoroPerf 离线整理了 8 个警告时刻和 2 个失败时刻。A 的相邻间隔为 60、60、60、59 秒，B 为 60、61、60、58 秒。报错所在调度步中，A 只调度了已有请求，B 新调度了一个 22,201 token 的预填充请求。只有一次在该步引入了新的预填充请求。"
+      },
+      "upstream_follow_up_url": "https://github.com/vllm-project/vllm/issues/41530#issuecomment-7042535274",
+      "source_review_path": "data/investigations/vllm-41530-two-replica-response-waits.json",
+      "last_source_check": "2026-12-05T02:43:42.448819+00:00"
     },
     {
       "id": "sidorares--node-mysql2--695",
