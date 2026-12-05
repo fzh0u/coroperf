@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-05T23:54:19.848591+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--285",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the source snapshot from the day of the discussion, OpenAsync links the caller’s cancellation token to the connection timeout. Waiting for a pool slot observes the token. On the TCP path the driver first awaits hostname resolution without a token, then registers a callback to dispose the socket during connection. Cancellation during DNS can therefore wait for that lookup to finish. The reporter gave no blocked stack or timing, so the stage responsible for the reported delay remains unknown.",
+    "zh-CN": "按讨论当天的源码，OpenAsync 将调用方的取消令牌与连接超时关联。连接池等待空闲位置时会检查令牌。TCP 路径先等待 DNS 解析，这一步没有传入令牌；取得地址后，驱动才注册取消时关闭套接字的回调。因此在 DNS 解析期间取消，仍可能要等查询返回。报告者没有提供阻塞调用栈或耗时记录，实际延迟发生在哪一步仍待确认。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/285",
+  "source_issue_body_sha256": "6d910d70b93942e255cf17e53fea68fd49774870f9dff5eb5299a1e6cfd803fc",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2017-10-22T06:54:31Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The cited source location matches the dated branch snapshot. It establishes which waits observe cancellation, but no observed phase or elapsed latency is available for the reported attempt.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e/src/MySqlConnector/MySqlClient/MySqlConnection.cs#L301-L319",
+      "file_sha256": "3978fde11400697162097002a4164fb1fa517ca68f6a13d9f64f1591898ff301",
+      "scope": "The caller token and connection timeout feed a linked token for pooled and non-pooled acquisition."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L23-L27",
+      "file_sha256": "d2ae7e3b37a5dcc0fff480b581f3c88a4cece29c869a3401fb6dd83a3c2ec433",
+      "scope": "The asynchronous wait for an available pool slot observes the token."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e/src/MySqlConnector/Serialization/MySqlSession.cs#L410-L423",
+      "file_sha256": "c2acdf44a77506b95ea18ae8a6a35e40f6d9572a700a17f31cbc2c8bb5bb1d0e",
+      "scope": "Hostname lookup is awaited without passing a cancellation token."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e/src/MySqlConnector/Serialization/MySqlSession.cs#L431-L453",
+      "file_sha256": "c2acdf44a77506b95ea18ae8a6a35e40f6d9572a700a17f31cbc2c8bb5bb1d0e",
+      "scope": "After addresses are resolved, cancellation disposes the TCP socket during the connect attempt."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C# / .NET",
+      "runtime": "MySqlConnector default-branch snapshot before the first issue reply on June 27, 2017",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/285#issuecomment-311264119",
+          "sample_kind": "Reporter’s latency objective",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wants_cancellation_before_io_finishes": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e/src/MySqlConnector/MySqlClient/MySqlConnection.cs#L301-L319",
+          "sample_kind": "Session acquisition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "caller_token_linked_with_connection_timeout": true,
+          "forwarded_to_pool_and_direct_connect": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L23-L27",
+          "sample_kind": "Pool slot wait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "observes_cancellation_token": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e/src/MySqlConnector/Serialization/MySqlSession.cs#L410-L423",
+          "sample_kind": "Async DNS resolution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "token_passed_to_name_resolution": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e/src/MySqlConnector/Serialization/MySqlSession.cs#L431-L453",
+          "sample_kind": "TCP connection attempt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registers_cancellation_callback": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/285#issuecomment-311335153",
+          "sample_kind": "Upstream API guidance",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "entry_point": "OpenAsync(CancellationToken)"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/285#issuecomment-338456308",
+          "sample_kind": "Upstream disposition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_without_identifying_a_blocked_stage": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The installed release and runtime platform were not specified. Source behavior here describes the historical snapshot only, not a measured cancellation time.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/285#issuecomment-311264119": "75653b947ccb991aad7410c4b0e4cbf41654772a0add026f4f8579f046e3325c",
+    "https://github.com/mysql-net/MySqlConnector/issues/285#issuecomment-311335153": "3e4eab10737198728faf7776ae8cfba14988fb0493f42dcc2652809d66dc9164",
+    "https://github.com/mysql-net/MySqlConnector/issues/285#issuecomment-338456308": "acc95128b7dc79da0b879cfb2362e000639d7939d94b5ad028489243f1519d7a"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "default-branch snapshot before the first reply (2017-06-27)": "35e7e0e49e4cd5d67dbf6b54bc23d2b18a4ae72e"
+  }
+}
