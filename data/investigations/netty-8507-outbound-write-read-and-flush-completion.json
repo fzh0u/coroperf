@@ -1,0 +1,136 @@
+{
+  "checked_at": "2026-12-05T22:36:07.569756+00:00",
+  "discovery_issue_id": "netty--netty--8507",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In 4.1.35.Final the write handler receives a promise, and the read, write and flush handlers all declare checked exceptions. In 5.0.0.Alpha5 the default write handler returns a future and those three handlers drop the checked-exception declaration. In both invoker APIs only write returns a completion future among these operations. A timestamp taken when flush returns therefore does not measure write completion. The issue contains no outbound latency measurement.",
+    "zh-CN": "4.1.35.Final 将 promise 传给写处理器，读、写和刷新处理器都声明可能抛出受检异常。5.0.0.Alpha5 的默认写处理器返回 future，三个处理器均移除了受检异常声明。在这三个操作里，两个版本的调用接口都只有 write 返回完成 future。仅记录 flush 返回的时刻，无法得出写操作完成时刻；上游没有给出出站耗时。"
+  },
+  "issue": "https://github.com/netty/netty/issues/8507",
+  "source_issue_body_sha256": "1d2cd1150d2e567f0410e99589af94e788b58d7773bfe0ab7cba611d2178264c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-23T07:40:02Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The issue and tagged interfaces identify which operation exposes a per-write completion signal. The closure comment reports that the design work was done.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/dfe657e2d4807f144846273eee451cef4ac36b3a/transport/src/main/java/io/netty/channel/ChannelOutboundHandler.java#L74-L98",
+      "file_sha256": "5bd90112710c9787e79113011008e49630a71f1b36099b7d6e9a19148533d64d",
+      "scope": "The 4.x write handler takes a promise. Read, write and flush declare checked exceptions."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/dfe657e2d4807f144846273eee451cef4ac36b3a/transport/src/main/java/io/netty/channel/ChannelOutboundInvoker.java#L197-L220",
+      "file_sha256": "900cbdb4321983691b95b8460c61cf369b50bb9e4a0ad2254212b6036e067cf1",
+      "scope": "Write gives the caller a future. The invoker’s read and flush return the invoker."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/ChannelHandler.java#L366-L394",
+      "file_sha256": "0fd76814f05f7db5e2ffbe238ae51f29de31322b741378365812be5123f3511e",
+      "scope": "Among these three default handlers in Alpha5, only write returns a completion future. None declares a checked exception."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/ChannelOutboundInvoker.java#L151-L168",
+      "file_sha256": "52604f60e663eec40b59063573f3c5f90d17407c087c819703d1bbd75b9e19b2",
+      "scope": "The public caller gets a future for write and the invoker for read and flush."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.1.35.Final and 5.0.0.Alpha5",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/8507",
+          "sample_kind": "Issue scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operations_without_own_completion_future": [
+            "read",
+            "flush"
+          ],
+          "elapsed_time_reported": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/blob/dfe657e2d4807f144846273eee451cef4ac36b3a/transport/src/main/java/io/netty/channel/ChannelOutboundHandler.java#L74-L98",
+          "sample_kind": "4.1.35.Final outbound handlers",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "declaring_checked_exception": [
+            "read",
+            "write",
+            "flush"
+          ],
+          "write_receives_promise": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/dfe657e2d4807f144846273eee451cef4ac36b3a/transport/src/main/java/io/netty/channel/ChannelOutboundInvoker.java#L197-L220",
+          "sample_kind": "4.1.35.Final invoker",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "future_returning_among_read_write_flush": [
+            "write"
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/ChannelHandler.java#L366-L394",
+          "sample_kind": "5.0.0.Alpha5 default outbound handlers",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "declaring_checked_exception": [],
+          "write_returns_future": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/ChannelOutboundInvoker.java#L151-L168",
+          "sample_kind": "5.0.0.Alpha5 invoker",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "future_returning_among_read_write_flush": [
+            "write"
+          ]
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/issues/8507#issuecomment-905347992",
+          "sample_kind": "Upstream close-out",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maintainer_reports_completion": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "API signatures and default handler forwarding do not measure socket I/O, a flush duration, or a regression.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/8507#issuecomment-905347992": "349fd87cd7e4fbb1f8ac6cd7f49bddf9177d342f83ca7e1dcd80bd1c46a1a8e7"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "netty-4.1.35.Final": "dfe657e2d4807f144846273eee451cef4ac36b3a",
+    "netty-5.0.0.Alpha5": "9e08fdb5c220884c2509d9497d56815982888c06"
+  }
+}

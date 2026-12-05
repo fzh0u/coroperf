@@ -1,0 +1,170 @@
+{
+  "checked_at": "2026-12-05T22:36:07.248319+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--710",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Asio 1.14.0’s Windows random-access handle uses async_completion for both operations. That helper requires a nested completion_handler_type which use_awaitable’s result specialization does not define. By 1.16.0 both operations use async_initiate, which can call the token’s initiation hook. Each invocation of the read or write initiation object makes one call to the corresponding I/O service. No I/O timings accompanied the report.",
+    "zh-CN": "Asio 1.14.0 的 Windows 随机访问句柄用 async_completion 发起按偏移读写。该辅助类型要求 completion_handler_type，use_awaitable 的结果类型没有定义它。1.16.0 的两个入口均改用 async_initiate，可以调用令牌的启动函数；每次调用读或写的启动对象，都会向对应 I/O 服务提交一次操作。报告没有给出 I/O 耗时。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/710",
+  "source_issue_body_sha256": "610dec3e610a84e2b59e0197d9ff13253a418eac6fa54b89aa9a21a5c6aebf0c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2020-12-30T01:04:41Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The old helper and completion-token specialization establish the source-level incompatibility on the two operations mentioned by the upstream title. The reporter describes a manual change to use the new initiation model.",
+  "source_lines": [
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/8d4c8c3ce43c866f609d2eda9a43fe5b334620be/asio/include/asio/windows/basic_random_access_handle.hpp#L271-L289",
+      "file_sha256": "1e841ef8c194de512994e2b5a6770532a5c7c0fece37b63e24463659e6513394",
+      "scope": "The older offset-write entry point builds an async_completion before calling the service."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/8d4c8c3ce43c866f609d2eda9a43fe5b334620be/asio/include/asio/windows/basic_random_access_handle.hpp#L399-L417",
+      "file_sha256": "1e841ef8c194de512994e2b5a6770532a5c7c0fece37b63e24463659e6513394",
+      "scope": "The older offset-read entry point does the same."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/8d4c8c3ce43c866f609d2eda9a43fe5b334620be/asio/include/asio/async_result.hpp#L125-L132",
+      "file_sha256": "2ac188b692b501d783cb9bf6a05ae7e49ee863d763d8b8b9f238471f3ae7da6b",
+      "scope": "The async_completion helper requires the result specialization to supply completion_handler_type."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/8d4c8c3ce43c866f609d2eda9a43fe5b334620be/asio/include/asio/impl/use_awaitable.hpp#L232-L266",
+      "file_sha256": "035a2415cd7042bd810b1efdd248b2fce8d20daa6193103c645a64af5e5f59e9",
+      "scope": "The awaitable specialization defines handler_type, return_type and an initiate hook."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/windows/basic_random_access_handle.hpp#L282-L290",
+      "file_sha256": "665005ab601f0b2c4deaf6e4dec0fe94d8528eeae9e1ad26d23d5c855a5ba991",
+      "scope": "The newer write dispatches through the completion token."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/windows/basic_random_access_handle.hpp#L404-L412",
+      "file_sha256": "665005ab601f0b2c4deaf6e4dec0fe94d8528eeae9e1ad26d23d5c855a5ba991",
+      "scope": "The newer read dispatches through the completion token."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/windows/basic_random_access_handle.hpp#L430-L442",
+      "file_sha256": "665005ab601f0b2c4deaf6e4dec0fe94d8528eeae9e1ad26d23d5c855a5ba991",
+      "scope": "Each invocation of the write initiation object submits one write to the service."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/windows/basic_random_access_handle.hpp#L463-L475",
+      "file_sha256": "665005ab601f0b2c4deaf6e4dec0fe94d8528eeae9e1ad26d23d5c855a5ba991",
+      "scope": "Each invocation of the read initiation object submits one read to the service."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "standalone Asio 1.14.0 and 1.16.0, Windows handle API",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/710",
+          "sample_kind": "Report from a use_awaitable caller",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "manual_initiation_change_reported": true,
+          "measured_io_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/blob/8d4c8c3ce43c866f609d2eda9a43fe5b334620be/asio/include/asio/windows/basic_random_access_handle.hpp#L271-L289",
+          "sample_kind": "Asio 1.14.0 offset write",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initiation_style": "async_completion"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/chriskohlhoff/asio/blob/8d4c8c3ce43c866f609d2eda9a43fe5b334620be/asio/include/asio/windows/basic_random_access_handle.hpp#L399-L417",
+          "sample_kind": "Asio 1.14.0 offset read",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initiation_style": "async_completion"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/chriskohlhoff/asio/blob/8d4c8c3ce43c866f609d2eda9a43fe5b334620be/asio/include/asio/async_result.hpp#L125-L132",
+          "sample_kind": "Asio 1.14.0 helper requirement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "required_nested_type": "completion_handler_type"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/chriskohlhoff/asio/blob/8d4c8c3ce43c866f609d2eda9a43fe5b334620be/asio/include/asio/impl/use_awaitable.hpp#L232-L266",
+          "sample_kind": "Asio 1.14.0 awaitable specialization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "has_initiate": true,
+          "provides_completion_handler_type": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/windows/basic_random_access_handle.hpp#L282-L290",
+          "sample_kind": "Asio 1.16.0 offset write",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initiation_style": "async_initiate"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/windows/basic_random_access_handle.hpp#L404-L412",
+          "sample_kind": "Asio 1.16.0 offset read",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initiation_style": "async_initiate"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/windows/basic_random_access_handle.hpp#L430-L442",
+          "sample_kind": "Asio 1.16.0 write initiation object",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "service_submissions_per_invocation": 1
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/windows/basic_random_access_handle.hpp#L463-L475",
+          "sample_kind": "Asio 1.16.0 read initiation object",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "service_submissions_per_invocation": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 9,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter did not name an exact Boost release. The comparison pins two standalone Asio releases and counts service call sites, not system calls or disk I/O. No compile, application execution or latency measurement was performed locally.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "asio-1-14-0": "8d4c8c3ce43c866f609d2eda9a43fe5b334620be",
+    "asio-1-18-0": "be7badc31abcc395cf868de6a1e240c2350bdbf2",
+    "asio-1-16-0": "a304654bc68a15df0bca038114a4ace020a39aed"
+  }
+}
