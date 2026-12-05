@@ -1,0 +1,145 @@
+{
+  "checked_at": "2026-12-05T17:02:06.612273+00:00",
+  "discovery_issue_id": "psycopg--psycopg--122",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter described an hours-long ETL across several hundred tables and hoped concurrent COPY could finish in under ten minutes. The driver failed during Cursor.execute. The revision linked in the issue looks up the connection’s client_encoding by name. It recognizes UTF8 but lacks the UNICODE entry shown in the exception. Two participants reported success after explicitly requesting UTF-8. The issue-linked correction improved the error message. The thread contains no completed concurrent COPY timing or throughput comparison.",
+    "zh-CN": "报告者称，数百张表的 ETL 要花数小时，希望并发 COPY 能将它缩短到 10 分钟以内。Cursor.execute 按连接返回的 client_encoding 查找编码时抛出异常。报告所用版本能识别 UTF8，编码表中缺少 UNICODE。两位参与者报告显式指定 UTF-8 后可用。上游随后修正了报错文字。讨论中没有并发 COPY 完成时间或吞吐对照。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/122",
+  "source_issue_body_sha256": "2720b8bcfff00c6a487bb30e70e5bb9b69c328c8c1d35f676849d928de4b4789",
+  "upstream_state": "open",
+  "upstream_updated_at": "2023-07-12T12:21:43Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original codec lookup, the reporter’s exception, and the UTF-8 override comparisons establish the cause of the reported encoding error.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/79be4fd3d3c9a01fa322cc685d92b7ab9eeaf474/psycopg/psycopg/cursor.py#L191-L205",
+      "file_sha256": "1cf30131ef597e3b4168dafbfbcd9bd3cd6ac14c9b2b9f8a0be9c96fe17f8885",
+      "scope": "Cursor.execute converts the query before the prepared execution path."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/79be4fd3d3c9a01fa322cc685d92b7ab9eeaf474/psycopg/psycopg/_queries.py#L51-L57",
+      "file_sha256": "5531d7992f317deb835736b2c9b7857736f3128dcd06297600ae596c23737358",
+      "scope": "The converter looks up the connection encoding when it has a connection."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/79be4fd3d3c9a01fa322cc685d92b7ab9eeaf474/psycopg/psycopg/_encodings.py#L69-L71",
+      "file_sha256": "c3a15846cfb63e68776ba955fb16bae8001f862ad3d6bfe31362a64eb9645219",
+      "scope": "The driver reads the server-reported client encoding and maps it to a Python codec."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/79be4fd3d3c9a01fa322cc685d92b7ab9eeaf474/psycopg/psycopg/_encodings.py#L15-L64",
+      "file_sha256": "c3a15846cfb63e68776ba955fb16bae8001f862ad3d6bfe31362a64eb9645219",
+      "scope": "The encoding table registers UTF8 in string and byte form. UNICODE is absent in the issue-linked revision."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/79be4fd3d3c9a01fa322cc685d92b7ab9eeaf474/psycopg/psycopg/_encodings.py#L88-L91",
+      "file_sha256": "c3a15846cfb63e68776ba955fb16bae8001f862ad3d6bfe31362a64eb9645219",
+      "scope": "The lookup raises NotSupportedError for an unregistered encoding name."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/7c0d13eb05bf9acc71afec43a95cbce6e20b844e/psycopg/psycopg/_encodings.py#L88-L93",
+      "file_sha256": "7d0893e45775e3c327ad8bae04314a655c10a8bc5d20686cd9eae80d4a420bcd",
+      "scope": "The linked error-message fix decodes and formats an unknown name in the exception after the same lookup fails."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Psycopg 3 source revision 79be4fd3 cited by the Redshift issue",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/122",
+          "sample_kind": "Reporter’s ETL workload and hoped-for completion time",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "COPY across several hundred tables",
+          "reported_baseline": "hours, approximate",
+          "async_elapsed_target_upper_bound_min": 10,
+          "target_comparison": "less than",
+          "async_elapsed_measured_min": null,
+          "copy_throughput_measured": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/issues/122",
+          "sample_kind": "Reported encoding lookup failure during Cursor.execute",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "encoding_in_error": "UNICODE",
+          "driver_exception": "NotSupportedError"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/blob/79be4fd3d3c9a01fa322cc685d92b7ab9eeaf474/psycopg/psycopg/_encodings.py#L15-L64",
+          "sample_kind": "Lookup table in the issue-linked Psycopg source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "unicode_registered": false,
+          "utf8_codec": "utf-8"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/issues/122#issuecomment-985742751",
+          "sample_kind": "Contributor’s comparison after overriding client_encoding",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "override": "UTF8",
+          "working_query_reported": true,
+          "elapsed_s": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/psycopg/psycopg/issues/122#issuecomment-1281703414",
+          "sample_kind": "Independent comment on overriding the connection encoding",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "environment_encoding_override_reported_working": true,
+          "copy_runtime_measured": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/psycopg/psycopg/blob/7c0d13eb05bf9acc71afec43a95cbce6e20b844e/psycopg/psycopg/_encodings.py#L88-L93",
+          "sample_kind": "Error-message correction linked from the issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "codec_mapping_changed": false,
+          "unknown_name_in_error_formatted": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The ETL baseline is approximate and the under-ten-minute figure is a target. The connection comparisons address the encoding error only. A separate DEALLOCATE ALL compatibility report appears in the same discussion, and general Redshift support remains open.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/122#issuecomment-985742751": "dcebcf085e0181b6f98cd31cdc907268a64f8d642d64352c797facb02a9f4465",
+    "https://github.com/psycopg/psycopg/issues/122#issuecomment-1281703414": "519d3bb3772efd85581b7c0266c322f707ba4a0a7fe131d75f81a2fc9bcedce4",
+    "https://github.com/psycopg/psycopg/issues/122#issuecomment-1029479706": "4fc94615f65245395dc5e8aeb7a203bb7dd9446d16c887f893f32087f49fe029"
+  },
+  "discussion_coverage": {
+    "captured_comments": 15,
+    "upstream_comment_count": 15
+  },
+  "source_revisions": {
+    "_encodings": "79be4fd3d3c9a01fa322cc685d92b7ab9eeaf474",
+    "message-fix": "7c0d13eb05bf9acc71afec43a95cbce6e20b844e"
+  }
+}
