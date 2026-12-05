@@ -1,0 +1,181 @@
+{
+  "checked_at": "2026-12-05T16:22:20.232266+00:00",
+  "discovery_issue_id": "grpc--grpc-go--9573",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In v1.85.0 the client reads the first load-reporting response and starts a timer using its interval. The active reporting loop keeps that timer and the original cluster selection, so later configuration changes on that stream have no effect. Open PR #9574 handles updates. Its proposed test changes the interval from 5 s to 20 ms and requires the next report within 1 s on the same stream. The test specifies an upper bound and supplies no measured delay.",
+    "zh-CN": "v1.85.0 的客户端按首条响应设置定时器和集群列表。活跃流的上报循环始终沿用这两个值，因此服务端在同一条流上调整周期或集群时，新配置无法生效。PR #9574 仍开放。提案测试把周期从 5 秒改为 20 毫秒，并要求在原流上 1 秒内收到下一份报告。1 秒是断言上限，实际延迟没有公布。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/9573",
+  "source_issue_body_sha256": "dab92bfb48108054c79e496f2c5408d046d046f85c5e8c3d51893fe61f6c6125",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-28T10:14:36Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The released client and the reviewed default-branch source establish why live configuration changes do not affect the reporting loop.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7/internal/xds/clients/lrsclient/lrs_stream.go#L133-L142",
+      "file_sha256": "61fd72ef1a50b7ef3ee45723f3c4dc6dcd02a92fe52dc152a7c7ea30b217ce65",
+      "scope": "v1.85.0 passes the first cluster selection and interval to the reporting loop."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7/internal/xds/clients/lrsclient/lrs_stream.go#L150-L179",
+      "file_sha256": "61fd72ef1a50b7ef3ee45723f3c4dc6dcd02a92fe52dc152a7c7ea30b217ce65",
+      "scope": "The active loop uses the original timer and cluster list until cancellation, final send, or send failure."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/12f41e017d38ce2bc477775348b0f94fa98d168e/internal/xds/clients/lrsclient/lrs_stream.go#L136-L145",
+      "file_sha256": "1d54c8bc093f29fc88343faf9228d0940466848c6e6d1979989792c36e582093",
+      "scope": "The reviewed default-branch revision still passes the first response into the reporting loop."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/12f41e017d38ce2bc477775348b0f94fa98d168e/internal/xds/clients/lrsclient/lrs_stream.go#L153-L182",
+      "file_sha256": "1d54c8bc093f29fc88343faf9228d0940466848c6e6d1979989792c36e582093",
+      "scope": "The normal reporting loop on this revision has no configuration-update branch."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream.go#L194-L207",
+      "file_sha256": "f8322235136b2650ab569c018593a4587bca7d7d0a4ff4a841ba251de42c982b",
+      "scope": "The open proposal applies clusters on each valid update and resets the ticker only if the interval changes."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream_test.go#L199-L212",
+      "file_sha256": "abca217e8c78a86d94f1544b3dcb233324f96acc36efd955d5cd0b2cf85c4ec9",
+      "scope": "The proposed test starts with a five-second configuration and expects silence during a 50 ms window."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream_test.go#L214-L230",
+      "file_sha256": "abca217e8c78a86d94f1544b3dcb233324f96acc36efd955d5cd0b2cf85c4ec9",
+      "scope": "The same-stream change test sets 20 ms and fails if receiving the next report takes more than one second."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream_test.go#L239-L250",
+      "file_sha256": "abca217e8c78a86d94f1544b3dcb233324f96acc36efd955d5cd0b2cf85c4ec9",
+      "scope": "The unchanged-interval test initially configures cluster1 and a 300 ms period."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream_test.go#L261-L285",
+      "file_sha256": "abca217e8c78a86d94f1544b3dcb233324f96acc36efd955d5cd0b2cf85c4ec9",
+      "scope": "Updates select cluster2 while retaining the 300 ms report period."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream_test.go#L293-L303",
+      "file_sha256": "abca217e8c78a86d94f1544b3dcb233324f96acc36efd955d5cd0b2cf85c4ec9",
+      "scope": "The test requires a cluster2-only report within the observation window and checks that no new stream opened."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "gRPC-Go v1.85.0, default-branch revision and open xDS Load Reporting Service proposal #9574",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/blob/c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7/internal/xds/clients/lrsclient/lrs_stream.go#L133-L142",
+          "sample_kind": "Configuration used to enter the v1.85.0 reporting loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration_responses_applied_before_loop": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/blob/c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7/internal/xds/clients/lrsclient/lrs_stream.go#L150-L179",
+          "sample_kind": "Steady reporting loop in v1.85.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_tickers_created_per_loop": 1,
+          "subsequent_configuration_updates_applied": 0,
+          "cluster_selection_from_first_response": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream.go#L194-L207",
+          "sample_kind": "Open PR handling of a subsequent valid update",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "replace_cluster_selection": true,
+          "reset_ticker_only_if_interval_changed": true,
+          "merged": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream_test.go#L199-L212",
+          "sample_kind": "Proposed test initial configuration and observation window",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_interval_ms": 5000,
+          "quiet_window_ms": 50
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream_test.go#L214-L230",
+          "sample_kind": "Proposed test after a same-stream period change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "new_interval_ms": 20,
+          "asserted_report_upper_bound_ms": 1000,
+          "measured_report_delay_ms": null,
+          "new_streams_expected": 0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/grpc/grpc-go/blob/a0545e4c836f35e775e3bd599e71ce5f56522d74/internal/xds/clients/lrsclient/lrs_stream_test.go#L293-L303",
+          "sample_kind": "Separate proposed same-period cluster update test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_interval_ms": 300,
+          "update_period_ms": 40,
+          "receive_timeout_ms": 800,
+          "expected_report_clusters": [
+            "cluster2"
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The timing values are upstream test inputs and bounds. The successful PR workflow provides no per-report timing or production throughput.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "upstream_change": {
+    "number": 9574,
+    "title": "xds/lrsclient: handle subsequent LoadStatsResponses after the first one",
+    "state": "OPEN",
+    "baseSha": "0df9b920256635f8f81a358a9f94ea5a381b496e",
+    "headSha": "a0545e4c836f35e775e3bd599e71ce5f56522d74",
+    "mergeCommitSha": null,
+    "url": "https://github.com/grpc/grpc-go/pull/9574"
+  },
+  "upstream_test_workflow": {
+    "id": 45470282972,
+    "name": "Testing",
+    "event": "pull_request",
+    "head_sha": "a0545e4c836f35e775e3bd599e71ce5f56522d74",
+    "html_url": "https://github.com/grpc/grpc-go/actions/runs/45470282972",
+    "conclusion": "success"
+  },
+  "versions": {
+    "current_head": "12f41e017d38ce2bc477775348b0f94fa98d168e",
+    "stable_tag": "v1.85.0",
+    "stable_revision": "c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7"
+  }
+}

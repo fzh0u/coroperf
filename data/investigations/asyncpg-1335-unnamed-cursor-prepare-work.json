@@ -1,0 +1,177 @@
+{
+  "checked_at": "2026-12-05T16:22:20.233555+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1335",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In 0.31.0, with statement caching disabled, type discovery for a new enum replaced the unnamed user statement on the same connection. The cursor skipped the pending reparse and bound two arguments to a statement that expected one. The reporter’s 0.30.0 run used a named statement and returned two rows. PR #1364 fixed the bind path. In 0.32.0 it sends a Parse when required, then Bind, with no separate wait between the messages. Query latency was not recorded.",
+    "zh-CN": "0.31.0 关闭语句缓存后，驱动查询新枚举类型时覆盖了同一连接上的未命名语句。游标跳过已标记的重新解析，把 2 个参数绑定到只接受 1 个参数的语句上。报告中 0.30.0 使用命名语句，返回了 2 行。PR #1364 修复了游标绑定路径，0.32.0 会在需要时先发一条 Parse，再发 Bind，两者之间无需单独等待响应。上游未记录查询耗时。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1335",
+  "source_issue_body_sha256": "6ea428f74c3652bf03dd31637ad689d11e08bd90894699c41f49226cbc825ecc",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-20T00:20:33Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Tagged source, the reporter’s single-connection results and the merged cursor test establish the skipped preparation work.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/connection.py#L652-L659",
+      "file_sha256": "105948ff55489121734accec5020a5d1e1492134fee4c712b80566589c82cbe6",
+      "scope": "0.30.0 allocates a named prepared statement when the caller omits a name."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/connection.py#L654-L664",
+      "file_sha256": "e9abd5c153bc70cfadb61215f11140e90741c2fed5929e574b6548ef8092b48c",
+      "scope": "0.31.0 follows the cache setting when the caller omits a name."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/connection.py#L458-L468",
+      "file_sha256": "e9abd5c153bc70cfadb61215f11140e90741c2fed5929e574b6548ef8092b48c",
+      "scope": "The driver detects when its type query replaced the user statement in the same unnamed slot."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/connection.py#L483-L493",
+      "file_sha256": "e9abd5c153bc70cfadb61215f11140e90741c2fed5929e574b6548ef8092b48c",
+      "scope": "The driver records that the unnamed statement needs another Parse."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/protocol/protocol.pyx#L279-L294",
+      "file_sha256": "962e254213b73deba572f4b2ebf1a2e0f240529dc61c4f5efa7aa1eb1b50f905",
+      "scope": "This cursor bind sends Bind without checking the prepared flag."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/protocol/protocol.pyx#L265-L281",
+      "file_sha256": "149098b1351d8d468b71843a33828a9118a37a8e10bba09bce09c40d39b78b5f",
+      "scope": "The release writes a conditional Parse and then binds before awaiting completion."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/protocol/coreproto.pyx#L971-L977",
+      "file_sha256": "e341fb8b6dd07f87f943dba94c75a78e1c117cf18193ffe669535ce3523540c4",
+      "scope": "The helper builds and writes the Parse message without waiting for a response."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/tests/test_cursor.py#L174-L190",
+      "file_sha256": "9a83270676fdebc06a10f6d6b229bcf4acb838ac8a3dfeb543bb966860db1e10",
+      "scope": "The regression test asserts that the name is empty and that its cursor fetches one expected row."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / PostgreSQL",
+      "runtime": "asyncpg release tags 0.30.0, 0.31.0 and 0.32.0, single-connection cursor",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1335",
+          "sample_kind": "Reporter output on 0.30.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_size": 0,
+          "prepared_statement_named": true,
+          "rows_returned": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1335",
+          "sample_kind": "Reporter output on 0.31.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_size": 0,
+          "prepared_statement_named": false,
+          "bind_parameters_supplied": 2,
+          "parameters_expected_in_replaced_slot": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/connection.py#L654-L664",
+          "sample_kind": "Default prepare naming in 0.31.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "name_depends_on_cache": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/connection.py#L458-L468",
+          "sample_kind": "Driver handling when type discovery also uses the unnamed statement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "additional_type_lookup_in_report": true,
+          "reprepare_required": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/protocol/protocol.pyx#L279-L294",
+          "sample_kind": "0.31.0 cursor bind work on the flagged statement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parse_messages_before_bind_in_this_method": 0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/protocol/protocol.pyx#L265-L281",
+          "sample_kind": "0.32.0 cursor bind work when the statement is marked unprepared",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parse_messages_before_bind_in_this_method": 1,
+          "separate_response_waits_between_parse_and_bind": 0,
+          "measured_latency_delta_ms": null
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/tests/test_cursor.py#L174-L190",
+          "sample_kind": "0.32.0 regression test assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows_requested": 1,
+          "expected_rows": 1,
+          "checks_unnamed_statement": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The release test requests one row from its own fixture. The report provides operation counts and results but no benchmark of latency or throughput.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "upstream_change": {
+    "number": 1364,
+    "title": "Reparse unnamed statements before cursor binding",
+    "state": "MERGED",
+    "baseSha": "1511dd6ebb92caa84da2292d025cb9b2593c4ad5",
+    "headSha": "ac5b31114d18f0e35435838430089cd203ae97f4",
+    "mergeCommitSha": "302ba4964efec6b68b530160e67a3b904c8261a3",
+    "url": "https://github.com/MagicStack/asyncpg/pull/1364"
+  },
+  "upstream_test_workflow": {
+    "id": 35478518937,
+    "name": "Tests",
+    "event": "push",
+    "head_sha": "302ba4964efec6b68b530160e67a3b904c8261a3",
+    "html_url": "https://github.com/MagicStack/asyncpg/actions/runs/35478518937",
+    "conclusion": "success"
+  },
+  "versions": {
+    "v0.30.0": "bae282ec79157ca1e0018ea0753edefe14c9d50c",
+    "v0.31.0": "71775a67277fc0aa5bd2b9f15e848826d7078c4d",
+    "v0.32.0": "d701e11a392b0e3b93b7af4a05c1cdadddf75f8f"
+  }
+}

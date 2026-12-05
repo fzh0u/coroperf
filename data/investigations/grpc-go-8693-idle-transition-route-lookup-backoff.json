@@ -1,0 +1,154 @@
+{
+  "checked_at": "2026-12-05T16:23:48.801688+00:00",
+  "discovery_issue_id": "grpc--grpc-go--8693",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "After its first READY notification, the original Route Lookup Service monitor treated every return to READY as recovery. Even READY → IDLE → READY triggered one cache sweep that cleared pending backoff timers. PR #9137 records a transient failure and consumes that flag on the next READY. In v1.85.0 a return from idle alone triggers zero sweeps, while recovery after a transient failure still triggers one. These counts follow the control flow. The upstream tests check both paths and report no retry latency.",
+    "zh-CN": "路由查询控制通道首次就绪后，旧实现把每次重新就绪都当作故障恢复。一次 READY → IDLE → READY 就会扫描一遍缓存，清除仍在等待的重试计时器。PR #9137 改为记录临时故障，等下一次就绪时再清除退避。按 v1.85.0 的代码，单纯从空闲恢复触发 0 次扫描，从临时故障恢复触发 1 次。上游回归测试覆盖了两条路径，未记录重试耗时。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/8693",
+  "source_issue_body_sha256": "7c5e05c905137ee04e93ecf627f54aa163a2f235ec48bdb39d6baac5e32e6b3b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-24T01:24:37Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The issue-linked revision, merged tests and stable release identify the idle transition that unnecessarily triggered a cache-wide backoff reset.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/7472d578b15f718cbe8ca0f5f5a3713093c47b03/balancer/rls/control_channel.go#L176-L188",
+      "file_sha256": "6782ac19212ac8385736da49b4213e89bd6fdbb9f96fdb7e0f81a14dd407f060",
+      "scope": "The original monitor first waits for its initial READY notification."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/7472d578b15f718cbe8ca0f5f5a3713093c47b03/balancer/rls/control_channel.go#L190-L205",
+      "file_sha256": "6782ac19212ac8385736da49b4213e89bd6fdbb9f96fdb7e0f81a14dd407f060",
+      "scope": "After that first READY, each later READY calls the reset callback regardless of the intervening state."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/7472d578b15f718cbe8ca0f5f5a3713093c47b03/balancer/rls/balancer.go#L241-L250",
+      "file_sha256": "c47550b1d84225e45b35222d67404bb862011e11c94d53a7dcb7ee1dd2570149",
+      "scope": "The balancer runs a cache-wide backoff sweep upon the callback and updates the picker if the sweep changed entries."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/7472d578b15f718cbe8ca0f5f5a3713093c47b03/balancer/rls/cache.go#L282-L301",
+      "file_sha256": "6c8d94b793a54778977dcee68c0878cf1f15bf8974717dd9f7184777d8ccfd76",
+      "scope": "The sweep iterates over cache entries and stops pending timers for entries with a backoff state."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/bcaa6f4df4546c86e12ef3e95852c7baf7a08d67/balancer/rls/control_channel.go#L106-L131",
+      "file_sha256": "cfd9728b5be5d8f1c25bb09291af001225d1a43a4722b0c2550a8dc4cfe73703",
+      "scope": "The merged update remembers a transient failure and consumes that flag when a READY notification arrives."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7/balancer/rls/control_channel.go#L107-L131",
+      "file_sha256": "26e5a2c9c360b0e3d9cfb17ec356ab6dbf1760d2d06bc3dae06a15abe9732dd1",
+      "scope": "Release v1.85.0 preserves the failure flag across intermediate states and clears it on the next READY."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/bcaa6f4df4546c86e12ef3e95852c7baf7a08d67/balancer/rls/balancer_test.go#L1261-L1269",
+      "file_sha256": "81d49283487d3cc786c568a51677093be785f0b606731c7e6ba07c10d89a63c4",
+      "scope": "The merged idle-transition test fails if it observes a reset after the channel returns to READY."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/bcaa6f4df4546c86e12ef3e95852c7baf7a08d67/balancer/rls/balancer_test.go#L1141-L1157",
+      "file_sha256": "81d49283487d3cc786c568a51677093be785f0b606731c7e6ba07c10d89a63c4",
+      "scope": "The separate recovery test waits for the reset and checks that a retried RPC reaches the backend and sends a route lookup."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "gRPC-Go Route Lookup Service control channel, issue-linked revision, PR #9137 merge and v1.85.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/blob/7472d578b15f718cbe8ca0f5f5a3713093c47b03/balancer/rls/control_channel.go#L190-L205",
+          "sample_kind": "Historical READY to IDLE to READY path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reset_callbacks_per_sequence": 1,
+          "derived_from_control_flow": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/blob/7472d578b15f718cbe8ca0f5f5a3713093c47b03/balancer/rls/cache.go#L282-L301",
+          "sample_kind": "Work associated with a reset on an active cache",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_sweeps_per_callback": 1,
+          "stops_pending_backoff_timers": true,
+          "observed_cache_size": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/blob/c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7/balancer/rls/control_channel.go#L107-L131",
+          "sample_kind": "v1.85.0 READY to IDLE to READY without a transient failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reset_callbacks_per_sequence": 0,
+          "cache_sweeps_from_this_transition": 0,
+          "derived_from_control_flow": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/blob/c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7/balancer/rls/control_channel.go#L107-L131",
+          "sample_kind": "v1.85.0 one transient failure followed by recovery to READY",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reset_callbacks_per_sequence": 1,
+          "flag_cleared_after_recovery": true,
+          "derived_from_control_flow": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/blob/bcaa6f4df4546c86e12ef3e95852c7baf7a08d67/balancer/rls/balancer_test.go#L1261-L1269",
+          "sample_kind": "Merged idle-transition test assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_reset_after_idle": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/grpc/grpc-go/blob/bcaa6f4df4546c86e12ef3e95852c7baf7a08d67/balancer/rls/balancer_test.go#L1141-L1157",
+          "sample_kind": "Merged transient-failure recovery test assertions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expects_reset": true,
+          "expects_route_lookup_on_retry": true,
+          "observed_retry_latency_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Callback and sweep counts are derived for one state sequence on an active balancer. No production retry rates, cache sizes or measured retry latencies were supplied.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "upstream_change": {
+    "number": 9137,
+    "title": "rls: only reset backoff on recovery from TRANSIENT_FAILURE",
+    "state": "MERGED",
+    "baseSha": "4ee6ac46fada69c06576cee108b009689a000520",
+    "headSha": "a712535aff03b281c526debccd284af05cb5e8b2",
+    "mergeCommitSha": "bcaa6f4df4546c86e12ef3e95852c7baf7a08d67",
+    "url": "https://github.com/grpc/grpc-go/pull/9137"
+  }
+}
