@@ -1,0 +1,163 @@
+{
+  "checked_at": "2026-12-05T11:56:48.826106+00:00",
+  "discovery_issue_id": "lmcache--lmcache--3262",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The project’s later two-node benchmark shows the cost of keeping a second KV copy. With a 4 GiB main cache, 8 GiB peer and a 6.4 GiB workload, retained read-backs filled local memory above 90% and evicted four local-only prompts. Hits fell from 74% to 63% on repeated replay. Temporary read-backs with a lower write threshold gave 95% twice. For 14k-token prompts, median first-token latency was 445 ms uncached, 94 ms locally and 118 ms from the peer.",
+    "zh-CN": "项目后续的双节点测试使用 4 GiB 本机缓存和 8 GiB 对端缓存，负载共需 6.4 GiB。从对端读回的副本长期留在本机后，本机占用超过 90%，四个只存在本机的提示缓存被淘汰，两轮回放的 token 命中率从 74% 降至 63%。临时使用读回副本并降低写入阈值后，两轮均为 95%。约 1.4 万 token 的提示，未命中、本机命中和对端命中的首 token 延迟中位数分别为 445、94 和 118 毫秒。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/3262",
+  "source_issue_body_sha256": "a2d92e712de1ecc4ba8e059e2f193e4f50065ec79f692691356616251a2cdc72",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-06-29T20:17:16Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported eviction of four local-only prompts explains lost reuse in the retained-readback configuration. Single-token response medians quantify the observed placement cost.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L233-L245",
+      "file_sha256": "eb8b738cffbf93d0edb0413cd10b1604ae3b5b2c7dcfeab62857e1466fc4b87d",
+      "scope": "The later LMCache benchmark uses one inference node and one headless peer. One-token responses are timed with sequential prompts."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L251-L272",
+      "file_sha256": "eb8b738cffbf93d0edb0413cd10b1604ae3b5b2c7dcfeab62857e1466fc4b87d",
+      "scope": "The table varies both placement threshold and local read-back retention across the two peer-write configurations."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L274-L279",
+      "file_sha256": "eb8b738cffbf93d0edb0413cd10b1604ae3b5b2c7dcfeab62857e1466fc4b87d",
+      "scope": "Retaining read-backs filled the local L1 and evicted four local-only prompts. The temporary-readback run retained every cacheable complete chunk."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L281-L298",
+      "file_sha256": "eb8b738cffbf93d0edb0413cd10b1604ae3b5b2c7dcfeab62857e1466fc4b87d",
+      "scope": "Median first-token latency is reported for uncached, local-hit and remote-hit cases at two prompt sizes."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L300-L304",
+      "file_sha256": "eb8b738cffbf93d0edb0413cd10b1604ae3b5b2c7dcfeab62857e1466fc4b87d",
+      "scope": "The reported bandwidth is the P2P adapter mean for each batch, distinct from end-to-end TTFT."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache MP headless P2P benchmark in the upstream deployment guide",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L233-L245",
+          "sample_kind": "Two-node fixed test setup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inference_gpus": 1,
+          "model": "Qwen3-8B",
+          "gpu": "H200",
+          "vllm": "0.32",
+          "roce_links": 8,
+          "main_l1_gib": 4,
+          "headless_peer_l1_gib": 8,
+          "replayed_prompts": 14,
+          "kv_footprint_gib": 6.4,
+          "engine_prefix_cache_enabled": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L251-L272",
+          "sample_kind": "Prompt token hit rate by configuration on consecutive replays",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configurations": [
+            "no peer write",
+            "write threshold 0.7 and retain readbacks",
+            "write threshold 0.5 and temporary readbacks"
+          ],
+          "first_replay_percent": [
+            9,
+            74,
+            95
+          ],
+          "second_replay_percent": [
+            null,
+            63,
+            95
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L274-L279",
+          "sample_kind": "Placement outcome from the guide",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "retain_local_l1_percent_greater_than": 90,
+          "evicted_local_only_prompts": 4,
+          "temporary_local_object_count": 52,
+          "temporary_peer_object_count": 131,
+          "fully_cached_token_percent": 95,
+          "uncached_remainder": "final incomplete chunk"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L281-L298",
+          "sample_kind": "Median first-token latency in milliseconds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens_approx": [
+            3500,
+            14000
+          ],
+          "uncached_ms": [
+            103,
+            445
+          ],
+          "local_hit_ms": [
+            50,
+            94
+          ],
+          "peer_hit_ms": [
+            62,
+            118
+          ]
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/blob/175bef3d904b43572824e129a2015bbe5fccd94e/docs/source/mp/p2p_deployment.rst#L300-L304",
+          "sample_kind": "Mean P2P adapter throughput ranges by batch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "peer_write_gb_per_second": [
+            65,
+            76
+          ],
+          "peer_read_gb_per_second": [
+            130,
+            153
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This is the guide’s subsequent two-node experiment with a headless peer. Both the write threshold and readback policy differ between the two peer-write runs. There is no controlled estimate of either setting in isolation, or a direct benchmark here of all four designs in the original RFC.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 30,
+    "upstream_comment_count": 30
+  },
+  "upstream_guide": "https://docs.lmcache.ai/mp/p2p_deployment.html#measured-on-two-nodes"
+}
