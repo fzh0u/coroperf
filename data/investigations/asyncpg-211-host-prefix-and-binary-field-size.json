@@ -1,0 +1,184 @@
+{
+  "checked_at": "2026-12-05T21:30:54.124144+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--211",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In asyncpg 0.12.0 a bound host used prefix 0. The old decoder returned different Python types for the bound IPv4 host and the SQL literal. Version 0.13.0 writes /32 for IPv4 and /128 for IPv6 and decodes full-prefix INET hosts as addresses. In both releases the field data takes 8 bytes for IPv4 or 20 for IPv6, excluding the four-byte field length.",
+    "zh-CN": "asyncpg 0.12.0 绑定主机地址时写入前缀 0，旧解码器因此给绑定参数和 SQL 字面量返回了不同的 Python 类型。0.13.0 对 IPv4 写 /32、对 IPv6 写 /128，并把完整前缀的 INET 主机解码为地址。两版的 IPv4 字段数据均占 8 字节，IPv6 均占 20 字节，另有 4 字节字段长度。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/211",
+  "source_issue_body_sha256": "04035f4242344a867867b42ecf45a86a245e9677c3eaf9a3ee818ebdfb318e2f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2017-10-21T23:20:26Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two versioned encoders and decoders explain the differing returned types in the two rows.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/protocol/codecs/network.pyx#L80-L91",
+      "file_sha256": "5c4cdeefe8de24eb1e21c7ff2a4ac3d4e644c5d508103b45f2ea4f0c281147d7",
+      "scope": "The old bound-host encoder sets the prefix field to zero."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/protocol/codecs/network.pyx#L63-L68",
+      "file_sha256": "5c4cdeefe8de24eb1e21c7ff2a4ac3d4e644c5d508103b45f2ea4f0c281147d7",
+      "scope": "The old decoder turns a positive prefix into a network and zero into an address for non-CIDR INET."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/codecs/network.pyx#L111-L119",
+      "file_sha256": "88e6a218b310d5d6714f13453f2fa09f8dcc7aa2b7b626b5d928cc0fc71b0607",
+      "scope": "The new encoder sets the full prefix for an address."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/codecs/network.pyx#L21-L35",
+      "file_sha256": "88e6a218b310d5d6714f13453f2fa09f8dcc7aa2b7b626b5d928cc0fc71b0607",
+      "scope": "The two host families use 32 and 128 prefix bits and four and sixteen packed address bytes."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/protocol/codecs/network.pyx#L29-L37",
+      "file_sha256": "5c4cdeefe8de24eb1e21c7ff2a4ac3d4e644c5d508103b45f2ea4f0c281147d7",
+      "scope": "The old codec writes a field length followed by four header bytes and the packed address."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/codecs/network.pyx#L53-L59",
+      "file_sha256": "88e6a218b310d5d6714f13453f2fa09f8dcc7aa2b7b626b5d928cc0fc71b0607",
+      "scope": "The same framing is used in 0.13.0."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/codecs/network.pyx#L88-L93",
+      "file_sha256": "88e6a218b310d5d6714f13453f2fa09f8dcc7aa2b7b626b5d928cc0fc71b0607",
+      "scope": "Full-prefix, non-CIDR INET becomes an address on decode."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/tests/test_codecs.py#L299-L310",
+      "file_sha256": "6411335b3ce0b5bbed26f8eb6a8e14531f3dbaada54cec128b68143a73ac2d3c",
+      "scope": "The fixed test expects a /32 host to decode as an address and /8 to decode as a network."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Cython",
+      "runtime": "asyncpg PostgreSQL binary INET codec",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/211",
+          "sample_kind": "Upstream two-row result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows_reported": 2,
+          "sql_literal_result": "IPv4Network /32",
+          "bound_host_result": "IPv4Address"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/protocol/codecs/network.pyx#L80-L91",
+          "sample_kind": "Bound INET host in v0.12.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prefix_bits": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/protocol/codecs/network.pyx#L63-L68",
+          "sample_kind": "v0.12.0 host decode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "non_cidr_positive_prefix": "network",
+          "non_cidr_zero_prefix": "address"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/codecs/network.pyx#L111-L119",
+          "sample_kind": "Bound INET host in v0.13.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prefix_is_address_family_max": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/codecs/network.pyx#L21-L35",
+          "sample_kind": "Address widths",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ipv4_prefix_bits": 32,
+          "ipv6_prefix_bits": 128,
+          "ipv4_packed_bytes": 4,
+          "ipv6_packed_bytes": 16
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/protocol/codecs/network.pyx#L29-L37",
+          "sample_kind": "Binary INET field data size",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "0.12.0",
+          "header_bytes": 4,
+          "ipv4_payload_bytes": 8,
+          "ipv6_payload_bytes": 20,
+          "excludes_field_length_prefix_bytes": 4
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/codecs/network.pyx#L53-L59",
+          "sample_kind": "Binary INET field data size",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "0.13.0",
+          "header_bytes": 4,
+          "ipv4_payload_bytes": 8,
+          "ipv6_payload_bytes": 20,
+          "excludes_field_length_prefix_bytes": 4
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/codecs/network.pyx#L88-L93",
+          "sample_kind": "v0.13.0 host decode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "full_prefix_non_cidr": "address"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/tests/test_codecs.py#L299-L310",
+          "sample_kind": "Upstream expected result types",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ipv4_slash32": "IPv4Address",
+          "ipv4_slash8": "IPv4Network"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 9,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The byte counts describe an individual encoded field. The report does not time the codec or give a whole-query payload size.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/211#issuecomment-338439161": "5388313ce364e5c511c049bc3389eccb8ae1ca85695c675facc3082e894f65db"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "v0.12.0": "3381b9116800468cccde5908cf1af09e359aae5b",
+    "v0.13.0": "572e4e973590f511a4e209490fa0b32926d491ec"
+  }
+}

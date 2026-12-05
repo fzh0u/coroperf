@@ -1,0 +1,158 @@
+{
+  "checked_at": "2026-12-05T21:30:54.118526+00:00",
+  "discovery_issue_id": "ray-project--ray--3728",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Saving after one training iteration could preserve empty local observation-filter statistics. PR #3769 moved the existing worker synchronization to the end of training, so the first checkpoint includes that iteration. An independent CartPole status log in the thread shows one PPO worker, 2 of 2 CPUs requested, no GPUs and 8.6 of 11.4 GB used across the node. The log records no checkpoint or inference latency.",
+    "zh-CN": "启用观测过滤器时，旧版先同步再训练，只训练一轮就保存可能把空的本地统计量写入检查点。#3769 将原有同步移到训练结束后，使首个检查点也包含本轮统计量。同帖另一次 CartPole 运行配置了一个 PPO worker，申请了全部 2 个 CPU、0 个 GPU，节点已用内存为 8.6/11.4 GB。没有检查点或推理耗时记录。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/3728",
+  "source_issue_body_sha256": "fa4dba5354978a0385e79663eb99299d01fa85645ce52ff93fb8188d0d80b9aa",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-05-22T18:42:00Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream diagnosis and merged change identify why the first saved local filter lacked the worker statistics. The inference path reads the local filter without updating it.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ray-project/ray/blob/a5df8e353279c60da14b5ecf8480b65208a0125e/python/ray/rllib/agents/agent.py#L274-L284",
+      "file_sha256": "5af397ee124bc66224b87f5e0e8fc89984bb3fcf5a0d03f89c5a6d9b6f70f88d",
+      "scope": "With an observation filter enabled and a local evaluator present, the old Agent synchronized filter statistics before training."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/401e656b95e44ee1871a1f1f7f32e2db7b52bbb2/python/ray/rllib/agents/agent.py#L274-L285",
+      "file_sha256": "e231ee3ec002cd88156aacc0b8ffc75461c17646d9681d22f7fd72a047b3ec90",
+      "scope": "The merged revision performs the same synchronization after training and before the result callback."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/401e656b95e44ee1871a1f1f7f32e2db7b52bbb2/python/ray/rllib/utils/filter_manager.py#L24-L32",
+      "file_sha256": "e2b6a2e8c0c38c3d08df45b7625d7ec3afd3a913117c18325bfa37f49f3912bc",
+      "scope": "The manager gathers one filter snapshot per evaluator and waits on the collection. If enabled, it puts the merged copy once and submits one update per evaluator."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/401e656b95e44ee1871a1f1f7f32e2db7b52bbb2/python/ray/rllib/utils/filter.py#L228-L234",
+      "file_sha256": "ff35313b361205fc8bdef79bb6a5dfb5dbb3dd63044cfa1c9c6cb0634d3ce2d5",
+      "scope": "MeanStdFilter divides by the running standard deviation plus epsilon, then applies the configured clip if enabled."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/401e656b95e44ee1871a1f1f7f32e2db7b52bbb2/python/ray/rllib/agents/agent.py#L373-L381",
+      "file_sha256": "e231ee3ec002cd88156aacc0b8ffc75461c17646d9681d22f7fd72a047b3ec90",
+      "scope": "Action inference reads the local filter without updating its running state."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray RLlib / PPO / observation filters",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/3728#issuecomment-452753404",
+          "sample_kind": "Reporter’s separate PPO CartPole status snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rollout_workers": 1,
+          "cpus_requested": 2,
+          "cpus_available": 2,
+          "gpus_requested": 0,
+          "gpus_available": 0,
+          "node_memory_used_gb": 8.6,
+          "node_memory_total_gb": 11.4,
+          "process_memory_gb": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/issues/3728#issuecomment-453919197",
+          "sample_kind": "Maintainer diagnosis for immediate checkpointing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "completed_train_iterations_before_save": 1,
+          "local_filter_had_samples_from_that_iteration": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/blob/a5df8e353279c60da14b5ecf8480b65208a0125e/python/ray/rllib/agents/agent.py#L274-L284",
+          "sample_kind": "Base revision with observation filtering enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "synchronization_calls_per_train": 1,
+          "synchronization_order": "before training"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/blob/401e656b95e44ee1871a1f1f7f32e2db7b52bbb2/python/ray/rllib/agents/agent.py#L274-L285",
+          "sample_kind": "Merged revision with observation filtering enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "synchronization_calls_per_train": 1,
+          "synchronization_order": "after training"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/blob/401e656b95e44ee1871a1f1f7f32e2db7b52bbb2/python/ray/rllib/utils/filter_manager.py#L24-L32",
+          "sample_kind": "Per synchronization, when worker updates are enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "filter_pull_submissions_per_evaluator": 1,
+          "combined_get_calls": 1,
+          "object_store_puts": 1,
+          "filter_push_submissions_per_evaluator": 1
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ray-project/ray/blob/401e656b95e44ee1871a1f1f7f32e2db7b52bbb2/python/ray/rllib/utils/filter.py#L228-L234",
+          "sample_kind": "Configured standardization divisor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "epsilon": 1e-08,
+          "normalization_time_ms": null
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/ray-project/ray/blob/401e656b95e44ee1871a1f1f7f32e2db7b52bbb2/python/ray/rllib/agents/agent.py#L373-L381",
+          "sample_kind": "Action inference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "updates_filter_statistics": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The node status belongs to a separate CartPole check. It does not measure agent memory or establish that resource pressure caused the filter problem. The report also discusses action clipping independently.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/3728#issuecomment-452753404": "03039c36b24220405def968831ca6d818d92e4a586f7781b6aee9ec18695291b",
+    "https://github.com/ray-project/ray/issues/3728#issuecomment-452746591": "94a04b2ba645701345557e8a24328c7d35ee310382bf17b0ff726b3e9ed79d6a",
+    "https://github.com/ray-project/ray/issues/3728#issuecomment-453919197": "15c374d06188d8a6ec184c44ba953e1cde4a2cde7d86ff26d4a83426d6523128",
+    "https://github.com/ray-project/ray/issues/3728#issuecomment-453951140": "8089d435a20569d8c77e3b1361f1b5278f747a4d9f96e2615ef7d904721bad8b",
+    "https://github.com/ray-project/ray/issues/3728#issuecomment-453960030": "d881c0ec823e1d1fca99de3c2c553daa8cd5c3364751ce66f3f88c81be48fd86"
+  },
+  "discussion_coverage": {
+    "captured_comments": 29,
+    "upstream_comment_count": 29
+  },
+  "source_versions": {
+    "PR #3769 base": "a5df8e353279c60da14b5ecf8480b65208a0125e",
+    "PR #3769 merge": "401e656b95e44ee1871a1f1f7f32e2db7b52bbb2"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/ray-project/ray/pull/3769",
+    "body_sha256": "6333964b636541b3406291520f327e0bed6c8df1a572ca673a9dd94e283f2702"
+  }
+}

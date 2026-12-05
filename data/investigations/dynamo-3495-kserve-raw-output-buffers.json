@@ -1,0 +1,170 @@
+{
+  "checked_at": "2026-12-05T21:30:54.119687+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--3495",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The worker returned one UINT32 value, 128, with shape [1,1]. The original frontend put it in the typed field and left raw_output_contents empty. The Triton client saw zero elements. PR #3600 makes raw-input requests return one raw buffer per output: the reported integer occupies 4 bytes, and the 41-byte string occupies 45 bytes with its length prefix. These are calculated field sizes, excluding the RPC envelope.",
+    "zh-CN": "worker 返回一个形状为 [1,1]、值为 128 的 UINT32。旧前端把值写入类型化字段，原始输出缓冲区为空，Triton 客户端读到零个元素。#3600 为使用原始输入的请求逐张量返回原始缓冲区。按新编码计算，报告中的整数占 4 字节，41 字节的字符串含长度前缀占 45 字节，均未计入 RPC 封装。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/3495",
+  "source_issue_body_sha256": "b6c5ead419b208716f29591362e31c1a08364b749a0b9169ad2decc30cf57a2f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-10-22T04:23:52Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The old response converter, merged compatibility fix, and reported shape failure identify the representation mismatch.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/681951d4e6464c6cc3b55f4690fdf9b87afe3fe1/lib/llm/src/grpc/service/tensor.rs#L463-L479",
+      "file_sha256": "ca0d8227d0645594957cceddbe9705fc350576da859376ba631d1c003d0cf95c",
+      "scope": "The old response starts with an empty raw list and fills the tensor contents field."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/681951d4e6464c6cc3b55f4690fdf9b87afe3fe1/lib/llm/src/grpc/service/tensor.rs#L497-L502",
+      "file_sha256": "ca0d8227d0645594957cceddbe9705fc350576da859376ba631d1c003d0cf95c",
+      "scope": "UINT32 values went into the typed integer field."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/kserve.rs#L194-L212",
+      "file_sha256": "a29d75d5e4a46bbe5c610458513a4f6b240f3417675295ded3bbfa9589c48e55",
+      "scope": "The unary API chooses the response representation from the input representation."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/kserve.rs#L304-L319",
+      "file_sha256": "a29d75d5e4a46bbe5c610458513a4f6b240f3417675295ded3bbfa9589c48e55",
+      "scope": "The streaming API selects the same response representation."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/tensor.rs#L479-L493",
+      "file_sha256": "eb24adc42484883b3fbd321860905a1b6dc02ecc680267f86c1efd1e24e72c88",
+      "scope": "In raw mode one buffer is added for each output tensor. Typed responses use the alternate branch."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/tensor.rs#L520-L523",
+      "file_sha256": "eb24adc42484883b3fbd321860905a1b6dc02ecc680267f86c1efd1e24e72c88",
+      "scope": "Each UINT32 is serialized as four little-endian bytes."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/tensor.rs#L542-L553",
+      "file_sha256": "eb24adc42484883b3fbd321860905a1b6dc02ecc680267f86c1efd1e24e72c88",
+      "scope": "Each byte-string item has a four-byte length followed by the item bytes."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/tests/frontend/grpc/triton_echo_client.py#L21-L45",
+      "file_sha256": "1530801a4ec30935b89150b7c8a5509db7efd1351ed2acd1eb13ff87dd5bf0e0",
+      "scope": "The PR client example checks a 16-element INT32 echo and a 16-element BYTES echo."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Dynamo KServe gRPC / Triton client",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/3495",
+          "sample_kind": "Reporter’s output and client exception",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "output_tensors": 2,
+          "numeric_shape": [
+            1,
+            1
+          ],
+          "numeric_values": [
+            128
+          ],
+          "numeric_array_items_seen_by_client": 0,
+          "byte_string_payload_bytes": 41
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/681951d4e6464c6cc3b55f4690fdf9b87afe3fe1/lib/llm/src/grpc/service/tensor.rs#L463-L479",
+          "sample_kind": "Response before PR #3600",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "raw_output_buffers": 0,
+          "typed_uint32_payload": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/kserve.rs#L194-L212",
+          "sample_kind": "Response shape selection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "raw_input_selects_raw_output": true,
+          "typed_input_selects_typed_output": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/tensor.rs#L479-L493",
+          "sample_kind": "Raw mode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "output_buffers_per_tensor": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/tensor.rs#L520-L523",
+          "sample_kind": "Raw UINT32 field for reported single value",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "payload_bytes": 4,
+          "includes_rpc_envelope": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/lib/llm/src/grpc/service/tensor.rs#L542-L553",
+          "sample_kind": "Raw BYTES field for reported single string",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "length_prefix_bytes": 4,
+          "item_bytes": 41,
+          "payload_bytes": 45
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/d68e4b8adf20d745782e3e335601a27fcd90cf8f/tests/frontend/grpc/triton_echo_client.py#L21-L45",
+          "sample_kind": "Upstream client echo assertions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "int32_elements": 16,
+          "byte_string_elements": 16,
+          "output_array_equality_checks": 2,
+          "reported_latency_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The byte counts follow the merged encoder for the values in the original report. No wire capture, RPC latency, or throughput comparison is available.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "PR #3600 base": "681951d4e6464c6cc3b55f4690fdf9b87afe3fe1",
+    "PR #3600 merge": "d68e4b8adf20d745782e3e335601a27fcd90cf8f"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/ai-dynamo/dynamo/pull/3600",
+    "body_sha256": "ec5f7e508a73264af33fc7a929add79e0200bfed368a0048cd1667948c52bf76"
+  }
+}
