@@ -1,0 +1,112 @@
+{
+  "checked_at": "2026-12-05T05:01:08.637097+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The CI test counted one mock ping within 350 ms and required two. The loop waits 50 ms before each call and awaits the previous send, leaving at most 250 ms for that send and scheduling delays before the second call. With a 250 ms send delay, the author counted one ping in 350 ms and three in 1 s. The proposed test change closed without merging. The original runner delay was not measured.",
+    "zh-CN": "CI 测试要求在 350 毫秒内至少调用两次模拟 ping，实际只调用了一次。循环每次调用前都等 50 毫秒，还要等上一次发送返回，因此首轮发送和调度延迟合计最多只有 250 毫秒余量。上游给每次发送加上 250 毫秒延迟后，350 毫秒内计到 1 次，1 秒内计到 3 次。放宽测试时限的提案已关闭，未合并。原 CI 没有逐次调度耗时。"
+  },
+  "issue": "https://github.com/PrefectHQ/fastmcp/issues/7053",
+  "source_issue_body_sha256": "54fff4e425040d9b6d026d3e5004264192bd50e163faf52f79cc8a5b5e778354",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T01:15:57Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Timing sensitivity of the test assertion under the upstream delay control. The original runner stall and its cause were not measured.",
+  "ci_job": "https://github.com/PrefectHQ/fastmcp/actions/runs/47227306245/job/144684955194",
+  "original_revision": "3bdc9bb68dfd21f29560447960702c8291916fc7",
+  "proposal": {
+    "url": "https://github.com/PrefectHQ/fastmcp/pull/7054",
+    "revision": "06475353775d816a06cba4476e5dc8141ba5c55c",
+    "state": "closed",
+    "merged": false,
+    "source_body_sha256": "930b9fee80070aeb16d7a0fa2eee5e031980bd993dfd29efd665ff41853a27dd"
+  },
+  "source_lines": [
+    {
+      "url": "https://github.com/PrefectHQ/fastmcp/blob/3bdc9bb68dfd21f29560447960702c8291916fc7/tests/server/middleware/test_ping.py#L149-L164",
+      "file_sha256": "055282cb9f15150500420cad129a97eb1a7421b15e874ce1c767b3db797a5d5b",
+      "scope": "The CI revision runs the mock under an elapsed-time deadline and counts call entries."
+    },
+    {
+      "url": "https://github.com/PrefectHQ/fastmcp/blob/3bdc9bb68dfd21f29560447960702c8291916fc7/fastmcp_slim/fastmcp/server/middleware/ping.py#L89-L95",
+      "file_sha256": "b4e5a8e81754cf0f6498d6e65c14e5d0da6dc57ad76b2d82fe4eca7c214d9388",
+      "scope": "The send and interval waits are serial. The second send cannot start before two interval waits and the first send finish."
+    },
+    {
+      "url": "https://github.com/PrefectHQ/fastmcp/blob/06475353775d816a06cba4476e5dc8141ba5c55c/tests/server/middleware/test_ping.py#L149-L170",
+      "file_sha256": "016ba2a2efc6d1d99f0ffa1298ad40bedd3599e05432e928cecb9ea717360c28",
+      "scope": "The proposal widens the elapsed-time window and retains the interval and minimum count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "FastMCP mock ping loop, upstream CI and author timing controls",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/PrefectHQ/fastmcp/issues/7053",
+          "sample_kind": "reported CI mock call count",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "job_url": "https://github.com/PrefectHQ/fastmcp/actions/runs/47227306245/job/144684955194",
+          "python": "3.14",
+          "deadline_ms": 350,
+          "interval_ms": 50,
+          "minimum_calls": 2,
+          "observed_calls": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/PrefectHQ/fastmcp/pull/7054",
+          "sample_kind": "author-reported delayed-send comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "python": "3.13",
+          "simulated_send_delay_ms": 250,
+          "deadline_ms": 350,
+          "interval_ms": 50,
+          "minimum_calls": 2,
+          "observed_calls": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/PrefectHQ/fastmcp/pull/7054",
+          "sample_kind": "author-reported delayed-send comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "python": "3.13",
+          "simulated_send_delay_ms": 250,
+          "deadline_ms": 1000,
+          "interval_ms": 50,
+          "minimum_calls": 2,
+          "observed_calls": 3
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/PrefectHQ/fastmcp/pull/7054",
+          "sample_kind": "author-reported patched test repetitions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "python": "3.13",
+          "passes": 5,
+          "runs": 5
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original CI lane used Python 3.14. The author ran the delay control using Python 3.13.14, AnyIO 4.16 and pytest 9.2. The published counts have no event-loop trace or scheduler timings."
+}
