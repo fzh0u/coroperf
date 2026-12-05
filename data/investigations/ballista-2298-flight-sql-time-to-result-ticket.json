@@ -1,0 +1,212 @@
+{
+  "checked_at": "2026-12-05T20:46:17.111354+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--2298",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The former Flight SQL frontend slept for 100 ms before each job status check. PR #2416 switched to status notifications. An ordinary distributed query still waits for successful execution before GetFlightInfo returns its result locations. The later pipelined path can return one endpoint while the job is running, once output locations are known. Upstream ran all 22 TPC-H SF100 queries twice on the same scheduler. The report gives no per-query timings or observed client timeout.",
+    "zh-CN": "旧版 Flight SQL 在每次检查作业状态前等待 100 毫秒。PR #2416 改用状态通知，但普通分布式查询仍要等作业成功，GetFlightInfo 才会返回结果位置。后续流水线模式在输出位置就绪后，可于作业运行期间返回一个结果端点。上游在同一调度器上对 22 条 TPC-H SF100 查询跑了两轮，未公布逐条耗时或客户端实际超时时长。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/2298",
+  "source_issue_body_sha256": "3e822a2502210f8cb1a90c507af854696b3b725f34f972bf10fccb52b10fb8ac",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-06T14:55:53Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source confirms why execution time is included in the wait for the result ticket on the ordinary distributed query path. The later pipelined path has a different readiness condition.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/18933f9bd7b85e6587009675350c293cbc290778/ballista/scheduler/src/flight_sql.rs#L628-L640",
+      "file_sha256": "d48a49f28a0807862e41ac6241c5e8d75aa3e7f05449b9747cd56a20330f65eb",
+      "scope": "The former statement RPC waited for execute_plan before replying."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/18933f9bd7b85e6587009675350c293cbc290778/ballista/scheduler/src/flight_sql.rs#L430-L451",
+      "file_sha256": "d48a49f28a0807862e41ac6241c5e8d75aa3e7f05449b9747cd56a20330f65eb",
+      "scope": "After job submission each iteration slept before checking status, including the first."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/54a42dbe43f0b14aa55446ccabc803527b8f5ca6/ballista/flight-sql/src/service.rs#L535-L547",
+      "file_sha256": "cef5209196193974617e14638fcc8d4e8709d43b314564a3aa6fcd9050d78b93",
+      "scope": "The restored statement RPC plans the query and awaits FlightInfo."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/54a42dbe43f0b14aa55446ccabc803527b8f5ca6/ballista/flight-sql/src/service.rs#L237-L250",
+      "file_sha256": "cef5209196193974617e14638fcc8d4e8709d43b314564a3aa6fcd9050d78b93",
+      "scope": "A distributed statement converts completed query partitions to endpoints after the backend returns."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/54a42dbe43f0b14aa55446ccabc803527b8f5ca6/ballista/scheduler/src/flight_sql.rs#L63-L83",
+      "file_sha256": "da4280e31a0c912d63c1bb6886d9ec5a125df3b984ac6d5fc5d7e811ef6bf349",
+      "scope": "The restored backend subscribes before submission and returns result partitions on success."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/2eb8474cebde1b7415b090b79e5bb6a5f38b0fc1/benchmarks/tpch_adbc.py#L148-L159",
+      "file_sha256": "58eb106d177ca2618d560db39542bf3fad2d8c6af44805a00bfacc635cf985ce",
+      "scope": "The ADBC runner measures execute and result fetch separately on the client monotonic clock."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/1780e6d55b7559620447a524d55c684c19e64efe/ballista/flight-sql/src/service.rs#L248-L261",
+      "file_sha256": "03f0753aabb1f91939829e61b5772ab458ebfa7bf1279cea8669d58775473a24",
+      "scope": "The later frontend adds a single endpoint for pipelined output."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/scheduler/src/flight_sql.rs#L74-L99",
+      "file_sha256": "c0fa7ae347b5f203643e6132adb20acffda5b4a6887d69505dfbf81fdb2203da",
+      "scope": "A running or already-successful job with advertised pipelined output can return its partition locations."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/scheduler/src/flight_sql.rs#L101-L111",
+      "file_sha256": "c0fa7ae347b5f203643e6132adb20acffda5b4a6887d69505dfbf81fdb2203da",
+      "scope": "The ordinary success branch returns the completed partition locations."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/flight-sql/src/service.rs#L248-L261",
+      "file_sha256": "59c6b704eea7603579c0e0a97e6e077b724ac75909122c032431826e72b90552",
+      "scope": "All pipelined output is exposed to Flight SQL through one endpoint."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista Flight SQL frontend and ADBC TPC-H runner",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/blob/18933f9bd7b85e6587009675350c293cbc290778/ballista/scheduler/src/flight_sql.rs#L430-L451",
+          "sample_kind": "Historical scheduler status polling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sleep_before_each_check_ms": 100,
+          "sleeps_before_first_check": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/54a42dbe43f0b14aa55446ccabc803527b8f5ca6/ballista/flight-sql/src/service.rs#L237-L250",
+          "sample_kind": "Restored frontend distributed statement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "forms_endpoints_after_backend_returns": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/54a42dbe43f0b14aa55446ccabc803527b8f5ca6/ballista/scheduler/src/flight_sql.rs#L63-L83",
+          "sample_kind": "Restored scheduler status delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fixed_poll_sleep_in_this_loop_ms": 0,
+          "return_partitions_on_success": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion-ballista/blob/2eb8474cebde1b7415b090b79e5bb6a5f38b0fc1/benchmarks/tpch_adbc.py#L148-L159",
+          "sample_kind": "ADBC benchmark phase boundaries",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timed_client_phases": [
+            "cursor.execute",
+            "cursor.fetch_arrow_table"
+          ],
+          "monotonic_clock_reads_per_statement": 3
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion-ballista/pull/2496",
+          "sample_kind": "Upstream manual ADBC validation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "queries_per_suite": 22,
+          "suites_on_same_scheduler": 2,
+          "tpch_scale_factor": 100,
+          "data_format": "Parquet",
+          "per_query_elapsed_ms_reported": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/scheduler/src/flight_sql.rs#L74-L99",
+          "sample_kind": "Later pipelined backend",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "can_return_while_job_running": true,
+          "requires_nonempty_pipelined_output_locations": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/flight-sql/src/service.rs#L248-L261",
+          "sample_kind": "Later pipelined FlightInfo",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "endpoints_per_pipelined_query": 1
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/scheduler/src/flight_sql.rs#L101-L111",
+          "sample_kind": "Later ordinary distributed backend",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns_result_locations_on_success": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/apache/datafusion-ballista/issues/2298#issuecomment-6687786618",
+          "sample_kind": "Upstream issue closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_by_maintainer": true,
+          "observed_client_timeout_duration_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 9,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The historical 100 ms is a configured sleep. The two upstream suite passes establish coverage. Neither provides a measured latency reduction or a timeout trace for a specific client.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion-ballista/issues/2298#issuecomment-5310343513": "2f9a17e06895c4eb1304118f94272f298d6b1070f18c5ee99edeab2ab340dee7",
+    "https://github.com/apache/datafusion-ballista/issues/2298#issuecomment-6687786618": "a40b7018305839c80508aa44b4334bb399fb43822bb35178d10b98fce5caab4d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "PR #2416 merge": "54a42dbe43f0b14aa55446ccabc803527b8f5ca6",
+    "PR #2496 merge": "2eb8474cebde1b7415b090b79e5bb6a5f38b0fc1",
+    "Parent of frontend removal PR #1228": "18933f9bd7b85e6587009675350c293cbc290778",
+    "PR #2696 merge": "1780e6d55b7559620447a524d55c684c19e64efe",
+    "Upstream main at review": "33e055f97b17c6b261abac418c563ddff5a02493"
+  },
+  "upstream_pull_requests": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/pull/2416",
+      "merge_commit_sha": "54a42dbe43f0b14aa55446ccabc803527b8f5ca6",
+      "body_sha256": "a1901eae3281ebefc05c6851cf6634299dafdb2d3725d5a22506ee3073f7dc2b"
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/pull/2496",
+      "merge_commit_sha": "2eb8474cebde1b7415b090b79e5bb6a5f38b0fc1",
+      "body_sha256": "4320d37b99e2c6c66626bc5c2ddd16d4c5247dc72b1160df16adc8618f5418a4"
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/pull/2696",
+      "merge_commit_sha": "1780e6d55b7559620447a524d55c684c19e64efe",
+      "body_sha256": "d1a75b69a07f056fb783209e7bc42fe42f2b5068d3bc7b18ec675367bd8094ff"
+    }
+  ]
+}
