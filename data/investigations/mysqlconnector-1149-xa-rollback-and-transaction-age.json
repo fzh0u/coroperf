@@ -1,0 +1,106 @@
+{
+  "checked_at": "2026-12-05T18:41:36.403993+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--1149",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The Oracle/MySQL report places XA_RBDEADLOCK in the rollback callback during TransactionScope disposal. Version 2.1.7 issues XA END followed by XA ROLLBACK on that path. A second reporter using 2.1.8 and a single MariaDB database described a sleeping session with a transaction already five hours old. Neither report supplies a database wait graph or a measured rollback duration. The initiating lock conflict remains unresolved.",
+    "zh-CN": "Oracle 与 MySQL 双库事务的堆栈显示，TransactionScope 结束时在回滚回调里收到了 XA_RBDEADLOCK。2.1.7 版的该回调依次发出 XA END 和 XA ROLLBACK。另一位报告者使用 2.1.8 和单个 MariaDB，当时处于 sleep 状态的会话已有一笔持续 5 小时的事务。两份报告均缺少数据库锁等待图和回滚耗时，最初的锁冲突仍待确认。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/1149",
+  "source_issue_body_sha256": "c67f936b9289b5dc623c7d8ab891bc8611ef438d2818c6984291d977f30f92d0",
+  "upstream_state": "open",
+  "upstream_updated_at": "2022-06-02T13:41:22Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Source and the original stack identify the rollback notification path. The five-hour age is a second reporter’s database observation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/XaEnlistedTransaction.cs#L36-L46",
+      "file_sha256": "e78644bb28bd5ea63becbc492e1da943755cb21926e4c329d524fa2c61ba425a",
+      "scope": "The 2.1.7 XA rollback handler attempts END and then ROLLBACK through a synchronous command."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/EnlistedTransactionBase.cs#L34-L39",
+      "file_sha256": "f1b77912086d2097f8f1febe92c1565de1f97bd37f3917990adee0aae40afc16",
+      "scope": "The transaction notification invokes the rollback handler before acknowledging completion and unenlisting."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/d1507f03a01f6642fbcf5f03e1723e56813cec51/src/MySqlConnector/Core/XaEnlistedTransaction.cs#L36-L46",
+      "file_sha256": "e78644bb28bd5ea63becbc492e1da943755cb21926e4c329d524fa2c61ba425a",
+      "scope": "The later reporter’s 2.1.8 release also has the two-command rollback handler."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 2.1.7 and 2.1.8, two independent database reports",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1149#issuecomment-1069099798",
+          "sample_kind": "Original Oracle and MySQL report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "database_systems": 2,
+          "exception": "XA_RBDEADLOCK",
+          "stack_phase": "rollback during TransactionScope disposal",
+          "first_reported_connector_version": "1.3.11",
+          "later_reported_connector_version": "2.1.7",
+          "rollback_duration_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/XaEnlistedTransaction.cs#L36-L46",
+          "sample_kind": "Commands in the 2.1.7 rollback method",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "source_command_order": [
+            "XA END",
+            "XA ROLLBACK"
+          ],
+          "per_command_elapsed_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1149#issuecomment-1138148311",
+          "sample_kind": "Separate MariaDB report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "database_systems": 1,
+          "connector_version": "2.1.8",
+          "reported_open_transaction_age_hours": 5,
+          "reported_server_session_state": "sleep",
+          "lock_wait_duration_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The commands in the source do not establish the outcome or timing of either command. The available evidence does not identify the contending database operations or establish a shared cause.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/1149#issuecomment-1069099798": "b8c43b43ace95bc06c6bafacf0bd786a200e235b6fd2f62584c1118497a95b49",
+    "https://github.com/mysql-net/MySqlConnector/issues/1149#issuecomment-1138148311": "90855b8a0b3ed5cabd3416753f3b88770303a4be43307aa22ae654e81278a497",
+    "https://github.com/mysql-net/MySqlConnector/issues/1149#issuecomment-1144330233": "c3ee310bc6a0d8f4affdd769eff6806b5655758d6838e7ddb11077d44b05bf17",
+    "https://github.com/mysql-net/MySqlConnector/issues/1149#issuecomment-1143652514": "fe18d29d6c210b4c0b5dbff0100617450ab8680294afbeae8c66d49daeba7245"
+  },
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  },
+  "source_versions": {
+    "2.1.7": "7c79eee026d6a0547a66b0b509468e6eca71ad4a",
+    "2.1.8": "d1507f03a01f6642fbcf5f03e1723e56813cec51"
+  }
+}

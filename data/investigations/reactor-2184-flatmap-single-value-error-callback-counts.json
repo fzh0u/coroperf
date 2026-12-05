@@ -1,0 +1,177 @@
+{
+  "checked_at": "2026-12-05T18:41:36.735080+00:00",
+  "discovery_issue_id": "reactor--reactor-core--2184",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With two source values and Flux.push, the reporter saw two onErrorContinue callbacks. One value with Flux.push gave zero, and one with Mono.error gave one. Reactor Core 3.3.6 shows why these counts differ. The ordinary flatMap inner subscriber handles push errors. The single-value optimization subscribes directly to a push publisher, but invokes a callable Mono.error inside a handler that consults the continue strategy. The report gives no throughput or timing.",
+    "zh-CN": "报告中，两个输入值配合 Flux.push 时，onErrorContinue 回调执行了 2 次。改为一个输入值后执行 0 次，再把内部发布者换成 Mono.error 后执行 1 次。Reactor Core 3.3.6 的源码解释了差异。常规 flatMap 内部订阅者会处理 push 错误，单值优化路径则直接订阅 push。遇到可直接调用的 Mono.error 时，单值路径会捕获异常并交给错误策略。报告未测量吞吐或耗时。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/2184",
+  "source_issue_body_sha256": "61768bf3a134f90fd1790b0712d39dab07ccd04781fd31e80cc23e449d2ad984",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-06-14T12:58:56Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reference release accounts for the three reported callback counts through the scalar and ordinary flatMap subscription paths.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/Flux.java#L1199-L1201",
+      "file_sha256": "8e0d2367dbbca2d3f1e845a872a682217465355ca5a1c8097c5de5665ace0542",
+      "scope": "The varargs form of just delegates to fromArray."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/Flux.java#L970-L978",
+      "file_sha256": "8e0d2367dbbca2d3f1e845a872a682217465355ca5a1c8097c5de5665ace0542",
+      "scope": "The two-element array remains an array-backed source."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/Flux.java#L1213-L1215",
+      "file_sha256": "8e0d2367dbbca2d3f1e845a872a682217465355ca5a1c8097c5de5665ace0542",
+      "scope": "A single just value uses FluxJust."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxJust.java#L53-L56",
+      "file_sha256": "c76889b95ea5d94c2fa5ef48d5ac27870514b04d8419a05b90420de5b0bd513b",
+      "scope": "FluxJust is a callable single-value source."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/Flux.java#L740-L742",
+      "file_sha256": "8e0d2367dbbca2d3f1e845a872a682217465355ca5a1c8097c5de5665ace0542",
+      "scope": "push uses a FluxCreate publisher."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxCreate.java#L88-L101",
+      "file_sha256": "b1ea3a5f2c1ae88c7e68cb5d813f3f4a3a92c658a3bb1e39739dc565b1e72b6a",
+      "scope": "A throw from the push callback is passed to the sink as an error."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L90-L102",
+      "file_sha256": "25ecc3f5596697ca960bc5ac3342d51de13be86c420e983573a1a7aeab483bce",
+      "scope": "flatMap first tries the single-value optimization, otherwise builds the normal subscriber."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L117-L124",
+      "file_sha256": "25ecc3f5596697ca960bc5ac3342d51de13be86c420e983573a1a7aeab483bce",
+      "scope": "The single-value shortcut is selected for callable sources."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L197-L206",
+      "file_sha256": "25ecc3f5596697ca960bc5ac3342d51de13be86c420e983573a1a7aeab483bce",
+      "scope": "With a scalar source and a non-callable inner, subscription is passed directly to the downstream subscriber."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L415-L419",
+      "file_sha256": "25ecc3f5596697ca960bc5ac3342d51de13be86c420e983573a1a7aeab483bce",
+      "scope": "With the array source, the non-callable inner has a flatMap inner subscriber."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L1003-L1007",
+      "file_sha256": "25ecc3f5596697ca960bc5ac3342d51de13be86c420e983573a1a7aeab483bce",
+      "scope": "The inner subscriber delegates the error to its parent."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L847-L850",
+      "file_sha256": "25ecc3f5596697ca960bc5ac3342d51de13be86c420e983573a1a7aeab483bce",
+      "scope": "The parent applies the continue strategy when handling an inner error."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/MonoError.java#L31-L33",
+      "file_sha256": "c76ab67dddaa4acb113e1500a921fdcf2290c4a99be72e39a3bb44edb9f64a61",
+      "scope": "The immediate Mono error is callable."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/MonoError.java#L55-L61",
+      "file_sha256": "c76ab67dddaa4acb113e1500a921fdcf2290c4a99be72e39a3bb44edb9f64a61",
+      "scope": "Calling MonoError directly throws its stored error."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L169-L186",
+      "file_sha256": "25ecc3f5596697ca960bc5ac3342d51de13be86c420e983573a1a7aeab483bce",
+      "scope": "A callable inner throwing in the scalar shortcut routes its error through the continue strategy."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core 3.3.6.RELEASE source comparison with the three upstream examples",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/2184",
+          "sample_kind": "Reporter example with two just values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "source_values": 2,
+          "inner": "Flux.push",
+          "reported_continue_callbacks": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/2184",
+          "sample_kind": "Reporter example with one just value and a push inner",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "source_values": 1,
+          "inner": "Flux.push",
+          "reported_continue_callbacks": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/2184",
+          "sample_kind": "Reporter example with one just value and an immediate Mono error",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "source_values": 1,
+          "inner": "Mono.error",
+          "reported_continue_callbacks": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L197-L206",
+          "sample_kind": "Single-value path in the reference release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inner": "non-callable",
+          "subscription": "direct downstream",
+          "observed_throughput": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/blob/8bacc3aa17b750d508d0874746fd0030d551dd40/reactor-core/src/main/java/reactor/core/publisher/FluxFlatMap.java#L169-L186",
+          "sample_kind": "Callable inner in the same reference release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inner": "callable",
+          "error_handling": "onNextError",
+          "elapsed_time_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter did not specify an exact build. The diagnosis covers these three callback examples, not other design concerns in the issue, and it does not establish a performance improvement.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/2184#issuecomment-641921007": "2037bfcd0261a527b87bf553b4e5603eece625ef5e349858ebc47062df7142f9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 18,
+    "upstream_comment_count": 18
+  },
+  "source_versions": {
+    "v3.3.6.RELEASE": "8bacc3aa17b750d508d0874746fd0030d551dd40"
+  }
+}

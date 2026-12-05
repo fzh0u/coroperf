@@ -1,0 +1,116 @@
+{
+  "checked_at": "2026-12-05T18:41:36.088924+00:00",
+  "discovery_issue_id": "reactor--reactor-core--79",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Six sensor values appeared before demand in the buffered trace. The first subscriber then received at least three of those earlier values. EmitterProcessor retains undelivered values for a subscriber. With onBackpressureDrop, four samples appeared while demand was zero. Both subscribers received the next new value after each requested five. The logs show which samples were delivered, but give no end-to-end latency.",
+    "zh-CN": "第一次日志里，请求前已产生 6 个样本，随后第一个订阅者收到了其中至少 3 个。EmitterProcessor 会为已订阅、尚未请求数据的订阅者保留样本。加入 onBackpressureDrop 后，请求前产生的 4 个样本被跳过。两名订阅者各请求 5 个样本后，都收到了下一个新样本。日志可以核对交付顺序，未记录端到端延迟。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/79",
+  "source_issue_body_sha256": "65b84f1e10554e984657e64773afe88770f8d2b8bef59c27bdd98bf66b6f557b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2016-05-06T11:43:46Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two reporter logs and the demand-handling branches explain the delayed delivery of previously emitted samples in the EmitterProcessor example.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/9b381c8984e4259cdc731a884b19bac008cfe790/src/main/java/reactor/core/publisher/EmitterProcessor.java#L272-L291",
+      "file_sha256": "38838802a9d3e265e1421b2d58eec64c2e86a5a7b541bb47fd683bddfe076cf9",
+      "scope": "An active subscriber with no outstanding request retains a cursor onto a buffered sample."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/9b381c8984e4259cdc731a884b19bac008cfe790/src/main/java/reactor/core/publisher/EmitterProcessor.java#L673-L679",
+      "file_sha256": "38838802a9d3e265e1421b2d58eec64c2e86a5a7b541bb47fd683bddfe076cf9",
+      "scope": "A downstream request adds demand and starts draining buffered signals."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/9b381c8984e4259cdc731a884b19bac008cfe790/src/main/java/reactor/core/publisher/FluxDrop.java#L104-L113",
+      "file_sha256": "4835f37f1e29eb95d5fe5a3e58b0ff8f6a387385eb2de8e598e7d59d8389788c",
+      "scope": "The drop operator requests unbounded upstream demand."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/9b381c8984e4259cdc731a884b19bac008cfe790/src/main/java/reactor/core/publisher/FluxDrop.java#L127-L137",
+      "file_sha256": "4835f37f1e29eb95d5fe5a3e58b0ff8f6a387385eb2de8e598e7d59d8389788c",
+      "scope": "The operator forwards only with downstream demand and otherwise calls the drop consumer."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core, implementation at the May 2016 maintainer-linked commit",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/79#issuecomment-217090196",
+          "sample_kind": "Buffered log between the subscription and demand markers",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "samples_before_demand": 6,
+          "first_to_last_emission_ms": 5003,
+          "requested_per_subscriber": 5,
+          "old_samples_visible_for_APP": 3,
+          "excerpt_truncated": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/blob/9b381c8984e4259cdc731a884b19bac008cfe790/src/main/java/reactor/core/publisher/EmitterProcessor.java#L272-L291",
+          "sample_kind": "EmitterProcessor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "no_demand_path": "buffer with a subscriber cursor",
+          "request_path": "drain pending signals"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/79#issuecomment-217414100",
+          "sample_kind": "Drop log between the subscription and demand markers",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "samples_before_demand": 4,
+          "prior_samples_visible_after_demand": 0,
+          "subscribers_receiving_first_new_sample": 2,
+          "requested_per_subscriber": 5
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/blob/9b381c8984e4259cdc731a884b19bac008cfe790/src/main/java/reactor/core/publisher/FluxDrop.java#L127-L137",
+          "sample_kind": "Drop operator source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "per downstream subscription",
+          "zero_demand_action": "drop item",
+          "delivery_latency_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The excerpts use different waiting intervals and show only part of delivery. Neither the original blocked startup example nor other Reactor versions are characterized by this comparison.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/79#issuecomment-217090196": "cc5d42a1a1ab5dd4fc032002ed33cb08ac14e69b9068b7d83cc6eb965141b4a4",
+    "https://github.com/reactor/reactor-core/issues/79#issuecomment-217414100": "ea32cd3fa2689fd48d7798f4569068359d679c69b5d880357dd70a10a7e988eb",
+    "https://github.com/reactor/reactor-core/issues/79#issuecomment-217321165": "603df46a00285fe943553dfa5970f324312a672fc2933dba837071bc261721df",
+    "https://github.com/reactor/reactor-core/issues/79#issuecomment-217418629": "af08113ddc16d2fbb89b21926ea9001f55a7c1598d1b8943977939fe620855b1"
+  },
+  "discussion_coverage": {
+    "captured_comments": 17,
+    "upstream_comment_count": 17
+  },
+  "source_versions": {
+    "maintainer_linked_commit": "9b381c8984e4259cdc731a884b19bac008cfe790"
+  }
+}
