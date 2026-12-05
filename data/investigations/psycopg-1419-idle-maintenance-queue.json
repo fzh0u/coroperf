@@ -1,0 +1,120 @@
+{
+  "checked_at": "2026-12-05T11:06:40.779371+00:00",
+  "discovery_issue_id": "psycopg--psycopg--1419",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The deployment traceback lists three synchronous pool workers exiting with queue.Empty. In psycopg-pool 3.3.1 the queue wrapper turned an indefinite wait into a 24-hour timeout, and the worker let its expiry propagate. PR #1421 retries the indefinite wait in ten-minute intervals. Explicit caller timeouts retain their normal behavior.",
+    "zh-CN": "部署日志中，三个同步连接池工作线程因 queue.Empty 退出。psycopg-pool 3.3.1 把无限期等待队列改成了 24 小时的超时等待，超时异常直接传出了工作线程。PR #1421 将无限期等待改为每十分钟到期后继续等，调用方明确指定的超时仍按原值处理。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/1419",
+  "source_issue_body_sha256": "a44a3a46f7de21281c488ab706b74e6bc6ffeec7c72c4cedb74ec2c4a9ebe75c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-22T14:25:41Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The configured wait, traceback and queue fix account for the worker exits during prolonged inactivity.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/8327aaa78e975704a4237c150e36aa164080f4ff/psycopg_pool/psycopg_pool/_acompat.py#L53-L57",
+      "file_sha256": "454a134a60625612bec6d1f6c77125323955a923f5b1c8bf537671872c66e0f4",
+      "scope": "The sync wrapper substituted a 24-hour timeout for an unbounded queue wait."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/8327aaa78e975704a4237c150e36aa164080f4ff/psycopg_pool/psycopg_pool/pool.py#L598-L609",
+      "file_sha256": "04ca7cded12d4356e8ab0485d13940a321f7c5eb0cdaa266d30fc131cfe29809",
+      "scope": "The worker took the next item outside the exception handler around task execution."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/cc3bc31c208dcf44b0eaecaf8be051c311df7d66/psycopg_pool/psycopg_pool/_acompat.py#L53-L65",
+      "file_sha256": "fba7d4b13e8454ceb5410b39b8ffb3c7ee4785d8b5551b7100a3750ef5e1a2b8",
+      "scope": "The replacement retries an indefinite blocking wait in ten-minute intervals and preserves explicit timeouts."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/cc3bc31c208dcf44b0eaecaf8be051c311df7d66/tests/pool/test_pool_common.py#L343-L356",
+      "file_sha256": "760f3b9411f434bf6d59aee4af604d95343a0240221d8d0f8dd93cd67e047749",
+      "scope": "The upstream regression test temporarily shortens the wait, checks workers and requests a connection."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "psycopg-pool synchronous queue, reported deployment traceback and PR #1421",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/1419",
+          "sample_kind": "Worker IDs in the posted deployment traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "observed_workers": [
+            0,
+            1,
+            2
+          ],
+          "exception": "_queue.Empty",
+          "pool_version": "3.3.1"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/blob/8327aaa78e975704a4237c150e36aa164080f4ff/psycopg_pool/psycopg_pool/_acompat.py#L53-L57",
+          "sample_kind": "Implicit timeout for an indefinite queue read",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timeout_seconds": 86400
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/blob/cc3bc31c208dcf44b0eaecaf8be051c311df7d66/psycopg_pool/psycopg_pool/_acompat.py#L53-L65",
+          "sample_kind": "Replacement behavior for an indefinite read",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "retry_interval_seconds": 600,
+          "retries_on_empty": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/blob/cc3bc31c208dcf44b0eaecaf8be051c311df7d66/tests/pool/test_pool_common.py#L343-L356",
+          "sample_kind": "Upstream test parameters and assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_interval_seconds": 0.1,
+          "test_wait_seconds": 0.5,
+          "asserts_workers_alive": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 24-hour value describes the idle queue deadline. It does not measure query latency, throughput or the delay experienced by any later borrower.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "cc3bc31c208dcf44b0eaecaf8be051c311df7d66",
+  "pull_provenance": {
+    "base": "8327aaa78e975704a4237c150e36aa164080f4ff",
+    "head": "cc3bc31c208dcf44b0eaecaf8be051c311df7d66",
+    "merge": "32f2503bb4e738430a312777654d1613a5e02af4",
+    "merged": true,
+    "url": "https://github.com/psycopg/psycopg/pull/1421"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/psycopg/psycopg/pull/1421",
+    "body_sha256": "0c9b9a0e9d600b6edf7913f181a5f94141e4955bbed5e1395109dc17c92a16c9"
+  }
+}

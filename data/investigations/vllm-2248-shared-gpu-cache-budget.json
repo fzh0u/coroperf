@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-05T11:06:40.810851+00:00",
+  "discovery_issue_id": "vllm-project--vllm--2248",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "vLLM 0.2.5 subtracted device-wide occupied memory from the instance budget for KV blocks, so existing allocations from other processes reduced the estimated capacity on a shared A100. Separately, a contributor running 70B BF16 on eight A100-40GB GPUs saw free memory per GPU drop from about 22 GB to 0.26 GB during profiling. Neither observation establishes why the original four dedicated A10Gs ran short.",
+    "zh-CN": "vLLM 0.2.5 从实例的 KV 块预算中扣除整张卡已用的显存。共享 A100 上，其他进程的占用也压低了该实例估算的缓存容量。另一位贡献者在 8 张 A100-40GB 上运行 70B BF16 时，记录到采样前后每张卡的可用显存从约 22 GB 降到 0.26 GB。原报告中 4 张独占 A10G 的问题仍缺少归因证据。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/2248",
+  "source_issue_body_sha256": "9a265a06526d88dd0b8aeeec162fc0f8859dee75b431b1bf44b0c3554a93fa59",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-06-07T01:32:13Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The inspected formula confirms cross-process accounting on shared cards. The dedicated-GPU cases have different hardware, model formats and measurements.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/beeee69bc92980c0cf70f9a733522641da0d08ec/vllm/worker/worker.py#L90-L99",
+      "file_sha256": "126b125d61a901a6156032ebeb18e8782b1865dbae83785d534d741cd15e3249",
+      "scope": "Before PR #2031 the calculation used the PyTorch peak allocated statistic."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/8da2cb7a23c5693774ceca0939d04bf1ff20be90/vllm/worker/worker.py#L87-L101",
+      "file_sha256": "ca20668a2034a5798737d88031d8f74ea3c5efa7c4f6ed30e9c791298a0a57f9",
+      "scope": "The change computed used memory from device-wide free and total figures after the profiling pass."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/1db83e31a2468cae37f326a642c0a4c4edbb5e4f/vllm/worker/worker.py#L94-L108",
+      "file_sha256": "a06f5810a8e3fe7e871b592b19c4e8f370751a503b9ebeecb1f2db36c092502c",
+      "scope": "The revision cited by the maintainer subtracts all used device memory from the instance budget before flooring the number of blocks."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "vLLM 0.2.5 GPU memory accounting and two independent hardware reports",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/blob/beeee69bc92980c0cf70f9a733522641da0d08ec/vllm/worker/worker.py#L90-L99",
+          "sample_kind": "Previous cache accounting input",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "memory_basis": "PyTorch peak allocated"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/blob/8da2cb7a23c5693774ceca0939d04bf1ff20be90/vllm/worker/worker.py#L87-L101",
+          "sample_kind": "Revised cache accounting input",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "memory_basis": "device total minus free after profiling",
+          "includes_other_processes": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/issues/2248#issuecomment-1879502921",
+          "sample_kind": "Separate contributor’s profiling readings per GPU",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu_count": 8,
+          "gpu_model": "A100-40GB",
+          "model": "70B BF16",
+          "approx_free_before_profile_gb": 22,
+          "free_after_profile_gb": 0.26
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/issues/2248#issuecomment-1868551449",
+          "sample_kind": "Original reporter’s separate configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu_count": 4,
+          "gpu_model": "A10G",
+          "model": "70B AWQ",
+          "other_processes_reported": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Device-wide used memory includes non-PyTorch allocations. The values for eight A100s refer to a single contributor’s profiling window and are not measurements for the separate four-A10G case.",
+  "upstream_comment_sha256": {
+    "https://github.com/vllm-project/vllm/issues/2248#issuecomment-1868459883": "1aab91990caec47ee1b3417683c08d68a9a7b423f057149de16c5c5b37fb8e76",
+    "https://github.com/vllm-project/vllm/issues/2248#issuecomment-1879502921": "a34e4dcacba0a07dd7aeeeb754909672d15ac865d7fe8937aa8874fced6c8bc6",
+    "https://github.com/vllm-project/vllm/issues/2248#issuecomment-1868551449": "a905fb31763876052c45bd7f76b4e05d652d2f2ca0680f930d6fd206089d9d55"
+  },
+  "discussion_coverage": {
+    "captured_comments": 55,
+    "upstream_comment_count": 55
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "8da2cb7a23c5693774ceca0939d04bf1ff20be90",
+  "pull_provenance": {
+    "base": "beeee69bc92980c0cf70f9a733522641da0d08ec",
+    "head": "8da2cb7a23c5693774ceca0939d04bf1ff20be90",
+    "merge": "30bad5c49278ec5c3836a7bf00faa1316e8827b8",
+    "merged": true,
+    "url": "https://github.com/vllm-project/vllm/pull/2031"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/vllm-project/vllm/pull/2031",
+    "body_sha256": "55de58b2c70a5b666b44ab8059f11af9abd776f913a51f5b989ceb3140e2c5f7"
+  }
+}

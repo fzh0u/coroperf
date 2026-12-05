@@ -1,0 +1,94 @@
+{
+  "checked_at": "2026-12-05T11:06:40.758697+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--7667",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The supplied output shows six 10,000-byte rows before a buffer refill requested asynchronous I/O from a synchronous iterator and raised MissingGreenlet. AsyncSession.execute had skipped the server-side cursor check used by AsyncConnection.execute. The fix checks the session result, closes that cursor and reports that streaming requires the async stream API.",
+    "zh-CN": "上游日志先打印了 6 行，每行 10,000 字节。之后，同步迭代器补充缓冲区时尝试异步取数，抛出 MissingGreenlet。AsyncSession.execute 漏掉了连接层对服务端游标的检查。修复在会话返回结果前检查并关闭这类游标，提示调用方使用异步流式接口。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/7667",
+  "source_issue_body_sha256": "156a7d326de96bf874a9ae85497f3f47aea8265a333dd3c5d918b73f2afbc516",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-02-04T20:42:39Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The supplied stack identifies the refill boundary. The pre-fix and corrected paths explain why the error appeared during iteration rather than at execute.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b93cef577d6471aa18a6b1cde8a97598fc837377/lib/sqlalchemy/ext/asyncio/session.py#L211-L218",
+      "file_sha256": "35aa2cee5900381405a9b1f447c1db7f89c4b69f79057930c3634573088266f9",
+      "scope": "The ORM previously returned the synchronous result directly."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/faa9ef2cff53bde291df5ac3b5c4ed8f665ecd8c/lib/sqlalchemy/ext/asyncio/session.py#L211-L220",
+      "file_sha256": "8a8537506502258dd716ad208a74aeb45625f0578eb1d62a61db03e6c9ab6a30",
+      "scope": "The repair checks the ORM result before returning it."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/faa9ef2cff53bde291df5ac3b5c4ed8f665ecd8c/lib/sqlalchemy/ext/asyncio/result.py#L652-L664",
+      "file_sha256": "0e18b5968f255274fb3325352b1941915f8f2fab4be225c24da0773f0b179b4f",
+      "scope": "A server-side cursor is closed before the helper raises AsyncMethodRequired."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/faa9ef2cff53bde291df5ac3b5c4ed8f665ecd8c/doc/build/changelog/unreleased_14/7667.rst#L3-L10",
+      "file_sha256": "8ffc617d7dfc0d732b3a5517a3ebac6984301af5d284bd04ffbc35f32a2ad6c7",
+      "scope": "The SQLAlchemy change note links the fix to issue #7667."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy asyncio ORM result handling, issue traceback and linked fix",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/7667",
+          "sample_kind": "Rows printed before the cursor tried to refill",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows_printed": 6,
+          "bytes_per_printed_row": 10000
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/7667",
+          "sample_kind": "Next buffer refill in supplied traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fetch_operation": "fetchmany",
+          "exception": "MissingGreenlet"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/faa9ef2cff53bde291df5ac3b5c4ed8f665ecd8c/lib/sqlalchemy/ext/asyncio/result.py#L652-L664",
+          "sample_kind": "Guard reached by the repaired session path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closes_server_side_cursor": true,
+          "exception": "AsyncMethodRequired"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Six printed rows describe this particular output. They establish neither a fixed buffer capacity nor per-row fetch latency.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/7667#issuecomment-1029983109": "c340f778d0609f130ca7a9fed7ef4804e882a5118b7dd4f2d8bcb6e0e31d5ad9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  }
+}
