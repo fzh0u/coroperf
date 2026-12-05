@@ -1,0 +1,149 @@
+{
+  "checked_at": "2026-12-05T18:35:02.410098+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--5811",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In SQLAlchemy 1.4.0b1, an AsyncSession given an existing connection used its engine and lost the external transaction binding. The next test read eight rows where it expected three. The fix preserves the underlying connection, and its regression tests expect zero rows after the outer rollback. The 0.05067 s beside the SELECT is the age of its compiled cache entry. The reporter observed a faster test suite after removing a schema-drop workaround but supplied no before-and-after times.",
+    "zh-CN": "SQLAlchemy 1.4.0b1 的 AsyncSession 收到现有连接后，只保留了它所属的引擎，未加入调用方的外层事务。下一个测试预期读到 3 行，实际读到 8 行。修复后会话保留原连接，回归测试期望外层回滚后剩余 0 行。SELECT 旁的 0.05067 秒是编译缓存条目的年龄。报告者移除删除 schema 的临时做法后观察到测试套件更快，但没有给出前后耗时。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/5811",
+  "source_issue_body_sha256": "f31f7be8b5e109dad5d0a8e1fb76ee7c1cef5c6df9e998bd486f5a8abf12ee88",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-11-04T09:57:55Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The old bind conversion, the maintainer diagnosis and the fixed connection-identity regression establish the transaction mismatch. The reporter confirmed the variant without savepoints.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/ext/asyncio/session.py#L70-L75",
+      "file_sha256": "a0cd718e866fbdd3e7c6fa2962a3268e6bdcce47d3c308deb44416b935f0cad0",
+      "scope": "The beta-1 session extracted an engine from the supplied asynchronous bind."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/ext/asyncio/engine.py#L582-L588",
+      "file_sha256": "294b7abb9decca1f4aef717b9a8c77d2964b88d4ca211c73b0fc1e242f12ead6",
+      "scope": "The old conversion returned the associated engine even for a connection."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/1f9738acf30a279f52b7d0b447a379ab84beefd6/lib/sqlalchemy/ext/asyncio/session.py#L75-L83",
+      "file_sha256": "13806f95a59f7a352c8fcc5d300f767a47f111e77b98582d13a936699c40cc6e",
+      "scope": "The beta-2 session distinguishes an engine from a specific existing connection."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/1f9738acf30a279f52b7d0b447a379ab84beefd6/lib/sqlalchemy/ext/asyncio/engine.py#L693-L699",
+      "file_sha256": "f6100a6ad5757ef75810775a842b9d3eba0366f29010683308ad643aa8f08c2f",
+      "scope": "The existing connection is passed through when binding the session to an external transaction."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/engine/default.py#L1106-L1119",
+      "file_sha256": "06b90a43700427ee1a42c0c3d4f155525350de2a8658b1d42080fbdfbdc00f5d",
+      "scope": "The displayed interval on a cache hit is elapsed time since generation of the compiled statement."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b45aa7c4062bafae23286c3069571c2596aabc66/test/ext/asyncio/test_session_py3k.py#L309-L319",
+      "file_sha256": "649b80588710dc21abf1cdb7c829bbce68913f5e1ec08937eaed4f985430be60",
+      "scope": "The regression test asserts that session and caller use the same underlying connection and transaction."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b45aa7c4062bafae23286c3069571c2596aabc66/test/ext/asyncio/test_session_py3k.py#L323-L333",
+      "file_sha256": "649b80588710dc21abf1cdb7c829bbce68913f5e1ec08937eaed4f985430be60",
+      "scope": "The regression test commits through the session and rolls back the still-active external transaction."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b45aa7c4062bafae23286c3069571c2596aabc66/test/ext/asyncio/test_session_py3k.py#L390-L404",
+      "file_sha256": "649b80588710dc21abf1cdb7c829bbce68913f5e1ec08937eaed4f985430be60",
+      "scope": "The savepoint regression test also expects an empty result after the outer rollback."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 1.4.0b1 report, 1.4.0b2 binding and tests from the issue-closing change",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/5811",
+          "sample_kind": "Failure in the second test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_rows": 3,
+          "observed_rows": 8,
+          "excess_rows": 5
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/5811",
+          "sample_kind": "Cache-hit label on the failing SELECT",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_cache_age_s": 0.05067,
+          "select_execution_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/1f9738acf30a279f52b7d0b447a379ab84beefd6/lib/sqlalchemy/ext/asyncio/engine.py#L693-L699",
+          "sample_kind": "Binding used by the fixed version",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preserves_supplied_connection": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/b45aa7c4062bafae23286c3069571c2596aabc66/test/ext/asyncio/test_session_py3k.py#L390-L404",
+          "sample_kind": "Fixture in the issue-closing commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_rows_after_outer_rollback": 0,
+          "regression_variants": [
+            "external transaction",
+            "external transaction with savepoints"
+          ]
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/5811#issuecomment-756244367",
+          "sample_kind": "Reporter’s follow-up without savepoints",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "recipe_worked_without_savepoints": true,
+          "reported_direction_of_suite_wall_time": "reduced",
+          "before_wall_time_s": null,
+          "after_wall_time_s": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The SELECT cache-hit age does not measure query execution time. No wall-clock timings or speedup ratio were supplied for the suite.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/5811#issuecomment-755871691": "5c18a95a1cb0815fccee1fcf69a91886b435355d69993e1dabd0c95a5e63bd75",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/5811#issuecomment-756244367": "e734ac198ae986f0f0d7197aebdbfa5f23d3a0110cb2f063ef6bc77992a196bd"
+  },
+  "discussion_coverage": {
+    "captured_comments": 25,
+    "upstream_comment_count": 25
+  },
+  "source_versions": {
+    "rel_1_4_0b1": "dba0c8133e6b58499bb1e57dc66862d77e1aae89",
+    "rel_1_4_0b2": "1f9738acf30a279f52b7d0b447a379ab84beefd6",
+    "issue-closing commit": "b45aa7c4062bafae23286c3069571c2596aabc66"
+  },
+  "fix_commit": {
+    "url": "https://github.com/sqlalchemy/sqlalchemy/commit/b45aa7c4062bafae23286c3069571c2596aabc66",
+    "sha": "b45aa7c4062bafae23286c3069571c2596aabc66"
+  }
+}
