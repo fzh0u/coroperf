@@ -1,0 +1,99 @@
+{
+  "checked_at": "2026-12-05T09:05:52.379944+00:00",
+  "discovery_issue_id": "dotnet--runtime--22109",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the reviewed .NET 8.0.0 path, DbDataAdapter.Fill calls ExecuteReader and then reads rows with Read. The calling thread can wait at both steps. PR #36746 proposed awaiting reader acquisition and closed without merging.",
+    "zh-CN": "在核查的 .NET 8.0.0 实现中，DbDataAdapter.Fill 先调用同步的 ExecuteReader，再逐行调用 Read，两个步骤都可能占用调用线程等待数据。PR #36746 提议异步获取 reader，已关闭且未合并。"
+  },
+  "issue": "https://github.com/dotnet/runtime/issues/22109",
+  "source_issue_body_sha256": "2ed1b8330fa05ed3bc82a395931fbd137db9a3aaa73553d2cb47c4a600ee3b46",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-02-11T21:54:37Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The versioned implementation establishes two synchronous reader calls in the standard fill path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Data.Common/src/System/Data/Common/DbDataAdapter.cs#L631-L645",
+      "file_sha256": "4fd16c7ecf0fc6232b8fb22460ac381e2c717d11513807fad8cc82c32f03d750",
+      "scope": "DbDataAdapter.Fill opens the data reader synchronously in .NET 8.0.0."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Data.Common/src/System/Data/Common/DataAdapter.cs#L627-L653",
+      "file_sha256": "17e8fbd2083caaa2156f9361737502fb27573c9f309cd05d353a33d9b453fb28",
+      "scope": "The normal fill loop reads rows synchronously."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5d1f61d6c6322d351cbb02069b04eed0c04d208f/src/libraries/System.Data.Common/src/System/Data/Common/DbDataAdapter.cs#L998-L1010",
+      "file_sha256": "49da8a2b64e24b0ec033eb40524498785bb8541ea293648188d039babb62045c",
+      "scope": "Closed prototype used an awaited call to acquire the reader."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": ".NET 8.0.0 System.Data.Common adapter",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Data.Common/src/System/Data/Common/DbDataAdapter.cs#L631-L645",
+          "sample_kind": "Released .NET 8.0.0 reader acquisition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "ExecuteReader",
+          "uses_async_reader_api": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Data.Common/src/System/Data/Common/DataAdapter.cs#L627-L653",
+          "sample_kind": "Released .NET 8.0.0 row iteration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "Read",
+          "uses_async_reader_api": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/dotnet/runtime/blob/5d1f61d6c6322d351cbb02069b04eed0c04d208f/src/libraries/System.Data.Common/src/System/Data/Common/DbDataAdapter.cs#L998-L1010",
+          "sample_kind": "Closed unmerged proposal for reader acquisition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_async_reader_api": true,
+          "merged": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The review does not measure time spent blocked or establish the API surface of later releases.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 29,
+    "upstream_comment_count": 119
+  },
+  "reviewed_pull_state": "closed",
+  "reviewed_pull_head": "5d1f61d6c6322d351cbb02069b04eed0c04d208f",
+  "pull_provenance": {
+    "head": "5d1f61d6c6322d351cbb02069b04eed0c04d208f",
+    "base": "740fa669e1a1abbe266dfe9d6e203e61b8fb2e63",
+    "merge": "154b63de0d57c24cef62864b3f78dcb5c016dce7",
+    "merged": false,
+    "url": "https://github.com/dotnet/runtime/pull/36746"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/dotnet/runtime/pull/36746",
+    "body_sha256": "0de08a0be42cb6e83e184a79df9242487cc204e3d455a0f69332b4fa599679e2"
+  }
+}

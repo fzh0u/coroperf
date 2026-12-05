@@ -1,0 +1,135 @@
+{
+  "checked_at": "2026-12-05T09:05:50.944803+00:00",
+  "discovery_issue_id": "sgl-project--sglang--4734",
+  "local_application_execution": false,
+  "summary": {
+    "en": "PR #4643 replaced PyTorch gather/scatter operations around DeepEP communication with Triton kernels. On one H20 node, 512 DeepSeek-V3 requests with 1,000 input and 1,000 output tokens each went from 873.38 to 1163.87 total tokens/s (+33.3%). A separate GPU trace in PR #4068 shows compute overlapping an all-reduce. Other roadmap items remain under review.",
+    "zh-CN": "PR #4643 将 DeepEP 通信前后的 PyTorch 聚集、散加操作改为 Triton 内核。H20 单节点运行 512 个 DeepSeek-V3 请求，每个请求输入和输出各 1000 token，总吞吐从 873.38 升至 1163.87 token/s（+33.3%）。另一项 PR #4068 的 GPU 时间线显示计算与 all-reduce 有重叠。路线图的其余项目仍待核查。"
+  },
+  "issue": "https://github.com/sgl-project/sglang/issues/4734",
+  "source_issue_body_sha256": "0a919a01e99b470ca36e166932ac7d5253396a5af29e49e93320fbf752252800",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-09-17T02:08:16Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Paired single-node measurements establish a throughput improvement for the reordering change. The other timeline independently shows overlap within a pictured interval.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/f8f9244a61544fd90800d94859ed5609798e100d/python/sglang/srt/layers/moe/ep_moe/token_dispatcher.py#L113-L122",
+      "file_sha256": "a83e76449d82b55692e553302626e3c7b80be5af50cf8a025516039c86cbc80d",
+      "scope": "The prior path gathers rows for expert dispatch."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/f8f9244a61544fd90800d94859ed5609798e100d/python/sglang/srt/layers/moe/ep_moe/token_dispatcher.py#L160-L171",
+      "file_sha256": "a83e76449d82b55692e553302626e3c7b80be5af50cf8a025516039c86cbc80d",
+      "scope": "The prior combine path accumulates rows using scatter_add_."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/4b39584df862ffc54d30432d6384dbb31af5473c/python/sglang/srt/layers/moe/ep_moe/token_dispatcher.py#L164-L176",
+      "file_sha256": "5ebf02a0bb2d62432e387bc8f93f224e375237543847402b372f1c41f7d707a3",
+      "scope": "Triton places hidden states in expert order."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/4b39584df862ffc54d30432d6384dbb31af5473c/python/sglang/srt/layers/moe/ep_moe/token_dispatcher.py#L348-L364",
+      "file_sha256": "5ebf02a0bb2d62432e387bc8f93f224e375237543847402b372f1c41f7d707a3",
+      "scope": "Triton performs the output reordering."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / Triton",
+      "runtime": "SGLang DeepEP, single-node H20 benchmark and separate GPU timeline",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sgl-project/sglang/pull/4643",
+          "sample_kind": "Single-node DeepSeek-V3 H20 serving benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "original",
+          "requests": 512,
+          "mean_concurrency": 127.97,
+          "input_tokens_per_request": 1000,
+          "output_tokens_per_request": 1000,
+          "input_tokens_s": 436.69,
+          "output_tokens_s": 436.69,
+          "total_tokens_s": 873.38
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sgl-project/sglang/pull/4643",
+          "sample_kind": "Single-node DeepSeek-V3 H20 serving benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "current",
+          "requests": 512,
+          "mean_concurrency": 127.97,
+          "input_tokens_per_request": 1000,
+          "output_tokens_per_request": 1000,
+          "input_tokens_s": 581.94,
+          "output_tokens_s": 581.94,
+          "total_tokens_s": 1163.87
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/user-attachments/assets/fd186929-44a4-45ba-80c5-a7948663a51e",
+          "sample_kind": "Qualitative concurrency in the GPU timeline in the separate two-batch overlap PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 0,
+          "compute_stream": 7,
+          "all_reduce_stream": 99,
+          "visible_overlap": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The benchmark does not isolate time per kernel or provide a matching multi-node baseline for the old DeepEP implementation. The screenshot supplies no calibrated overlap duration.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 20,
+    "upstream_comment_count": 31
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "4b39584df862ffc54d30432d6384dbb31af5473c",
+  "pull_provenance": {
+    "head": "4b39584df862ffc54d30432d6384dbb31af5473c",
+    "base": "f8f9244a61544fd90800d94859ed5609798e100d",
+    "merge": "c2bd094d6eb621a51a19d6595ddb3ddcc9030970",
+    "merged": true,
+    "url": "https://github.com/sgl-project/sglang/pull/4643"
+  },
+  "related_pull_request": {
+    "head": "30ca42052a22855fec105108a3a7ca73ebce2191",
+    "base": "f45603739658c780b71c311fc1e79b770b842f67",
+    "merge": "0d4778802576cb81add26aa4c8787a589e0d0076",
+    "merged": true,
+    "url": "https://github.com/sgl-project/sglang/pull/4068",
+    "body_sha256": "3a2db2419f1dc88efbd3bb5f16b6c3ad1f3c23028662c2788e8b6927c0653a06"
+  },
+  "attachments": [
+    {
+      "url": "https://github.com/user-attachments/assets/fd186929-44a4-45ba-80c5-a7948663a51e",
+      "linked_from": "https://github.com/sgl-project/sglang/pull/4068",
+      "file_sha256": "8b1d58db8c58845ab7e303c5b2a7e9525af7975ca6d17875e5fb2bb89a3fd928",
+      "description": "GPU 0 compute on stream 7 overlaps an NCCL all-reduce on stream 99 within the pictured interval."
+    }
+  ],
+  "review_outcome": "Measured reordering improvement and independently documented two-batch overlap. Other roadmap items remain unassigned.",
+  "upstream_pull_request": {
+    "url": "https://github.com/sgl-project/sglang/pull/4643",
+    "body_sha256": "4de5936feedd54ef017d033c16bdb56f270242d1814e854d3ae922b0c6d3ac3d"
+  }
+}

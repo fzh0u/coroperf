@@ -1,0 +1,91 @@
+{
+  "checked_at": "2026-12-05T09:05:52.702827+00:00",
+  "discovery_issue_id": "grpc--grpc-go--559",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The historical client retried after a transport EOF. If an attempt failed, its retry loop slept through the backoff interval before checking shutdown again. A leak check immediately after Close could therefore still see the monitor goroutine.",
+    "zh-CN": "当时的客户端收到传输连接的 EOF 后会重连。尝试失败时，重试循环先休眠，退避结束后才再次检查关闭状态。因此紧跟在 Close 后的泄漏检查仍可能看到监控 goroutine。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/559",
+  "source_issue_body_sha256": "f601c0dd94edd2b4bdd7c556e4ffde51a53029ef8bc58019f33394eea2abe909",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-09-26T20:02:20Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer identified the sleeping reconnect loop and contemporaneous source shows the delayed shutdown check.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/af8888dc8d774997f0173bee508daa355dd40e18/clientconn.go#L509-L524",
+      "file_sha256": "eabb806601174c3358446644a856a78774baccfbb1c5925c97076cb08095a651",
+      "scope": "A transport error sends the connection monitor into reconnection."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/af8888dc8d774997f0173bee508daa355dd40e18/clientconn.go#L448-L465",
+      "file_sha256": "eabb806601174c3358446644a856a78774baccfbb1c5925c97076cb08095a651",
+      "scope": "The 2016 retry loop sleeps before checking shutdown on the next attempt."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/af8888dc8d774997f0173bee508daa355dd40e18/clientconn.go#L392-L400",
+      "file_sha256": "eabb806601174c3358446644a856a78774baccfbb1c5925c97076cb08095a651",
+      "scope": "The next loop iteration observes shutdown."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/af8888dc8d774997f0173bee508daa355dd40e18/clientconn.go#L582-L588",
+      "file_sha256": "eabb806601174c3358446644a856a78774baccfbb1c5925c97076cb08095a651",
+      "scope": "Close broadcasts shutdown."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "grpc-go historical client connection monitor, February 2016",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/blob/af8888dc8d774997f0173bee508daa355dd40e18/clientconn.go#L509-L524",
+          "sample_kind": "Historical client connection lifecycle",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "on_transport_error": "reconnect"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/blob/af8888dc8d774997f0173bee508daa355dd40e18/clientconn.go#L448-L465",
+          "sample_kind": "Retry backoff in historical source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wait": "time.Sleep",
+          "interruptible_by_shutdown_channel": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/blob/af8888dc8d774997f0173bee508daa355dd40e18/clientconn.go#L392-L400",
+          "sample_kind": "Next retry iteration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "observes_shutdown": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The source is from the discussion period. The reporter supplied no exact revision, shutdown timing or evidence of a permanent goroutine leak.",
+  "upstream_comment_sha256": {
+    "https://github.com/grpc/grpc-go/issues/559#issuecomment-185344582": "8658838f7fc9745f5c940abbbf00e1008e09a3fa60ef09a142da7c811d5ad391"
+  },
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  }
+}

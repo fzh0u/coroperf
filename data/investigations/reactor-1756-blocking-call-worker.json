@@ -1,0 +1,96 @@
+{
+  "checked_at": "2026-12-05T09:05:52.028490+00:00",
+  "discovery_issue_id": "reactor--reactor-core--1756",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For the Mono.fromCallable(...).subscribeOn(elastic) example, subscription schedules the repository call. The worker remains occupied until that call returns. With demand, flatMap receives the value through a downstream signal. The subscribing thread can continue after scheduling.",
+    "zh-CN": "在 Mono.fromCallable(...).subscribeOn(elastic) 示例中，订阅会把同步查询提交给调度器。工作线程一直被占用到查询返回，有下游需求时，flatMap 通过信号收到结果。发起订阅的线程在提交任务后可以继续执行。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/1756",
+  "source_issue_body_sha256": "c68071c8ce89964f51941d0a8986de3c7d0ae9b7f9a9e666833def4830077b87",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-10-04T09:53:04Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source shows which thread bears the blocking wait in the supplied operator pattern.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d5a124fd69448e6e378d44c4617f488f222ff91c/reactor-core/src/main/java/reactor/core/publisher/Mono.java#L375-L380",
+      "file_sha256": "4eea2083b81e224af09f282422752a11d07b63b9642214a3c9845daa764239aa",
+      "scope": "fromCallable wraps the supplier for subscription."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d5a124fd69448e6e378d44c4617f488f222ff91c/reactor-core/src/main/java/reactor/core/publisher/Mono.java#L4164-L4180",
+      "file_sha256": "4eea2083b81e224af09f282422752a11d07b63b9642214a3c9845daa764239aa",
+      "scope": "Ordinary callable publishers use the callable scheduler path."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d5a124fd69448e6e378d44c4617f488f222ff91c/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOnCallable.java#L45-L57",
+      "file_sha256": "4dd394a4ea9f83634054264fa3dd824073c64850031c9d96f094b54ed87d3ff8",
+      "scope": "The subscriber registers a task with the scheduler."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d5a124fd69448e6e378d44c4617f488f222ff91c/reactor-core/src/main/java/reactor/core/publisher/FluxSubscribeOnCallable.java#L220-L235",
+      "file_sha256": "ba3abb80cb489ba64216582eb812b9425968912adc5278c555587dd95dcb8da4",
+      "scope": "The task invokes the blocking operation on the scheduler."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d5a124fd69448e6e378d44c4617f488f222ff91c/reactor-core/src/main/java/reactor/core/publisher/FluxSubscribeOnCallable.java#L241-L257",
+      "file_sha256": "ba3abb80cb489ba64216582eb812b9425968912adc5278c555587dd95dcb8da4",
+      "scope": "The computed result is delivered to the downstream subscriber with demand."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor 3.3.0.RELEASE callable subscription",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/blob/d5a124fd69448e6e378d44c4617f488f222ff91c/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOnCallable.java#L45-L57",
+          "sample_kind": "Subscription path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "action": "schedule worker task"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/blob/d5a124fd69448e6e378d44c4617f488f222ff91c/reactor-core/src/main/java/reactor/core/publisher/FluxSubscribeOnCallable.java#L220-L235",
+          "sample_kind": "Execution of synchronous repository lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runs_on": "scheduled worker",
+          "worker_occupied_during_call": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/blob/d5a124fd69448e6e378d44c4617f488f222ff91c/reactor-core/src/main/java/reactor/core/publisher/FluxSubscribeOnCallable.java#L241-L257",
+          "sample_kind": "Downstream value delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "after_callable_returns": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The discussion provides no measured database time, scheduler saturation or queue delay.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/1756#issuecomment-503996373": "94287c7fe7f87f75c61ddd155fbcb2ec197ea6bd24103b547bd9011a4010b028"
+  },
+  "discussion_coverage": {
+    "captured_comments": 14,
+    "upstream_comment_count": 14
+  }
+}
