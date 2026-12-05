@@ -1,0 +1,88 @@
+{
+  "checked_at": "2026-12-05T09:35:23.331106+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--293",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The helper cached pools by DSN in a persistent default dictionary, while the fixture created a new event loop per test. A later test could reuse a pool whose loop had closed. In asyncpg 0.15.0 the pool and its checkout queue retain their creation loop. The reporter said creating the pool on application startup with the test loop fixed the tests.",
+    "zh-CN": "辅助函数通过默认字典按 DSN 缓存连接池，而测试夹具为每项测试创建新的事件循环。后续测试因此可能借到绑定已关闭循环的旧池。asyncpg 0.15.0 的池和取连接的队列都会保留创建时的循环。报告者确认，在应用启动时使用当前测试循环创建连接池后，测试恢复正常。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/293",
+  "source_issue_body_sha256": "884983f36818fffbf9842ad7133d1e919d2618aa1a00c1855a2d78c41d27e5fc",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-06-06T13:33:35Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The user-supplied caching scope, maintainer explanation and pool initialization source establish the lifetime mismatch.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/2f558c23a24b574da46e04e3479c7857579e31c4/asyncpg/pool.py#L288-L294",
+      "file_sha256": "2a3a53558631ce7148172a67d942c5d72369aea636561f3f2aa5d7ceafb4a176",
+      "scope": "In asyncpg 0.15.0 the pool stores the event loop chosen at construction."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/2f558c23a24b574da46e04e3479c7857579e31c4/asyncpg/pool.py#L313-L320",
+      "file_sha256": "2a3a53558631ce7148172a67d942c5d72369aea636561f3f2aa5d7ceafb4a176",
+      "scope": "The pool’s checkout queue is bound to the same loop."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/2f558c23a24b574da46e04e3479c7857579e31c4/asyncpg/connection.py#L51-L58",
+      "file_sha256": "128beda01764cf99869ebb15b5ad9a50c9cbd4f63fa04e8cd759858d8e16545a",
+      "scope": "Each connection stores its creation loop as well."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.15.0 pools in per-test aiohttp event loops",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/293",
+          "sample_kind": "Test fixture and user-defined pool cache",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_cache_key": "dsn",
+          "cache_persists_between_calls": true,
+          "loop_lifetime": "one test function"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/2f558c23a24b574da46e04e3479c7857579e31c4/asyncpg/pool.py#L288-L294",
+          "sample_kind": "Pool initialization in v0.15.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stores_loop_on_creation": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/2f558c23a24b574da46e04e3479c7857579e31c4/asyncpg/pool.py#L313-L320",
+          "sample_kind": "Pool checkout queue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_stored_loop": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This identifies a test-fixture lifecycle error. The report contains no database throughput or scheduling-delay benchmark.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/293#issuecomment-391157754": "727992ad447913f1d70b12696d1352382ee02306ba329c7dacbf827e88616318",
+    "https://github.com/MagicStack/asyncpg/issues/293#issuecomment-395069799": "4188d9b6757ac25dec312fd65102296c22bd179973c0558d15778e6a18753a75"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  }
+}
