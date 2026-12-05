@@ -1,0 +1,116 @@
+{
+  "checked_at": "2026-12-05T05:33:57.078549+00:00",
+  "discovery_issue_id": "psycopg--psycopg--414",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For each synchronous wait the Linux client created an epoll instance, registered a single socket and closed the instance afterward. In the author’s 10,000-query comparison, epoll took 1.21 s and a select-based waiter took 0.96 s. Psycopg 3.1.5 prefers a native waiter when available, or select on the pure-Python Linux path when supported.",
+    "zh-CN": "Linux 客户端每次同步等待都要新建 epoll 实例、注册一个套接字，结束后关闭实例。上游在同一连接上执行 1 万次查询，epoll 路径耗时 1.21 秒，换用 select 后为 0.96 秒。Psycopg 3.1.5 优先使用原生等待函数，纯 Python 的 Linux 路径在支持时改用 select。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/414",
+  "source_issue_body_sha256": "b25668b03e64b9e407a0c4c0a7a9e84fdc5dc80d1d88aafd64e5dbcc98f7032c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-12-12T14:45:07Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream waiter comparison and release source identify per-wait overhead for a single fd.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/2f38930461e279cd4a8621040a9d2f13cf5454ad/psycopg/psycopg/waiting.py#L218-L233",
+      "file_sha256": "ef5d3d67fd872d94458cc4c560b020a770431cf305416fb05217e5139524a8e7",
+      "scope": "When a synchronous operation needed to wait, 3.1.4 created an epoll instance for the single fd, registered it and closed the instance on context exit."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/2f38930461e279cd4a8621040a9d2f13cf5454ad/psycopg/psycopg/waiting.py#L246-L252",
+      "file_sha256": "ef5d3d67fd872d94458cc4c560b020a770431cf305416fb05217e5139524a8e7",
+      "scope": "3.1.4 selected the epoll waiter on an epoll-based Linux configuration."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/7d496c394769d03ccfc3c8c0c0b1b68f8823024a/psycopg/psycopg/waiting.py#L313-L324",
+      "file_sha256": "e5e2c32c777e10db3ec406ec9bca3b6c21e69a97e66d20dcec3fc17122556376",
+      "scope": "3.1.5 selects the native wait function when available. The pure-Python Linux branch prefers select when available."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/7d496c394769d03ccfc3c8c0c0b1b68f8823024a/psycopg_c/psycopg_c/_psycopg/waiting.pyx#L52-L73",
+      "file_sha256": "ad999e51c8529767d331406f941c199aea03ccbc6da481b4cff4d28bb2f2b578",
+      "scope": "The native path calls poll directly on one file descriptor where poll is supported."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Psycopg single-fd synchronous waits, author timings and py-spy flame graphs",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/414",
+          "sample_kind": "author Linux single-connection query benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "synchronous_waiter": "epoll",
+          "queries": 10000,
+          "elapsed_s": 1.21
+        },
+        {
+          "id": 2,
+          "source": "https://user-images.githubusercontent.com/199429/195410390-be2c70c0-c3b8-473e-b4b5-f65ab6d00dc1.png",
+          "sample_kind": "visible branch in upstream py-spy flame graph",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "epoll_wait (libc-2.31.so)",
+            "wait_epoll",
+            "wait",
+            "execute",
+            "run_psycopg"
+          ],
+          "synchronous_waiter": "epoll",
+          "image_sha256": "fc813e3c69ff9adc4290b5965f144e6b2119355b11363f5fa15e2745e3068ec3"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/issues/414",
+          "sample_kind": "author Linux single-connection query benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "synchronous_waiter": "select",
+          "queries": 10000,
+          "elapsed_s": 0.96
+        },
+        {
+          "id": 4,
+          "source": "https://user-images.githubusercontent.com/199429/195410822-75e1f0f1-0b1a-4f09-8b98-c7edc8217371.png",
+          "sample_kind": "visible branch in upstream py-spy flame graph",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "select (libc-2.31.so)",
+            "wait_select",
+            "wait",
+            "execute",
+            "run_psycopg"
+          ],
+          "synchronous_waiter": "select",
+          "image_sha256": "7e00986f053f8b90941c62177366d8f6deca206ec5433771f98f8522dda00765"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The elapsed times compare the Python wait paths. Neither the profile images nor the timing pair measure the exact time attributable to each syscall or the speed of the native 3.1.5 waiter.",
+  "release_revision": "7d496c394769d03ccfc3c8c0c0b1b68f8823024a",
+  "profile_images": [
+    "https://user-images.githubusercontent.com/199429/195410390-be2c70c0-c3b8-473e-b4b5-f65ab6d00dc1.png",
+    "https://user-images.githubusercontent.com/199429/195410822-75e1f0f1-0b1a-4f09-8b98-c7edc8217371.png"
+  ],
+  "upstream_release_comment": "https://github.com/psycopg/psycopg/issues/414#issuecomment-1346630810"
+}
