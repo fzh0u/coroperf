@@ -1,0 +1,95 @@
+{
+  "checked_at": "2026-12-05T10:01:14.291096+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--7158",
+  "local_application_execution": false,
+  "summary": {
+    "en": "AsyncResult.first consumes an existing result and closes it after taking the first row. In SQLAlchemy 1.4.46 the async method shares that logic with Result.first. It does not add LIMIT 1 to the submitted SQL. A buffering driver may have delivered every matching row before the caller receives the first one.",
+    "zh-CN": "AsyncResult.first 从已有结果中取第一行，再关闭结果集。SQLAlchemy 1.4.46 的异步与同步接口共用这段逻辑，调用不会给已经提交的 SQL 加上 LIMIT 1。如果驱动缓冲结果，调用方拿到第一行时，驱动可能已经传完所有匹配行。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/7158",
+  "source_issue_body_sha256": "806a34ec9b330c5b00dd64f8444f6a90677eb5706ceabfc43c9f211934228ddd",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-12-09T19:50:09Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The issue requests aligned documentation. The tagged code and documentation establish where the one-row limit is applied.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b3bb55aaea9ee94e50f8db594d65c2bfcdb314ef/lib/sqlalchemy/ext/asyncio/result.py#L170-L180",
+      "file_sha256": "2d00db3418b5c5bad1cb00d7152adb9858a032db47008d74d6f6416d2d9e5185",
+      "scope": "first returns a row or None. It consumes the result and closes it."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b3bb55aaea9ee94e50f8db594d65c2bfcdb314ef/lib/sqlalchemy/ext/asyncio/result.py#L182-L190",
+      "file_sha256": "2d00db3418b5c5bad1cb00d7152adb9858a032db47008d74d6f6416d2d9e5185",
+      "scope": "The API does not change the SQL statement. Driver buffering determines how many other rows may already have been transferred."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b3bb55aaea9ee94e50f8db594d65c2bfcdb314ef/lib/sqlalchemy/ext/asyncio/result.py#L202-L205",
+      "file_sha256": "2d00db3418b5c5bad1cb00d7152adb9858a032db47008d74d6f6416d2d9e5185",
+      "scope": "The async call runs the shared one-row consumer."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b3bb55aaea9ee94e50f8db594d65c2bfcdb314ef/lib/sqlalchemy/engine/result.py#L551-L564",
+      "file_sha256": "a7279052cde4ee6c317264b6be74eda8228fd9ad0192ca0cf3529a7811020cb1",
+      "scope": "The shared implementation obtains one row from the result."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b3bb55aaea9ee94e50f8db594d65c2bfcdb314ef/lib/sqlalchemy/engine/result.py#L620-L625",
+      "file_sha256": "a7279052cde4ee6c317264b6be74eda8228fd9ad0192ca0cf3529a7811020cb1",
+      "scope": "The non-validating first-row path then closes the result."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 1.4.46 AsyncResult.first and Result.first",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/b3bb55aaea9ee94e50f8db594d65c2bfcdb314ef/lib/sqlalchemy/ext/asyncio/result.py#L170-L180",
+          "sample_kind": "Return cardinality of AsyncResult.first on a successful call",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_rows_returned": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/b3bb55aaea9ee94e50f8db594d65c2bfcdb314ef/lib/sqlalchemy/ext/asyncio/result.py#L182-L190",
+          "sample_kind": "SQL limit automatically added by AsyncResult.first",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "adds_sql_limit": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/b3bb55aaea9ee94e50f8db594d65c2bfcdb314ef/lib/sqlalchemy/ext/asyncio/result.py#L202-L205",
+          "sample_kind": "Execution stage of the accessor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": "consume an existing result"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue does not measure rows transferred, driver buffering or event-loop delay in a particular run. The return cardinality is an API bound, not a measured SQL row count.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/7158#issuecomment-1343413243": "613970f1f25cbf91f6411eae636f1d59047efa879b7bd1943d40428e6c217eb2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  }
+}

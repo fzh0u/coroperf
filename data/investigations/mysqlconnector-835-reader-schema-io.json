@@ -1,0 +1,108 @@
+{
+  "checked_at": "2026-12-05T10:01:13.968106+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--835",
+  "local_application_execution": false,
+  "summary": {
+    "en": "MySQL provides column metadata with the query response. In MySqlConnector 2.3.7 the reader’s GetSchemaTableAsync and GetColumnSchemaAsync use those definitions locally and return completed tasks. Neither method issues an extra query. The connection-level GetSchemaAsync is a separate path that can query the database for schema collections.",
+    "zh-CN": "MySQL 的查询响应中已有列元数据。MySqlConnector 2.3.7 的读取器在本地使用这些定义，GetSchemaTableAsync 和 GetColumnSchemaAsync 都返回已完成的任务，调用时额外查询次数为 0。连接级 GetSchemaAsync 走另一条路径，可能向数据库查询架构信息。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/835",
+  "source_issue_body_sha256": "957cf16fda8065829723eb28641b4441deafe33251758fb00fa43c696f6dfc11",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-01-18T15:28:41Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer distinguishes the two API scopes, and the reader implementation confirms why the async accessors complete synchronously.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/MySqlDataReader.cs#L326-L335",
+      "file_sha256": "ef91f4c31b7b9419f8a102d997e619fd83e99531494aa7103a05a865d52e0462",
+      "scope": "The async schema-table method returns a completed task containing a locally built result."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/MySqlDataReader.cs#L345-L358",
+      "file_sha256": "ef91f4c31b7b9419f8a102d997e619fd83e99531494aa7103a05a865d52e0462",
+      "scope": "The reader builds column schema from definitions associated with the result."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/MySqlDataReader.cs#L366-L373",
+      "file_sha256": "ef91f4c31b7b9419f8a102d997e619fd83e99531494aa7103a05a865d52e0462",
+      "scope": "The async column-schema method wraps the local result in a completed task."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/Core/ResultSet.cs#L113-L134",
+      "file_sha256": "86345135076ba1be3881086922ef4df8927fd4935603088badbf24c5723b247f",
+      "scope": "The result header processing reuses or stores column definitions before the reader’s schema accessors run."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/MySqlConnection.cs#L773-L778",
+      "file_sha256": "d39eaa88d843aa7167ca95e62b49c07a6965314ff407b28b1db85cfc03dc8564",
+      "scope": "The separate connection API routes schema collection requests through its provider."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 2.3.7 reader schema accessors and connection-level schema lookup",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/MySqlDataReader.cs#L326-L335",
+          "sample_kind": "Reader schema-table accessor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "GetSchemaTableAsync",
+          "extra_database_queries": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/MySqlDataReader.cs#L345-L358",
+          "sample_kind": "Source for column metadata",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "data": "current result column definitions"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/MySqlDataReader.cs#L366-L373",
+          "sample_kind": "Reader column-schema accessor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "GetColumnSchemaAsync",
+          "extra_database_queries": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/72ee684ed0e04e5f39d6e0757a1963e4aa36807f/src/MySqlConnector/MySqlConnection.cs#L773-L778",
+          "sample_kind": "Connection-level schema collection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "MySqlConnection.GetSchemaAsync",
+          "can_query_database": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Zero is a source-derived count of additional database queries for a successful reader call. It is not a network trace or a bound on local computation time. The issue does not specify a measured driver version.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/835#issuecomment-657227710": "7a85fc2128ea7e6e165246bff867b3aa005aada8392df780a9bf69ad08637cd8",
+    "https://github.com/mysql-net/MySqlConnector/issues/835#issuecomment-657257760": "61d57194a3eba4828e125e2f22986bd356f95c6f12dbf73a032bca0be85c7b74"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  }
+}

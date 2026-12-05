@@ -1,0 +1,108 @@
+{
+  "checked_at": "2026-12-05T10:01:13.634904+00:00",
+  "discovery_issue_id": "netty--netty--1706",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In Netty 4.0.6.Final the reporter bound one NioDatagramChannel and saw one I/O thread in a 10-thread event-loop group. The group selects a loop when a channel registers, and the channel retains it. Different UDP source ports appear on received datagrams and use the same bound channel. The thread counts establish the dispatch behavior; no throughput measurement accompanies the original observation.",
+    "zh-CN": "报告者在 Netty 4.0.6.Final 中绑定了一个 NioDatagramChannel，在 10 个线程的事件循环组中只观察到一个 I/O 线程。事件循环组在通道注册时选定一个循环，通道会保留它。不同源端口体现在各条数据报上，接收仍使用同一个已绑定的通道。原始记录给出了线程数，没有给出吞吐测量。"
+  },
+  "issue": "https://github.com/netty/netty/issues/1706",
+  "source_issue_body_sha256": "5f3e871c01b31fb3ed187a74ea69f42258a75724b6e764df851410004e2ced9a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-11-14T10:19:31Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter’s configuration, maintainer explanation and tagged implementation establish the granularity of event-loop assignment.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/3f70d5caa4bf0201ff1861e8dcb111a537a4a64c/transport/src/main/java/io/netty/channel/MultithreadEventLoopGroup.java#L62-L70",
+      "file_sha256": "9070307d3bf6031d0ace16a7b855136079102fc7eb6682785bf9efcf23b34ffa",
+      "scope": "The group picks a child event loop when a channel registers."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/3f70d5caa4bf0201ff1861e8dcb111a537a4a64c/transport/src/main/java/io/netty/channel/AbstractChannel.java#L391-L405",
+      "file_sha256": "6a7da2dfaaeab6754a96d0192e45d3b0ccced8066317b9c8eda80cc7f57242f7",
+      "scope": "The channel stores the chosen loop at registration."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/3f70d5caa4bf0201ff1861e8dcb111a537a4a64c/transport/src/main/java/io/netty/channel/socket/nio/NioDatagramChannel.java#L197-L215",
+      "file_sha256": "2e1c8160d14bb0b4a23886b7ff1690a1686b24dcc6f48d97f78e21eb6bccf8bc",
+      "scope": "A received datagram carries the remote address as message metadata on the existing channel."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.0.6.Final NIO datagram channel registration",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/1706",
+          "sample_kind": "Initial reported configuration and observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bound_datagram_channels": 1,
+          "io_group_threads": 10,
+          "observed_io_threads": 1,
+          "observed_thread_name": "nioEventLoopGroup-2-1"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/issues/1706#issuecomment-22270870",
+          "sample_kind": "Separate follow-up with an executor group for the handlers",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "executor_group_threads": 16,
+          "reported_handler_threads": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/3f70d5caa4bf0201ff1861e8dcb111a537a4a64c/transport/src/main/java/io/netty/channel/MultithreadEventLoopGroup.java#L62-L70",
+          "sample_kind": "Event loop selection granularity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registration_unit": "channel"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/3f70d5caa4bf0201ff1861e8dcb111a537a4a64c/transport/src/main/java/io/netty/channel/AbstractChannel.java#L391-L405",
+          "sample_kind": "Channel state after registration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stores_single_event_loop": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/blob/3f70d5caa4bf0201ff1861e8dcb111a537a4a64c/transport/src/main/java/io/netty/channel/socket/nio/NioDatagramChannel.java#L197-L215",
+          "sample_kind": "Datagram receive path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "peer_address_on_message": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original count describes the I/O thread for one channel. A later user test on handler executors is a separate observation. Only 28 of 51 discussion comments were captured.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/1706#issuecomment-22270870": "a5922ff314f2f638b2c529a2942fd2ea7b18e66091a57d7df5b74d164d13ff71",
+    "https://github.com/netty/netty/issues/1706#issuecomment-22272028": "67feb2796c9f699e632848366f9fd30718fa883875c06f47a1394af2c091524b"
+  },
+  "discussion_coverage": {
+    "captured_comments": 28,
+    "upstream_comment_count": 51
+  }
+}
