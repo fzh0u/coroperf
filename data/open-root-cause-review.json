@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "gke-labs--kube-agents--8150",
+      "reference": "gke-labs/kube-agents #8150",
+      "url": "https://github.com/gke-labs/kube-agents/issues/8150",
+      "language": "Go",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 1,
+      "last_upstream_activity": "2026-12-04T07:15:19Z",
+      "last_source_check": "2026-12-05T01:11:32.944988+00:00",
+      "source_review_path": "data/investigations/kube-agents-8150-consumer-deadline.json",
+      "upstream_follow_up_url": "https://github.com/gke-labs/kube-agents/issues/8150#issuecomment-7404455124",
+      "question": {
+        "en": "Which wait returned the error, and how much of the 10.15 s test could have elapsed after its fixed pause?",
+        "zh-CN": "错误来自哪段等待？10.15 秒的整项测试中，固定等待之后最多还剩多少时间？"
+      },
+      "known": {
+        "en": "The first CI report gives 10.15 s for the full test and a consumer deadline error at line 414. A second PR reported the same failure without an individual test duration.",
+        "zh-CN": "第一份 CI 报告记录整项测试用时 10.15 秒，在第 414 行收到消费者操作的截止时间错误。另一份 PR 报告了同样的失败，没有给出单项耗时。"
+      },
+      "diagnosis_result": {
+        "en": "Line 414 receives the error returned by the subscription goroutine. In this test configuration the message comes from the consumer create-or-update call. The separate 20 s test guard has a different error. A 7 s sleep already accounts for most of the 10.15 s test, leaving at most about 3.15 s for everything after it.",
+        "zh-CN": "第 414 行收到的是订阅协程返回的错误。按该测试的配置，报错来自创建或更新消费者的调用。测试外层的 20 秒计时器有独立的报错文案。10.15 秒总耗时中包含一次 7 秒休眠，因此休眠后的全部步骤合计至多约 3.15 秒。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf aligned the two reports with the CI module steps. Those steps failed after 12 min 38 s and 12 min 41 s. Both revisions have identical test and client files. Only the first report gives the named test’s elapsed time.",
+        "zh-CN": "CoroPerf 将两份报告与 CI 模块测试步骤对应起来，两个步骤分别用时 12 分 38 秒和 12 分 41 秒。两次提交的测试文件及客户端文件一致。只有第一份报告给出了该项测试的耗时。"
+      },
+      "source_review_result": {
+        "en": "The subscription’s parent context has no deadline. The locked NATS client applies a 5 s default to an individual consumer API call in that case. The subscription runs concurrently with the test’s 7 s pause, so a request can span both phases.",
+        "zh-CN": "订阅的父 context 没有截止时间。锁定版本的 NATS 客户端在这种情况下给单次消费者 API 调用设置 5 秒默认期限。订阅协程与测试的 7 秒休眠并行，单次请求可以跨越这两个阶段。"
+      },
+      "validation": {
+        "en": "The Go module archive for nats.go v1.55.0 matches the original go.sum. Its timeout wrapper preserves an existing caller deadline and otherwise supplies the default.",
+        "zh-CN": "nats.go v1.55.0 模块归档的校验值与原始 go.sum 一致。其超时包装函数会保留调用方已有的截止时间，缺省时才设置默认值。"
+      },
+      "patch": {
+        "en": "The issue remains open. The two reports do not include a repair comparison.",
+        "zh-CN": "此 issue 仍开放，两份失败报告没有给出修复前后的对照。"
+      },
+      "required_evidence": {
+        "en": "Start, deadline and completion of the consumer API attempt that returned the error, linked to the subscription result and connection-ready event.",
+        "zh-CN": "需要返回错误的那次消费者 API 调用的开始、截止及完成时间，并与订阅结果和连接就绪事件对应。"
+      },
+      "coroperf_addition": {
+        "en": "Align each attempt’s lifetime with the client’s ready event and the result the test received.",
+        "zh-CN": "将每次尝试的起止时间、客户端就绪和测试收到结果的时刻对齐。"
+      },
+      "diagnosis_plan": {
+        "en": "Determine which attempt returned the error and whether it began before the connection was ready.",
+        "zh-CN": "确定哪一次尝试返回错误，以及该次调用是否早于连接就绪。"
+      },
+      "limits": {
+        "en": "The first test duration is rounded and includes setup and cleanup. No per-attempt trace identifies the operation that consumed the request budget.",
+        "zh-CN": "第一份报告的总耗时经过舍入，包含准备和清理阶段。缺少逐次尝试的轨迹，尚无法定位哪项内部操作消耗了请求预算。"
+      },
+      "first_step": {
+        "en": "Find the failing consumer attempt’s start and end on the same timeline as the test result.",
+        "zh-CN": "在同一时间线上对应失败的消费者调用起止和测试收到结果的时刻。"
+      }
+    },
+    {
       "id": "prassanna-ravishankar--repowire--825",
       "reference": "prassanna-ravishankar/repowire #825",
       "url": "https://github.com/prassanna-ravishankar/repowire/issues/825",
