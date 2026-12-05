@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-05T12:09:35.751880+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--214",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The historical JDBC4 validation method runs SELECT 1. With autocommit off and the connection idle, pgJDBC first sends BEGIN. The server then reports an open transaction, so the following change of isolation level fails. The pinned source establishes one extra SQL command on this path. The report gives no checkout timing.",
+    "zh-CN": "历史版本的 JDBC4 存活检查执行 SELECT 1。关闭自动提交且连接空闲时，驱动先发送一条 BEGIN。服务器随后返回事务已打开，应用紧接着设置隔离级别会失败。源码能确认这条额外的 SQL 命令。上游未报告借出连接的耗时。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/214",
+  "source_issue_body_sha256": "f3bc5f21ea5e66d99d35853ce1b063b3188c6d13d869da855b7c6e1a9817a834",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2015-03-11T06:59:53Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The issue reports the open state and checkout failure. The v3 executor at the pinned historical tag shows how a single extra BEGIN enters that state.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/jdbc4/AbstractJdbc4Connection.java#L117-L134",
+      "file_sha256": "ced6c2a5647432ab7ce304552aa05530aef5ee0a3c0c587b9a44d244b916a741",
+      "scope": "Validation opens a statement and executes SELECT 1."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/jdbc2/AbstractJdbc2Statement.java#L537-L542",
+      "file_sha256": "3adcb6b57b43b60b816238f91acf984511f8f796633d6b0500bd778c5d66f4d1",
+      "scope": "Autocommit suppresses the transaction preamble on this query path."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/core/v3/QueryExecutorImpl.java#L417-L433",
+      "file_sha256": "ac74238d27ecc4561471bd2594b44ff45a82d1ecd75fb3093ee8767d3bc467ad",
+      "scope": "With automatic BEGIN enabled and the connection idle the v3 executor first sends its transaction-opening query."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/core/v3/QueryExecutorImpl.java#L2298-L2298",
+      "file_sha256": "ac74238d27ecc4561471bd2594b44ff45a82d1ecd75fb3093ee8767d3bc467ad",
+      "scope": "The preamble query is BEGIN."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/core/v3/QueryExecutorImpl.java#L2255-L2274",
+      "file_sha256": "ac74238d27ecc4561471bd2594b44ff45a82d1ecd75fb3093ee8767d3bc467ad",
+      "scope": "ReadyForQuery status T records an open transaction on the driver connection."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/jdbc2/AbstractJdbc2Connection.java#L945-L951",
+      "file_sha256": "4ac88b893d28b1cae6b296650f03b67ea022bf7302c2a0d004f8696324546edd",
+      "scope": "An isolation change requires an idle connection."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC historical JDBC4/v3 implementation in REL9_3_1102 and HikariCP checkout report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/214#issuecomment-63344605",
+          "sample_kind": "Connection pool checkout in the original report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "autocommit": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/jdbc4/AbstractJdbc4Connection.java#L117-L134",
+          "sample_kind": "JDBC4 validation SQL in REL9_3_1102",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statement": "SELECT 1"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/jdbc2/AbstractJdbc2Statement.java#L537-L542",
+          "sample_kind": "Statement path preamble control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "autocommit_true_suppresses_begin": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/core/v3/QueryExecutorImpl.java#L417-L433",
+          "sample_kind": "Queries on the ordinary initially idle manual-commit path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "validation_sql_sequence": [
+            "BEGIN",
+            "SELECT 1"
+          ],
+          "implicit_begin_count": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/core/v3/QueryExecutorImpl.java#L2255-L2274",
+          "sample_kind": "ReadyForQuery state after the validation query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "server_state": "T",
+          "driver_state": "TRANSACTION_OPEN"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/820d560ff5ade8cd63083339d23b655ba5def6a7/org/postgresql/jdbc2/AbstractJdbc2Connection.java#L945-L951",
+          "sample_kind": "Isolation change following validation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "required_transaction_state": "TRANSACTION_IDLE"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter did not identify an exact driver build. The source supports a SQL command count. It does not establish an additional network round trip or a measured latency delta.",
+  "upstream_comment_sha256": {
+    "https://github.com/pgjdbc/pgjdbc/issues/214#issuecomment-63344605": "7ff9e6cb87329d00e100ea26d1b562e863bc185292893b69abbb01a964fadfbd"
+  },
+  "discussion_coverage": {
+    "captured_comments": 15,
+    "upstream_comment_count": 15
+  }
+}

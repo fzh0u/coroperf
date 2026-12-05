@@ -55169,6 +55169,26 @@
         "https://fzh0u.github.io/coroperf/data/investigations/lmcache-5932-idle-engine-kv-event-drain.json"
       ],
       "reviewed_at": "2026-12-05T12:06:07.872490+00:00"
+    },
+    "pgjdbc--pgjdbc--214": {
+      "status": "excluded_after_review",
+      "reason": "With autocommit off, the historical JDBC4 validation statement sends an implicit BEGIN before SELECT 1 on an idle connection. The report gives no latency delta.",
+      "reason_zh": "关闭自动提交且连接空闲时，历史版本 JDBC4 存活检查在 SELECT 1 前发送 BEGIN。上游未测量这条额外命令的耗时。",
+      "sources": [
+        "https://github.com/pgjdbc/pgjdbc/issues/214",
+        "https://fzh0u.github.io/coroperf/data/investigations/pgjdbc-214-pool-validation-begin.json"
+      ],
+      "reviewed_at": "2026-12-05T12:09:35.751880+00:00"
+    },
+    "stackexchange--stackexchange.redis--886": {
+      "status": "excluded_after_review",
+      "reason": "A shared connection reads replies in order. The production jitter report also mentions CPU-heavy commands and does not separate server time from client-side waiting.",
+      "reason_zh": "共用连接会按序读取响应。生产报告也提到计算密集型命令，现有数据无法分开服务端执行与客户端等待各自的耗时。",
+      "sources": [
+        "https://github.com/seredis/StackExchange.Redis/issues/886",
+        "https://fzh0u.github.io/coroperf/data/investigations/stackexchange-redis-886-shared-connection-queueing.json"
+      ],
+      "reviewed_at": "2026-12-05T12:09:36.049608+00:00"
     }
   },
   "supplemental_records": [
@@ -61219,6 +61239,24 @@
       "summary_zh": "vLLM 0.33.0 在处理模型输出时收集连接器事件。引擎空闲并等待新请求时，已发生的 L1 淘汰事件可能一直等到下一次模型执行才发布。双引擎测试中，基线的 12 次试验均未收到 CPU BlockRemoved 事件，启用空闲发布后 12 次全部收到。该测试记录了送达次数，未报告单次送达耗时。",
       "path": "data/investigations/lmcache-5932-idle-engine-kv-event-drain.json",
       "checked_at": "2026-12-05T12:06:07.872490+00:00"
+    },
+    {
+      "id": "pgjdbc-214-pool-validation-begin",
+      "title": "pgJDBC #214 · A pool validation query starts a transaction before checkout",
+      "title_zh": "pgJDBC #214 · 连接池借出连接前，存活检查先开启了事务",
+      "summary": "The historical JDBC4 validation method runs SELECT 1. With autocommit off and the connection idle, pgJDBC first sends BEGIN. The server then reports an open transaction, so the following change of isolation level fails. The pinned source establishes one extra SQL command on this path. The report gives no checkout timing.",
+      "summary_zh": "历史版本的 JDBC4 存活检查执行 SELECT 1。关闭自动提交且连接空闲时，驱动先发送一条 BEGIN。服务器随后返回事务已打开，应用紧接着设置隔离级别会失败。源码能确认这条额外的 SQL 命令。上游未报告借出连接的耗时。",
+      "path": "data/investigations/pgjdbc-214-pool-validation-begin.json",
+      "checked_at": "2026-12-05T12:09:35.751880+00:00"
+    },
+    {
+      "id": "stackexchange-redis-886-shared-connection-queueing",
+      "title": "StackExchange.Redis #886 · Large operations can delay small requests on a shared connection",
+      "title_zh": "StackExchange.Redis #886 · 共用连接时，大操作会让后续小请求排队",
+      "summary": "A production user reported delays on the order of milliseconds and one case on the order of hundreds of milliseconds with CPU-heavy Redis commands. On a single connection the client consumes replies in order, so a later small reply can wait behind a large one. The report did not time the queue, transfer and server execution separately or measure the effect of using a second multiplexer.",
+      "summary_zh": "使用共享连接的用户报告了毫秒量级的等待，其中一次涉及 Redis 计算密集型命令，达到数百毫秒。同一连接按顺序接收响应，后续小响应可能等待前面的大响应读完。上游没有分别测量排队、传输和服务端执行耗时，也没有给出拆分连接后的延迟对照。",
+      "path": "data/investigations/stackexchange-redis-886-shared-connection-queueing.json",
+      "checked_at": "2026-12-05T12:09:36.049608+00:00"
     }
   ],
   "deferred_registry": [
@@ -88575,14 +88613,14 @@
     "previous_observed_at": "2026-12-05T08:19:18+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T12:06:44+00:00",
+  "ledger_refreshed_at": "2026-12-05T12:10:01+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T12:06:44+00:00",
+    "assembled_at": "2026-12-05T12:10:01+00:00",
     "comparison_reported_at": "2026-12-05T10:13:37+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1152,
+    "review_decisions": 1154,
     "new_review_decision_ids": [
       "apache--datafusion--27923",
       "apache--datafusion--6518",
@@ -88616,6 +88654,7 @@
       "mysql-net--mysqlconnector--309",
       "npgsql--npgsql--4499",
       "npgsql--npgsql--6731",
+      "pgjdbc--pgjdbc--214",
       "pgjdbc--pgjdbc--3431",
       "psycopg--psycopg--1419",
       "pytorch--pytorch--49440",
@@ -88625,6 +88664,7 @@
       "sidorares--node-mysql2--1917",
       "sqlalchemy--sqlalchemy--7667",
       "stackexchange--stackexchange.redis--1035",
+      "stackexchange--stackexchange.redis--886",
       "tikv--tikv--3695",
       "vllm-project--vllm--40846",
       "vllm-project--vllm--71509"

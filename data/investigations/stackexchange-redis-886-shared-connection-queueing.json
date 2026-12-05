@@ -1,0 +1,101 @@
+{
+  "checked_at": "2026-12-05T12:09:36.049608+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--886",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A production user reported delays on the order of milliseconds and one case on the order of hundreds of milliseconds with CPU-heavy Redis commands. On a single connection the client consumes replies in order, so a later small reply can wait behind a large one. The report did not time the queue, transfer and server execution separately or measure the effect of using a second multiplexer.",
+    "zh-CN": "使用共享连接的用户报告了毫秒量级的等待，其中一次涉及 Redis 计算密集型命令，达到数百毫秒。同一连接按顺序接收响应，后续小响应可能等待前面的大响应读完。上游没有分别测量排队、传输和服务端执行耗时，也没有给出拆分连接后的延迟对照。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/886",
+  "source_issue_body_sha256": "90a0b7f5caa8d7066e6254f5a372d8c22133f96ad91527c5d07474b8ba1c2f40",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-09-08T09:03:47Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The client documentation establishes ordered reads. The production report describes the scale of the delays and mentions server CPU work. The specific delay cannot be assigned to one component.",
+  "source_lines": [
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/cd7a3b210ad5689a5fb3babab4ef7d27e6e95ed2/docs/Timeouts.md#L15-L17",
+      "file_sha256": "7346394f5d4a27377e1e2bb2e571393fa25108d6bbd4b23ab6a7454c40f543ea",
+      "scope": "On a shared Redis connection later responses wait while an earlier response is being consumed."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/cd7a3b210ad5689a5fb3babab4ef7d27e6e95ed2/docs/Timeouts.md#L85-L88",
+      "file_sha256": "7346394f5d4a27377e1e2bb2e571393fa25108d6bbd4b23ab6a7454c40f543ea",
+      "scope": "The client distinguishes operations queued for a write from requests awaiting a reply."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis shared multiplexer in issue #886, timeout guide at tag 2.8.31",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/886#issuecomment-407937299",
+          "sample_kind": "Production jitter reported by a user of a shared multiplexer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "usual_scale": "milliseconds",
+          "one_case_scale": "hundreds of milliseconds",
+          "reported_workload": "CPU-heavy Redis commands including sorted-set intersections",
+          "latency_percentile": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/cd7a3b210ad5689a5fb3babab4ef7d27e6e95ed2/docs/Timeouts.md#L15-L17",
+          "sample_kind": "Documented ordering constraint",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stream": "one shared physical connection",
+          "replies_consumed_concurrently": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/cd7a3b210ad5689a5fb3babab4ef7d27e6e95ed2/docs/Timeouts.md#L85-L88",
+          "sample_kind": "Documented queue counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before_write": "qu",
+          "waiting_for_response": "qs"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/886#issuecomment-407993932",
+          "sample_kind": "Separate workload placement described by a maintainer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "multiplexers": 2,
+          "separation": [
+            "large slow operations",
+            "fast traffic"
+          ],
+          "timing_comparison_available": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The SET and GET sequence in the discussion is illustrative. The reported latency is approximate and has no percentile or sample size. The two-multiplexer comment gives no before/after timing.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/886#issuecomment-407937299": "7095eadce38065c595b2e623d99e0a3ff7369e96c3ba67e9602bdc5e594bdbe4",
+    "https://github.com/seredis/StackExchange.Redis/issues/886#issuecomment-407993932": "cc808867e7f16f1d82d9f0a7763941f4e848b3871b03a1bd58dcf8d4a8badf65"
+  },
+  "discussion_coverage": {
+    "captured_comments": 21,
+    "upstream_comment_count": 21
+  }
+}
