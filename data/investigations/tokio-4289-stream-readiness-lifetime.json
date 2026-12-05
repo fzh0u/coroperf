@@ -1,0 +1,93 @@
+{
+  "checked_at": "2026-12-05T07:32:31.045794+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--4289",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The Linux trace shows an accepted TCP stream registered for readiness while the application simply retained it. The driver returned three readable events and then a separate peer-close event. The cited Tokio implementation registers the stream at construction and removes it on drop, independently of whether the application is awaiting a read.",
+    "zh-CN": "Linux 跟踪显示，应用只持有新接入的 TCP 流，没有读取它，驱动仍收到了三次可读通知，之后又收到一次对端关闭通知。所引版本在构造流时就注册就绪事件，析构时才注销，注册的生命周期覆盖了应用没有等待读取的这段时间。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/4289",
+  "source_issue_body_sha256": "46bc8dc1032bf0ef918a78f93700e071fa53b80ab6f41ed655d52ec23ca65d16",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-07T15:43:03Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The stream registration, matching readiness token and three logged returns explain why the driver woke in this trace.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/65fb0210d587254cb9a81b342decbffaf6e54c4a/tokio/src/net/tcp/stream.rs#L64-L71",
+      "file_sha256": "918ff446e0289e00a12624e51353273a35ce414582610f4625f79509c9d04103",
+      "scope": "The cited TcpStream owns its PollEvented wrapper."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/65fb0210d587254cb9a81b342decbffaf6e54c4a/tokio/src/io/poll_evented.rs#L79-L82",
+      "file_sha256": "8945a4a7886418405721f27033c5e55823485172a2ae85b41ac6aa662ac42c86",
+      "scope": "The wrapper requests readable and writable interest at construction."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/65fb0210d587254cb9a81b342decbffaf6e54c4a/tokio/src/io/driver/registration.rs#L70-L78",
+      "file_sha256": "b3a62b64014181839c8d13aa5d13da27d8d173c18feb18c3f03246b08404c0d2",
+      "scope": "Registration immediately enrolls the resource in the driver."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/65fb0210d587254cb9a81b342decbffaf6e54c4a/tokio/src/io/poll_evented.rs#L201-L209",
+      "file_sha256": "8945a4a7886418405721f27033c5e55823485172a2ae85b41ac6aa662ac42c86",
+      "scope": "Dropping the wrapper deregisters the held resource."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio Linux epoll trace and issue-linked source revision",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/4289",
+          "sample_kind": "Accepted stream enrolled in the Linux readiness driver",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "accepted_stream_fd": 10,
+          "readiness_token": 2,
+          "flags": [
+            "EPOLLIN",
+            "EPOLLOUT",
+            "EPOLLRDHUP",
+            "EPOLLET"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/4289",
+          "sample_kind": "Readable notifications in the reported interval, no application reads on that stream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "readable_driver_returns": 3,
+          "application_stream_reads": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/4289",
+          "sample_kind": "Separate readiness event when peer closed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "peer_close_events_shown": 1,
+          "readiness_token": 2
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The trace does not measure CPU cost, application-task wakeups or the net benefit of registering only during an await.",
+  "upstream_comment_sha256": {}
+}

@@ -1,0 +1,83 @@
+{
+  "checked_at": "2026-12-05T07:32:31.368952+00:00",
+  "discovery_issue_id": "psycopg--psycopg--472",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The pool minimum was two and both idle settings were 60 s. Pool shrinking removed excess unused connections, while PostgreSQL’s idle-session timer also applied to the two retained connections. In the reported pool, checkout did not check liveness, so a later borrower could receive a connection already closed by the server.",
+    "zh-CN": "连接池下限为 2，池的 max_idle 和 PostgreSQL 的会话空闲超时都设为 60 秒。池只回收超出下限的闲置连接，数据库的超时仍作用于保留的两条连接。报告中的池在借出时没有检查连接是否存活，所以下次使用时可能取到已被数据库关闭的连接。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/472",
+  "source_issue_body_sha256": "42b913cbcdd0d8e5c6167b7b5f32617c4db2514844bfb8ee91a1f0a9cd37920c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-01-03T17:39:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The supplied settings, maintainer’s description of historical checkout behavior and the shrink guard explain the stale idle connections at the pool floor.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L576-L587",
+      "file_sha256": "2e6f35dcdd61e4c2fff5f633c0e34b474fba25ac623a0e8f1001dbc206bbd7fa",
+      "scope": "The reference pool drops one unused connection per shrink pass only above the configured floor."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L141-L150",
+      "file_sha256": "2e6f35dcdd61e4c2fff5f633c0e34b474fba25ac623a0e8f1001dbc206bbd7fa",
+      "scope": "The historical checkout takes a ready connection from the idle deque."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "PostgreSQL 14, reported async pool settings and psycopg_pool 3.1.4 reference source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/472#issuecomment-1369925655",
+          "sample_kind": "Reported pool and database idle settings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "postgres_major": 14,
+          "min_size": 2,
+          "max_size": 10,
+          "pool_max_idle_s": 60,
+          "server_idle_session_timeout_s": 60
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/issues/472#issuecomment-1369925655",
+          "sample_kind": "Reported errors at the pool minimum, as described by the reporter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_at_minimum": true,
+          "reported_error_count_at_example_minimum": 2
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L576-L587",
+          "sample_kind": "Reference implementation shrink policy",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_removals_per_shrink_pass": 1,
+          "can_shrink_below_minimum": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter did not pin a client release, and 3.1.4 is a reference implementation. No latency distribution or reconnect timing was published.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/472#issuecomment-1369925655": "07b1ada3c9c0e6793d533f7894393e2be504c711b84accbc550ddffdb0f88c75",
+    "https://github.com/psycopg/psycopg/issues/472#issuecomment-1370049042": "f3b0c7c93a474984bb24307448ba8fa076b9a7f1e8d0bf6e9dc464bd6f4ab2c5"
+  }
+}
