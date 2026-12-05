@@ -1,0 +1,92 @@
+{
+  "checked_at": "2026-12-05T09:58:06.998699+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--1367",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The connector already accumulates bytes until the requested count is available, retaining any excess. The issue proposed a minimum-length read for cases such as the four-byte packet header. In .NET 8 the base Stream.ReadAtLeastAsync also loops over ReadAsync. The proposal includes no measurement of fewer underlying reads or lower latency.",
+    "zh-CN": "驱动已通过循环收集所需字节，并保留多读的数据。上游提议用最小长度读取 API 处理四字节包头等情况。.NET 8 的 Stream.ReadAtLeastAsync 内部同样循环调用 ReadAsync。该提案没有测出底层读取次数或延迟的变化。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/1367",
+  "source_issue_body_sha256": "da497769643c09c44d9899f9505fc62799fb76b5c8be17ce165b9da75564fb39",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-02T03:42:29Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source confirms the existing buffer loop and the implementation of the proposed API.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/59bb84022ee46ec5b5b330f5dad64acf4d36b4e0/src/MySqlConnector/Protocol/Serialization/BufferedByteReader.cs#L30-L48",
+      "file_sha256": "cd88ceec59c2e2566d984c69676633ba23148cc167eac4005160f91a4f9ab7fe",
+      "scope": "The connector reads until enough bytes have accumulated, and retains excess bytes."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/59bb84022ee46ec5b5b330f5dad64acf4d36b4e0/src/MySqlConnector/Protocol/Serialization/StreamByteHandler.cs#L62-L68",
+      "file_sha256": "7a2c4dc6f52fef8654332af500fb12fb055199971100a3e7531d89699ab74a3d",
+      "scope": "The asynchronous stream handler delegates the individual read to the stream."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Private.CoreLib/src/System/IO/Stream.cs#L419-L424",
+      "file_sha256": "f713d72a8fc43d6d19e7a01d4aa26c0b4ae7d20c2def906c81da92c0ace94e3e",
+      "scope": "The .NET 8 public entry delegates to the core implementation."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Private.CoreLib/src/System/IO/Stream.cs#L428-L443",
+      "file_sha256": "f713d72a8fc43d6d19e7a01d4aa26c0b4ae7d20c2def906c81da92c0ace94e3e",
+      "scope": "The default .NET 8 stream implementation repeats ReadAsync until the minimum or end of stream."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector stream reads at the issue revision and .NET 8 Stream",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1367",
+          "sample_kind": "Protocol size stated by the maintainer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "header_bytes": 4
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/59bb84022ee46ec5b5b330f5dad64acf4d36b4e0/src/MySqlConnector/Protocol/Serialization/BufferedByteReader.cs#L30-L48",
+          "sample_kind": "Existing connector loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "exit_when": "buffered bytes reach requested count or end of stream"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Private.CoreLib/src/System/IO/Stream.cs#L428-L443",
+          "sample_kind": "Proposed .NET 8 API implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "repeated_primitive": "Stream.ReadAsync",
+          "exit_when": "minimum byte count or end of stream"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Four bytes is the protocol header width, not a measured read size, system-call count or latency. No before/after benchmark was provided.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/1367#issuecomment-5253710571": "4ad64b672ab2a0a432cb9b9e2741e8c467bff54b275b27dfdd71f1d6c486dbf5",
+    "https://github.com/mysql-net/MySqlConnector/issues/1367#issuecomment-6568510761": "55a7391f7cf15c6b9e0ae0904e42a4122d741bb48e3fdc65142dbca38db420b9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  }
+}
