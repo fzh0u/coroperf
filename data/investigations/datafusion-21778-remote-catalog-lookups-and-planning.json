@@ -1,0 +1,162 @@
+{
+  "checked_at": "2026-12-05T21:02:49.366640+00:00",
+  "discovery_issue_id": "apache--datafusion--21778",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Four catalog methods previously had no way to carry a remote lookup error. PR #27644 added Result to all four while keeping them synchronous. The resolved-schema builder awaits the provider on the first lookup of a table name. After a successful response, including an absent table, repeated lookups reuse the cached result. The resolved existence check needs no remote call. The upstream SELECT tests distinguish a provider failure from three missing-object cases. They supply no planning latency.",
+    "zh-CN": "原有四个目录方法无法传递远端查询错误。PR #27644 为四个方法增加 Result 返回值，并保留同步接口。构建目录快照时，首次查询某个表名会等待远端提供者。成功返回后，即使结果是表不存在，后续同名查询也会复用缓存。快照上的表存在性检查只访问本地。上游 SELECT 测试区分了一种提供者错误和三种对象不存在的情况，未测量规划耗时。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/21778",
+  "source_issue_body_sha256": "455a55986a3d22e59e634d9136f89a4b66d71725fe199d7996af560696c5365c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-02T12:45:21Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The old API explains why a provider could not distinguish a lookup failure from an empty result through these methods. The source also identifies where the supplied resolved-provider implementation awaits remote metadata.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/5f264c0bba0e5166a076441398516acb9d74dda4/datafusion/session/src/catalog.rs#L130-L136",
+      "file_sha256": "ef85c3fe680ff25043abcfb487436684f56bf70235775c419c0a664dee4151d4",
+      "scope": "The earlier two catalog lookups returned names or an optional provider, with no error channel."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/5f264c0bba0e5166a076441398516acb9d74dda4/datafusion/session/src/schema.rs#L30-L33",
+      "file_sha256": "7c1bb74454116cc7e5253ac223664e412c5b3dfddf4dd2c1218fc85273f20ca7",
+      "scope": "Table listing previously returned a vector."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/5f264c0bba0e5166a076441398516acb9d74dda4/datafusion/session/src/schema.rs#L71-L74",
+      "file_sha256": "7c1bb74454116cc7e5253ac223664e412c5b3dfddf4dd2c1218fc85273f20ca7",
+      "scope": "Existence checks previously returned a Boolean."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/session/src/catalog.rs#L133-L145",
+      "file_sha256": "177b3cad4ab214b370011b146e43303ae78af2d95d86f5b9073ec361bce9e8b8",
+      "scope": "The two catalog calls now return Result and remain synchronous."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/session/src/schema.rs#L32-L36",
+      "file_sha256": "a6f45716d6e8ad034a0d91d56c65f5b2cf1f4383f9d50ae3489668a7cd140562",
+      "scope": "Table listing now propagates provider errors."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/session/src/schema.rs#L77-L82",
+      "file_sha256": "a6f45716d6e8ad034a0d91d56c65f5b2cf1f4383f9d50ae3489668a7cd140562",
+      "scope": "Existence checks now propagate provider errors."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/session/src/catalog.rs#L89-L100",
+      "file_sha256": "177b3cad4ab214b370011b146e43303ae78af2d95d86f5b9073ec361bce9e8b8",
+      "scope": "The planning design describes a local metadata snapshot and the option of batching remote lookups."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/catalog/src/async.rs#L71-L77",
+      "file_sha256": "5c3dea49c729adf5406b3e8c027c31828cf1cb045474c98fd9f801557b4b9978",
+      "scope": "A cache miss looks up the table asynchronously. A successful lookup, including a missing-table result, is cached."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/catalog/src/async.rs#L50-L53",
+      "file_sha256": "5c3dea49c729adf5406b3e8c027c31828cf1cb045474c98fd9f801557b4b9978",
+      "scope": "In a resolved schema, testing for table existence consults the local table cache."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/core/tests/catalog/failing_provider.rs#L85-L105",
+      "file_sha256": "10bbd0e522ee6a0d61e699fd6085e741b6a6f79c25b574bb5c1cfddc741f77bb",
+      "scope": "A provider failure is surfaced. Three separate missing-object SELECT cases expect a not-found message."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion catalog traits and resolved metadata snapshot, PR #27644",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/21778",
+          "sample_kind": "Original lookup API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fallible_operations_returning_no_error": 4,
+          "measured_planning_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/session/src/catalog.rs#L133-L145",
+          "sample_kind": "Merged catalog and schema API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "changed_methods": [
+            "schema_names",
+            "schema",
+            "table_names",
+            "table_exist"
+          ],
+          "methods_made_async": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/session/src/catalog.rs#L89-L100",
+          "sample_kind": "Planning guidance for remote catalogs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "planning_uses_in_memory_snapshot": true,
+          "batched_remote_fetch_described": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/catalog/src/async.rs#L71-L77",
+          "sample_kind": "Resolved schema builder per table name",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "provider_table_calls_on_first_uncached_lookup": 1,
+          "additional_calls_on_repeat_after_success": 0,
+          "caches_successful_absence": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/catalog/src/async.rs#L50-L53",
+          "sample_kind": "Resolved-schema table-existence check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "remote_calls_in_method": 0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion/blob/0aa2005667d5f529a2eb13bfd4e25151a338d823/datafusion/core/tests/catalog/failing_provider.rs#L85-L105",
+          "sample_kind": "Existing SELECT error assertions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "provider_lookup_failure_cases": 1,
+          "distinct_missing_object_cases": 3,
+          "retries_or_network_time_measured": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Method call counts describe the cited snapshot implementation. The number of wire round trips inside a third-party provider and query-planning latency were not measured.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "Parent of merged PR #27644": "5f264c0bba0e5166a076441398516acb9d74dda4",
+    "Merge of PR #27644": "0aa2005667d5f529a2eb13bfd4e25151a338d823"
+  }
+}

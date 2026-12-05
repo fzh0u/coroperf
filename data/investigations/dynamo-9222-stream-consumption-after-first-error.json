@@ -1,0 +1,167 @@
+{
+  "checked_at": "2026-12-05T21:01:49.743892+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--9222",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Before PR #9223 the audio, image, video and embedding aggregators kept polling the stream after an item error and returned an error only after the stream ended. The shared loop now returns the first item error without requesting another item. The two-item embedding test still expects two results and 12 total tokens. The upstream error test ends at its first item and gives no time-to-error measurement.",
+    "zh-CN": "PR #9223 合并前，音频、图像、视频和嵌入聚合器遇到错误项后仍继续读取，直到流结束才返回错误。合并后的公共循环在首个错误项直接返回，后续读取次数为零。两项嵌入测试仍预期得到两个结果，合计 12 个 token。上游错误测试只有一个输入项，没有测量从遇错到返回的耗时。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/9222",
+  "source_issue_body_sha256": "98a463fe47faf67ff18491dcb39cd71cd285c21b589da195325a4518f3ca0ed7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-05-11T15:18:46Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The before-and-after code confirms why a finite stream could delay error delivery until its last item and where polling now stops.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/969ad3d6ac8cc6a87fe59ab7337997e5dd957630/lib/llm/src/protocols/openai/audios/aggregator.rs#L35-L62",
+      "file_sha256": "35b3433ed41ee00010a007fb020486f4d8be0280450cf9668fc534b083d67ec3",
+      "scope": "An error leaves the accumulator in the fold. The outer function inspects it after the fold finishes."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/969ad3d6ac8cc6a87fe59ab7337997e5dd957630/lib/llm/src/protocols/openai/images/aggregator.rs#L35-L68",
+      "file_sha256": "85eaf0a2a0114ca87aaf7c2a89757e1b7004a4bcdc252fcb5a6e7a7fbc2483ec",
+      "scope": "This response type also saved an item error and waited for the stream fold to finish."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/969ad3d6ac8cc6a87fe59ab7337997e5dd957630/lib/llm/src/protocols/openai/videos/aggregator.rs#L35-L68",
+      "file_sha256": "92bada0d9d40b173dacf0e2a3adef69d3d7a4c90c1beae2af4f44fbd21d8aa13",
+      "scope": "This response type also saved an item error and waited for the stream fold to finish."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/969ad3d6ac8cc6a87fe59ab7337997e5dd957630/lib/llm/src/protocols/openai/embeddings/aggregator.rs#L52-L89",
+      "file_sha256": "44be6a7969979936389fa3b0d8080806823e8c6c30d1892130f649e38ef9c3e8",
+      "scope": "This response type also saved an item error and waited for the stream fold to finish."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/stream_aggregator.rs#L21-L39",
+      "file_sha256": "b074ff59559c4d97182893e77d15d192600288ec07e6e1b525e8da5de45ffec5",
+      "scope": "The shared loop returns the first item error before requesting another item. Successful payloads still merge."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/audios/aggregator.rs#L21-L27",
+      "file_sha256": "528a9f376234d8c73e63136e2390a564fc9e07e22b0a2e0aef963b23bad477d0",
+      "scope": "This response type now delegates to the shared loop."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/images/aggregator.rs#L21-L27",
+      "file_sha256": "e6fad5bba35e6c01198fa60330a834759aa10046cd850b0b10fbd9c7bfdca5e1",
+      "scope": "This response type now delegates to the shared loop."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/videos/aggregator.rs#L21-L27",
+      "file_sha256": "fb898c91bdf9f01d123332d3570a646434928e965a101191abec486b2d83fd99",
+      "scope": "This response type now delegates to the shared loop."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/embeddings/aggregator.rs#L36-L41",
+      "file_sha256": "1486a4c021b993083634831530b4f2846abcc44b3c82419077fc0f88442992d1",
+      "scope": "This response type now delegates to the shared loop."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/embeddings/aggregator.rs#L117-L129",
+      "file_sha256": "1486a4c021b993083634831530b4f2846abcc44b3c82419077fc0f88442992d1",
+      "scope": "The two-item success test checks both embedding records and a usage total of 12."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/embeddings/aggregator.rs#L132-L142",
+      "file_sha256": "1486a4c021b993083634831530b4f2846abcc44b3c82419077fc0f88442992d1",
+      "scope": "The upstream error fixture has a single item and no trailing work."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Dynamo LLM annotated response streams before and after PR #9223",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/9222",
+          "sample_kind": "Scope of the requested consolidation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_implementations_discussed": 6,
+          "simple_aggregators_in_scope": 4
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/969ad3d6ac8cc6a87fe59ab7337997e5dd957630/lib/llm/src/protocols/openai/audios/aggregator.rs#L35-L62",
+          "sample_kind": "Old aggregator error boundary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "after_item_error_waits_for_end_of_stream": true,
+          "skips_subsequent_successful_merges": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/stream_aggregator.rs#L21-L39",
+          "sample_kind": "New aggregator error boundary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "calls_to_stream_next_after_first_item_error": 0,
+          "error_latency_ms": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/stream_aggregator.rs#L21-L39",
+          "sample_kind": "Successful stream aggregation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_payload_becomes_result": true,
+          "later_payloads_pass_to_merge": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/embeddings/aggregator.rs#L117-L129",
+          "sample_kind": "Existing two-item embedding test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_items": 2,
+          "input_prompt_token_counts": [
+            5,
+            7
+          ],
+          "expected_embedding_count": 2,
+          "expected_total_tokens": 12
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/88899104696d54e43afb2889f178bd5084b59970/lib/llm/src/protocols/openai/embeddings/aggregator.rs#L132-L142",
+          "sample_kind": "Existing embedding error test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_error_items": 1,
+          "input_items_after_error": 0,
+          "time_to_error_reported_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The change concerns consumer-side iteration. No producer-side cancellation, request latency, token throughput or production error wait was measured.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "Parent of PR #9223": "969ad3d6ac8cc6a87fe59ab7337997e5dd957630",
+    "Merge of PR #9223": "88899104696d54e43afb2889f178bd5084b59970"
+  }
+}
