@@ -4938,12 +4938,12 @@
         "zh-CN": "对照同一部署中相邻的成功请求和挂起请求，用 ID 和独立 scheduler 日志确认最早缺失的事件。"
       },
       "limits": {
-        "en": "GPU-idle snapshots and thread stacks localize symptoms. Request-level logs from the failing environment are needed for attribution. The external run is reported evidence, and this screening executed no workloads.",
-        "zh-CN": "GPU 空闲快照和线程栈说明了症状，归因需要故障环境的请求级记录。仅引用公开运行结果，本轮未运行工作负载。"
+        "en": "Each thread dump shows one instant. The duration of FrozenLake.close(), the activity of other scheduler processes at that instant, and the request awaited by the driver are unknown. The earlier validation log reports a batch of 64 split into four chunks but provides no identifier linking it to the later dumps.",
+        "zh-CN": "线程栈只记录采样瞬间。FrozenLake.close() 的耗时、同一时刻其他调度进程的活动，以及驱动端正在等待的请求均未知。早先的验证日志显示 64 项被分成 4 组，但缺少能关联到后一次采样的标识。"
       },
       "first_step": {
-        "en": "Locate reporter-run logs with one request ID present on the agent worker and serving worker.",
-        "zh-CN": "寻找同一请求 ID 同时出现在 agent worker 和 serving worker 的原故障日志。"
+        "en": "Match the stalled rollout ID to the last environment-step or close return, backend dispatch, and reply observed by its AgentLoopWorker.",
+        "zh-CN": "按挂起的 rollout ID 对齐环境 step 或 close 的最后一次返回、后端派发和对应 AgentLoopWorker 的收包记录。"
       },
       "input_gap": {
         "en": "The exact failing workload configuration and matching worker-to-server event records are unavailable in the public discussion.",
@@ -4952,13 +4952,26 @@
       "upstream_state": "open",
       "new_execution": false,
       "root_cause_confirmed": false,
-      "last_source_check": "2026-12-01T18:54:43.055531+00:00",
+      "last_source_check": "2026-12-05T02:38:52.099357+00:00",
       "last_status_check": "2026-12-05T01:00:26+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-08-04T19:06:33Z",
       "upstream_comment_count": 4,
-      "source_review_path": "data/open-issues-abi-static-20261202.json",
-      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources"
+      "source_review_path": "data/investigations/verl-7180-rollout-worker-snapshots.json",
+      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources",
+      "diagnosis_result": {
+        "en": "One SGLang scheduler was in its idle self-check when sampled, with no current batch and no previous batch to process. Its forward thread was waiting on a queue. Across two AgentLoopWorker dumps, 47 of 48 sampled executor threads were waiting for work. The remaining one was in FrozenLake.close(). The samples show spare executor capacity in both workers. The stalled rollout’s last completed request or environment step is unknown.",
+        "zh-CN": "采样时，一个 SGLang 调度器正在执行空闲自检，该轮没有当前批次，也没有上一批结果待处理。其前向计算线程正在等队列。两份 AgentLoopWorker 栈中，48 个执行器线程有 47 个在等任务，另 1 个停在 FrozenLake.close()。采样时两个 worker 都有空闲执行器线程。挂起的 rollout 最后完成了哪个请求或环境步骤仍未知。"
+      },
+      "source_review_result": {
+        "en": "In SGLang 0.5.2 the later stack reaches line 865 only on an idle iteration. An earlier dump from a different scheduler PID reached the prefill eligibility check at line 1613. That conditional tests both batch capacity and queue length. Its outcome is absent from the stack.",
+        "zh-CN": "在 SGLang 0.5.2 中，后一次采样到的第 865 行仅在调度器空闲时执行。早先另一进程采样到了第 1613 行的预填充条件检查。这一行同时检查批次容量和等待队列长度，栈里没有条件判断的结果。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf imported 48 executor and three scheduler-thread snapshots from the reporter’s dumps. They carry thread identities but no coroutine or rollout IDs. In the separate H20 control, the contributor reported completion of all 574 backend dispatches across 44 validation repetitions and 10 training/rollout transitions.",
+        "zh-CN": "CoroPerf 离线读取了报告者的 48 个执行器线程栈，以及来自两个调度器进程的 3 个线程栈。栈中只有线程标识，缺少协程和 rollout 标识。另一位贡献者的 H20 对照完成了 44 次验证和 10 次训练与 rollout 切换，574 个后端派发均有完成记录。"
+      },
+      "upstream_follow_up_url": "https://github.com/verl-project/verl/issues/7180#issuecomment-5183438828"
     },
     {
       "id": "ros2--rmw_fastrtps--908",
