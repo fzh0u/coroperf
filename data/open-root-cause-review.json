@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "diffplug--dormouse--2047",
+      "reference": "diffplug/dormouse #2047",
+      "url": "https://github.com/diffplug/dormouse/issues/2047",
+      "language": "JavaScript / Node.js",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 1,
+      "last_upstream_activity": "2026-12-04T17:38:13Z",
+      "last_source_check": "2026-12-05T01:01:58.091907+00:00",
+      "source_review_path": "data/investigations/dormouse-2047-lint-child-timeout.json",
+      "upstream_follow_up_url": "https://github.com/diffplug/dormouse/issues/2047#issuecomment-7419233100",
+      "question": {
+        "en": "Which timer fired in the lint self-test, and where was the child spending its time?",
+        "zh-CN": "lint 自测触发的是哪一层计时器？子进程的时间花在了哪里？"
+      },
+      "known": {
+        "en": "The failing isolation test took 177.637 s. The slowest of the preceding five green runs took 91.397 s. The author later reported three isolated passes at the same commit, about 78 s each.",
+        "zh-CN": "失败的隔离测试用时 177.637 秒，此前五次通过中最慢为 91.397 秒。作者随后在同一提交单独运行三次均通过，每次约 78 秒。"
+      },
+      "diagnosis_result": {
+        "en": "The error comes from the 120 s timer on one outbound-lint child. Its parent runs several self-tests concurrently and waits for them all to close. The parent’s 177.637 s and the whole CI step’s 193 s therefore cannot be attributed to that child alone.",
+        "zh-CN": "报错来自单个 outbound-lint 子进程的 120 秒期限。上层隔离测试并发运行多项自测，等待它们全部结束。隔离测试的 177.637 秒和整个 CI 步骤的 193 秒都无法归到该子进程本身。"
+      },
+      "source_review_result": {
+        "en": "The original sandbox supplies a prepared list of tracked files. The child’s file-list lookup reads it directly. That rules out waiting on a Git subprocess for this lookup. The recorded stack only shows where the parent received the timeout.",
+        "zh-CN": "原版本的自测环境会预先准备受跟踪文件清单，子进程枚举文件时直接读取清单。因此可排除它在这一步等待 Git 子进程。已记录的栈只显示父进程在哪里收到了超时。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf aligned the parent stack, isolation-test durations and CI Test step boundaries. The failure exceeded the slowest of five previous passes by 86.240 s. The per-self-test guard was 300 s and the CI step guard was 1,200 s.",
+        "zh-CN": "CoroPerf 对齐了父进程栈、隔离测试耗时和 CI 步骤时间戳。失败运行比此前五次中最慢的一次多用 86.240 秒。每项自测的外层期限为 300 秒，CI 步骤的期限为 1,200 秒。"
+      },
+      "validation": {
+        "en": "At the failed commit, runLint emits the recorded error only for ETIMEDOUT. The isolation harness collects results after the concurrent children close.",
+        "zh-CN": "在失败提交中，runLint 仅在收到 ETIMEDOUT 时产生这条错误。上层隔离测试在并发子进程结束后汇总结果。"
+      },
+      "patch": {
+        "en": "The issue is open. PR #2048 adds the active case and partial child output to later timeout reports. The author says the stall itself remains unresolved.",
+        "zh-CN": "此 issue 仍开放。PR #2048 提议给后续超时记录补上用例名和子进程已有输出，作者仍未定位本次停顿。"
+      },
+      "required_evidence": {
+        "en": "The active case and file, the last child progress event, and CPU or I/O timing during the original 120 s interval.",
+        "zh-CN": "需要超时时的用例名和文件、子进程的最后一条进展记录，以及该 120 秒区间内的 CPU 或 I/O 计时。"
+      },
+      "coroperf_addition": {
+        "en": "Align child execution or wait samples with the parent’s active case and deadline.",
+        "zh-CN": "将子进程的运行或等待样本与父进程当时的用例和截止时间对齐。"
+      },
+      "diagnosis_plan": {
+        "en": "Identify whether the child was running, waiting on a file operation or awaiting scheduling during the gap.",
+        "zh-CN": "核对停顿期间子进程是在执行、等待文件操作，还是尚未获得调度。"
+      },
+      "limits": {
+        "en": "The failed run has no child stack, case label or timing by file. The operation responsible for the delay remains unknown.",
+        "zh-CN": "失败运行没有子进程栈、用例名或逐文件耗时，具体耗时操作仍未知。"
+      },
+      "first_step": {
+        "en": "Match the last child progress event to the case whose timer expired.",
+        "zh-CN": "将子进程的最后进展与触发超时的用例对应起来。"
+      }
+    },
+    {
       "id": "dotnet--runtime--134806",
       "reference": "dotnet/runtime #134806",
       "url": "https://github.com/dotnet/runtime/issues/134806",
