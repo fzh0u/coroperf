@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-05T09:42:52.889274+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--3694",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With a source delivering small chunks, Tokio waited for buffered bytes to drain before reading more. A stalled writer could therefore resume with only a small write ready. Merged PR #5066 let a pending write poll the reader when buffer space remained. On the author’s Xeon E3-1245v2, copying chunks to a simulated slow disk fell from 161.071 to 141.173 ms per iteration.",
+    "zh-CN": "输入每次只返回少量数据时，旧版 Tokio 要等缓冲区里的数据写完才继续读。写端暂停期间无法积攒更多数据，恢复时往往只能做一次小写入。已合并的 PR #5066 允许此时继续读取、填充剩余空间。在作者的 Xeon E3-1245v2 上，分块复制到模拟慢盘的基准从每轮 161.071 毫秒降至 141.173 毫秒，耗时减少 12.35%。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/3694",
+  "source_issue_body_sha256": "9b30eabb1112abbce8907f7aff39df5474f017a9c5a5100e4ba0f95289af7874",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-10-03T10:59:05Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The PR before/after benchmark and the two pinned implementations identify the cause in the named simulated workload.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f4e08aec66b010130b7b7b048ccb987654af349b/tokio/src/io/util/copy.rs#L40-L48",
+      "file_sha256": "34f164f2169caa58fc9c43415108e61c662aece2e2f3010470d89b3fc3e2aedd",
+      "scope": "Before the change the read starts only after buffered bytes are consumed."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f4e08aec66b010130b7b7b048ccb987654af349b/tokio/src/io/util/copy.rs#L71-L75",
+      "file_sha256": "34f164f2169caa58fc9c43415108e61c662aece2e2f3010470d89b3fc3e2aedd",
+      "scope": "A pending write returns control without reading further."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/4299c850a7db7af2cae81d09eda160073b31a615/tokio/src/io/util/copy.rs#L61-L70",
+      "file_sha256": "17ee54cf9f48840e795d7a65578c67b23d95fa3c0d2db22dd9d38eb921be2cb7",
+      "scope": "On a pending write, a non-exhausted reader may append more data if buffer space remains."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio io::copy with small reads and a writer that returns Pending",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/blob/f4e08aec66b010130b7b7b048ccb987654af349b/tokio/src/io/util/copy.rs#L40-L48",
+          "sample_kind": "PR base read condition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "must_drain_buffer_before_next_read": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/blob/4299c850a7db7af2cae81d09eda160073b31a615/tokio/src/io/util/copy.rs#L61-L70",
+          "sample_kind": "PR head write-pending path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "may_append_if_space": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/pull/5066",
+          "sample_kind": "Upstream benchmark output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "benchmark": "copy_chunk_to_slow_hdd",
+          "revision": "before",
+          "ns_per_iteration": 161070661,
+          "reported_plus_minus_ns": 4341313
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/pull/5066",
+          "sample_kind": "Upstream benchmark output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "benchmark": "copy_chunk_to_slow_hdd",
+          "revision": "after",
+          "ns_per_iteration": 141173126,
+          "reported_plus_minus_ns": 348824
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The benchmark uses a simulated slow disk. The author reported no significant effect where the reader filled the buffer or the writer did not stall. No local application workload was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/3694#issuecomment-1262428477": "ad4bc4c9f7d9f067d6f38009ba8b15c8fc4c0c57830436d8f3355a87b8e9930e"
+  },
+  "discussion_coverage": {
+    "captured_comments": 23,
+    "upstream_comment_count": 23
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "4299c850a7db7af2cae81d09eda160073b31a615",
+  "pull_provenance": {
+    "base": "f4e08aec66b010130b7b7b048ccb987654af349b",
+    "head": "4299c850a7db7af2cae81d09eda160073b31a615",
+    "merge": "6bdcb813c66b1ed720b0801171685de69a983dd1",
+    "merged": true,
+    "url": "https://github.com/tokio-rs/tokio/pull/5066"
+  },
+  "comparison": {
+    "elapsed_ns_per_iteration_saved": 19897535,
+    "percent_less_time": 12.3533,
+    "source": "https://github.com/tokio-rs/tokio/pull/5066"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/tokio-rs/tokio/pull/5066",
+    "body_sha256": "6475c07648e11020e59b8f523bbea4a844642897b68925e341b84b3bc7d596ea"
+  }
+}
