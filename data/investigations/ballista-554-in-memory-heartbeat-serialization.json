@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-05T10:59:35.592498+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--554",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The old scheduler encoded each executor heartbeat on save and decoded each scanned record when listing heartbeats, even for the in-memory store. PR #658 gave the memory backend a typed map. It clones heartbeat values directly, while the KV backend still uses protobuf. Upstream did not quantify the CPU or latency effect.",
+    "zh-CN": "旧调度器保存执行器心跳时逐条编码，列出心跳时又逐条解码，内存后端也会经过这两步。PR #658 改用保存心跳对象的映射，内存后端直接复制对象，键值后端仍使用 protobuf。上游没有量化这项改动节省的 CPU 时间或延迟。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/554",
+  "source_issue_body_sha256": "6be99d6e3592274bd1c24a621b1a7b5a43509c9bee98152703f4fea7964c6fa0",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-01-21T13:44:51Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source directly locates extra serialization on the in-memory heartbeat storage and listing paths.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/8f8154f4907ad87c4d6bd130ea02143a22545ce0/ballista/scheduler/src/state/backend/memory.rs#L29-L33",
+      "file_sha256": "3a8fdb497c04dd17e9f76d5a706c7714ba53bad372f6bffd79a2b0b114a8d96f",
+      "scope": "The previous in-memory key space stored byte buffers."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/8f8154f4907ad87c4d6bd130ea02143a22545ce0/ballista/scheduler/src/state/backend/cluster.rs#L370-L379",
+      "file_sha256": "55d99bae967bdaa7e0791f610205adf31934376a2bdcb9c802c4133172272102",
+      "scope": "Saving executor heartbeats in the old KV-backed cluster path encoded each record before storing it."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/8f8154f4907ad87c4d6bd130ea02143a22545ce0/ballista/scheduler/src/state/backend/cluster.rs#L430-L439",
+      "file_sha256": "55d99bae967bdaa7e0791f610205adf31934376a2bdcb9c802c4133172272102",
+      "scope": "Enumerating heartbeats decoded each scanned record."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/43bfaf652b7efd4ca6f019208954bdf26e01d24e/ballista/scheduler/src/cluster/memory.rs#L54-L58",
+      "file_sha256": "cbc96bfa15d46c729bdc36e393299b9b3a1dcebd1d463be80fbbb1d6c1d6f09e",
+      "scope": "The new in-memory backend keeps typed executor heartbeats."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/43bfaf652b7efd4ca6f019208954bdf26e01d24e/ballista/scheduler/src/cluster/memory.rs#L234-L244",
+      "file_sha256": "cbc96bfa15d46c729bdc36e393299b9b3a1dcebd1d463be80fbbb1d6c1d6f09e",
+      "scope": "The memory backend updates the typed map and sends a heartbeat notification."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/43bfaf652b7efd4ca6f019208954bdf26e01d24e/ballista/scheduler/src/cluster/memory.rs#L282-L288",
+      "file_sha256": "cbc96bfa15d46c729bdc36e393299b9b3a1dcebd1d463be80fbbb1d6c1d6f09e",
+      "scope": "Listing the in-memory map clones typed values."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/43bfaf652b7efd4ca6f019208954bdf26e01d24e/ballista/scheduler/src/cluster/kv.rs#L359-L364",
+      "file_sha256": "ebcc94387a02f1234461604703f725a2490d19aa0b47e669c73015d2a4744a37",
+      "scope": "The separate key-value implementation still encodes a saved heartbeat."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/43bfaf652b7efd4ca6f019208954bdf26e01d24e/ballista/scheduler/src/cluster/kv.rs#L417-L424",
+      "file_sha256": "ebcc94387a02f1234461604703f725a2490d19aa0b47e669c73015d2a4744a37",
+      "scope": "The new key-value implementation decodes scanned records when listing heartbeats."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista scheduler heartbeat storage at the base and head of PR #658",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/blob/8f8154f4907ad87c4d6bd130ea02143a22545ce0/ballista/scheduler/src/state/backend/cluster.rs#L370-L379",
+          "sample_kind": "Old storage path for a heartbeat save",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "protobuf_encodes_per_saved_record": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/8f8154f4907ad87c4d6bd130ea02143a22545ce0/ballista/scheduler/src/state/backend/cluster.rs#L430-L439",
+          "sample_kind": "Old listing path for scanned heartbeat values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "protobuf_decodes_per_scanned_record": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/43bfaf652b7efd4ca6f019208954bdf26e01d24e/ballista/scheduler/src/cluster/memory.rs#L234-L244",
+          "sample_kind": "In-memory storage path at the merged revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "value_type": "ExecutorHeartbeat",
+          "clones_typed_value": true,
+          "encodes_stored_heartbeat": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion-ballista/blob/43bfaf652b7efd4ca6f019208954bdf26e01d24e/ballista/scheduler/src/cluster/kv.rs#L359-L364",
+          "sample_kind": "KV storage path at the same revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "encodes_stored_heartbeat": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This analysis covers the stored heartbeat representation. No sampling profile, heartbeat rate, scheduler latency or matched before/after workload was supplied.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "43bfaf652b7efd4ca6f019208954bdf26e01d24e",
+  "pull_provenance": {
+    "base": "8f8154f4907ad87c4d6bd130ea02143a22545ce0",
+    "head": "43bfaf652b7efd4ca6f019208954bdf26e01d24e",
+    "merge": "e7f87741c64e938fb2917d659999920d339e022e",
+    "merged": true,
+    "url": "https://github.com/apache/datafusion-ballista/pull/658"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/658",
+    "body_sha256": "f67b4c9a099a8836ab43d5188eba49376b0d67cc75d5bb9de41b6e0f6315fc06"
+  }
+}

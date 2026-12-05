@@ -1,0 +1,122 @@
+{
+  "checked_at": "2026-12-05T10:59:35.544654+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--1917",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In v3.2.0, a pool with maxIdle below connectionLimit started a sweep timer that re-armed every second. Closing the pool left this timer active even when the pool had no connections. Commit 18a44f6a cancelled it during shutdown. The later regression test checks the timer state before and after pool.end().",
+    "zh-CN": "在 v3.2.0 中，当 maxIdle 低于 connectionLimit 时，连接池会启动定时清理，每次回调结束后再预约一秒后的清理。即使池中没有连接，关闭连接池也会留下这个定时器，使 Node 进程继续运行。提交 18a44f6a 在关闭时取消了定时器，后续回归测试检查了关闭前后的定时器状态。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/1917",
+  "source_issue_body_sha256": "b060b1686215cb4e509cf245d8ee7aac22905013e1a9ac065cb2634ecaeb8b19",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-08-10T02:55:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The v3.2.0 implementation, maintainer confirmation and repair locate the live handle in the recurring idle sweep.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/33a9f2e1dafd7fc24e54d6b40bf4b907100a8e35/lib/pool.js#L29-L33",
+      "file_sha256": "3ba6c5358e6191aedba9bc1c36970e231a6b159cb031c1d3e0d4c9ab41c35567",
+      "scope": "The v3.2.0 pool starts the idle sweeper during construction under this configuration."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/33a9f2e1dafd7fc24e54d6b40bf4b907100a8e35/lib/pool.js#L101-L131",
+      "file_sha256": "3ba6c5358e6191aedba9bc1c36970e231a6b159cb031c1d3e0d4c9ab41c35567",
+      "scope": "The old close routine handled connection shutdown and returned immediately for an empty pool without cancelling the timer."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/33a9f2e1dafd7fc24e54d6b40bf4b907100a8e35/lib/pool.js#L194-L212",
+      "file_sha256": "3ba6c5358e6191aedba9bc1c36970e231a6b159cb031c1d3e0d4c9ab41c35567",
+      "scope": "The timer callback re-arms the sweeper in a finally block. The timeout has its ordinary event-loop reference."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/18a44f6a0a0b7ef41cc874d7a7bb2d3db83ea533/lib/pool.js#L101-L105",
+      "file_sha256": "7f09c04c3219fa1ba6135c0533698c1ad017c7e98662a7e782dbd68fd142ff3d",
+      "scope": "The fix explicitly cancels the outstanding sweeper timeout at the start of pool.end()."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/78ee555f78879573312b336efe525860b31f0095/test/unit/pool/test-pool-end-clears-idle-timer.test.mts#L15-L29",
+      "file_sha256": "7d1884ff4ab2040b3d921eda6f1ad92229202cf495d2f8121376fa6515c80dbc",
+      "scope": "The later regression test checks the timer before and after the promise-based pool shutdown."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 v3.2.0 pool lifecycle, repair commit and later regression assertion",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1917",
+          "sample_kind": "Reported pool settings and test shutdown",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_idle": 0,
+          "connection_limit": 16,
+          "configured_idle_timeout_ms": 60000
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/blob/33a9f2e1dafd7fc24e54d6b40bf4b907100a8e35/lib/pool.js#L194-L212",
+          "sample_kind": "Referenced housekeeping timer in v3.2.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_interval_ms": 1000,
+          "rearms_in_finally": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/18a44f6a0a0b7ef41cc874d7a7bb2d3db83ea533/lib/pool.js#L101-L105",
+          "sample_kind": "Cleanup in the repair commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_end_cancels_sweeper": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/78ee555f78879573312b336efe525860b31f0095/test/unit/pool/test-pool-end-clears-idle-timer.test.mts#L15-L29",
+          "sample_kind": "Assertions in the upstream regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "destroyed_before_end": false,
+          "destroyed_after_end": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reported 60,000 ms configures idle connection expiry. The code supplies a 1,000 ms timer delay. Neither value measures process exit latency or CPU utilization.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/1917#issuecomment-1487731449": "b84e09fcc4dc7f23db97beccc4c5f53629fee857d425a8521252fc4c71d34ac4"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "78ee555f78879573312b336efe525860b31f0095",
+  "pull_provenance": {
+    "base": "495c08f4075ec8dda73366d3e220bf31a054891d",
+    "head": "78ee555f78879573312b336efe525860b31f0095",
+    "merge": "c9ed1ca116905d847df5134b9e3f62d2f7f9ba33",
+    "merged": true,
+    "url": "https://github.com/sidorares/node-mysql2/pull/4477"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/sidorares/node-mysql2/pull/4477",
+    "body_sha256": "639be094e1128622c90c2ad558e029b0fee39dd34c89a5a3c45d3ae85d52a8a6"
+  }
+}
