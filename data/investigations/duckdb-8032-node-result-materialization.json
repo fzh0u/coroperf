@@ -1,0 +1,120 @@
+{
+  "checked_at": "2026-12-05T14:58:36.178915+00:00",
+  "discovery_issue_id": "duckdb--duckdb--8032",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Two V8 collections took 10.595 s and 10.147 s and left about 4,080 MB in use before the process hit its heap limit. In the 0.8.0 Node binding, all builds one JavaScript array for the entire result. The each path converts one chunk at a time and invokes a callback for each row. In a separate upstream test with a 4,000 MiB old-space limit, all failed and each completed without that error. The original Electron extension was not retested in the thread.",
+    "zh-CN": "V8 两次垃圾回收分别耗时 10.595 秒和 10.147 秒，回收后仍约有 4,080 MB 在用，随后进程达到堆上限。0.8.0 版 Node 绑定的 all 接口为整个结果创建一个 JavaScript 数组。each 接口按块转换，再逐行调用回调。上游在另一组老生代上限为 4,000 MiB 的测试中观察到，all 耗尽堆，each 顺利执行。讨论中没有原 Electron 扩展的复测结果。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/8032",
+  "source_issue_body_sha256": "e8b8c5b3dd87980bdb31e6352f017b8e60a6c92cecae564550e10474ec479f73",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-11-13T12:26:07Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original V8 diagnostics, full-result array in the Node binding and upstream API comparison identify the JavaScript heap pressure caused by collecting all rows.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/e8e4cea5ec9d1a84c1f516d0f0674f8785a3e786/tools/nodejs/src/statement.cpp#L325-L344",
+      "file_sha256": "c5c03593ab62a90809952997aa1da8a67684d667df1ee30db02d065d7aebfc1f",
+      "scope": "The all path allocates the JavaScript result array for every row and populates it across chunks."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/e8e4cea5ec9d1a84c1f516d0f0674f8785a3e786/tools/nodejs/src/statement.cpp#L301-L319",
+      "file_sha256": "c5c03593ab62a90809952997aa1da8a67684d667df1ee30db02d065d7aebfc1f",
+      "scope": "The each path has a handle scope per fetched chunk, converts the chunk and invokes a callback for each row."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript / C++",
+      "runtime": "Original DuckDB 0.8.x Node log, v0.8.0 reference implementation and upstream all/each comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/8032",
+          "sample_kind": "V8 mark-sweep entry from the original process",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sample": 1,
+          "used_heap_mb_before": 4080.0,
+          "used_heap_mb_after": 4079.9,
+          "gc_time_ms": 10594.6
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/issues/8032",
+          "sample_kind": "V8 mark-sweep entry from the original process",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sample": 2,
+          "used_heap_mb_before": 4080.9,
+          "used_heap_mb_after": 4080.9,
+          "gc_time_ms": 10146.7
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/blob/e8e4cea5ec9d1a84c1f516d0f0674f8785a3e786/tools/nodejs/src/statement.cpp#L325-L344",
+          "sample_kind": "JavaScript result materialization in tag v0.8.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "single_result_array_sized_to_all_rows": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/blob/e8e4cea5ec9d1a84c1f516d0f0674f8785a3e786/tools/nodejs/src/statement.cpp#L301-L319",
+          "sample_kind": "JavaScript row delivery in the same source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "converts_one_chunk_at_a_time": true,
+          "callbacks_per_row": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/duckdb/duckdb/issues/8032#issuecomment-1621829060",
+          "sample_kind": "Separate upstream comparison of result APIs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_old_space_option_mib": 4000,
+          "all_exhausted_js_heap": true,
+          "each_completed_without_js_heap_error": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/duckdb/duckdb/issues/8032#issuecomment-1601863930",
+          "sample_kind": "Report from the original submitter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "higher_node_limit_helped_standalone_app": true,
+          "electron_extension_retest_confirmed": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter gave the 0.8 series without an exact patch. The pinned 0.8.0 tag is the source reference. The separate comparison is not a measurement of the full Electron application or total native memory.",
+  "upstream_comment_sha256": {
+    "https://github.com/duckdb/duckdb/issues/8032#issuecomment-1621829060": "394a0546b6fc0ff0d38e3cded5795cc239e14eeabef2213e64b4477295b15acb",
+    "https://github.com/duckdb/duckdb/issues/8032#issuecomment-1601863930": "dd38a6b9740d3030e874a4754f7d48f42e9b167a8144e5db3a582b7f2da9c15c",
+    "https://github.com/duckdb/duckdb/issues/8032#issuecomment-1632981217": "168ad01d34cb7b6756e6efc5c621cadf8359f4255e14f7e2b3736d5d68652914"
+  },
+  "discussion_coverage": {
+    "captured_comments": 11,
+    "upstream_comment_count": 11
+  }
+}

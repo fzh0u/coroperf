@@ -1,0 +1,101 @@
+{
+  "checked_at": "2026-12-05T14:58:35.860878+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--163",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A contributor using pgJDBC 42.2.2 fetched 5,000 rows at a time and inserted in batches of 100. They reported about 10,000 rows/s and 5–7 MB/s, with the Java thread at 50% and the PostgreSQL backend at 40% utilization. On retest, JDBC batching and hand-written inserts had similar performance. A packet capture and the tagged driver source both contradicted the initial assumption of a wait after every command. The test did not compare socket implementations.",
+    "zh-CN": "一位使用 pgJDBC 42.2.2 的用户每次取 5,000 行，每批插入 100 行，测得约每秒 1 万行、5–7 MB/s，Java 线程利用率为 50%，PostgreSQL 后端为 40%。复测后，该用户更正了初步判断，确认JDBC 批处理与手写插入语句速度接近。抓包和对应版本源码均显示，驱动可以连续发送多条命令再等回复。该测试未对比不同的套接字实现。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/163",
+  "source_issue_body_sha256": "b805047b757f08d683fb7da478b9c5fdc20b2de337d0a2aa47887b303ca8f11c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2022-11-13T20:07:41Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The tagged implementation supports the contributor’s traffic observation, and their retest withdrew the proposed difference between insert strategies.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/core/v3/QueryExecutorImpl.java#L459-L480",
+      "file_sha256": "bb7924bbd42fbf0d8890592f7eb9d4434b6ce83f6932b36dbf3ca8cef22835af",
+      "scope": "In extended-query batching, the executor iterates over the queries, then synchronizes and processes responses."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/core/v3/QueryExecutorImpl.java#L1292-L1302",
+      "file_sha256": "bb7924bbd42fbf0d8890592f7eb9d4434b6ce83f6932b36dbf3ca8cef22835af",
+      "scope": "The driver can also synchronize earlier when batching is disabled or its receive-buffer estimate reaches a limit."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC 42.2.2 extended-query implementation and the contributor’s corrected batch measurements",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/163#issuecomment-426451847",
+          "sample_kind": "Upstream table-copy and transformation workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "source_cursor_fetch_rows": 5000,
+          "destination_insert_batch_rows": 100
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/163#issuecomment-426451847",
+          "sample_kind": "Approximate rates and utilization reported in the same discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "write_rate_mb_per_s_range": [
+            5,
+            7
+          ],
+          "approximate_rows_per_s": 10000,
+          "java_thread_utilization_percent": 50,
+          "postgres_backend_utilization_percent": 40
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/163#issuecomment-426451847",
+          "sample_kind": "Corrected comparison by the original commenter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver_version": "42.2.2",
+          "manual_insert_and_jdbc_batch_near_equal_on_retest": true,
+          "per_variant_latency_ms": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/core/v3/QueryExecutorImpl.java#L459-L480",
+          "sample_kind": "Tagged JDBC batch execution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "can_send_multiple_queries_before_result_processing": true,
+          "early_protocol_sync_possible": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report supplies a workload throughput and approximate process/thread utilization, without separate timing distributions for the two insert strategies. It does not establish the end-to-end bottleneck or an NIO or TLS speedup.",
+  "upstream_comment_sha256": {
+    "https://github.com/pgjdbc/pgjdbc/issues/163#issuecomment-426451847": "fe06d61e53e835fe3c988ca9050bdc824d57e10f7dbabd99b710382fb47648a5",
+    "https://github.com/pgjdbc/pgjdbc/issues/163#issuecomment-426372321": "68edac74e0eb0ffa38479a0eb9e90bc898b333dc638826878b0999dbee96bfef"
+  },
+  "discussion_coverage": {
+    "captured_comments": 20,
+    "upstream_comment_count": 20
+  }
+}

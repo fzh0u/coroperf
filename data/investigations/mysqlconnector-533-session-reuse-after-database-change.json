@@ -1,0 +1,117 @@
+{
+  "checked_at": "2026-12-05T14:58:36.500438+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--533",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The migration had 13 parallel tasks. The reporter raised the pool limit to 300 and later saw the connection error in a serial loop too. The historical pool discarded returned sessions whose database had changed. Version 0.43.0 can reset such a session on checkout and reuse it. The thread has no before-and-after count of physical connections or post-upgrade result for the migration.",
+    "zh-CN": "迁移任务并发数为 13。报告人将连接池上限调到 300 后仍遇到连接错误，随后也在串行循环中遇到了同一问题。旧版连接池会丢弃已切换数据库的会话。0.43.0 版允许在取出会话时重置并复用。讨论中缺少物理连接数的前后对照，也没有原迁移任务升级后的结果。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/533",
+  "source_issue_body_sha256": "0c2239991652a72db0bdcf27b3d24234bc5ff7044062b62cdd0ebe8adbedf054",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-07-25T16:36:56Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The older source, linked diagnosis and released change establish the loss of session reuse after a database change. Increasing the pool limit did not resolve the reported exception.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/2b292799a9a40989ecc409f0c757cabb6e8ff3c2/src/MySqlConnector/Core/ConnectionPool.cs#L145-L155",
+      "file_sha256": "958d120965f0e3dfd3c1eae18d3079c467bcd9a83e1edd432b1f126a069217ab",
+      "scope": "The historical pool rejects an otherwise reusable session after a database override."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/2b292799a9a40989ecc409f0c757cabb6e8ff3c2/src/MySqlConnector/Core/ConnectionPool.cs#L169-L180",
+      "file_sha256": "958d120965f0e3dfd3c1eae18d3079c467bcd9a83e1edd432b1f126a069217ab",
+      "scope": "The return path disposes of a session which fails the pool health check."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/df8b00fb59dfd5311b04ecbce4df3b98735a2971/src/MySqlConnector/Core/ConnectionPool.cs#L66-L83",
+      "file_sha256": "b55140011879a7f8e679839c1b46bd1c396d0fdf8a3737d54ba00104ad833368",
+      "scope": "The 0.43.0 checkout path can reset a session that has a database override and reuse it when that succeeds."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector source cited in #515, tag 0.43.0 and the migration observations in #533",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/533#issuecomment-406040170",
+          "sample_kind": "Migration concurrency reported by the submitter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parallel_tasks": 13,
+          "believed_default_pool_limit": 100,
+          "observed_open_session_peak": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/533#issuecomment-407535695",
+          "sample_kind": "Pool limit tested by the same submitter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_pool_limit": 300,
+          "resolved_connection_error": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/533#issuecomment-407762427",
+          "sample_kind": "Follow-up about concurrency",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_failure_with_serial_loop": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/2b292799a9a40989ecc409f0c757cabb6e8ff3c2/src/MySqlConnector/Core/ConnectionPool.cs#L145-L155",
+          "sample_kind": "Historical handling of a returned session",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "database_override_disqualifies_reuse": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/df8b00fb59dfd5311b04ecbce4df3b98735a2971/src/MySqlConnector/Core/ConnectionPool.cs#L66-L83",
+          "sample_kind": "Pool code in release 0.43.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "database_override_triggers_reset_on_checkout": true,
+          "retested_in_original_migration": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The submitter inferred the default limit of 100 and did not measure a 100-connection peak. The incident-specific cause of every connection error and post-upgrade performance remain unverified.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/533#issuecomment-406040170": "c88b4ebffb9203a0d9da336255ad4709fffd5da8834b52797fb47d6c71cb6de7",
+    "https://github.com/mysql-net/MySqlConnector/issues/533#issuecomment-407535695": "1675c26748b81b6acbeb0dffb40101ff78291a2731f0204f7db460524a55b2cf",
+    "https://github.com/mysql-net/MySqlConnector/issues/533#issuecomment-407762427": "2b128e56030e53a40080fc9d74151abc0a0219dcb68f7a383ca8eb0affef65ed",
+    "https://github.com/mysql-net/MySqlConnector/issues/533#issuecomment-407779373": "ddd3469392dccebc59fb8d12d30510803f9e60441dea128a242059361558a218"
+  },
+  "discussion_coverage": {
+    "captured_comments": 10,
+    "upstream_comment_count": 10
+  },
+  "linked_discussion": {
+    "issue": "https://github.com/mysql-net/MySqlConnector/issues/515",
+    "body_sha256": "26638883a81d394c463e1ebb1950c81c826574c0abbfbf1420dbe99e0745c4de",
+    "release_comment": "https://github.com/mysql-net/MySqlConnector/issues/515#issuecomment-408462737",
+    "release_comment_sha256": "8666e22ba6cd30a7f011aab17a64dbc78c3a8aa78db01184563fab0515c4f789"
+  }
+}
