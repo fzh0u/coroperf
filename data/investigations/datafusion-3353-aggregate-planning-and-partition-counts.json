@@ -1,0 +1,139 @@
+{
+  "checked_at": "2026-12-05T17:31:54.805900+00:00",
+  "discovery_issue_id": "apache--datafusion--3353",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "SQL planning failed before the two approximate counts could run. The planner collected the aggregate expressions without their output aliases, and the cast did not appear in the default field name. Both expressions therefore claimed the same name. The equivalent DataFrame plan kept the aliases and showed partial and final aggregation, with one input partition repartitioned to 12. The issue was closed as not planned. The counts 100 and 99 are test expectations. The discussion supplies no execution times.",
+    "zh-CN": "SQL 在规划阶段就报错，两项近似去重计数都未执行。规划器提取聚合表达式时丢失了输出别名，默认字段名又省略了类型转换，导致两项聚合重名。等价的 DataFrame 查询保留了别名，物理计划显示输入从 1 个分区重分区为 12 个，随后分两级聚合。上游以暂不修复关闭了 issue。100 和 99 是测试期望值，讨论中没有查询耗时。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/3353",
+  "source_issue_body_sha256": "2b262c415deffa76c75466245057361bb7b14b4336a0d780ea196378b1b72521",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-25T16:28:26Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two output names collide during SQL planning. The pinned aggregate collector, expected-error test, comparative EXPLAIN output and maintainer closure identify the failing stage.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/c89cb70781dd3e8c52f7cbfff51c2b850900a132/datafusion/sql/src/select.rs#L236-L245",
+      "file_sha256": "aa45766a47726674ab537ebcd3dad66d02338c5a45431a5515bc173657dc5b18",
+      "scope": "The SQL planner collects aggregates from projection and filter expressions."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c89cb70781dd3e8c52f7cbfff51c2b850900a132/datafusion/expr/src/utils.rs#L608-L615",
+      "file_sha256": "a16a0cea3fceafb89672222f55c586b9fd70320aca34446ea87da7e6fa3cd231",
+      "scope": "The collector returns aggregate expressions nested inside their outer aliases."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/73562e8ea14efac5ed6827dddb37362d7019266e/datafusion/sqllogictest/test_files/aggregate.slt#L142-L144",
+      "file_sha256": "e65c8a90f854910d7a333c75aa2642c68b3e7554c9362196e99d697e62c3a0a8",
+      "scope": "The SQL logic test expects the duplicate-name error during planning."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/73562e8ea14efac5ed6827dddb37362d7019266e/datafusion/sqllogictest/test_files/aggregate.slt#L1418-L1423",
+      "file_sha256": "e65c8a90f854910d7a333c75aa2642c68b3e7554c9362196e99d697e62c3a0a8",
+      "scope": "The two expected counts appear in a commented-out result test."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Apache DataFusion SQL planner and DataFrame EXPLAIN in the upstream comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/blob/73562e8ea14efac5ed6827dddb37362d7019266e/datafusion/sqllogictest/test_files/aggregate.slt#L142-L144",
+          "sample_kind": "SQL test with two explicitly named aggregate outputs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "select_aggregates": 2,
+          "distinct_output_aliases": 2,
+          "failing_stage": "schema construction in logical planning"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/3353#issuecomment-3602057897",
+          "sample_kind": "Physical operations shown in the independently constructed DataFrame plan",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_partitions": 1,
+          "round_robin_target_partitions": 12,
+          "aggregate_stages": 2,
+          "stages_in_data_flow": [
+            "Partial",
+            "Final"
+          ],
+          "observed_partition_runtime_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/blob/c89cb70781dd3e8c52f7cbfff51c2b850900a132/datafusion/expr/src/utils.rs#L608-L615",
+          "sample_kind": "Aggregate extraction from SQL select expressions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "matches_aggregate_node": true,
+          "preserves_outer_alias_in_collected_aggregate": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/issues/3353#issuecomment-7168037233",
+          "sample_kind": "Maintainer’s explanation of the name collision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expressions": 2,
+          "distinct_default_field_names": 1,
+          "cast_in_default_name": false,
+          "closed_as_not_planned": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/blob/73562e8ea14efac5ed6827dddb37362d7019266e/datafusion/sqllogictest/test_files/aggregate.slt#L1418-L1423",
+          "sample_kind": "Expected values in the inactive SQL result test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_approximate_counts": [
+            100,
+            99
+          ],
+          "observed_result_counts": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Partition counts and aggregation stages describe the DataFrame plan. The report provides neither measured worker parallelism nor query latency. The commented test contains expected values only.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/3353#issuecomment-3602057897": "221ebd4b10e2125ad2fa4497a7a958b8d6592619bcbc3dddf18414aa302bb53c",
+    "https://github.com/apache/datafusion/issues/3353#issuecomment-3606863512": "b06c5cba1ab365ea9581a4e3f4b20b30f116f82822f91fa171a1abf2cc1e0fc5",
+    "https://github.com/apache/datafusion/issues/3353#issuecomment-7168037233": "259a4ab8cc5e1acedda7e963d9c6520ad1f384e08aa4d20fabce96414a5d292d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "test": "73562e8ea14efac5ed6827dddb37362d7019266e",
+    "select": "c89cb70781dd3e8c52f7cbfff51c2b850900a132",
+    "expr": "c89cb70781dd3e8c52f7cbfff51c2b850900a132"
+  },
+  "related_pull_request": {
+    "html_url": "https://github.com/apache/datafusion/pull/26376",
+    "number": 26376,
+    "state": "closed",
+    "merged": false
+  }
+}
