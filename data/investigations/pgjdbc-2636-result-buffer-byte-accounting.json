@@ -1,0 +1,116 @@
+{
+  "checked_at": "2026-12-05T14:54:15.807222+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--2636",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "pgJDBC 42.5.0 adds the next row’s data length to the cumulative count before testing the byte limit. The first exception was 54,603 bytes over its limit. In a separate run, 15% of the JVM maximum heap of 518,979,584 bytes produced a cap of 77,846,937 bytes. The driver reported 78,085,956 bytes, or 239,019 over. The counter measures row data. The issue provides no measurement of live heap at the exception.",
+    "zh-CN": "pgJDBC 42.5.0 先把下一行的数据长度加到累计值，再检查字节上限。第一份异常中的累计值超出上限 54,603 字节。另一次运行将上限设为 JVM 最大堆 518,979,584 字节的 15%，取整后为 77,846,937 字节。驱动报出 78,085,956 字节，超出 239,019 字节。这个计数器统计行数据。报告未测量异常发生时的实际堆占用。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/2636",
+  "source_issue_body_sha256": "bf58423e5eed9800bcff625d788274f8470ec9d6bb33a0fe26aecc403c41554e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-10-17T14:34:43Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The row-reader ordering and the byte cap in the tagged implementation explain why the value printed as received can exceed the limit. The percentage-based example agrees with the tagged parser.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/f490edf94bddc103c291b9429f8a63275d64e4ea/pgjdbc/src/main/java/org/postgresql/core/PGStream.java#L590-L599",
+      "file_sha256": "c193800feaab539f76370c124d26eeb904c00278f63804387bcc77f88f61e213",
+      "scope": "The row reader computes the data length after removing the message and field-length headers, then adds it to the count."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/f490edf94bddc103c291b9429f8a63275d64e4ea/pgjdbc/src/main/java/org/postgresql/core/PGStream.java#L818-L826",
+      "file_sha256": "c193800feaab539f76370c124d26eeb904c00278f63804387bcc77f88f61e213",
+      "scope": "The driver reports the updated count when it exceeds the configured cap."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/f490edf94bddc103c291b9429f8a63275d64e4ea/pgjdbc/src/main/java/org/postgresql/util/PGPropertyMaxResultBufferParser.java#L128-L133",
+      "file_sha256": "685f8598db8b29749397e6a527f58b688faba443336440beae9b332d86357a78",
+      "scope": "Percentage limits use the maximum JVM heap, rounded down to a whole byte."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC tag REL42.5.0 and two upstream result-buffer exception reports",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/2636",
+          "sample_kind": "First exception in the issue description",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "received_bytes": 76082916,
+          "limit_bytes": 76028313,
+          "over_limit_bytes": 54603
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/2636#issuecomment-1269669274",
+          "sample_kind": "Separate exception with the 15 percent setting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "jvm_max_heap_bytes": 518979584,
+          "configured_percent": 15,
+          "calculated_limit_bytes": 77846937,
+          "reported_limit_bytes": 77846937,
+          "received_bytes": 78085956,
+          "over_limit_bytes": 239019
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/f490edf94bddc103c291b9429f8a63275d64e4ea/pgjdbc/src/main/java/org/postgresql/core/PGStream.java#L590-L599",
+          "sample_kind": "Unit added to the buffer count",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "counts_tuple_data_bytes": true,
+          "excludes_wire_length_headers": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/f490edf94bddc103c291b9429f8a63275d64e4ea/pgjdbc/src/main/java/org/postgresql/core/PGStream.java#L818-L826",
+          "sample_kind": "Time of the check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checks_after_adding_next_tuple": true,
+          "partial_tuple_delivery_established": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/f490edf94bddc103c291b9429f8a63275d64e4ea/pgjdbc/src/main/java/org/postgresql/util/PGPropertyMaxResultBufferParser.java#L128-L133",
+          "sample_kind": "Heap used to calculate a percentage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_jvm_max_heap": true,
+          "measured_live_heap_at_exception": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These are cumulative tuple-data lengths in two separate reports. The differences do not identify the size of the last row, total query memory usage or a memory leak.",
+  "upstream_comment_sha256": {
+    "https://github.com/pgjdbc/pgjdbc/issues/2636#issuecomment-1269669274": "8654b2aee3ebb23e9a1d2efeadb5642723bcf41147e114151b5abd3eb8453d71",
+    "https://github.com/pgjdbc/pgjdbc/issues/2636#issuecomment-1280885505": "001c09d3c1bf417a84cc5ff5a20c0b9fa155c5245702d0945835f331431f6c8d",
+    "https://github.com/pgjdbc/pgjdbc/issues/2636#issuecomment-1280952823": "9c769dcd02c25e536eb24baf67f230e60d440af8f47513b99dbb4d6f21d780e9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 23,
+    "upstream_comment_count": 23
+  }
+}
