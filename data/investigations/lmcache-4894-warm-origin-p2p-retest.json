@@ -1,0 +1,104 @@
+{
+  "checked_at": "2026-12-05T15:03:24.879127+00:00",
+  "discovery_issue_id": "lmcache--lmcache--4894",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The initial two-node DeepSeek test reported zero cache hits. The reporter traced this to the benchmark restarting the engine just before the run, leaving the source unavailable for lookup. On retest with the source warm, the same model reached 100% hits and 56.6 GB/s. The reported median latency fell from 1,072 to 217 ms. The reporter withdrew the initial diagnosis about the model’s attention layout.",
+    "zh-CN": "初次双节点 DeepSeek 测试的缓存命中率为 0%。报告人查明，基准测试在运行前重启了引擎，导致源节点当时无法被查到。保留源节点热缓存后，同一模型的命中率达到 100%，传输速率为 56.6 GB/s，中位延迟从 1,072 毫秒降至 217 毫秒。报告人随后撤回了最初对模型注意力布局的归因。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/4894",
+  "source_issue_body_sha256": "8f1a28b2505b86e81fc582b151f39dda08c20b136b1d7099002368bbc7655e5d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-03T01:18:02Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The submitter identified an unintended benchmark restart, restored lookup on a warm origin and confirmed peer reuse with the same model. The tagged source identifies the two lookup diagnostics.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11b8ed191631e6f098b8038235823f1a410b24/lmcache/v1/multiprocess/modules/lookup.py#L203-L211",
+      "file_sha256": "331112eeccc4af63583fdff5d127ec7cd62963e7c70616670e40ee141cec36d6",
+      "scope": "This is where the origin reports a missing registered GPU layout."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11b8ed191631e6f098b8038235823f1a410b24/lmcache/v1/distributed/l2_adapters/p2p_l2_adapter.py#L234-L243",
+      "file_sha256": "54d336677206684434f1fed74ef4720e83854fec00a250272d3c37088b09d377",
+      "scope": "The peer-side log identifies a lookup timeout counted as a miss."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / CUDA",
+      "runtime": "LMCache 0.5.4, vLLM 0.27.1, two DeepSeek-V3.1-Terminus engines and the reporter’s warm-origin retest",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/4894",
+          "sample_kind": "Initial two-node test reported by the submitter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tensor_parallel_size": 8,
+          "hit_percent": 0,
+          "peer_transfer_observed": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/3e11b8ed191631e6f098b8038235823f1a410b24/lmcache/v1/multiprocess/modules/lookup.py#L203-L211",
+          "sample_kind": "Source of the origin lookup diagnostic",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registry_fields": [
+            "model_name",
+            "world_size"
+          ],
+          "missing_layout_reported": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/4894#issuecomment-5518838809",
+          "sample_kind": "Submitter correction to the initial diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "benchmark_restarted_engine_before_run": true,
+          "origin_unresolvable_in_initial_run": true,
+          "same_model_retested": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/4894#issuecomment-5518838809",
+          "sample_kind": "Warm-origin retest reported in the closing comment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "p50_comparison_ms": [
+            1072,
+            217
+          ],
+          "p50_ratio": 4.94,
+          "hit_percent": 100,
+          "reported_transfer_gb_per_s": 56.6
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The closing comment reports one comparison. It gives no per-request timings, sample size or breakdown of the bandwidth measurement. The initial cross-model comparison did not isolate the attention layout.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/4894#issuecomment-5518838809": "21f137a2bbc39b6e642f22ad2f48a582bd43b3b0d0b87340cba42a3d4df95b7e"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}
