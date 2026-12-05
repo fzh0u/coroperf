@@ -5088,8 +5088,8 @@
         "zh-CN": "RingAttention 的 rollout 在生成 experience 时卡住，是哪个 rank 最先停止推进？"
       },
       "known": {
-        "en": "The original report places the stall around reference probabilities. Another user reproduced a wait around broadcast_object_list. A separate report shows an NCCL BROADCAST watchdog timeout on rank 1. These reports give different observation points within the same broader symptom.",
-        "zh-CN": "原报告把挂起定位在 reference probability 附近。另一名用户两次在 broadcast_object_list 附近挂起。另有报告显示 rank 1 的 NCCL BROADCAST watchdog 超时。这些公开报告提供了同类症状的不同观测点。"
+        "en": "In the original March 17 job the reference-model actor reports an NCCL all-gather timeout. A March 20 follow-up contains a broadcast timeout with different tensor sizes and sequence number. A separate follow-up reports two stops at the Python sample-list broadcast in epoch three.",
+        "zh-CN": "3 月 17 日的原始训练中，reference-model actor 记录了 NCCL all-gather 超时。3 月 20 日跟帖中的 broadcast 超时有不同的数据量和序号。另有跟帖报告两次在第 3 个 epoch 停在 Python 样本列表广播处。"
       },
       "patch": {
         "en": "All seven comments and PR searches by issue number and RingAttention hang terms were reviewed. No matching repair or independently established cause appears in those sources.",
@@ -5112,12 +5112,12 @@
         "zh-CN": "对照最后一个成功 step 和故障 step，用逐 rank 分布式日志核验最先缺失或延迟的事件。"
       },
       "limits": {
-        "en": "The watchdog identifies a timed-out collective. Attributing a GPU or transport cause requires corresponding native evidence. The issue does not pin a failing software revision. This review ran no workload.",
-        "zh-CN": "Watchdog 说明某个 collective 超时。要进一步归因到 GPU 或网络，仍需相应的原生证据。Issue 没有固定失败的软件版本。本轮仅查来源。"
+        "en": "Neither the first delayed peer nor a device or transport failure is identified. PID 4156 is the worker named by the raylet death entry. The archived source has the same combined wait expression but different line numbers, and the original OpenRLHF revision is unknown. No training was run locally.",
+        "zh-CN": "日志缺少逐 rank 调用对照及设备、传输层证据。raylet 死亡记录指向 PID 4156。参考源码中的联合等待语句相同，行号有差异，原 OpenRLHF 提交号仍未知。本轮未运行训练。"
       },
       "first_step": {
-        "en": "Identify an archived affected run with dependency versions and all ranks’ logs for the same training step.",
-        "zh-CN": "先找带完整依赖版本且包含同一训练 step 全部 rank 日志的故障记录。"
+        "en": "Look for the original reference process group's peer logs around all-gather #1, with member rank, tensor sizes, enqueue and completion, and the first actor exit.",
+        "zh-CN": "查找原 reference 进程组各成员在第 1 号 all-gather 附近的日志，对齐 rank、张量元素数、入队与完成记录以及首个 actor 退出事件。"
       },
       "input_gap": {
         "en": "The public reports include selected log fragments. A matching run with full per-rank events is needed to connect generation and broadcast.",
@@ -5126,13 +5126,26 @@
       "upstream_state": "open",
       "new_execution": false,
       "root_cause_confirmed": false,
-      "last_source_check": "2026-12-01T18:43:43.048295+00:00",
+      "last_source_check": "2026-12-05T02:25:38.326911+00:00",
       "last_status_check": "2026-12-05T01:00:28+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2025-06-17T05:01:02Z",
       "upstream_comment_count": 7,
-      "source_review_path": "data/open-issues-abi-candidates-20261202.json",
-      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources"
+      "source_review_path": "data/investigations/openrlhf-876-reference-allgather-timeout.json",
+      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources",
+      "diagnosis_result": {
+        "en": "Original rank 1, PID 4347, timed out on _ALLGATHER_BASE #1 in process group 1 after 600.033 s (110,336 input and 220,672 output elements). The watchdog printed last enqueued 4 and last completed −1. Reference-model PIDs 4347 and 4156 logged SIGABRT. The actor collecting experience saw ActorDiedError while waiting on a list of model results. The first rank or dependency that delayed the collective is unknown.",
+        "zh-CN": "原报告的 rank 1（PID 4347）在进程组 1 的第 1 号 _ALLGATHER_BASE 上等待了 600.033 秒后超时，输入 110,336 个元素、输出 220,672 个。watchdog 记录最后入队序号 4、最后完成序号 −1。reference-model 的 PID 4347 和 4156 均记录 SIGABRT，收集经验的 actor 在等待一组模型结果时收到 ActorDiedError。最先拖住集合操作的 rank 或依赖仍未知。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf counted three prints of the same original watchdog error as one work item. The later rank-1 BROADCAST #17,697,413 had 192 input and output elements and timed out after 600.088 s in a separate run. The original 0/128 after 10:02 is the experience progress display and does not time a second collective.",
+        "zh-CN": "CoroPerf 将原日志三次打印的同一超时归为一个工作项。后续独立运行的 rank 1 则在第 17,697,413 号 BROADCAST 上等待了 600.088 秒，输入与输出各 192 个元素。原帖的 10 分 02 秒、0/128 来自经验收集进度条，不能另计为一次集合操作超时。"
+      },
+      "source_review_result": {
+        "en": "The original traceback prints the combined ray.get call over reference, value and reward results. In the March 15 reference source the sample-list broadcast precedes per-sample experience construction. This puts the broadcast snippet from the other report at a different point in the training code.",
+        "zh-CN": "原帖的 traceback 明确打印了同时收集 reference、value 和 reward 结果的 ray.get。3 月 15 日的参考源码先广播样本列表，再逐条构建经验；另一报告所贴的样本列表广播位于不同的代码阶段。"
+      },
+      "upstream_follow_up_url": "https://github.com/OpenRLHF/OpenRLHF/issues/876#issuecomment-2737524261"
     },
     {
       "id": "kotlin--kotlinx.coroutines--4799",
