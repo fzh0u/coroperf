@@ -1,0 +1,122 @@
+{
+  "checked_at": "2026-12-05T14:01:11.339023+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--580",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With asyncpg 0.25.0 and CockroachDB 21.2.5, the first of two scalar reads in one transaction returned a row and the second failed. The client requests one row for fetchrow and fetchval and all rows for fetch. An upstream packet comparison saw PortalSuspended for fetchval and CommandComplete for fetch. A CockroachDB maintainer confirmed a compatibility issue in how the server replaced the unnamed portal on the next bind.",
+    "zh-CN": "在 asyncpg 0.25.0 和 CockroachDB 21.2.5 上，同一事务的两次单行读取中，第一次返回了结果，第二次失败。fetchrow 和 fetchval 只请求一行，fetch 请求全部行。上游抓包中，fetchval 收到 PortalSuspended，fetch 收到 CommandComplete。CockroachDB 维护者确认，服务器在下一次绑定时处理未命名门户的行为存在兼容性问题。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/580",
+  "source_issue_body_sha256": "5153b3e40eb44c64e09e80ade6f5086094145b4dde1c051fd2a4beefbb34811c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2022-07-29T15:51:42Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The row limit and observed reply types explain the difference between fetching one row and fetching the full result. The maintainers identified the server’s unnamed portal handling in this transaction pattern.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/connection.py#L619-L627",
+      "file_sha256": "6702d0e89abfd3a27d8dc59f998e87e2ea022fff4817c71857e12c7f033d1bde",
+      "scope": "fetch sets the Execute row limit to zero, meaning all rows."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/connection.py#L641-L648",
+      "file_sha256": "6702d0e89abfd3a27d8dc59f998e87e2ea022fff4817c71857e12c7f033d1bde",
+      "scope": "fetchval requests at most one row and extracts the column value."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/connection.py#L678-L687",
+      "file_sha256": "6702d0e89abfd3a27d8dc59f998e87e2ea022fff4817c71857e12c7f033d1bde",
+      "scope": "fetchrow also sets a limit of one."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/connection.py#L1681-L1684",
+      "file_sha256": "6702d0e89abfd3a27d8dc59f998e87e2ea022fff4817c71857e12c7f033d1bde",
+      "scope": "The client binds an unnamed portal and forwards the row limit."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / Cython",
+      "runtime": "asyncpg 0.25.0, CockroachDB 21.2.5 follow-up and separate upstream packet comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/580#issuecomment-1038754503",
+          "sample_kind": "Two scalar selects issued in one transaction in the follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fetchrow_calls": 2,
+          "successful_fetchrow_calls": 1,
+          "driver": "0.25.0",
+          "server": "21.2.5"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/connection.py#L641-L648",
+          "sample_kind": "Per-execute row cap in asyncpg 0.25.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "fetchval",
+          "protocol_row_limit": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/connection.py#L619-L627",
+          "sample_kind": "Per-execute row cap in asyncpg 0.25.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "fetch",
+          "protocol_row_limit": 0,
+          "row_limit_meaning": "all rows"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/connection.py#L1681-L1684",
+          "sample_kind": "Portal bound for these fetch methods",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "portal_name": "",
+          "client_forwards_row_limit": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/580#issuecomment-1199593855",
+          "sample_kind": "Upstream packet comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fetchval_reply": "PortalSuspended",
+          "fetch_reply": "CommandComplete",
+          "measured_round_trip_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The packet comparison is an upstream observation. The issue provides no query-latency benchmark, byte counts, or matched measurement of the cost of fetching all rows. The follow-up concerns the unnamed portal.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/580#issuecomment-1038754503": "0c25f7fe3ceae48ecfb882f4751049fdfef5f8f108777afb74c8ec16a2f4bf45",
+    "https://github.com/MagicStack/asyncpg/issues/580#issuecomment-1199593855": "cbda910a05b9a88b23c88ab70b041dd8b085dfc41df91a81ffb75c54b232703e",
+    "https://github.com/MagicStack/asyncpg/issues/580#issuecomment-1159109253": "96167f7c0ae0f83a91dc93cb9aa60b510f218cbca4c780698062d7b7942e7d07",
+    "https://github.com/MagicStack/asyncpg/issues/580#issuecomment-1159097540": "10868a06c110ac242fab20e8f4f854fcab599e3f27a262c77a8e1df120d9ff15",
+    "https://github.com/MagicStack/asyncpg/issues/580#issuecomment-1162582225": "b81153939a8edec2324ca6fe14bbd8b476a9887337998e4f6e334c4dd576393e"
+  },
+  "discussion_coverage": {
+    "captured_comments": 19,
+    "upstream_comment_count": 19
+  }
+}
