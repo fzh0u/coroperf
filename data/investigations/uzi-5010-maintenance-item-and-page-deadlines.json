@@ -1,0 +1,103 @@
+{
+  "checked_at": "2026-12-05T05:13:06.741719+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The original test stopped on the first maintenance error before counting the remaining artifacts. Each page has a 4 s deadline. Each item gets at most 200 ms, and the cursor advances even when an item times out. Upstream showed that an item timeout can fail the old test and that later passes can finish the cleanup. The original CI error combines multiple phases, so the expired deadline in that run remains unknown.",
+    "zh-CN": "原测试在第一次维护报错时就结束了，还未统计剩余记录。每页维护限时 4 秒，单项最多 200 毫秒，单项超时后游标仍会前移。上游对照显示，单项超时能使旧测试失败，后续维护轮次可以完成清理。原 CI 报错汇总了多个阶段，尚无法确定当次触发的是哪一层时限。"
+  },
+  "issue": "https://github.com/vtmocanu/uzi/issues/5010",
+  "source_issue_body_sha256": "ec685ea3039397a892157544dad41b3b766831c4ea534bfd449dab3c4033af99",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T01:34:15Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The item-deadline failure mode is demonstrated by the PR author. The original CI error has no phase or deadline identity.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vtmocanu/uzi/blob/94f387e2e98067b8ea67fdb113e2ae66f4045f28/api/internal/handler/evals_livedb_test.go#L272-L282",
+      "file_sha256": "77783651b08f3e2a28f7cea758fb7986004868988399d6538af335370915583e",
+      "scope": "The original line 273 stops on any maintenance error before the first artifact-count assertion."
+    },
+    {
+      "url": "https://github.com/vtmocanu/uzi/blob/94f387e2e98067b8ea67fdb113e2ae66f4045f28/api/internal/evalsvc/maintenance.go#L52-L58",
+      "file_sha256": "01b9cff67c3a3a17c207608ae6a79195f57e53b648e71a298d112c898684d772",
+      "scope": "Maintain combines errors from several phases, including expiry."
+    },
+    {
+      "url": "https://github.com/vtmocanu/uzi/blob/94f387e2e98067b8ea67fdb113e2ae66f4045f28/api/internal/evalsvc/maintenance.go#L61-L67",
+      "file_sha256": "01b9cff67c3a3a17c207608ae6a79195f57e53b648e71a298d112c898684d772",
+      "scope": "A page has a four-second parent deadline."
+    },
+    {
+      "url": "https://github.com/vtmocanu/uzi/blob/94f387e2e98067b8ea67fdb113e2ae66f4045f28/api/internal/evalsvc/maintenance.go#L78-L88",
+      "file_sha256": "01b9cff67c3a3a17c207608ae6a79195f57e53b648e71a298d112c898684d772",
+      "scope": "Each item has a 200 ms limit within that page. After the call returns the cursor advances even if the item timed out."
+    },
+    {
+      "url": "https://github.com/vtmocanu/uzi/blob/c14e6b3d86483da1d95d8c43604d6e972e149530/api/internal/handler/evals_livedb_test.go#L270-L275",
+      "file_sha256": "357ae5539674586bbdd6f73364454a345b8ec7723cd418b2d31707d77cd0f8bd",
+      "scope": "The proposed selector check counts the rows from a single page separately."
+    },
+    {
+      "url": "https://github.com/vtmocanu/uzi/blob/c14e6b3d86483da1d95d8c43604d6e972e149530/api/internal/handler/evals_livedb_test.go#L293-L311",
+      "file_sha256": "357ae5539674586bbdd6f73364454a345b8ec7723cd418b2d31707d77cd0f8bd",
+      "scope": "The proposed drain check allows later maintenance passes to reach an empty state."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Uzi LiveDB maintenance, reported CI failure and upstream comparisons",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vtmocanu/uzi/issues/5010",
+          "sample_kind": "original CI failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_line": 273,
+          "reported_error": "context deadline exceeded",
+          "specific_phase": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vtmocanu/uzi/pull/5012",
+          "sample_kind": "author-controlled item timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "item_limit_ms": 200,
+          "original_test": "failed",
+          "revised_targeted_tests_passed": 2
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vtmocanu/uzi/pull/5012",
+          "sample_kind": "author page-limit negative control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows_without_limit": 50,
+          "expected_page_rows": 32
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 200 ms and 4 s values are configured limits. The CI report contains no measured item or page elapsed time. The page-limit control tests row selection separately from eventual completion.",
+  "upstream_proposal": {
+    "url": "https://github.com/vtmocanu/uzi/pull/5012",
+    "state": "OPEN",
+    "head": "c14e6b3d86483da1d95d8c43604d6e972e149530"
+  },
+  "reference_revision": "94f387e2e98067b8ea67fdb113e2ae66f4045f28"
+}

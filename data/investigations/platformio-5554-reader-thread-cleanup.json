@@ -1,0 +1,103 @@
+{
+  "checked_at": "2026-12-05T05:11:42.312940+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "PlatformIO Core 6.2.0 starts two pipe readers before launching the analyzer. When the executable is missing, process creation raises before the cleanup handler is entered. The write ends stay open and the non-daemon readers keep waiting for EOF during shutdown. Upstream observed a 60 s external timeout with exit code 124. After the author widened the cleanup scope, the same command exited with code 1.",
+    "zh-CN": "PlatformIO Core 6.2.0 在启动分析器前创建两个管道读取线程。分析器缺失时，创建子进程会抛出异常，清理逻辑尚未生效。管道写端留在打开状态，两个非守护线程在退出时一直等待读到文件结束。上游等到外部 60 秒时限，得到退出码 124。作者扩大清理范围后，同一命令以退出码 1 结束。"
+  },
+  "issue": "https://github.com/platformio/platformio-core/issues/5554",
+  "source_issue_body_sha256": "c95e93ab21c3ab144b2e6c6d2e4860378266336958cf8f7f1ce9c7ecc098359f",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T09:23:10Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The published shutdown symptom, version-pinned cleanup path and author comparison identify the blocked reader lifecycle.",
+  "source_lines": [
+    {
+      "url": "https://github.com/platformio/platformio-core/blob/9999a438566310060f78b4ee483e9b06182a208d/platformio/check/tools/base.py#L191-L196",
+      "file_sha256": "fc4e8f9126cf662792c9a96cd2484be2cc46e27af2ed2ab4fd881be5d1eb22fe",
+      "scope": "Both output pipe objects exist before exec_command is called."
+    },
+    {
+      "url": "https://github.com/platformio/platformio-core/blob/9999a438566310060f78b4ee483e9b06182a208d/platformio/proc.py#L30-L38",
+      "file_sha256": "818e057649df060d4ee43c40682f90c227bcc90a1eea243c7e80ac44f482657e",
+      "scope": "Constructing each pipe starts a reader thread."
+    },
+    {
+      "url": "https://github.com/platformio/platformio-core/blob/9999a438566310060f78b4ee483e9b06182a208d/platformio/proc.py#L95-L104",
+      "file_sha256": "818e057649df060d4ee43c40682f90c227bcc90a1eea243c7e80ac44f482657e",
+      "scope": "Each reader reads lines until the pipe reaches EOF."
+    },
+    {
+      "url": "https://github.com/platformio/platformio-core/blob/9999a438566310060f78b4ee483e9b06182a208d/platformio/proc.py#L55-L58",
+      "file_sha256": "818e057649df060d4ee43c40682f90c227bcc90a1eea243c7e80ac44f482657e",
+      "scope": "Cleanup closes the write end and joins the reader."
+    },
+    {
+      "url": "https://github.com/platformio/platformio-core/blob/9999a438566310060f78b4ee483e9b06182a208d/platformio/proc.py#L114-L123",
+      "file_sha256": "818e057649df060d4ee43c40682f90c227bcc90a1eea243c7e80ac44f482657e",
+      "scope": "The cleanup handler is entered only after the subprocess was constructed successfully."
+    },
+    {
+      "url": "https://github.com/platformio/platformio-core/blob/d8c21353ee2eccae6ecb5a3a95f8e75612e8887a/platformio/proc.py#L114-L123",
+      "file_sha256": "84249ea96d19ded2266f4d32688d192885b26eff6d86ec665535c52b4aca272b",
+      "scope": "The checked development revision still places cleanup inside the subprocess context."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "PlatformIO Core 6.2.0, published exception stack and exit outcomes",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/platformio/platformio-core/issues/5554",
+          "sample_kind": "reported exception traceback excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "subprocess.py:1039 in __init__",
+            "platformio/proc.py:114 in exec_command",
+            "platformio/check/tools/base.py:192 in execute_check_cmd",
+            "platformio/check/tools/base.py:239 in check",
+            "platformio/check/cli.py:156 in cli"
+          ],
+          "error_type": "FileNotFoundError",
+          "omitted_frames": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/platformio/platformio-core/issues/5554",
+          "sample_kind": "original CLI exit observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "external_timeout_s": 60,
+          "external_timeout_exit_code": 124
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/platformio/platformio-core/issues/5554",
+          "sample_kind": "author cleanup-change comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "result_exit_code": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The traceback is a partial stack at process creation. There are no captured reader-thread stacks, thread IDs, or exit latency for the author change. Sixty seconds is the external timeout.",
+  "reported_release": "6.2.0",
+  "release_revision": "9999a438566310060f78b4ee483e9b06182a208d",
+  "development_revision": "d8c21353ee2eccae6ecb5a3a95f8e75612e8887a"
+}
