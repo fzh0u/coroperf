@@ -1,0 +1,103 @@
+{
+  "checked_at": "2026-12-05T13:13:40.179467+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2718",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A roadmap participant reported a 10-second jump on Tokio’s paused clock. In the 1.0.0 current-thread timer driver, reaching the park path with a pending deadline requests a zero-duration park and advances the stored clock. A release test expects 60–61 ms of virtual time for a 60 ms timer. The roadmap example supplies no wall-clock duration.",
+    "zh-CN": "路线图讨论中有人观察到，暂停后的 Tokio 时钟仍前进了 10 秒。1.0.0 的单线程运行时在处理待到期定时器时，会请求零时长的线程等待，再推进内部时钟。发布版中另一个 60 毫秒定时器测试预期虚拟耗时为 60 至 61 毫秒。讨论中的 10 秒没有对应的墙钟耗时记录。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2718",
+  "source_issue_body_sha256": "5c5842d2fccfd3c06fe557a1eada929ea5e3ea863e2dc94196fec92900029bbe",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-04-12T21:47:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The released driver explains how timer processing can advance a paused clock. The 10-second value is the participant’s reported virtual-time result.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a66017f04985f5e7b7cb981e370e78a7291a5537/tokio/src/time/clock.rs#L70-L82",
+      "file_sha256": "14bfe957a7916aec2582b3a9d534feed1464e0dc1f4b6f8f66c723711c9f56e7",
+      "scope": "The paused Tokio clock can advance to the next registered sleep when the timer wheel is checked on the current-thread runtime."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a66017f04985f5e7b7cb981e370e78a7291a5537/tokio/src/time/driver/mod.rs#L200-L220",
+      "file_sha256": "bee9bb6feb78636eba6f07880ef2f291456387f97567f724c978b361d99a208c",
+      "scope": "With a pending deadline and a paused clock, the runtime parks for zero duration and advances its virtual clock by the calculated interval."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a66017f04985f5e7b7cb981e370e78a7291a5537/tokio/src/time/clock.rs#L183-L191",
+      "file_sha256": "14bfe957a7916aec2582b3a9d534feed1464e0dc1f4b6f8f66c723711c9f56e7",
+      "scope": "Advancing the paused clock increments the stored base instant."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a66017f04985f5e7b7cb981e370e78a7291a5537/tokio/tests/time_sleep.rs#L85-L94",
+      "file_sha256": "927bc8f28d9e745876c81e3ca384e8873e754f9d18e2264c9771ded7c2b51e0c",
+      "scope": "One release test checks 60 ms on the Tokio clock while paused."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a66017f04985f5e7b7cb981e370e78a7291a5537/tokio/tests/time_sleep.rs#L12-L23",
+      "file_sha256": "927bc8f28d9e745876c81e3ca384e8873e754f9d18e2264c9771ded7c2b51e0c",
+      "scope": "The assertion allows a 1 ms rounding margin."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 1.0 roadmap timer discussion and tokio-1.0.0 current-thread test clock",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2718#issuecomment-723442000",
+          "sample_kind": "Roadmap participant’s timer example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_virtual_advance_s": 10,
+          "wall_elapsed_s": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/blob/a66017f04985f5e7b7cb981e370e78a7291a5537/tokio/src/time/driver/mod.rs#L200-L220",
+          "sample_kind": "Released paused-clock driver",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_wall_park_ms": 0,
+          "virtual_delta": "time to deadline, bounded by park limit if supplied"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/blob/a66017f04985f5e7b7cb981e370e78a7291a5537/tokio/tests/time_sleep.rs#L85-L94",
+          "sample_kind": "Separate release test expectation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timer_ms": 60,
+          "accepted_virtual_elapsed_ms": [
+            60,
+            61
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The evidence concerns Tokio virtual time in tests. A zero-duration park argument does not measure scheduling overhead or elapsed wall-clock time. 22 of 23 roadmap comments captured.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/2718#issuecomment-723442000": "66892c4c3082932e3f8f75c2009a8ccc7966ee86d4ef45204cdeaa325dc5bdb4"
+  },
+  "discussion_coverage": {
+    "captured_comments": 22,
+    "upstream_comment_count": 23
+  },
+  "discussion_scope": "22 of 23 roadmap comments captured. The selected timer example and the 1.0.0 release sources are available."
+}

@@ -1,0 +1,130 @@
+{
+  "checked_at": "2026-12-05T13:13:39.568100+00:00",
+  "discovery_issue_id": "apache--datafusion--25804",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "DataFusion 55.1.0 sums the buffer sizes of sorted output chunks. A dictionary shared by several chunks can be counted repeatedly. The reporter saw a 62 MB reservation request for a 1.3 MB batch. Draft PR #25800 uses one counter across chunks. A separate 100-million-row sort comparison also varied with pool policy, but did not isolate dictionary accounting.",
+    "zh-CN": "DataFusion 55.1.0 将排序后各块的缓冲区大小相加，多块引用的同一字典会被重复计数。上游报告一个约 1.3 MB 的批次申请了约 62 MB 的内存预留。草案 PR #25800 对所有块共用一个计数器。另一组一亿行排序的结果也随内存池策略变化，该对照没有单独测量字典计数的影响。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/25804",
+  "source_issue_body_sha256": "078d10503505507989b2b6ce09126e2524725565e09f62121a806edda7eed998",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-25T16:57:04Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported dictionary reservation and 55.1.0 accounting establish the repeated charge for shared output buffers. The independent pool-policy runs concern the wider sort path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/7d3835c71f30cbd3c3ae4041732267f1f453097a/datafusion/physical-plan/src/sorts/sort.rs#L750-L764",
+      "file_sha256": "e731d6fa1e5d68a36154ba0fd497042af19d010f922c6277c3c5492be70a7cfc",
+      "scope": "55.1.0 computes a size for each sorted batch, sums the sizes and resizes the reservation to that sum."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c0e4d35c8a880eca3593665006c927d3a6c263a7/datafusion/physical-plan/src/sorts/sort.rs#L798-L811",
+      "file_sha256": "da858ab46e7d840dc3e64cbd42663032de41b6bf9fbb8aeb0b633134a4f2dbb2",
+      "scope": "The draft uses one counter across chunks and charges a shared buffer to the last chunk holding it."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c0e4d35c8a880eca3593665006c927d3a6c263a7/datafusion/physical-plan/src/sorts/sort.rs#L2559-L2568",
+      "file_sha256": "da858ab46e7d840dc3e64cbd42663032de41b6bf9fbb8aeb0b633134a4f2dbb2",
+      "scope": "A separate Utf8View regression test checks that shared data stays reserved after the first chunk and expects 4,096 output rows."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion 55.1.0 sort accounting, separate 55.2.0/main pool comparison and draft PR #25800",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/25804",
+          "sample_kind": "Dictionary workload reported in finding 6",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_input_mb": 1.3,
+          "reported_requested_reservation_mb": 62,
+          "measurement_kind": "memory pool reservation",
+          "measured_rss_mb": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/blob/7d3835c71f30cbd3c3ae4041732267f1f453097a/datafusion/physical-plan/src/sorts/sort.rs#L750-L764",
+          "sample_kind": "55.1.0 reservation calculation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "aggregation": "sum of each sorted chunk’s buffer size"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/issues/25804#issuecomment-6670830749",
+          "sample_kind": "Independent plain-sort completion counts as reported, 8G pool",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "versions": [
+            "55.2.0",
+            "main b6b2e0e"
+          ],
+          "greedy_successes_per_four_runs": [
+            0,
+            0
+          ],
+          "fair_successes_per_four_runs": [
+            4,
+            4
+          ],
+          "completed_row_count": 100000000
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/blob/c0e4d35c8a880eca3593665006c927d3a6c263a7/datafusion/physical-plan/src/sorts/sort.rs#L798-L811",
+          "sample_kind": "Draft PR accounting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "counter_scope": "all output chunks",
+          "charges_per_distinct_shared_buffer": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/blob/c0e4d35c8a880eca3593665006c927d3a6c263a7/datafusion/physical-plan/src/sorts/sort.rs#L2559-L2568",
+          "sample_kind": "Separate draft Utf8View test expectation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "output_rows_expected": 4096,
+          "output_chunks": 4,
+          "shared_buffers_still_reserved_after_first_chunk": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 62 MB figure is a reservation request, not a measurement of resident memory. The draft checks Utf8View separately. No paired post-change measurement for the 1.3 MB dictionary batch is cited.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/25804#issuecomment-6670830749": "394c2ee146657de1973cec823420cb0ec38daecd6569a65f1599a7a3915b0312",
+    "https://github.com/apache/datafusion/issues/25804#issuecomment-7168775920": "c632a572ffbed225af4717b14ab9beb2611bf83099c6e512263f4fca1400a196"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "upstream_change": {
+    "url": "https://github.com/apache/datafusion/pull/25800",
+    "head": "c0e4d35c8a880eca3593665006c927d3a6c263a7",
+    "state": "draft",
+    "body_sha256": "3b86d9ac97084aef5eb0ecba5404687b52b91ce12a7e5a3f7b717bef6510689b",
+    "page_sha256": "8fd8b1de283ab45cbee117b4d313a0ace2dec88fa8fd1ac949c315b553c21041"
+  }
+}

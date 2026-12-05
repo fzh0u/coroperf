@@ -1,0 +1,111 @@
+{
+  "checked_at": "2026-12-05T13:13:39.874511+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--2881",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the implementation linked by the issue, a direct lookup loads the Iceberg table. A view lookup deduplicates its own table references and loads them separately. Referencing one table both ways therefore leads to two catalog loads. The issue proposes one load per distinct table per query execution. The counts describe catalog calls, with no measured network latency.",
+    "zh-CN": "关联实现中，直接查表会从 Iceberg 目录加载表；视图查询在自己的计划内去重，再单独加载。一次查询既直接引用该表、又通过视图引用时，可能加载两次。提案希望每次执行查询时，每张不同的表只加载一次。这里统计目录方法调用，上游没有测量网络延迟。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/2881",
+  "source_issue_body_sha256": "c13c1e68d17cd8cc2687811fc27d8524b151747cfb45fed23f3bd59d14f0f5cc",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-17T01:08:16Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two lookup paths and the per-view map establish the scope of the redundant catalog work. The proposed reduction to one load is a design target.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/96060267bc7132b7a106d5d6a0ae1ace0ee0e998/integrations/iceberg/src/catalog.rs#L128-L145",
+      "file_sha256": "632ba71f47cb06b73daf9494654c05c20900c6178248e85c7436fe86c8733fb1",
+      "scope": "Direct Iceberg table lookup loads and pins the table. A view lookup enters its own re-pinning path."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/96060267bc7132b7a106d5d6a0ae1ace0ee0e998/integrations/iceberg/src/catalog.rs#L180-L188",
+      "file_sha256": "632ba71f47cb06b73daf9494654c05c20900c6178248e85c7436fe86c8733fb1",
+      "scope": "The helper awaits the Iceberg catalog load."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/96060267bc7132b7a106d5d6a0ae1ace0ee0e998/integrations/iceberg/src/catalog.rs#L239-L257",
+      "file_sha256": "632ba71f47cb06b73daf9494654c05c20900c6178248e85c7436fe86c8733fb1",
+      "scope": "Re-pinning deduplicates table identities inside one view plan, then loads them. The per-call map does not cover independent lookups."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/96060267bc7132b7a106d5d6a0ae1ace0ee0e998/integrations/iceberg/tests/scan.rs#L53-L64",
+      "file_sha256": "e5dd7a5ea809a93bc5707d0eb3117737ab2ef843fd190c3103c416ca827d0075",
+      "scope": "The PR test checks that a view and a nested view both see data inserted after creating the views."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/96060267bc7132b7a106d5d6a0ae1ace0ee0e998/integrations/iceberg/tests/scan.rs#L167-L174",
+      "file_sha256": "e5dd7a5ea809a93bc5707d0eb3117737ab2ef843fd190c3103c416ca827d0075",
+      "scope": "The two post-commit rows expected by the test have IDs 1 and 2."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista Iceberg adapter, linked PR #2784 head and query-time proposal #2881",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/blob/96060267bc7132b7a106d5d6a0ae1ace0ee0e998/integrations/iceberg/src/catalog.rs#L128-L145",
+          "sample_kind": "Direct lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "catalog_load_calls_per_direct_lookup": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/96060267bc7132b7a106d5d6a0ae1ace0ee0e998/integrations/iceberg/src/catalog.rs#L239-L257",
+          "sample_kind": "Lookup deduplication scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "one view plan",
+          "loads_per_distinct_table_within_view": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/issues/2881",
+          "sample_kind": "Same Iceberg table referenced through one view and directly",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lookups_described": 2,
+          "distinct_tables": 1,
+          "proposed_loads_per_query_run": 1,
+          "network_requests_measured": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion-ballista/blob/96060267bc7132b7a106d5d6a0ae1ace0ee0e998/integrations/iceberg/tests/scan.rs#L53-L64",
+          "sample_kind": "Linked test across two catalog commits",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "views_checked": 2,
+          "expected_row_ids": [
+            1,
+            2
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The source establishes calls to the catalog, not actual network round trips, transferred bytes or physical read latency. The linked test checks row visibility, not timing.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  }
+}
