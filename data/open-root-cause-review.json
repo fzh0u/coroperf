@@ -5805,8 +5805,8 @@
         "zh-CN": "在同一个 Slurm 独占节点上，提高 Ray 的 CPU 配置后，启动 agent 为什么来不及注册？"
       },
       "known": {
-        "en": "On a Slurm allocation with 112 CPUs, the reporter showed Ray 2.0.1 succeeding with 10 CPUs and failing with 20. Both attached raylet logs show an agent registration timeout followed by raylet exit. Other users reported workarounds involving OpenBLAS threads or file-descriptor limits.",
-        "zh-CN": "报告者在分配了 112 个 CPU 的 Slurm 节点上给出 Ray 2.0.1 对照，配置 10 个 CPU 时成功，20 个时失败。两份附件中的 raylet 日志均记录了 agent 注册超时，随后 raylet 退出。其他用户报告了调整 OpenBLAS 线程或文件描述符上限的绕法。"
+        "en": "On a 112-CPU Slurm node the reporter described a 10-versus-20-CPU difference. In the original 10-CPU transcript ray.init returned a RayContext, but raylet subsequently exited and the node was marked dead. The two November 13 archives are distinct later sessions.",
+        "zh-CN": "报告者在获配 112 个 CPU 的 Slurm 节点上描述了 10 与 20 CPU 的启动差异。原帖中 10 CPU 那次 ray.init 返回了 RayContext，随后 raylet 退出，节点被标记为失联。11 月 13 日的两个日志附件来自后续独立会话。"
       },
       "patch": {
         "en": "The thread and checked PRs contain no verified cause or repair for the original 10-versus-20 CPU case. The CPU allocation workaround in #21479 addresses another report. The Slurm teardown PR #62591 covers a different phase.",
@@ -5829,12 +5829,12 @@
         "zh-CN": "用匹配的 Slurm 配额和 Ray 构建完成 10／20 CPU 对照，固定其他输入。多轮记录注册是否完成以及各进程退出状态。"
       },
       "limits": {
-        "en": "The issue includes logs and package lists. The original Slurm job and its limits remain unavailable locally. This source review supplies no local reproduction or verified CoroPerf result.",
-        "zh-CN": "上游提供了日志和包列表，本地尚未取得原 Slurm 作业及限制配置。这次只做了来源复核，尚无本地复现及 CoroPerf 实测。"
+        "en": "The archives do not supply agent startup stacks or resource-limit measurements. Their worker-launch counts do not identify the original 10- and 20-CPU runs. The timestamps are wall-clock log entries at millisecond resolution. No Slurm workload was run locally.",
+        "zh-CN": "两份附件缺少 agent 启动栈和资源上限实测，无法用其中的 worker 启动数对应原帖的 10／20 CPU 对照。间隔取自毫秒精度的日志时钟。本轮未在本地运行 Slurm 作业。"
       },
       "first_step": {
-        "en": "Recover the original package and Slurm limit details, then use the 10-versus-20 CPU control as the first reproduction gate.",
-        "zh-CN": "先对齐报告中的包版本与 Slurm 限制，再用 10／20 CPU 对照检验能否复现。"
+        "en": "Look for the agent's first startup and registration events in the same failing session, alongside Slurm limits and a healthy session that remained registered.",
+        "zh-CN": "查找同一失败会话中 agent 最早的启动和注册记录，并对齐 Slurm 资源限制及一个注册后持续健康的会话。"
       },
       "input_gap": {
         "en": "A matching Slurm allocation and the original build, resource limits, and node configuration.",
@@ -5844,18 +5844,27 @@
       "upstream_state": "open",
       "root_cause_confirmed": false,
       "new_execution": false,
-      "last_source_check": "2026-12-01T16:53:59.375605+00:00",
+      "last_source_check": "2026-12-05T02:02:47.177119+00:00",
       "last_status_check": "2026-12-05T01:00:34+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-04-01T13:06:11Z",
       "upstream_comment_count": 66,
       "upstream_reaction_count": 1,
       "fix_screen": "no_matching_cause_or_fix_found_in_scope",
-      "source_review_path": "data/open-issues-popular-20261202.json",
+      "source_review_path": "data/investigations/ray-30012-agent-registration-deadline.json",
       "source_review_result": {
-        "en": "GitHub shows 1 issue reactions and 66 comments. The public discussion and related pull requests were reviewed for the scoped failure.",
-        "zh-CN": "GitHub 主帖有 1 个表态、66 条评论。已通读公开讨论，并按本条所述故障检查相关 PR。"
-      }
+        "en": "In the reported revision the registration handler sets the agent ID. The deadline callback terminates a child whose ID has not matched, and the monitor exits raylet after waiting for the child. Neither archive contains dashboard_agent.log.",
+        "zh-CN": "在报告给出的版本中，注册处理函数写入 agent ID。到期回调在 ID 不匹配时终止子进程，监控线程等到子进程退出后结束 raylet。两份附件均缺少 dashboard_agent.log。"
+      },
+      "diagnosis_result": {
+        "en": "In both archives raylet still had agent ID zero at its 30 s registration deadline. Ray 2.0.1 takes that path to terminate the child and exit raylet. The driver logged its registration error 15.523 s and 33.428 s after raylet logged its exit, respectively. The reason the agent missed registration is still open.",
+        "zh-CN": "两份附件中，raylet 的 30 秒注册期限到达时，记录的 agent ID 仍为 0。Ray 2.0.1 在这条路径上终止 agent，随后退出 raylet。driver 的注册错误分别比 raylet 的退出日志晚 15.523 秒和 33.428 秒。agent 最初为何错过注册仍待确认。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf processed 82 timestamped entries from the archived raylet and driver logs. The two sessions logged 40 and 30 worker-process launches. Both registration deadlines fired 30.000 s after monitoring began, followed by raylet's exit log 7 ms and 8 ms later. Each interval uses timestamps within its own session.",
+        "zh-CN": "CoroPerf 整理了 raylet 与 driver 日志中 82 条带时间的记录。两次会话分别记录了 40 和 30 个 worker 进程启动。两次注册超时都发生在开始监控后 30.000 秒，raylet 分别在超时后 7 毫秒和 8 毫秒记录退出。这些间隔均在各自会话内计算。"
+      },
+      "upstream_follow_up_url": "https://github.com/ray-project/ray/issues/30012#issuecomment-1312821086"
     },
     {
       "id": "pytorch--pytorch--33296",
