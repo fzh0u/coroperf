@@ -36,6 +36,68 @@
   },
   "candidates": [
     {
+      "id": "poipoi300--homelab-fleet--7",
+      "reference": "poipoi300/homelab-fleet #7",
+      "url": "https://github.com/poipoi300/homelab-fleet/issues/7",
+      "language": "Python / asyncio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-03T07:43:57Z",
+      "last_source_check": "2026-12-05T00:40:21.847204+00:00",
+      "source_review_path": "data/investigations/homelab-fleet-7-pytest-waits.json",
+      "question": {
+        "en": "Do the two suite timeouts and the idle-thread snapshot identify the same blocked await?",
+        "zh-CN": "两次整套测试超时和空闲线程快照，能否定位到同一个 await？"
+      },
+      "known": {
+        "en": "The author reported that 2 of 12 complete pytest runs reached a 120 s external cutoff. The report names the runtime-operations and atomic-commits tests, and describes an idle asyncio selector and idle aiosqlite workers in one dump.",
+        "zh-CN": "作者报告 12 次完整 pytest 运行中有 2 次触及 120 秒外部期限，涉及运行时操作和原子提交测试。一份线程快照中，asyncio 主线程停在选择器，aiosqlite 工作线程均空闲。"
+      },
+      "diagnosis_result": {
+        "en": "Both tests create two Runtime objects sharing a data path. Each object owns its sync lock and starts its own watcher. A lock wait would need to be attributed to the specific runtime and task. The thread snapshot identifies neither an active SQL operation nor the coroutine awaiting completion.",
+        "zh-CN": "两个测试都创建两个共享数据路径的 Runtime 对象。每个对象各有一把同步锁，并各自启动监听任务。要确认锁等待，需要对应到具体 Runtime 和任务。现有线程快照中看不到正在执行的 SQL，也无法辨认哪个协程在等结果。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf recorded the 2/12 suite aggregate and the two thread-state descriptions. The 120 s limit applies to the process running the full suite. The configured 50 s traceback timer starts separately for each pytest item. Their actual start times and the duration of either named test are unavailable.",
+        "zh-CN": "CoroPerf 核对了 2/12 的整套测试记录和两类线程状态。120 秒覆盖整套 pytest 进程，50 秒的栈转储计时器则随每个测试项单独启动。现有记录没有两者的实际起点，也没有这两个测试各自的耗时。"
+      },
+      "source_review_result": {
+        "en": "In the locked aiosqlite version, a worker posts the outcome to the event loop, while the submitting coroutine awaits its future. An idle worker at one instant does not reveal whether a waiting task resumed.",
+        "zh-CN": "锁定版本的 aiosqlite 由工作线程把结果提交给事件循环，发起操作的协程等待相应的 future。工作线程在某一刻空闲，无法据此判断等待任务是否已经恢复。"
+      },
+      "validation": {
+        "en": "The pytest 9.2.0 and aiosqlite 0.22.1 source archives match the hashes in the issue revision’s uv.lock. They verify timer scope and the result handoff.",
+        "zh-CN": "pytest 9.2.0 和 aiosqlite 0.22.1 源码归档的哈希与问题版本的 uv.lock 一致，据此核对了计时范围和数据库结果的交付方式。"
+      },
+      "patch": {
+        "en": "The issue remains open. No before-and-after evidence in the reviewed record ties a change to either suite timeout.",
+        "zh-CN": "此 issue 仍开放。所查记录没有能将改动与这两次整套测试超时对应的前后对照。"
+      },
+      "required_evidence": {
+        "en": "A timestamped stack of the pending asyncio task with its runtime identity, the last completed await, and the owner of any future or lock it waits on.",
+        "zh-CN": "需要挂起时带时间戳的 asyncio 任务栈、所属 Runtime、最后完成的 await，以及正在等待的 future 或锁的持有方。"
+      },
+      "coroperf_addition": {
+        "en": "Correlate the last completed await with a runtime instance and the completion of the operation it is waiting for.",
+        "zh-CN": "把最后完成的 await 和所属 Runtime 对应起来，再核对其等待的操作何时完成。"
+      },
+      "diagnosis_plan": {
+        "en": "Determine which runtime and lifecycle stage were active in each timeout before comparing the two cases.",
+        "zh-CN": "分别确定两次超时时涉及哪个 Runtime，以及处于启动、运行还是关闭阶段，再比较两者。"
+      },
+      "limits": {
+        "en": "No asyncio task stack or per-test timing was published in the reviewed record. A common cause for the two timeouts is unverified.",
+        "zh-CN": "现有材料缺少 asyncio 任务栈和逐测试计时，尚无法确认两次超时是否同因。"
+      },
+      "first_step": {
+        "en": "Match the waiting task to its runtime in each failed run.",
+        "zh-CN": "在两次失败记录中分别对应等待任务和所属 Runtime。"
+      }
+    },
+    {
       "id": "keepia--archive--32",
       "reference": "keepia/archive #32",
       "url": "https://github.com/keepia/archive/issues/32",
