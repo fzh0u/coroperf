@@ -4013,18 +4013,18 @@
       "url": "https://github.com/aio-libs/aioodbc/issues/463",
       "language": "Python / asyncio + ODBC",
       "stage": "follow_up",
-      "last_source_check": "2026-12-04T07:16:06+00:00",
+      "last_source_check": "2026-12-05T03:19:00.591747+00:00",
       "upstream_state": "open",
       "new_execution": true,
       "root_cause_confirmed": false,
-      "source_review_path": "data/investigations/aioodbc-463-audit.json",
+      "source_review_path": "data/investigations/aioodbc-463-poll-gap-and-driver-entry.json",
       "question": {
         "en": "Where does the second or later connection to a local Access database stop making progress?",
         "zh-CN": "反复打开本地 Access 数据库时，后续连接停在哪一步？"
       },
       "diagnosis_result": {
-        "en": "The interrupted Windows traceback reaches the connection call in an executor worker. On Linux with MDBTools, the original polling loop completed 100 synchronous and 130 asynchronous reads. In a separate trace of 30 connects, submission to worker return took 2.073 ms on the first connect. The next 29 had a median of 0.956 ms and a maximum of 0.992 ms. The failing Windows driver’s wait remains unidentified.",
-        "zh-CN": "Windows 中断时的回溯到达了工作线程中的连接调用。Linux 上用 MDBTools 完成了 100 次同步和 130 次异步读取。另一次追踪的 30 次连接中，从提交到工作线程返回，首次耗时 2.073 毫秒，后续 29 次的中位数为 0.956 毫秒，最长 0.992 毫秒。Windows 驱动在故障时等待什么仍待确认。"
+        "en": "On Windows the first two polls each printed 356 rows. The third printed its loop marker and reached the connection callback in an executor thread. Its traceback ends with HY000 before the query starts. The one-second interval between polls had already elapsed. The time spent inside the Microsoft Access driver remains unknown.",
+        "zh-CN": "Windows 前两次轮询各打印 356 行。第三次已打印轮询开始标记，执行器线程已进入连接回调，随后在执行查询前报出 HY000。此时两次轮询之间设置的 1 秒休眠已经结束。微软 Access 驱动内部的等待时长仍然未知。"
       },
       "known": {
         "en": "The reporter described separate attempts with a 10 s connect timeout and a 10 s asyncio.wait_for deadline. The later attached poll script passes only the DSN to connect and sets no outer deadline. Its Windows log shows two completed polls of 356 rows each, then HY000 during the third connect after interruption. It records neither the duration of that connect nor the effective driver timeout.",
@@ -4035,8 +4035,8 @@
         "zh-CN": "CoroPerf 采到了轮询任务等待连接和查询的栈，执行器记录把 30 次连接提交逐一对应到工作线程的进入和返回。后续 29 次连接从提交到进入工作线程的中位数为 0.085 毫秒，线程内调用的中位数为 0.875 毫秒。另一组对照让工作线程在调用驱动前等待。Python 任务取消后，事件循环仍有 5 次心跳，工作线程在取消后 59.079 毫秒返回。"
       },
       "validation": {
-        "en": "On CPython 3.13.1 with MDBTools, 100 back-to-back async reads and 30 reads spaced one second apart all succeeded, in addition to 100 synchronous reads. Each read of the attached file returned 60 rows here; the issue shows 356.",
-        "zh-CN": "CPython 3.13.1 和 MDBTools 上，100 次连续异步读取、30 次间隔 1 秒的异步读取和 100 次同步读取均通过。这个驱动读取附件每次返回 60 行，上游日志显示 356 行。"
+        "en": "On CPython 3.13.1 with MDBTools, 100 back-to-back async reads and 30 reads spaced one second apart all succeeded, in addition to 100 synchronous reads. Each read of the attached file returned 60 rows here; the issue shows 356. Submission to worker return took 2.073 ms for the first connect. The other 29 had a median of 0.956 ms and a maximum of 0.992 ms.",
+        "zh-CN": "CPython 3.13.1 和 MDBTools 上，100 次连续异步读取、30 次间隔 1 秒的异步读取和 100 次同步读取均通过。这个驱动读取附件每次返回 60 行，上游日志显示 356 行。 首次连接从提交到工作线程返回用了 2.073 毫秒，随后 29 次的中位数为 0.956 毫秒，最长 0.992 毫秒。"
       },
       "patch": {
         "en": "The comparison has yet to validate a repair on the Windows Access driver.",
@@ -4051,8 +4051,8 @@
         "zh-CN": "核对连接是否已经进入驱动，以及工作线程等待时事件循环能否处理定时器。"
       },
       "limits": {
-        "en": "MDBTools and the Microsoft driver differ. The 80 ms Python deadline and 10 s driver login timeout in the held-worker control were set independently; that control does not measure a Windows driver timeout.",
-        "zh-CN": "本地使用 MDBTools。受控实验分别设置了 80 毫秒的 asyncio 等待时限和 10 秒的驱动登录超时，Windows 驱动在故障现场的超时行为仍待实测。"
+        "en": "Linux used MDBTools and returned 60 rows per poll. The Windows traceback has no native driver stack or timestamps for submission, worker entry and interrupt. The separate 80 ms Python deadline and 10 s driver login setting belong to a held-worker control.",
+        "zh-CN": "Linux 使用 MDBTools，每次轮询返回 60 行。Windows 异常栈没有驱动原生栈，也没有提交、工作线程进入和中断的时间戳。80 毫秒的 Python 期限与 10 秒的驱动登录设置来自另一组人为延迟工作线程的对照。"
       },
       "first_step": {
         "en": "Capture both thread stacks before interrupting the failing Windows run.",
@@ -4062,8 +4062,18 @@
         "en": "A native worker stack and concurrent loop heartbeat from the failing Windows run.",
         "zh-CN": "缺少 Windows 失败现场的原生工作线程栈和同步记录的事件循环心跳。"
       },
-      "last_status_check": "2026-12-05T01:00:18+00:00",
-      "status_check_method": "Rendered issue state / API fallback"
+      "last_status_check": "2026-12-05T03:19:00.591747+00:00",
+      "status_check_method": "GitHub issue API",
+      "source_review_result": {
+        "en": "The reporter selected a one-second interval. The attached script prints its loop marker before connecting and sleeps only after the connection context exits. The third loop marker and the worker frame in the traceback establish how far this poll progressed. The report gives no entry timestamp for the connection callback.",
+        "zh-CN": "报告使用 1 秒轮询间隔。脚本先打印轮询开始标记再连接，退出连接上下文后才休眠。第三次的开始标记和异常栈中的工作线程帧共同界定了进度。报告没有连接回调的进入时间。"
+      },
+      "offline_review_result": {
+        "en": "The archived Linux MDBTools control used a 20 ms polling interval. CoroPerf attributed 120 of 144 polling-task snapshots to sleep. Across 30 polls, connect submission to final close return took 4.326–6.531 ms (median 4.674 ms). The 29 gaps from that close to the next connection submission were 20.635–20.761 ms.",
+        "zh-CN": "Linux MDBTools 对照设置了 20 毫秒轮询间隔。CoroPerf 将轮询任务 144 个快照中的 120 个定位在休眠。30 次轮询中，从提交连接到最后一个关闭回调返回耗时 4.326–6.531 毫秒，中位数为 4.674 毫秒。从关闭回调返回到下次提交连接，29 个间隔为 20.635–20.761 毫秒。"
+      },
+      "upstream_comment_count": 3,
+      "last_upstream_activity": "2025-03-23T18:51:31Z"
     },
     {
       "id": "chriskohlhoff--asio--1538",
