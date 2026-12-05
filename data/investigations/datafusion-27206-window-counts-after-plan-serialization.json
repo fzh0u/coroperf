@@ -1,0 +1,143 @@
+{
+  "checked_at": "2026-12-05T17:52:10.626658+00:00",
+  "discovery_issue_id": "apache--datafusion--27206",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The same five input rows produced five output rows before and after plan serialization. The filtered count changed from 4 to 5 on every row. The null-skipping lag changed on two rows and the reversed lag on all five. The old physical-window encoding omitted the filter and reversal state, and wrote false for null skipping on the window-function path. Merged PR #27207 preserves those settings. The upstream comparison measures result counts, with no query timings.",
+    "zh-CN": "同样五行输入，计划编码、解码前后都返回五行，但每行的过滤计数从 4 变成了 5。跳过空值的 lag 有两行结果改变，受逆序执行影响的 lag 则五行都变了。旧版物理计划遗漏了窗口过滤条件和逆序标志，窗口函数分支还将跳过空值写成了 false。已合入的 PR #27207 保留了这些状态。上游给出了逐行结果，未记录查询耗时。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/27206",
+  "source_issue_body_sha256": "cbaeda7bf628226576a59b2530c1ce3a14ce7488378fe3450f21c4fd7ba3b9a3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-02T20:40:44Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Paired upstream results, the old and corrected window encoding, the decoder and the merged PR establish why the window results changed.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/9d15cf079fe9646a967196fd6688f35be1e36c6b/datafusion/proto-models/proto/datafusion.proto#L1165-L1179",
+      "file_sha256": "17651beb49d32b5fd3039f271961e7a7f5f8d47e924c1d37a9f9f5ab702beb0e",
+      "scope": "The old physical window node includes a null-handling bit but lacks filter and reversal fields."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/9d15cf079fe9646a967196fd6688f35be1e36c6b/datafusion/physical-plan/src/windows/proto.rs#L57-L72",
+      "file_sha256": "edc73c41280b9979a3e3a9f0875e32ddf2424d6a273b98f1a767a15a7439bf5b",
+      "scope": "The window UDF branch supplies false for null handling and distinct."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/80fb8dbfcad3698ec8c0de07a3fbc9ce7b3892d4/datafusion/proto-models/proto/datafusion.proto#L1148-L1156",
+      "file_sha256": "bc8b803413cda832dd84c100427dc5b031ddafa6ddcef9cac9453c617a94600b",
+      "scope": "The merged window message carries filter, reversal, and required aggregate ordering."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/80fb8dbfcad3698ec8c0de07a3fbc9ce7b3892d4/datafusion/physical-plan/src/windows/proto.rs#L77-L90",
+      "file_sha256": "9697bcabf15ab3a24042281d357621bf645e2ea01a663a5051d589c08d57de94",
+      "scope": "The merged encoder reads null-handling and reversal from the window function."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/80fb8dbfcad3698ec8c0de07a3fbc9ce7b3892d4/datafusion/physical-plan/src/windows/proto.rs#L172-L195",
+      "file_sha256": "9697bcabf15ab3a24042281d357621bf645e2ea01a663a5051d589c08d57de94",
+      "scope": "The decoder reconstructs the aggregate settings and filter."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/80fb8dbfcad3698ec8c0de07a3fbc9ce7b3892d4/datafusion/physical-plan/src/windows/proto.rs#L198-L207",
+      "file_sha256": "9697bcabf15ab3a24042281d357621bf645e2ea01a663a5051d589c08d57de94",
+      "scope": "The window-UDF decoder consumes the saved null and reversal flags."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion physical plan protobuf before and after PR #27207",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/27206",
+          "sample_kind": "Rows in the two posted results for identical input",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_rows": 5,
+          "rows_before": 5,
+          "rows_after": 5,
+          "plan_encodes": 1,
+          "plan_decodes": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/27206",
+          "sample_kind": "Filtered window count for each key",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "after": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "rows_with_different_count": 5
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/issues/27206",
+          "sample_kind": "Changes in the two lag columns",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "keys_with_different_ignore_nulls_result": [
+            3,
+            1
+          ],
+          "rows_with_different_reverse_order_result": 5
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/blob/80fb8dbfcad3698ec8c0de07a3fbc9ce7b3892d4/datafusion/proto-models/proto/datafusion.proto#L1148-L1156",
+          "sample_kind": "Merged physical window node encoding",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "added_filter_field": true,
+          "added_reversal_field": true,
+          "added_required_ordering_field": true,
+          "reported_execution_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Only the three displayed columns are quantified. The PR also preserves aggregate ordering requirements. The issue supplies no duration or throughput observations.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "PR base": "9d15cf079fe9646a967196fd6688f35be1e36c6b",
+    "merged fix": "80fb8dbfcad3698ec8c0de07a3fbc9ce7b3892d4"
+  },
+  "merged_change": {
+    "number": 27207,
+    "html_url": "https://github.com/apache/datafusion/pull/27207",
+    "merged": true,
+    "merge_commit_sha": "80fb8dbfcad3698ec8c0de07a3fbc9ce7b3892d4"
+  }
+}
