@@ -1,0 +1,128 @@
+{
+  "checked_at": "2026-12-05T12:06:07.872490+00:00",
+  "discovery_issue_id": "lmcache--lmcache--5932",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "vLLM 0.33.0 collected connector events during model-output processing. An idle engine could wait for new input without publishing an L1 eviction. In a two-engine test, the observer received CPU BlockRemoved events in 0 of 12 baseline trials and all 12 trials with the idle-publishing change. The trials counted delivery and supplied no per-event latency.",
+    "zh-CN": "vLLM 0.33.0 在处理模型输出时收集连接器事件。引擎空闲并等待新请求时，已发生的 L1 淘汰事件可能一直等到下一次模型执行才发布。双引擎测试中，基线的 12 次试验均未收到 CPU BlockRemoved 事件，启用空闲发布后 12 次全部收到。该测试记录了送达次数，未报告单次送达耗时。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/5932",
+  "source_issue_body_sha256": "e03e3a2e83845cdbd287febec975446ea92c732163e4578b1176685b619ceb92",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-03T18:48:21Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The baseline sources explain the missing idle drain. The contributor compared event delivery with and without vLLM PR #67049. The issue separately links a companion revision showing an idle publication loop.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/engine/core.py#L1649-L1668",
+      "file_sha256": "d02d32df5d15f0a8b8ffc731ed4bc6f7fcb68b8a9273ec5e4c5d1ab4bd7d7e01",
+      "scope": "An idle engine using blocking input waits for a client request."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/core/sched/scheduler.py#L2259-L2273",
+      "file_sha256": "d76cc22257550972137df9c893505d0bd0f5d482374691e6eca4372772de501a",
+      "scope": "The baseline output-processing method owns the event drain below."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/core/sched/scheduler.py#L2622-L2638",
+      "file_sha256": "d76cc22257550972137df9c893505d0bd0f5d482374691e6eca4372772de501a",
+      "scope": "While processing model outputs the scheduler collects connector events and publishes a batch."
+    },
+    {
+      "url": "https://github.com/DongDongJu/vllm/blob/d77789e042d96222effdc67d4aafcca790a54237/vllm/v1/engine/core.py#L1844-L1861",
+      "file_sha256": "1fca687bbd4d58197c3d1c7d0c5275d8214763face421fc8641e245e18fa4a3f",
+      "scope": "The companion revision publishes pending events in the idle loop and uses a timed queue wait when event publication is enabled."
+    },
+    {
+      "url": "https://github.com/DongDongJu/vllm/blob/d77789e042d96222effdc67d4aafcca790a54237/vllm/v1/core/sched/scheduler.py#L3419-L3433",
+      "file_sha256": "291e9560ab7e89be5b78c59df62d83ecb1df73ba481b5020f3d8683e64409f56",
+      "scope": "The companion scheduler can collect and publish pending events independently of a model step."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache MP dev 61faa902 with vLLM 0.33.0 in the upstream two-engine trial",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/engine/core.py#L1649-L1668",
+          "sample_kind": "Idle engine in v0.33.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wait": "blocking request queue read in blocking mode"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/core/sched/scheduler.py#L2622-L2638",
+          "sample_kind": "Event drain in v0.33.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trigger": "scheduler output processing",
+          "event_sources": [
+            "KV cache manager",
+            "connector"
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/DongDongJu/vllm/blob/d77789e042d96222effdc67d4aafcca790a54237/vllm/v1/engine/core.py#L1844-L1861",
+          "sample_kind": "Companion revision idle polling configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "queue_timeout_s": 0.1,
+          "requires": "blocking mode and cache events enabled",
+          "observed_latency": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/DongDongJu/vllm/blob/d77789e042d96222effdc67d4aafcca790a54237/vllm/v1/core/sched/scheduler.py#L3419-L3433",
+          "sample_kind": "Companion revision scheduler publication",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requires_model_step": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/5932#issuecomment-6936232510",
+          "sample_kind": "Reported CPU BlockRemoved delivery after L1 eviction with an idle engine",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "engines": 2,
+          "vllm_version": "0.33.0",
+          "mp_servers_per_engine": 1,
+          "lmcache_rev": "61faa902",
+          "change": "vllm-project/vllm#67049",
+          "baseline_events_received": 0,
+          "baseline_trials": 12,
+          "with_change_events_received": 12,
+          "with_change_trials": 12
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 100 ms value is a configured queue timeout in the companion revision. Per-event delivery latency and end-to-end serving speed were not measured in the cited trials.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/5932#issuecomment-6936232510": "f988c52815b9c130183873b0b06a5c91263fe75654798e004228c92684960371"
+  },
+  "discussion_coverage": {
+    "captured_comments": 13,
+    "upstream_comment_count": 13
+  }
+}
