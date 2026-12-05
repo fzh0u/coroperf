@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T08:40:40.254670+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--453",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The application registered a custom codec after each pool checkout. In v0.18.3 registration cleared that connection’s statement cache, so the next fetch prepared the same SQL again even with a one-connection pool. PR #417 fixed a separate cleanup omission by invoking the removal hook on each discarded statement. Codec changes still invalidate cached statements.",
+    "zh-CN": "应用每次从连接池借出连接后都会注册自定义编解码器。0.18.3 会因此清空该连接的语句缓存，所以下一次查询要重新预编译相同的 SQL，即使池中只有一个连接也是如此。PR #417 修复了清理遗漏，让清空缓存时逐条调用移除回调。更改编解码器仍会使缓存失效。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/453",
+  "source_issue_body_sha256": "9dfb55f8b39aa680820cb3c9a1d54bb279d457cc40253bbd7f8a0c33c078fa56",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-06-07T16:24:44Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Issue observations and versioned code establish why a reused connection prepared the query again and what changed in bulk cleanup.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/ca4ffcac160986067d3fd024be5ae579158a84e0/asyncpg/connection.py#L973-L979",
+      "file_sha256": "30366c16f219c40eba899b2bd1e478375441ab145994bac4efc70ec0d6c7124d",
+      "scope": "Registering the type codec invalidates this connection’s compiled statements."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/ca4ffcac160986067d3fd024be5ae579158a84e0/asyncpg/connection.py#L308-L329",
+      "file_sha256": "30366c16f219c40eba899b2bd1e478375441ab145994bac4efc70ec0d6c7124d",
+      "scope": "A cache hit returns immediately. A miss goes through the protocol prepare path."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/ca4ffcac160986067d3fd024be5ae579158a84e0/asyncpg/connection.py#L1794-L1801",
+      "file_sha256": "30366c16f219c40eba899b2bd1e478375441ab145994bac4efc70ec0d6c7124d",
+      "scope": "The old bulk clear cancels entry timers and removes the mappings, without calling the eviction hook."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/7d9c3207bdeb15ab092dc3fd63fe02a81493314c/asyncpg/connection.py#L1794-L1805",
+      "file_sha256": "e500f9f70501d8010c65b351ea901c7b2aa30202deff466af05fdf99643ad7de",
+      "scope": "The merged fix retains the removed entries long enough to invoke their normal removal callback."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg v0.18.3 pooled PostgreSQL connection",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/453#issuecomment-499590557",
+          "sample_kind": "Reported order on the connection checkout path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "codec_registered_before_repeated_fetch": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/ca4ffcac160986067d3fd024be5ae579158a84e0/asyncpg/connection.py#L973-L979",
+          "sample_kind": "Effect of registering the codec in asyncpg v0.18.3",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "local_statement_cache_invalidated": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/ca4ffcac160986067d3fd024be5ae579158a84e0/asyncpg/connection.py#L1794-L1801",
+          "sample_kind": "v0.18.3 bulk clear",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "calls_removal_hook_for_each_evicted_statement": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/7d9c3207bdeb15ab092dc3fd63fe02a81493314c/asyncpg/connection.py#L1794-L1805",
+          "sample_kind": "Bulk clear in merged PR 417",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "calls_removal_hook_for_each_evicted_statement": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report did not measure CPU cost, query latency or the memory reclaimed by the fix.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/453#issuecomment-499590557": "1c7707c415a5418b51dbb54b85fc707661da1dbed3bd7a759d9dedadc4dcbef1",
+    "https://github.com/MagicStack/asyncpg/issues/453#issuecomment-499594078": "a9fb7d1f9e71cb89b3979b4c77577753b8afd901934577f34576f6eb6d7189cb",
+    "https://github.com/MagicStack/asyncpg/issues/453#issuecomment-499929795": "12c199f63f2e8215dfe08d12ed7ed85cefbd6deba05f2bb7fe5099d881743760"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "7d9c3207bdeb15ab092dc3fd63fe02a81493314c",
+  "pull_provenance": {
+    "head": "7d9c3207bdeb15ab092dc3fd63fe02a81493314c",
+    "base": "9d8a1c03597970f231da67415c6465776adc03b7",
+    "merge": "f4aa9bf4a87ef3ee5fc4e190bb6fc460313f150e",
+    "merged": true,
+    "url": "https://github.com/MagicStack/asyncpg/pull/417"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/MagicStack/asyncpg/pull/417",
+    "body_sha256": "cb62eef3e004dcd92ea401b5b9269b92e58e033bd0f8926ade39f93e5c84eacd"
+  }
+}

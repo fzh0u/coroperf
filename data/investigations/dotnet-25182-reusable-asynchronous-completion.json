@@ -1,0 +1,91 @@
+{
+  "checked_at": "2026-12-05T08:40:41.298839+00:00",
+  "discovery_issue_id": "dotnet--runtime--25182",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The original ValueTask<T> could carry a synchronous result inline, but a pending operation needed a Task<T>. The source-backed form can refer to a reusable IValueTaskSource. In .NET 8 Pipelines, a pending read wraps the pipe’s existing reader and a pending flush wraps its writer. Both can complete without allocating a Task to carry that result.",
+    "zh-CN": "最初的 ValueTask<T> 可直接携带同步结果，操作挂起时仍需 Task<T> 承载结果。引入 IValueTaskSource 后可以复用完成源。在 .NET 8 的管道中，挂起的读取复用已有的 reader，挂起的刷新复用 writer，这两条路径都省去了单独承载结果的 Task。"
+  },
+  "issue": "https://github.com/dotnet/runtime/issues/25182",
+  "source_issue_body_sha256": "18401cf3fdb49dc953689cc0d2c710129de5ee2fd7321472f3292b65229602f0",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-12-18T05:01:41Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original representation and released constructors and branches identify the allocation that source reuse avoids.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/ValueTask.cs#L509-L522",
+      "file_sha256": "df6ecc3a2f73aa6c2e4c935eb66e23191bcbbefd34be6244af449299ed894ac3",
+      "scope": "The generic ValueTask stores the supplied asynchronous completion source and its token."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.IO.Pipelines/src/System/IO/Pipelines/Pipe.cs#L102-L111",
+      "file_sha256": "baf7f64d1d34ea2686de2dc75ea42fcb2c0498889424b609e851b6f8042a72bd",
+      "scope": "A Pipe creates reader and writer objects in its constructor."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.IO.Pipelines/src/System/IO/Pipelines/Pipe.cs#L755-L771",
+      "file_sha256": "baf7f64d1d34ea2686de2dc75ea42fcb2c0498889424b609e851b6f8042a72bd",
+      "scope": "The normal immediately available read returns the result inline. The pending read wraps the existing reader."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.IO.Pipelines/src/System/IO/Pipelines/Pipe.cs#L389-L401",
+      "file_sha256": "baf7f64d1d34ea2686de2dc75ea42fcb2c0498889424b609e851b6f8042a72bd",
+      "scope": "The flush path similarly uses the existing writer as its source on asynchronous completion."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": ".NET 8 ValueTask and System.IO.Pipelines",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/ValueTask.cs#L509-L522",
+          "sample_kind": "Representation of a source-backed ValueTask",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stores_source_reference": true,
+          "stores_operation_token": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.IO.Pipelines/src/System/IO/Pipelines/Pipe.cs#L755-L771",
+          "sample_kind": "Ordinary Pipe.ReadAsync completion carriers",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ready": "inline ReadResult",
+          "pending": "existing DefaultPipeReader"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.IO.Pipelines/src/System/IO/Pipelines/Pipe.cs#L389-L401",
+          "sample_kind": "Ordinary Pipe flush completion carriers",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ready": "inline FlushResult",
+          "pending": "existing DefaultPipeWriter"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This applies to the ordinary pending read and flush paths. It is not a measurement of all allocations in a pipe, or an estimate of a throughput improvement.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 28,
+    "upstream_comment_count": 117
+  }
+}
