@@ -1,0 +1,95 @@
+{
+  "checked_at": "2026-12-05T09:32:22.969798+00:00",
+  "discovery_issue_id": "lmcache--lmcache--2755",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On two A100 nodes the lookup client timed out on rank 1 and recreated the IPC sockets for ranks 0 and 1. In the same logged millisecond, a 290-token request reported zero LMCache hits and zero tokens to load. The v0.3.15 lookup path returns zero after this timeout. The original deployment’s rank placement, reply timings and throughput were not recorded.",
+    "zh-CN": "两台 A100 节点上，查询客户端等待 rank 1 的回复超时，随后重建了 rank 0 和 1 的本机 IPC 套接字。同一毫秒内，适配器记录一个 290 token 的请求，LMCache 命中数和待加载数均为零。核对的 v0.3.15 源码在该超时分支返回零。原部署缺少各 rank 的位置、回复时序和吞吐测量。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/2755",
+  "source_issue_body_sha256": "ee9e27b290723204a23c8dc923a39ae50194a1fb10e0e2a943a43f61cbe8d6ac",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-05-11T11:28:28Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The observed fallback agrees with the versioned IPC lookup code and the published log messages.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9dc3ab71f41b69261a70aeab893979d2eeb6550d/lmcache/v1/lookup_client/lmcache_lookup_client.py#L60-L77",
+      "file_sha256": "2543afd423426e4b13b57138ee0dc767b96992337f78cd92a7b44e26214c40fe",
+      "scope": "This release constructs a lookup endpoint per selected rank."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9dc3ab71f41b69261a70aeab893979d2eeb6550d/lmcache/v1/lookup_client/lmcache_lookup_client.py#L86-L103",
+      "file_sha256": "2543afd423426e4b13b57138ee0dc767b96992337f78cd92a7b44e26214c40fe",
+      "scope": "The lookup client uses IPC sockets for its rank endpoints."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9dc3ab71f41b69261a70aeab893979d2eeb6550d/lmcache/v1/lookup_client/lmcache_lookup_client.py#L219-L235",
+      "file_sha256": "2543afd423426e4b13b57138ee0dc767b96992337f78cd92a7b44e26214c40fe",
+      "scope": "A missing rank response on timeout recreates the sockets and returns zero hit tokens."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache pipeline parallel lookup, source path checked at v0.3.15",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/2755",
+          "sample_kind": "Two-node PP lookup log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pipeline_stages": 2,
+          "tensor_parallel_size": 1,
+          "timed_out_rank": 1,
+          "recreated_ipc_ranks": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/2755",
+          "sample_kind": "Adapter token counts in the same logged millisecond",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "request_tokens": 290,
+          "engine_computed_tokens": 32,
+          "lmcache_hit_tokens": 0,
+          "tokens_to_load": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/blob/9dc3ab71f41b69261a70aeab893979d2eeb6550d/lmcache/v1/lookup_client/lmcache_lookup_client.py#L219-L235",
+          "sample_kind": "LMCache v0.3.15 lookup-timeout result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "hit_tokens_returned": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter omitted the exact build and a matched cache-on/off test. One request cannot establish aggregate slowdown, a requirement for shared storage or why the peer did not respond.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/2755#issuecomment-4093288341": "ff04728e0330ce65f54034ce0da80b0eb13b5c46523823d80c594d00556122b9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "review_outcome": "The lookup timeout and fallback explain the visible zero hit. The precise reason rank 1 did not reply and the end-to-end throughput impact remain open."
+}

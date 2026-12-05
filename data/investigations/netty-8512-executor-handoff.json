@@ -1,0 +1,79 @@
+{
+  "checked_at": "2026-12-05T09:32:24.032232+00:00",
+  "discovery_issue_id": "netty--netty--8512",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the Netty 4.1.31.Final path, an inbound read invokes the next handler directly when already on its executor. Crossing to a different executor enqueues a Runnable there. The Netty 5 issue proposed making offload explicit at the handler. It provided no paired timing or throughput benchmark.",
+    "zh-CN": "在 Netty 4.1.31.Final 的入站读取路径上，如果当前线程属于下一处理器的执行器，就直接调用该处理器，跨执行器则向目标执行器提交一个 Runnable。该 Netty 5 提案希望由处理器显式选择是否转交执行，上游未给出延迟或吞吐对照。"
+  },
+  "issue": "https://github.com/netty/netty/issues/8512",
+  "source_issue_body_sha256": "30df7ec6cc6d36b56c188dae28a033f3848dcc218b5f549c2541bc2e4f8fec8a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-23T07:42:28Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source identifies the extra scheduling step in the named 4.1 revision.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/9e5073960191d43dfa07277545f272da0c1f385a/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L344-L355",
+      "file_sha256": "e0a9261cd638b211a0328d6dd6acc0feedc86498864cabf0215516c6d9f01ac0",
+      "scope": "A read event already on the next handler’s executor is dispatched directly."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e5073960191d43dfa07277545f272da0c1f385a/transport/src/main/java/io/netty/channel/DefaultChannelPipeline.java#L123-L143",
+      "file_sha256": "6c16eea659c2929003d0a434dff7ba20f8116f2188c3ca4d7ee8cadb841ce87e",
+      "scope": "The 4.1.31.Final pipeline can pin one child executor per group and channel."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.1.31.Final inbound dispatch and historical Netty 5 design proposal",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/blob/9e5073960191d43dfa07277545f272da0c1f385a/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L344-L355",
+          "sample_kind": "Inbound delivery on the target executor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "direct invocation"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/blob/9e5073960191d43dfa07277545f272da0c1f385a/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L344-L355",
+          "sample_kind": "Inbound delivery across executors",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "enqueue runnable on target"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/9e5073960191d43dfa07277545f272da0c1f385a/transport/src/main/java/io/netty/channel/DefaultChannelPipeline.java#L123-L143",
+          "sample_kind": "Default child executor selection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "remembers_executor_per_channel_and_group": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue measures no queue wait or wall time. Its closure alone does not establish delivery of the proposed redesign.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "review_outcome": "Mechanism of an additional handoff verified for the historical 4.1 path. The issue is a design proposal and has no measured slowdown."
+}
