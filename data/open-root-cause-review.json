@@ -3711,18 +3711,18 @@
       "url": "https://github.com/omnilib/aiosqlite/issues/382",
       "language": "Python / FastAPI + aiosqlite",
       "stage": "follow_up",
-      "last_source_check": "2026-12-04T05:04:23+00:00",
+      "last_source_check": "2026-12-05T03:13:02.249929+00:00",
       "upstream_state": "open",
       "new_execution": true,
       "root_cause_confirmed": false,
-      "source_review_path": "data/investigations/sqlite-382-audit.json",
+      "source_review_path": "data/investigations/sqlite-382-request-lifetimes-and-handler-samples.json",
       "question": {
         "en": "Does WAL cause failed writes in the original event route when the database and application run in-process?",
         "zh-CN": "在进程内运行原事件路由，WAL 模式下能否重现并发写入失败？"
       },
       "diagnosis_result": {
-        "en": "Across eight in-process runs, all 1,600 requests returned HTTP 200 and all 1,600 rows were stored. In one traced batch of 100 concurrent requests per journal mode, the 95th of 100 request-task lifetimes was 1.172 s for WAL and 3.659 s for DELETE. The upstream connection closures and database-open errors still lack a matching server trace.",
-        "zh-CN": "8 次进程内运行共 1,600 个请求，全部返回 HTTP 200，1,600 行均已入库。两种日志模式各追踪一批 100 个并发请求。按任务从创建到返回的耗时排序，第 95 个在 WAL 模式下为 1.172 秒，在 DELETE 模式下为 3.659 秒。上游断连及数据库打开错误仍缺能对应到具体请求的服务端轨迹。"
+        "en": "In two archived batches of 100 concurrent requests, 10 WAL request tasks and 38 DELETE request tasks lived longer than one second. The event-creation handler was the most frequently sampled application frame in both batches. All 200 requests returned HTTP 200 and stored a row. The reported connection closures still lack a matching server trace.",
+        "zh-CN": "两份存档分别记录了 100 个并发请求。WAL 模式有 10 个请求任务耗时超过 1 秒，DELETE 模式有 38 个。两组采样中最常出现的应用帧都是创建事件的处理函数。200 个请求均返回 HTTP 200，各写入一行。上游报告的连接关闭仍缺少对应的服务端轨迹。"
       },
       "known": {
         "en": "In the 10,000-request WAL run, 440 requests returned HTTP 2xx, 1,312 returned 5xx, 8,228 closed before the first response byte and 20 timed out. The reported server exception text matches SQLite’s generic SQLITE_CANTOPEN (14) message. SQLite uses distinct messages for lock contention. The report gives no extended code, filename or request ID linking that open failure to a client result or committed row.",
@@ -3733,8 +3733,8 @@
         "zh-CN": "两次并发 100 的采集中，CoroPerf 均将 100 个请求任务关联到调用方，结束时未完成任务数为 0。等待链采样命中了鉴权和事件插入。进程文件描述符的采样峰值在 WAL 下为 201，在 DELETE 下为 108。这两份轨迹中，请求任务耗时的中位数在 WAL 模式下为 337.6 毫秒，在 DELETE 模式下为 602.2 毫秒。"
       },
       "validation": {
-        "en": "Used the linked Chapter 8 app at 0fd2d02, a fresh fixture database per run, the project runtime lock (aiosqlite 0.22.1, Piccolo 1.30.0), and its 10-second SQLite busy timeout. Reversed journal-mode order in the repeated 100-concurrency comparison.",
-        "zh-CN": "在 0fd2d02 版本的 Chapter 8 应用上，每次使用独立数据库副本，按项目锁文件安装 aiosqlite 0.22.1、Piccolo 1.30.0，并保留 SQLite 的 10 秒忙等待超时。两轮并发 100 的对照交换了日志模式的执行顺序。"
+        "en": "Used the linked Chapter 8 app at 0fd2d02, a fresh fixture database per run, the project runtime lock (aiosqlite 0.22.1, Piccolo 1.30.0), and its 10-second SQLite busy timeout. Reversed journal-mode order in the repeated 100-concurrency comparison. Across the eight archived runs, all 1,600 requests returned HTTP 200 and 1,600 rows were stored.",
+        "zh-CN": "在 0fd2d02 版本的 Chapter 8 应用上，每次使用独立数据库副本，按项目锁文件安装 aiosqlite 0.22.1、Piccolo 1.30.0，并保留 SQLite 的 10 秒忙等待超时。两轮并发 100 的对照交换了日志模式的执行顺序。 八份存档合计 1,600 个请求，全部返回 HTTP 200，共写入 1,600 行。"
       },
       "patch": {
         "en": "The measured runs completed in both modes. There is no validated fix for the reported failure.",
@@ -3749,8 +3749,8 @@
         "zh-CN": "按请求对齐应用结果、数据库写入与传输层结果。"
       },
       "limits": {
-        "en": "In-process ASGI omits Uvicorn sockets and Bombardier. The lower request count and host also differ. Descriptor samples do not identify an exhausted limit.",
-        "zh-CN": "进程内 ASGI 调用省去了 Uvicorn 套接字和 Bombardier。请求总量和主机也与原报告不同。采样记录的描述符数量不足以判断原现场是否耗尽了系统资源。"
+        "en": "Each journal mode has one traced in-process batch. A pending request can appear in several samples. These aggregate stacks omit task IDs and SQLite worker frames, so the individual slow requests and their database wait targets cannot be identified from them. The original report used networked clients.",
+        "zh-CN": "每种日志模式各有一份进程内采样，同一请求可被多次采到。汇总栈缺少任务 ID 和 SQLite 工作线程帧，无法据此逐个确定慢请求停在哪项数据库操作。上游报告使用了独立的网络客户端。"
       },
       "first_step": {
         "en": "Match one original database-open exception to its OS error and its client outcome.",
@@ -3761,7 +3761,15 @@
         "zh-CN": "缺少原网络环境中一组能相互对应的客户端失败、服务端和 SQLite 错误。"
       },
       "last_status_check": "2026-12-05T01:00:16+00:00",
-      "status_check_method": "Rendered issue state / API fallback"
+      "status_check_method": "Rendered issue state / API fallback",
+      "source_review_result": {
+        "en": "The application resolves authenticate before entering create_event. The handler then awaits a Piccolo INSERT with RETURNING. The archived sampler records the deepest visible application frame for each pending request it inspects.",
+        "zh-CN": "应用先执行 authenticate，再进入 create_event。后者等待 Piccolo 的 INSERT … RETURNING 操作。存档采样器逐个检查尚未完成的请求，记录可见调用链。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf linked all 100 request tasks to their caller in each process. Their 95th-percentile lifetimes were 1.172 s with WAL and 3.659 s with DELETE. In the accompanying await-chain samples, 970 of 1,319 WAL observations (73.5%) and 3,279 of 3,578 DELETE observations (91.6%) ended at create_event. The remaining observations ended at authentication or the request wrapper.",
+        "zh-CN": "CoroPerf 在每个进程中均将 100 个请求任务关联到创建者。WAL 和 DELETE 两组的任务耗时第 95 百分位分别为 1.172 秒和 3.659 秒。配套的等待栈采样中，WAL 有 970/1,319 次（73.5%）停在 create_event，DELETE 有 3,279/3,578 次（91.6%）停在这里。其余采样停在认证函数或请求任务的入口。"
+      }
     },
     {
       "id": "freenet--freenet-core--6277",
