@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-05T06:33:00.189394+00:00",
+  "discovery_issue_id": "lmcache--lmcache--6458",
+  "local_application_execution": false,
+  "summary": {
+    "en": "L2 prefetch marked all hits from one group as recently used before moving to the next group. After eviction, four of eight objects remained in L1 yet the two groups had no complete prefix. Changing creation order alone had no effect. Interleaving only the completion touches by chunk position preserved two prefix chunks per group with the same four objects. The fix has merged.",
+    "zh-CN": "L2 预取完成后，LRU 按对象组依次更新访问顺序。8 个对象淘汰到只剩 4 个时，两组都没有完整前缀。仅调整创建顺序没有效果。只把完成时的访问更新改为按块位置交错排列，同样 4 个对象就能为每组保留两块前缀。修复已合并。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/6458",
+  "source_issue_body_sha256": "943c9f5a66a98993faec80f5cfff73661b3cf163e7688ed0e704d1dd16ed74cf",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-16T06:08:01Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The creation-only and completion-only controls isolate the completion touch order as the cause of lost prefix reuse in the measured two-group case.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/bcafb031401d404a5dabae4853f5e23bf9e5685c/lmcache/v1/distributed/storage_controllers/prefetch_controller.py#L1678-L1691",
+      "file_sha256": "ada61561e8c57768fad2a16a5b84ff8b0bc829900993f4eb785f3c88b2844a4f",
+      "scope": "The historical completion notification uses a flat hit list."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/278d2ca2b610a41fde6eda1f08456c7473ff27a5/lmcache/v1/distributed/storage_controllers/prefetch_controller.py#L1708-L1718",
+      "file_sha256": "c01ef9568f586f49ee1c7e6a728eef71c2eda526f1c7d91c93225f8dbda706b6",
+      "scope": "The merged completion path interleaves selected keys by their original chunk positions before updating recency."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache multi-group L2 prefetch, CPU StorageManager and in-memory L2",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/6458",
+          "sample_kind": "CPU storage-manager comparison, two groups after LRU eviction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "order": "Current order",
+          "l2_objects_loaded": 8,
+          "l1_survivors": 4,
+          "group_prefix_chunks": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/6458",
+          "sample_kind": "CPU storage-manager comparison, two groups after LRU eviction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "order": "Interleave creation only",
+          "l2_objects_loaded": 8,
+          "l1_survivors": 4,
+          "group_prefix_chunks": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/6458",
+          "sample_kind": "CPU storage-manager comparison, two groups after LRU eviction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "order": "Interleave the completion touch only",
+          "l2_objects_loaded": 8,
+          "l1_survivors": 4,
+          "group_prefix_chunks": [
+            2,
+            2
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/pull/6551",
+          "sample_kind": "Patched storage-manager retest reported in PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "controls": 3,
+          "group_prefix_chunks_each_control": [
+            2,
+            2
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The outcome is reusable prefix length after eviction. The upstream evidence does not measure GPU serving latency or production hit rates.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/LMCache/LMCache/pull/6551",
+    "state": "closed",
+    "merged": true,
+    "merge_commit_sha": "61faa902a81462177d40d74f8c64bb9df02163c4",
+    "title": "[Bugfix] Preserve chunk prefixes when touching prefetched keys",
+    "base": "bcafb031401d404a5dabae4853f5e23bf9e5685c",
+    "head": "278d2ca2b610a41fde6eda1f08456c7473ff27a5"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/6551",
+    "body_sha256": "518b6f3e00934ba305af57c3b996535c222db09e18dd3c15d251c93c2d33de0d"
+  }
+}

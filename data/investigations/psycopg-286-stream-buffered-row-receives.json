@@ -1,0 +1,194 @@
+{
+  "checked_at": "2026-12-05T06:32:59.523049+00:00",
+  "discovery_issue_id": "psycopg--psycopg--286",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The single-row fetch loop called into libpq to consume input even when the next row was already buffered. A synchronous flame graph shows PQconsumeInput calling pqReadData, and the syscall trace records empty reads after the data arrived. The original asynchronous 100,000-row run took 8.106 s to stream versus 0.089 s to fetch all rows. In a separate maintainer comparison the streaming/fetch-all ratio fell from roughly 50× to roughly 3×. The fix shipped in 3.0.13.",
+    "zh-CN": "逐行读取时，即使下一行已经缓冲，驱动仍让 libpq 再读套接字。同步火焰图中可见 PQconsumeInput 调用 pqReadData，系统调用记录也显示数据到达后仍反复空读。原报告异步读取 10 万行，流式耗时 8.106 秒，一次取回耗时 0.089 秒。维护者的另一组对照中，流式相对一次取回的耗时由约 50 倍降至约 3 倍。修复已随 3.0.13 发布。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/286",
+  "source_issue_body_sha256": "3d1df9f124848f512b5e69e857a8a25ff235a4ee7366312853918c3f17c45002",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-05-13T23:52:55Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The observed native call path, empty reads and changed fetch ordering establish redundant socket reads as a cause of the large historical streaming overhead.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/beb95b1c2f85428ae83c300f27dbf9466776ebf0/psycopg/psycopg/generators.py#L146-L150",
+      "file_sha256": "a2cb5a75c6af3250527d7528bb5fec7ad5afb5c85b66870d25832bfc3f05d5a5",
+      "scope": "The old Python fetch loop consumed input before testing whether libpq already had a result."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/a05f4d9e3342843c5324d83987dbe16b22133a8e/psycopg/psycopg/generators.py#L137-L143",
+      "file_sha256": "76275144f67dea485a24c46d4bb14e4a538d37de28ae7346bee4283c49fa9b03",
+      "scope": "The corrected Python loop tests for buffered results before waiting and reading."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/a05f4d9e3342843c5324d83987dbe16b22133a8e/psycopg_c/psycopg_c/_psycopg/generators.pyx#L151-L160",
+      "file_sha256": "f5b2211c1e8887fe197af7d2280cfa90bb9b98f81a0429d276be14fc4613464b",
+      "scope": "The matching native fetch implementation likewise tests for buffered results before consuming more input."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/C",
+      "runtime": "Psycopg 3, asynchronous issue benchmark and separate synchronous Linux/libpq profiles",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/286",
+          "sample_kind": "Reported asynchronous 100,000-row query, elapsed seconds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 100000,
+          "fetchall_s": 0.088759,
+          "stream_s": 8.105972
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114108209",
+          "sample_kind": "Maintainer baseline, synchronous stream/fetchall on Linux localhost",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ratio_approx": 50
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114108209",
+          "sample_kind": "Contiguous libpq stack excerpt in the baseline py-spy flame graph",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "pqReadData",
+            "PQconsumeInput"
+          ],
+          "image": "https://user-images.githubusercontent.com/199429/166129450-4a3ed1a7-8096-4160-9c3f-42039d3132ad.png"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114326047",
+          "sample_kind": "Upstream syscall excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trace_clock": "21:36:53.660236",
+          "syscall": "recvfrom",
+          "return_value": -1,
+          "errno": "EAGAIN"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114326047",
+          "sample_kind": "Upstream syscall excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trace_clock": "21:36:53.661099",
+          "syscall": "epoll_wait",
+          "return_value": 1,
+          "errno": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114326047",
+          "sample_kind": "Upstream syscall excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trace_clock": "21:36:53.661941",
+          "syscall": "recvfrom",
+          "return_value": 117,
+          "errno": null
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114326047",
+          "sample_kind": "Upstream syscall excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trace_clock": "21:36:53.662830",
+          "syscall": "recvfrom",
+          "return_value": -1,
+          "errno": "EAGAIN"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114326047",
+          "sample_kind": "Upstream syscall excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trace_clock": "21:36:53.663162",
+          "syscall": "recvfrom",
+          "return_value": -1,
+          "errno": "EAGAIN"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114326047",
+          "sample_kind": "Upstream syscall excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trace_clock": "21:36:53.663359",
+          "syscall": "recvfrom",
+          "return_value": -1,
+          "errno": "EAGAIN"
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114371486",
+          "sample_kind": "Maintainer stream/fetchall comparison after changing the fetch loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ratio_approx": 3
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 10,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    },
+    "recorded_stack": {
+      "observation_id": 3,
+      "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114108209",
+      "image_url": "https://user-images.githubusercontent.com/199429/166129450-4a3ed1a7-8096-4160-9c3f-42039d3132ad.png",
+      "frames_root_to_leaf": [
+        "PQconsumeInput",
+        "pqReadData"
+      ],
+      "transcribed_branch_count": 1,
+      "folded_sha256": "6c73a2f39727755f1ae9d8c06d14fad7e5b959aa90e07c6b20e097c3b2063f8b"
+    }
+  },
+  "limits": "The traced example and timed 100,000-row query differ in size. The stack is transcribed once from a flame-graph image. Original sample counts, coroutine identities and per-request timings are unavailable.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114108209": "211ef1cdc3786c98657a1dfef67b0d9b9c38fcc5581738aae1c670152d0ae1ec",
+    "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114371486": "a0330e8796d0cb067b8ba12ce8cee33b04ac34b499ef78918277baec513f7629",
+    "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114326047": "d1fb1cb1d5abb4f1aa9e2f1eaf65cab1023177c2ae1ca15e6597c9dd62ffbecb",
+    "https://github.com/psycopg/psycopg/issues/286#issuecomment-1125504546": "2fc074437b1f1ef392a3c89ad9ab73d78a309c79a0a8c8acdba6a99f7fd0ae00"
+  },
+  "chart_sources": [
+    {
+      "url": "https://user-images.githubusercontent.com/199429/166129450-4a3ed1a7-8096-4160-9c3f-42039d3132ad.png",
+      "sha256": "4d2bceca312965b655c62eb436a9e0189ed5a4a0896c3b5b96865b498e274c5a",
+      "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114108209"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/199429/166169893-bb0b08a0-24b8-42be-859c-1fc5f099466f.png",
+      "sha256": "a9d6e898596bdfbf5445ec7cc017ecbc631c4808dd2ab63f30a5847687d51e64",
+      "source": "https://github.com/psycopg/psycopg/issues/286#issuecomment-1114371486"
+    }
+  ],
+  "fix_revision": "a05f4d9e3342843c5324d83987dbe16b22133a8e"
+}
