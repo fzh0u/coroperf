@@ -4981,12 +4981,12 @@
         "zh-CN": "对同一次事件，用上游建议的 debug 日志及独立的源码级观察核验。要求 command、节点、shard 和等待点一致，并能把完成或取消与后续状态推进对上。对照常规观测是否也能独立给出具体实例。"
       },
       "limits": {
-        "en": "The recovered stock ELF exactly matches the reported build and has neither a static symbol table nor DWARF sections. The static entry analysis in this review covers the separate commitlog report. The affected peer, shard and concrete bootstrap wait still require process or RPC evidence from this incident.",
-        "zh-CN": "找回的官方 ELF 与报告构建完全一致，文件没有静态符号表和 DWARF 段。本轮静态入口分析针对另一条 commitlog 报告。这次 bootstrap 的具体节点、shard 和等待实例仍需同次故障的进程或 RPC 证据。"
+        "en": "The 1,005.593 s is a same-process log interval. The joining node has a separate clock. The cause of the delay, individual RPC outcomes and the role of the schema change remain unverified. No cluster workload was run locally.",
+        "zh-CN": "1,005.593 秒来自同一进程的两条日志。加入节点有独立时钟。具体延迟来源、各 RPC 的结果，以及 schema 变更是否影响进度，仍缺证据。本轮未运行集群工作负载。"
       },
       "first_step": {
-        "en": "Look for a coordinator or peer capture from the recorded stall and match it to the recovered ELF.",
-        "zh-CN": "查找协调器或对端在当次阻塞期间的快照，再用已找回的 ELF 对齐。"
+        "en": "Look for existing per-recipient replies and the coordinator's guard reacquisition around the first dispatch. Match the command index and topology version before measuring a shard wait.",
+        "zh-CN": "优先查找第一个屏障各接收节点的应答，以及协调器重新取得 guard 的记录。先核对命令序号与拓扑版本，再计算分片等待。"
       },
       "input_gap": {
         "en": "The matching executable is available. Process, object and RPC state from the same incident is still missing.",
@@ -4995,17 +4995,26 @@
       "upstream_state": "open",
       "new_execution": false,
       "root_cause_confirmed": false,
-      "last_source_check": "2026-12-01T19:28:43.395062+00:00",
+      "last_source_check": "2026-12-05T02:28:30.744508+00:00",
       "last_status_check": "2026-12-05T01:00:26+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2025-03-03T13:44:03Z",
       "upstream_comment_count": 8,
-      "source_review_path": "data/open-issues-cpp-vendor-elf-20261202.json",
+      "source_review_path": "data/investigations/scylla-22972-bootstrap-barrier-and-streaming.json",
       "fix_screen": "no_matching_repair_found_in_reviewed_public_sources",
       "source_review_result": {
-        "en": "The Linux amd64 executable from the official 2025.1.0-rc2 image has Build ID 8fc682bcfdf0a8cd9bc106a5ecaa68dce1c63ef6, exactly as reported here and in the RC2 follow-up to #22935.",
-        "zh-CN": "官方 2025.1.0-rc2 镜像的 Linux amd64 可执行文件 Build ID 为 8fc682bcfdf0a8cd9bc106a5ecaa68dce1c63ef6，与本报告及 #22935 的 RC2 后续报告一致。"
-      }
+        "en": "Revision 6ee17795783f selects normal and decommissioning recipients for barrier_and_drain, awaits their calls in parallel and can then wait to reacquire the group0 guard. The receiver waits for stale metadata and closing sessions on each shard. A handled drain failure can also proceed to the fence update. The two coordinator markers therefore do not identify an individual slow RPC.",
+        "zh-CN": "版本 6ee17795783f 将 barrier_and_drain 发给符合条件的正常节点和退役中的节点，并行等待各调用，随后还可能等待重新取得 group0 guard。接收方在各分片等待旧元数据释放、会话关闭。处理过的 drain 失败也可能继续更新 fence。两个协调器标记不足以量出某次 RPC 的耗时。"
+      },
+      "diagnosis_result": {
+        "en": "On coordinator node 1, the first barrier dispatch and fence-472 update are 1,005.593 s apart. The streaming-complete marker follows just 6.999 s later, when the coordinator enters the next transition and dispatches a second barrier. Node 9 was joining. The pinned code excludes a bootstrapping node from the first barrier's direct recipients.",
+        "zh-CN": "协调器节点 1 从发起第一个屏障到记录 fence 472 更新，间隔 1,005.593 秒。再过 6.999 秒才记录流传输完成，同一毫秒内进入下一状态并发出第二个屏障。节点 9 当时正在加入集群，固定版本的接收者筛选不会将处于 bootstrapping 状态的节点列为第一个屏障的直接接收者。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf aligned ten stage markers. Node 1 shard 0 logged a load-statistics refresh 856.594 s into the first interval. Node 9 logged the schema change 103.783 s before the fence by the two machines' printed clocks. The excerpts supply no peer reply or guard reacquisition timestamp connecting that change to the fence.",
+        "zh-CN": "CoroPerf 对齐了 10 条阶段记录。第一个区间开始后 856.594 秒，节点 1 的分片 0 仍打印了负载统计刷新。按两台机器的日志时钟，节点 9 的 schema 变更比 fence 早 103.783 秒。摘录中缺少能把这次变更与 fence 相连的节点应答或重新取得 group0 guard 的时刻。"
+      },
+      "upstream_follow_up_url": "https://github.com/scylladb/scylladb/issues/22972#issuecomment-2693803381"
     },
     {
       "id": "scylladb--scylladb--12028",
