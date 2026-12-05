@@ -1,0 +1,132 @@
+{
+  "checked_at": "2026-12-05T19:28:20.117657+00:00",
+  "discovery_issue_id": "golang--go--81261",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A skip inside synctest stopped the inner test goroutine, but the handoff returned only whether it had failed. The enclosing test therefore continued and reported PASS. The proposed fix carries the skip flag separately and preserves failure precedence. The proposal updates two skip tests and adds two controls for an error followed by a skip and a skipped subtest. The upstream change was still in review.",
+    "zh-CN": "在 synctest 内调用 Skip 会结束内部测试协程，但传给外层的结果只记录是否失败。因此外层测试继续执行，最后被统计为 PASS。上游提案单独传递跳过标志，并保留失败优先的规则。提案调整了两项已有的跳过测试，新增两项测试覆盖出错后跳过和子测试跳过。核查时修改仍在评审中。"
+  },
+  "issue": "https://github.com/golang/go/issues/81261",
+  "source_issue_body_sha256": "dc8e24789bc1797b6a2edfd62da0f496c5737f14ac56d42b4371b13c8d62a62c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T18:06:15Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported outer test control flow and upstream implementation establish why the inner skip became an outer pass.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/ab2c6b20da08eea987fbd6605cc4790fd3748b76/src/testing/testing.go#L2319-L2326",
+      "file_sha256": "7f011975873bd996fab62225700b65ccaef71a693a397428dbb9135f1514ffb1",
+      "scope": "The bubble runner returns only the inner test’s success flag."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ab2c6b20da08eea987fbd6605cc4790fd3748b76/src/testing/synctest/synctest.go#L287-L297",
+      "file_sha256": "3f69852fe8426df0e5ba7b4a8be742d88d51345bf941f2224750a04b2323254f",
+      "scope": "The outer test propagates failure. A skipped inner test returns without setting it."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ecddedf7506378f731f07634375e5e8f5a007c86/src/testing/synctest/synctest.go#L288-L301",
+      "file_sha256": "18a65ff29ab20bea267fa927fa9d5033c8d0df9776f2329350e03ad7685bcd86",
+      "scope": "The proposed change propagates failure first, then the inner skip to the outer test."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ecddedf7506378f731f07634375e5e8f5a007c86/src/testing/testing.go#L2319-L2326",
+      "file_sha256": "200c2439a55e81672a107dea1c3038bdf1c57cbd78dbdf056cd67799e5532718",
+      "scope": "The proposed handoff reports two separate outcomes."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ecddedf7506378f731f07634375e5e8f5a007c86/src/testing/synctest/synctest_test.go#L59-L104",
+      "file_sha256": "af27901c00bb7d6e65bb8e512287288723e92ad3993ff22907e33df87003c8d7",
+      "scope": "The proposed tests check non-verbose and verbose skip, error before skip, and the outcome of a skipped subtest."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Go testing/synctest, reporter on gotip, upstream change 869466 / PR #83695",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/golang/go/issues/81261",
+          "sample_kind": "Reporter’s comparison of skip at two scopes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_functions": 2,
+          "inside_bubble_outcome_reported": "outer test continues and reports PASS",
+          "outside_bubble_outcome": "SKIP",
+          "run_time_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/blob/ab2c6b20da08eea987fbd6605cc4790fd3748b76/src/testing/testing.go#L2319-L2326",
+          "sample_kind": "Outcome returned across the original boundary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "flags_returned": 1,
+          "reports_failure": true,
+          "reports_skip": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/blob/ecddedf7506378f731f07634375e5e8f5a007c86/src/testing/synctest/synctest.go#L288-L301",
+          "sample_kind": "Outcome returned across the proposed boundary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "flags_returned": 2,
+          "reports_failure": true,
+          "reports_skip": true,
+          "failure_takes_precedence": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/golang/go/blob/ecddedf7506378f731f07634375e5e8f5a007c86/src/testing/synctest/synctest_test.go#L59-L104",
+          "sample_kind": "Regression cases in the proposed change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_functions_modified": 2,
+          "test_functions_added": 2,
+          "expected_failure_after_error_then_skip": true,
+          "skipped_subtest_can_leave_parent_passing": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original report does not identify a gotip commit or provide wall time. The source comparison describes the reviewed revisions and proposed assertions, without claiming the change is released.",
+  "upstream_comment_sha256": {
+    "https://github.com/golang/go/issues/81261#issuecomment-5495902163": "6f3f01acd960c27fdb9e895f9f8576b81a081d7113901760eee0202e3b5f7cdf",
+    "https://github.com/golang/go/issues/81261#issuecomment-7419920146": "5acac01073f85df12cccb2cd7495553cbbe306cf892cef0bf9ce4b2a4ac6382b"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "base": "ab2c6b20da08eea987fbd6605cc4790fd3748b76",
+    "proposal": "ecddedf7506378f731f07634375e5e8f5a007c86"
+  },
+  "reviewed_change": {
+    "html_url": "https://github.com/golang/go/pull/83695",
+    "state": "open",
+    "merged": false,
+    "base_sha": "ab2c6b20da08eea987fbd6605cc4790fd3748b76",
+    "head_sha": "ecddedf7506378f731f07634375e5e8f5a007c86"
+  },
+  "upstream_change_review": {
+    "url": "https://go.dev/cl/869466",
+    "status": "NEW"
+  }
+}
