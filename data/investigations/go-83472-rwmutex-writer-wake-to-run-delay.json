@@ -1,0 +1,364 @@
+{
+  "checked_at": "2026-12-05T05:55:28.990060+00:00",
+  "discovery_issue_id": "golang--go--83472",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The last reader made a writer runnable, but could keep using its processor slot. The trace showed a median 60 μs before the writer ran, with other readers and writers waiting behind it. At 182,000 spans/s on arm64, explicit handoff cut write-lock p99 from 235 ms to 7.2 μs. A separate lock-only microbenchmark regressed 62–67%. The Go change has merged.",
+    "zh-CN": "最后一个读者唤醒写者后仍可继续占用调度器的执行槽。跟踪记录显示，写者从就绪到运行的中位等待约 60 微秒，其他读写者也随之排队。在 arm64 上每秒 18.2 万个工作单元时，直接交接执行槽使写锁等待 p99 从 235 毫秒降至 7.2 微秒。一项只反复加解锁的微基准反而退化 62% 至 67%。该改动已合并。"
+  },
+  "issue": "https://github.com/golang/go/issues/83472",
+  "source_issue_body_sha256": "db83cb3ca9ba3621aaebc917d50d5af8272f57d0e2cdf40da5d7e8a207bf917d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-04T19:26:49Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The trace, wake/steal controls and measured handoff change identify scheduler delay while the write lock is unavailable.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/2aae1000ea1d4b28923b96db28acf4e3b99d6aff/src/sync/rwmutex.go#L129-L138",
+      "file_sha256": "4ecc9b2fa7771cbe37e1670e4caefd7a28939683bfe1614fcf5e9d545261d17f",
+      "scope": "The last outgoing reader woke the waiting writer without handing its execution slot to it."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/2aae1000ea1d4b28923b96db28acf4e3b99d6aff/src/runtime/proc.go#L7713-L7753",
+      "file_sha256": "40d15ce858cf058cff92606001a29ee1689db88c121a2f0c283163a0d64a7375",
+      "scope": "The scheduler can briefly sleep before stealing a ready goroutine from the runnext slot."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/6fb89cf0c57de68949e510471368b5d5ea797867/src/sync/rwmutex.go#L134-L141",
+      "file_sha256": "32ee9969e61702e9b7e6125c151940cd9f8380c2527292a5feb7fa2def04c905",
+      "scope": "The merged change hands execution to the waiting writer when the last reader releases it."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "linux/arm64 Graviton5, 32 vCPUs and GOMAXPROCS=22, reporter execution trace and controls",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "published execution-trace statistic on the affected workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "interval": "writer runnable to running",
+          "approximate_p50_us": 60
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "single process, stalled runs out of three",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "go1.27.3 and tip",
+          "offered_spans_per_s": [
+            126000,
+            140000,
+            154000,
+            168000,
+            182000,
+            196000,
+            210000
+          ],
+          "stalled_runs": [
+            0,
+            0,
+            0,
+            0,
+            3,
+            3,
+            3
+          ],
+          "runs_per_cell": 3
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "single process, stalled runs out of three",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "go1.27.3, `PR_SET_TIMERSLACK` 1ns",
+          "offered_spans_per_s": [
+            126000,
+            140000,
+            154000,
+            168000,
+            182000,
+            196000,
+            210000
+          ],
+          "stalled_runs": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs_per_cell": 3
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "single process, stalled runs out of three",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "tip, sleep before stealing `runnext` deleted (experiment)",
+          "offered_spans_per_s": [
+            126000,
+            140000,
+            154000,
+            168000,
+            182000,
+            196000,
+            210000
+          ],
+          "stalled_runs": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs_per_cell": 3
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "single process, stalled runs out of three",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "tip + https://go.dev/cl/868181",
+          "offered_spans_per_s": [
+            126000,
+            140000,
+            154000,
+            168000,
+            182000,
+            196000,
+            210000
+          ],
+          "stalled_runs": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs_per_cell": 3
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "single process, write lock wait p99",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "tip",
+          "offered_spans_per_s": [
+            126000,
+            140000,
+            154000,
+            168000,
+            182000,
+            196000,
+            210000
+          ],
+          "wait_us": [
+            393.0,
+            655.0,
+            918.0,
+            2600.0,
+            235000.0,
+            470000.0,
+            805000.0
+          ]
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "single process, write lock wait p99",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "tip, sleep before stealing `runnext` deleted",
+          "offered_spans_per_s": [
+            126000,
+            140000,
+            154000,
+            168000,
+            182000,
+            196000,
+            210000
+          ],
+          "wait_us": [
+            0.4,
+            0.4,
+            0.4,
+            0.5,
+            0.6,
+            0.6,
+            2.6
+          ]
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "single process, write lock wait p99",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "tip + CL 868181",
+          "offered_spans_per_s": [
+            126000,
+            140000,
+            154000,
+            168000,
+            182000,
+            196000,
+            210000
+          ],
+          "wait_us": [
+            0.9,
+            2.6,
+            3.1,
+            5.1,
+            7.2,
+            10.0,
+            12.0
+          ]
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "two competing processes on 32 vCPUs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "go1.27.3",
+          "offered_spans_per_s_per_process": [
+            126000,
+            140000,
+            154000,
+            168000
+          ],
+          "stalled_runs": [
+            0,
+            6,
+            6,
+            6
+          ],
+          "runs_per_cell": 6
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "two competing processes on 32 vCPUs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "go1.27.3, timer slack 1ns",
+          "offered_spans_per_s_per_process": [
+            126000,
+            140000,
+            154000,
+            168000
+          ],
+          "stalled_runs": [
+            0,
+            5,
+            6,
+            6
+          ],
+          "runs_per_cell": 6
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "two competing processes on 32 vCPUs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "go1.27.3, `usleep(3)` before stealing `runnext` deleted",
+          "offered_spans_per_s_per_process": [
+            126000,
+            140000,
+            154000,
+            168000
+          ],
+          "stalled_runs": [
+            0,
+            0,
+            6,
+            6
+          ],
+          "runs_per_cell": 6
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "two competing processes on 32 vCPUs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "go1.27.3 + CL 868181",
+          "offered_spans_per_s_per_process": [
+            126000,
+            140000,
+            154000,
+            168000
+          ],
+          "stalled_runs": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "runs_per_cell": 6
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/golang/go/issues/83472",
+          "sample_kind": "author-reported lock-only benchmark tradeoff",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "benchmark": "RWMutexWrite10",
+          "increase_in_cost_percent_range": [
+            62,
+            67
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 13,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The p50 runnable delay is per blocked writer. The p99 lock wait includes queueing. No raw goroutine IDs are available in the published aggregate. Results vary by workload and CPU sharing.",
+  "upstream_comment_sha256": {
+    "https://github.com/golang/go/issues/83472#issuecomment-7248198176": "575eac29f17c8d395aea167f6b2dee3bee95a99e243a4bc23641beffbc3f752b"
+  },
+  "gerrit": {
+    "url": "https://go-review.googlesource.com/c/go/+/868181",
+    "revision": "6fb89cf0c57de68949e510471368b5d5ea797867",
+    "status": "MERGED",
+    "status_source": "https://go-review.googlesource.com/changes/868181/detail"
+  }
+}
