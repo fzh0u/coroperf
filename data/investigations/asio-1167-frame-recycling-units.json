@@ -1,0 +1,102 @@
+{
+  "checked_at": "2026-12-05T07:24:17.465185+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--1167",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In standalone Asio 1.24.0, the awaitable-frame recycler defaults to two slots per Asio thread context. The 4 or 8 values specify bytes per allocation chunk. Reuse requires a returned block with sufficient size and compatible alignment. The issue supplies no application build, cache hit counts or timing for the proposed burst of coroutines.",
+    "zh-CN": "在独立版 Asio 1.24.0 中，每个 Asio 线程上下文默认给协程帧留两个复用槽。源码中的 4 或 8 表示分配粒度，单位是字节。回收块的大小和对齐都满足要求时才能复用。原帖没有给出应用构建版本、突发创建协程时的复用命中次数或耗时。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/1167",
+  "source_issue_body_sha256": "f284121677bfa55fa5e5eba910c8e675c6c7dda9a82e017754c4343c4311c1e0",
+  "upstream_state": "open",
+  "upstream_updated_at": "2022-12-04T18:38:23Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The tagged source distinguishes slot capacity from allocation granularity. The reported performance concern remains unmeasured.",
+  "source_lines": [
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L35-L38",
+      "file_sha256": "30b6ed157d01f645a97f139f18654bf3c9c5ce3b870b4bf6bdd86252aab85fcb",
+      "scope": "The default per-purpose cache capacity is two."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L54-L61",
+      "file_sha256": "30b6ed157d01f645a97f139f18654bf3c9c5ce3b870b4bf6bdd86252aab85fcb",
+      "scope": "The awaitable-frame purpose has its own range of slots."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L238-L245",
+      "file_sha256": "30b6ed157d01f645a97f139f18654bf3c9c5ce3b870b4bf6bdd86252aab85fcb",
+      "scope": "The allocation rounding unit depends on io_uring support."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/impl/awaitable.hpp#L82-L97",
+      "file_sha256": "6a096b09ea14f6ad3b50f60df42be472e0872edc865ac0ad91a5254d41720ca4",
+      "scope": "Frame allocation and deallocation consult the current Asio thread context."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L135-L152",
+      "file_sha256": "30b6ed157d01f645a97f139f18654bf3c9c5ce3b870b4bf6bdd86252aab85fcb",
+      "scope": "Reusing a cached block requires both size and alignment compatibility."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L156-L173",
+      "file_sha256": "30b6ed157d01f645a97f139f18654bf3c9c5ce3b870b4bf6bdd86252aab85fcb",
+      "scope": "A miss falls through to an aligned allocation."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L176-L197",
+      "file_sha256": "30b6ed157d01f645a97f139f18654bf3c9c5ce3b870b4bf6bdd86252aab85fcb",
+      "scope": "An eligible returned frame is retained in a vacant slot."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Standalone Asio 1.24.0 reference implementation of awaitable frame recycling",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L35-L38",
+          "sample_kind": "Source-defined default slots for a purpose in a thread context",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_slots": 2,
+          "reference_release": "1.24.0"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L238-L245",
+          "sample_kind": "Source-defined allocation granularity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "chunk_bytes_with_io_uring": 8,
+          "chunk_bytes_without_io_uring": 4
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/chriskohlhoff/asio/blob/147f7225a96d45a2807a64e443177f621844e51c/asio/include/asio/detail/thread_info_base.hpp#L135-L152",
+          "sample_kind": "Source-defined cache hit conditions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requires_sufficient_size": true,
+          "requires_compatible_alignment": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter did not specify a release. This historical source reference does not establish allocator activity or burst latency in the reporter’s application.",
+  "upstream_comment_sha256": {}
+}

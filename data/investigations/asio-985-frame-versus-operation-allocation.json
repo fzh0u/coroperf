@@ -1,0 +1,87 @@
+{
+  "checked_at": "2026-12-05T07:24:17.788909+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--985",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the Boost 1.78.0 source corresponding to the documentation linked by the reporter, a timer wait allocates a separate operation object through the handler’s allocator path. With frame recycling enabled, coroutine frame storage uses a tagged thread-context allocator. The issue gives no allocation trace for the reporter’s Beast operations, so the number of heap calls and their cost remain unknown.",
+    "zh-CN": "在报告人链接文档所对应的 Boost 1.78.0 源码中，定时器等待通过处理函数的关联分配器请求一个独立的操作对象。启用帧复用时，协程帧则向线程上下文中的专用分配器请求空间。原帖没有 Beast 操作的分配轨迹，实际调用堆分配器的次数和耗时仍然未知。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/985",
+  "source_issue_body_sha256": "7b566270e94279cb6c05148bc3b1df9edc8c97bfcd0a5636b4314938ee971451",
+  "upstream_state": "open",
+  "upstream_updated_at": "2022-02-02T15:56:14Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The tagged timer implementation establishes a second logical allocation path. The reporter’s workload and any performance effect were not measured.",
+  "source_lines": [
+    {
+      "url": "https://github.com/boostorg/asio/blob/659c7e0923f34bd43a9a345b910fa75a8e6975ce/include/boost/asio/impl/awaitable.hpp#L80-L97",
+      "file_sha256": "6efb5ad177b96b4cfd35cc97130c918fb0f72709c811d71acdd6c81f4ad3708a",
+      "scope": "With recycling enabled the coroutine frame uses its tagged Asio allocator."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/659c7e0923f34bd43a9a345b910fa75a8e6975ce/include/boost/asio/detail/deadline_timer_service.hpp#L248-L259",
+      "file_sha256": "e3265dc6189f23eb53579c83deb707044f8f4e3ecbfc55260c372f1b20b46d53",
+      "scope": "A timer wait allocates a distinct object to wrap the handler."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/659c7e0923f34bd43a9a345b910fa75a8e6975ce/include/boost/asio/detail/wait_handler.hpp#L31-L38",
+      "file_sha256": "a63245121db02a6f440ee95b258982989651971bec7b538dbbff7337b734607b",
+      "scope": "The wait operation uses the handler allocation macro."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/659c7e0923f34bd43a9a345b910fa75a8e6975ce/include/boost/asio/detail/handler_alloc_helpers.hpp#L207-L218",
+      "file_sha256": "1e531b20f821a82b744edc02c52bb60cdb6b184328e6617df205401975f8cdcb",
+      "scope": "The operation allocator is rebound from the handler allocator path and requests one operation object."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Boost.Asio 1.78.0 timer and coroutine allocator reference paths",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/boostorg/asio/blob/659c7e0923f34bd43a9a345b910fa75a8e6975ce/include/boost/asio/impl/awaitable.hpp#L80-L97",
+          "sample_kind": "Reference implementation, coroutine frame allocation route",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reference_release": "Boost 1.78.0",
+          "allocator_route": "thread context, awaitable_frame_tag"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/boostorg/asio/blob/659c7e0923f34bd43a9a345b910fa75a8e6975ce/include/boost/asio/detail/deadline_timer_service.hpp#L248-L259",
+          "sample_kind": "Reference implementation, timer operation allocation route",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example_operation": "deadline timer async_wait",
+          "storage": "wait_handler operation object"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/boostorg/asio/blob/659c7e0923f34bd43a9a345b910fa75a8e6975ce/include/boost/asio/detail/handler_alloc_helpers.hpp#L207-L218",
+          "sample_kind": "Reference implementation, logical allocator request",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation_objects_per_request": 1,
+          "uses_handler_associated_allocator": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Boost 1.78.0 was selected from the linked documentation and is not a verified application build. A logical allocation can be satisfied from cached storage. The timer example does not characterize every Beast operation.",
+  "upstream_comment_sha256": {}
+}
