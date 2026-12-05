@@ -1,0 +1,143 @@
+{
+  "checked_at": "2026-12-05T21:59:16.037997+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--2701",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "One connection diagnostic recorded 241 busy workers and 1,186 queued work items. The reporter traced the stalls to application requests that launched hundreds of asynchronous increments on one multiplexer and synchronously waited for all of them. After switching to one batch call per request, the reporter observed 100% successful Redis calls under load. The sample size and post-change latency were not reported.",
+    "zh-CN": "一条连接诊断记录了 241 个忙碌工作线程和 1,186 个排队任务。报告者查明，每个请求在同一连接复用器上并发执行数百次异步自增，再同步等待全部完成。改为每个请求提交一次批处理后，报告者称高负载下 Redis 调用成功率达到 100%。报告未给出调用总数或改动后的延迟。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/2701",
+  "source_issue_body_sha256": "4070e6688ba1974cf5ad11e8ab582cd6550b5174e77cffac0dc625207ade0896",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-04T09:48:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original reporter identified the application call pattern, changed it and reported that the stalls disappeared. The worker backlog was recorded during an earlier incident.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/runtime/blob/4822e3c3aa77eb82b2fb33c9321f923cf11ddde6/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L4814-L4818",
+      "file_sha256": "c26c22e7e29583d12687d42cc4a513619012a7bf828f4761de680efbcba71c10",
+      "scope": "For tasks still incomplete after the initial scan, .NET 6 WaitAll can block the calling thread."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/4822e3c3aa77eb82b2fb33c9321f923cf11ddde6/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L4897-L4903",
+      "file_sha256": "c26c22e7e29583d12687d42cc4a513619012a7bf828f4761de680efbcba71c10",
+      "scope": ".NET 6 attaches a completion action to each outstanding task and synchronously waits on the event."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis 2.7.33 / .NET 6; subsequent production follow-up",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-2072682317",
+          "sample_kind": "Reporter response time before the stalls, approximate range",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "low_ms": 0,
+          "high_ms": 10,
+          "load_window": "several minutes"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-2072677543",
+          "sample_kind": "Open-connection diagnostic, worker and I/O snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "busy_workers": 241,
+          "minimum_workers": 4,
+          "busy_iocp": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-2072677543",
+          "sample_kind": "Same diagnostic, managed pool counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "threads": 361,
+          "queued_items": 1186,
+          "completed_items": 435500,
+          "timers": 35
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-2094781282",
+          "sample_kind": "Interpretation of the queue snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attribution": "shared thread pool delays connection and completion work"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-5537300145",
+          "sample_kind": "Application request before the change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "increments": "hundreds in parallel",
+          "wait": "WaitAll",
+          "occurrence": "multiple times per second"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/dotnet/runtime/blob/4822e3c3aa77eb82b2fb33c9321f923cf11ddde6/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L4814-L4818",
+          "sample_kind": "Reference .NET 6 wait path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "can_block_caller": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/dotnet/runtime/blob/4822e3c3aa77eb82b2fb33c9321f923cf11ddde6/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L4897-L4903",
+          "sample_kind": "Reference .NET 6 wait primitive",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wait_primitive": "ManualResetEventSlim"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-5537300145",
+          "sample_kind": "Reporter follow-up under production load",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch_calls_per_request": 1,
+          "reported_success_percent": 100,
+          "number_of_calls": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The before/after success comparison has no denominator or controlled load. The 0–10 ms range describes the previously working period, and the queue counts are one snapshot.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-2072677543": "3e5136e0bd84e5265af0db99c7c063ed46b3ecfcf57bf9bc00380edaebb70e0b",
+    "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-2072682317": "7bad730c687beb839b862c092b4536c7eb908deb6cb6d556f346659ca4015478",
+    "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-2094781282": "9bb76b58cb64017bd683f90a1a7e9bba45fc24e5b8230d8d077973a01facd836",
+    "https://github.com/seredis/StackExchange.Redis/issues/2701#issuecomment-5537300145": "abf2f281be058a408d46edb8bc4fe35763b6232f085d9a8ef5e3fadf88970b36"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "v6.0.0": "4822e3c3aa77eb82b2fb33c9321f923cf11ddde6"
+  }
+}
