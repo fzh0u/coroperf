@@ -2692,11 +2692,11 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "upstream_state": "open",
-      "upstream_comment_count": 6,
-      "last_upstream_activity": "2026-12-05T00:52:28Z",
-      "last_source_check": "2026-12-04T21:25:09+00:00",
-      "source_review_path": "data/investigations/eaief-42-sqlite-stall.json",
-      "upstream_follow_up_url": "https://github.com/FBAMBOO/eaief-product/issues/42#issuecomment-7423160018",
+      "upstream_comment_count": 7,
+      "last_upstream_activity": "2026-12-05T01:17:47Z",
+      "last_source_check": "2026-12-05T01:33:54.360829+00:00",
+      "source_review_path": "data/investigations/eaief-42-linux-waiter-comparison.json",
+      "upstream_follow_up_url": "https://github.com/FBAMBOO/eaief-product/issues/42#issuecomment-7429141250",
       "question": {
         "en": "Where was the Windows SQLite write when its test worker reached the 60-second limit?",
         "zh-CN": "Windows SQLite 写入测试触及 60 秒时限时，任务和连接线程分别在哪里？"
@@ -2710,12 +2710,12 @@
         "zh-CN": "将等待中的任务与其 SQLite 连接上已出队的操作关联。"
       },
       "offline_review_result": {
-        "en": "CoroPerf indexed two named asyncio task stacks and two thread stacks from the 3.14.10 job. At 48 s Task-3434 was leaving SQLBlobStore.put normally. The watchdog log followed the warning header by 12.001 s. Its connection-thread stack ended at aiosqlite/core.py line 63.",
-        "zh-CN": "CoroPerf 读取了 3.14.10 作业的两个具名 asyncio 任务栈和两个线程栈。第 48 秒，Task-3434 正沿 SQLBlobStore.put 的正常事务退出路径等待。预警发出 12.001 秒后，超时线程栈显示 aiosqlite 连接线程位于 core.py 第 63 行。"
+        "en": "CoroPerf aligned five distinct 48 s snapshots from two later Linux runs. In all three SQLite snapshots the event loop had one ready callback and the connection queue was empty. In the two PostgreSQL snapshots the ready count was zero and there was one scheduled timer.",
+        "zh-CN": "CoroPerf 对齐了后来两次 Linux 运行的五份不同的 48 秒快照。三份 SQLite 快照均有一个就绪回调，连接队列为空；两份 PostgreSQL 快照均无就绪回调，各有一个已安排的定时器。"
       },
       "source_review_result": {
-        "en": "Line 221 of CPython 3.14.10 contextlib resumes the transaction generator after a normal exit. The test collector follows cr_await only while cr_frame is exposed. The asynchronous-generator awaitable hides the inner commit and cleanup frames from this snapshot.",
-        "zh-CN": "CPython 3.14.10 的 contextlib 第 221 行在正常退出时恢复事务生成器。测试采集器只沿带 cr_frame 的对象遍历 cr_await。异步生成器的等待对象未暴露这个属性，因此这份栈看不到里面的提交和清理步骤。"
+        "en": "The Linux collector reports the whole loop’s ready queue, each task’s waiter and each connection’s queue independently. One SQLite snapshot includes an already-completed waiter. The original Windows exit stack stops at the async context-manager boundary; it does not identify the pending database operation.",
+        "zh-CN": "Linux 采集器分别读取整个事件循环的就绪队列、各任务等待的对象和各连接的队列。一份 SQLite 快照中有一个等待对象已经完成。原 Windows 事务退出栈只到异步上下文管理器，未给出具体数据库操作。"
       },
       "diagnosis_result": {
         "en": "The installed aiosqlite 0.22.1 release places the queued callable invocation on line 63 and the queue wait on line 59. The 60-second sample therefore locates a worker at the invocation. Its callable, connection-to-task mapping and execution duration remain unknown.",
@@ -2730,16 +2730,16 @@
         "zh-CN": "利用这些标识分别测量排队、SQLite 操作和结果送达事件循环的时间。"
       },
       "patch": {
-        "en": "PR #43 added timing to administrative changes. The blob transaction exit still has no phase timings in the second job.",
-        "zh-CN": "PR #43 为管理操作增加了计时。第二次故障的 blob 事务退出仍缺少分阶段计时。"
+        "en": "PR #43 added administrative timings. A later snapshot change also reported the waiting object and loop queues. The maintainer excluded the two Linux worker losses from the Windows issue, which remains open.",
+        "zh-CN": "PR #43 增加了管理操作计时；后续快照也记录了等待对象与事件循环队列。维护者将两次 Linux 工作进程退出排除在 Windows 案例之外，此 issue 仍开放。"
       },
       "validation": {
         "en": "The pip log names the 0.22.1 wheel. Its published core.py matches the release tag byte for byte. The 48-second task frame also matches the normal-exit branch of the installed Python version.",
         "zh-CN": "pip 日志给出了 0.22.1 wheel 文件名。公开发行包中的 core.py 与版本标签逐字节一致，48 秒任务栈的行号也对应所用 Python 版本的正常退出分支。"
       },
       "limits": {
-        "en": "The two snapshots are 12 seconds apart. The thread sample identifies neither the waiting task nor the native operation. The older Python 3.15.2 incident lacks independent driver-version verification.",
-        "zh-CN": "两份快照相隔约 12 秒。线程栈未标明所属任务和具体数据库操作。首次 Python 3.15.2 故障的驱动版本尚未独立核实。"
+        "en": "The two Windows occurrences remain the only ones counted here. An empty SQLite queue cannot identify the operation already running, and a ready callback cannot be assigned to a particular task from its count.",
+        "zh-CN": "目前计入该故障的仍是两次 Windows 记录。SQLite 队列为空时仍可能有操作正在执行，就绪回调数也无法说明回调属于哪个任务。"
       },
       "first_step": {
         "en": "Match the 60-second thread sample to the waiting task through a shared connection and operation ID.",
