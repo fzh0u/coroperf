@@ -1,0 +1,127 @@
+{
+  "checked_at": "2026-12-05T22:23:50.680256+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--15688",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In Dynamo 1.5.0 the flush handler awaits one reset and reports success even when vLLM 0.28.0 returns False. With KV blocks still held, the block pool returns before clearing its hash mappings. The worker response alone therefore cannot establish that a benchmark started with a cold prefix cache. The report supplies no measured change in cache-hit rate or request latency.",
+    "zh-CN": "Dynamo 1.5.0 的清缓存处理函数发起一次重置，即使 vLLM 0.28.0 返回 False，也会报告成功。仍有 KV 块被占用时，块池在清除哈希映射之前就返回。因此，只看工作进程的回复无法确认基准测试是否从冷缓存开始。报告没有给出命中率或请求延迟的实测差值。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/15688",
+  "source_issue_body_sha256": "8ef042b16fdc499406e80e02561d6922b81897ae594cca0fcb3bc553e60bcc2b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-27T09:35:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Both pinned releases establish the status mismatch on a declined reset.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/b83b1d9304ebfc624709ac46db32b1b6f1ff1615/components/src/dynamo/vllm/handlers.py#L1916-L1923",
+      "file_sha256": "cd8d0f817cf881e66b313b140dd8029d6a03c269215b22bc8aa4f98f175250f6",
+      "scope": "Dynamo 1.5.0 awaits one reset and returns ok on a normal return without checking its boolean value."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/2cf0a6915ce544dc493a0990f2ea38d81601128a/vllm/v1/engine/async_llm.py#L961-L966",
+      "file_sha256": "bceed0b3f5f0c834fef79525f2462a092f082390f0070526280abc95945837dd",
+      "scope": "The vLLM async engine forwards the reset result to its caller."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/2cf0a6915ce544dc493a0990f2ea38d81601128a/vllm/v1/core/block_pool.py#L773-L783",
+      "file_sha256": "ddee56dccb2208411b3a035918e917ce8f56a9858471e9ca12b420d5d79bc69c",
+      "scope": "The block pool subtracts free blocks from total. With other blocks held in addition to the reserved null block, it returns False before clearing the hash map."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/2cf0a6915ce544dc493a0990f2ea38d81601128a/vllm/v1/core/block_pool.py#L782-L794",
+      "file_sha256": "ddee56dccb2208411b3a035918e917ce8f56a9858471e9ca12b420d5d79bc69c",
+      "scope": "The successful branch clears cached hash mappings and visits the blocks to reset their hashes."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Dynamo 1.5.0 / vLLM 0.28.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/15688",
+          "sample_kind": "Benchmark interpretation in the report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cold_cache_verified_by_ok_response": false,
+          "observed_hit_rate": null,
+          "observed_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/b83b1d9304ebfc624709ac46db32b1b6f1ff1615/components/src/dynamo/vllm/handlers.py#L1916-L1923",
+          "sample_kind": "Dynamo flush handler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reset_attempts_per_call": 1,
+          "checks_returned_boolean": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/blob/2cf0a6915ce544dc493a0990f2ea38d81601128a/vllm/v1/engine/async_llm.py#L961-L966",
+          "sample_kind": "Async engine contract",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns_reset_result": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/blob/2cf0a6915ce544dc493a0990f2ea38d81601128a/vllm/v1/core/block_pool.py#L773-L783",
+          "sample_kind": "vLLM block-pool refusal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reserved_null_blocks": 1,
+          "hash_map_replaced_on_refusal": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/vllm-project/vllm/blob/2cf0a6915ce544dc493a0990f2ea38d81601128a/vllm/v1/core/block_pool.py#L782-L794",
+          "sample_kind": "vLLM successful reset",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "visits_each_block": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/15688#issuecomment-7214860536",
+          "sample_kind": "Issue resolution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_for_inactivity": true,
+          "confirmed_deployed_fix": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report describes benchmark contamination as a consequence. N in the quoted warning is a placeholder, and neither a measured block count nor a before/after run was supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/ai-dynamo/dynamo/issues/15688#issuecomment-7214860536": "84d9d49d8ae8476c68837bf586d2ee8694c2c5cd536409e58894929e15dc04c4"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "ai-dynamo/dynamo v1.5.0": "b83b1d9304ebfc624709ac46db32b1b6f1ff1615",
+    "vllm-project/vllm v0.28.0": "2cf0a6915ce544dc493a0990f2ea38d81601128a"
+  }
+}

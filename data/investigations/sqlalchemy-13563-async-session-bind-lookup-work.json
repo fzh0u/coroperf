@@ -1,0 +1,136 @@
+{
+  "checked_at": "2026-12-05T22:24:13.241644+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--13563",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In merged change 6945, reading AsyncSession.binds translates each entry in the sync session mapping and constructs an immutable result on each read. The underlying translation table is memoized and invalidated when a new async bind is registered. For a single bind, get_async_bind calls get_bind once. It returns a matching explicit async bind directly and otherwise translates the result. The issue requested API support and contains no timing or memory benchmark.",
+    "zh-CN": "已合并的改动 6945 中，每次读取 AsyncSession.binds 都会遍历同步会话映射，逐项转换并构建不可变结果。底层转换表可缓存，登记新的异步绑定会使缓存失效。查找单个绑定时，get_async_bind 调用一次 get_bind。若命中显式传入的异步绑定，直接返回该对象，否则转换查找结果。该 issue 是接口需求，没有耗时或内存基准。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/13563",
+  "source_issue_body_sha256": "8a6085554e25dac0a28d45b35a846106af4215202e8a51a8a5f53cc30f859d4a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-04T15:24:08Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source establishes which mapping is rebuilt, which lookup is cached, and how many calls a single resolution makes.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L466-L472",
+      "file_sha256": "3eeeea4b64b46bf08c3a0847230ecca4808b06b14265c286632eeb94eb1c086d",
+      "scope": "Reading AsyncSession.binds traverses the sync mapping and constructs an immutable mapping of translated values."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L282-L285",
+      "file_sha256": "3eeeea4b64b46bf08c3a0847230ecca4808b06b14265c286632eeb94eb1c086d",
+      "scope": "The separate translation lookup is memoized."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L313-L321",
+      "file_sha256": "3eeeea4b64b46bf08c3a0847230ecca4808b06b14265c286632eeb94eb1c086d",
+      "scope": "For each non-null bind visited during lookup construction, the code writes forward and reverse entries."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L440-L446",
+      "file_sha256": "3eeeea4b64b46bf08c3a0847230ecca4808b06b14265c286632eeb94eb1c086d",
+      "scope": "Registering a new asynchronous bind invalidates the translation lookup."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L1203-L1214",
+      "file_sha256": "3eeeea4b64b46bf08c3a0847230ecca4808b06b14265c286632eeb94eb1c086d",
+      "scope": "get_async_bind delegates once, returns a matching explicit async bind directly, and otherwise translates the resolved bind."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy main, Gerrit change 6945",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13563",
+          "sample_kind": "Issue type",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "request": "public async session bind access",
+          "latency_comparison_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L466-L472",
+          "sample_kind": "binds property",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "translations_per_sync_mapping_entry": 1,
+          "constructs_output_mapping_on_each_read": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L282-L285",
+          "sample_kind": "Underlying translation lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "memoized": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L313-L321",
+          "sample_kind": "Translation table construction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dictionary_assignments_per_non_null_bind_visited": 2
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L440-L446",
+          "sample_kind": "Registering a new async bind",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "invalidates_translation_lookup": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/2ec4cacf480f567308926c4e4dc22bbbc3d44ed8/lib/sqlalchemy/ext/asyncio/session.py#L1203-L1214",
+          "sample_kind": "Single bind resolution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "get_bind_calls": 1,
+          "returns_matching_explicit_bind_directly": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Counts describe the implementation. There is no application workload, regression or measured allocation size in the issue.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/13563#issuecomment-5542687951": "71f02068274816adcda072673e2799ddd258791707bf0b3f7c7c8656fe855406",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/13563#issuecomment-5528619404": "616e55ab44d269dd2b3b308c03fea19f848d92c596350933fc9a0834d8702e2d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "Gerrit 6940 on main": "93ab40efdcd58869c9dc772676423b7fbf412a5e",
+    "Gerrit 6945 on main": "2ec4cacf480f567308926c4e4dc22bbbc3d44ed8"
+  },
+  "upstream_review": {
+    "url": "https://gerrit.sqlalchemy.org/c/sqlalchemy/sqlalchemy/+/6945",
+    "revision": "2ec4cacf480f567308926c4e4dc22bbbc3d44ed8",
+    "status": "MERGED"
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-05T22:23:51.320690+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--565",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A MySqlConnection allows one operation at a time. An overlapping async call or a nested command while a reader is active can reach the same session guard. Both 0.45.0 and 0.45.1 reject a new command in the querying or canceling-query state. The confirmed 0.45.1 change names the busy connection in the error message. No throughput or wait time was reported.",
+    "zh-CN": "一个 MySqlConnection 同时只允许一项操作。异步调用重叠，或在读取器仍活动时执行嵌套命令，都可能触发同一检查。0.45.0 和 0.45.1 都在查询中或取消查询时拒绝新命令。维护者确认 0.45.1 改进了报错，明确指出连接正在使用。报告没有记录吞吐或等待时间。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/565",
+  "source_issue_body_sha256": "e6265b1c35f31b21cb387022e72128fedc29d6d70541e13a8bff4848b4e8dc80",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-01-18T15:30:53Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The release comparison locates the exact guard responsible for the report and shows what the diagnostic fix changed.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/4ff53918d9eb236ccc21156b385a792ee956c18e/src/MySqlConnector/Core/ServerSession.cs#L149-L161",
+      "file_sha256": "f969f3069d338a8c4af2417aa9213ba36b12e822ef1246e43cd00f64f5138cda",
+      "scope": "0.45.0 rejects the new operation while the session is Querying or CancelingQuery and describes an open reader."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/2273ca57d5fc7d8df183bc676ab08b5655d49e4b/src/MySqlConnector/Core/ServerSession.cs#L149-L161",
+      "file_sha256": "2fb7a5183690a6fc5bf9b6c6cf44cb3447888decbc0c44009c49729f37d3205d",
+      "scope": "0.45.1 checks the same two states and reports that the connection is in use."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/2273ca57d5fc7d8df183bc676ab08b5655d49e4b/docs/content/troubleshooting/connection-reuse.md#L11-L16",
+      "file_sha256": "8678d21cf796812d7a70286f84d63849b56fd59a625bf444e42bc7705d4b471e",
+      "scope": "The versioned guidance describes a single operation per connection, including when a reader is open."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 0.45.0 and 0.45.1",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/565",
+          "sample_kind": "Two forms of overlap in the original issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "simultaneous_async_calls": true,
+          "nested_operation_while_reader_open": true,
+          "observed_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/4ff53918d9eb236ccc21156b385a792ee956c18e/src/MySqlConnector/Core/ServerSession.cs#L149-L161",
+          "sample_kind": "0.45.0 session guard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rejected_states": [
+            "Querying",
+            "CancelingQuery"
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/2273ca57d5fc7d8df183bc676ab08b5655d49e4b/src/MySqlConnector/Core/ServerSession.cs#L149-L161",
+          "sample_kind": "0.45.1 session guard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rejected_states": [
+            "Querying",
+            "CancelingQuery"
+          ],
+          "error_names_connection": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/2273ca57d5fc7d8df183bc676ab08b5655d49e4b/docs/content/troubleshooting/connection-reuse.md#L11-L16",
+          "sample_kind": "Documented connection concurrency",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operations_at_a_time": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/565#issuecomment-425664480",
+          "sample_kind": "Maintainer release confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release": "0.45.1"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The single-operation limit is per connection. No pool-wide concurrency or latency measurements were supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/565#issuecomment-425664480": "5be4e153f5c5fb33af5988a162f99ff29fadf8c32ec13d3c36c868c9d24633d5",
+    "https://github.com/mysql-net/MySqlConnector/issues/565#issuecomment-425967347": "c6061ba024649c5c5384436e08fd23fc9842784d8d294291434c836270d9f1ca"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "mysql-net/MySqlConnector 0.45.0": "4ff53918d9eb236ccc21156b385a792ee956c18e",
+    "mysql-net/MySqlConnector 0.45.1": "2273ca57d5fc7d8df183bc676ab08b5655d49e4b"
+  }
+}

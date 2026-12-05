@@ -1,0 +1,147 @@
+{
+  "checked_at": "2026-12-05T22:23:51.955333+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--4274",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In pgJDBC 42.7.8 the ordinary schema-listing path submits one metadata query containing two references to current_schemas(true). PostgreSQL 17 can initialize a pending temporary namespace during that lookup. Recovery mode rejects initialization, producing the reported error. PR #4275 proposes looking up the existing temporary namespace instead. The report supplies no query latency or measured count of server-side function evaluations.",
+    "zh-CN": "pgJDBC 42.7.8 的常规架构枚举路径提交一条元数据查询，SQL 中有两处 current_schemas(true)。PostgreSQL 17 在获取搜索路径时可能初始化待创建的临时命名空间，恢复模式会拒绝这项操作并返回报告中的错误。尚未合并的 #4275 提议直接查询已有临时命名空间。报告没有提供查询延迟或服务端函数实际执行次数。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/4274",
+  "source_issue_body_sha256": "06a6dc071e3fee7cbdc073127cccccbbed606e3cdc9bbfa6a405d1a59c477c7c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-07-01T11:35:29Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported stack and server error align with the driver query and backend recovery check. The two textual references are independently countable.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/9a5492d99ce43507e318ce4bb56030f74b773d48/pgjdbc/src/main/java/org/postgresql/jdbc/PgDatabaseMetaData.java#L1665-L1671",
+      "file_sha256": "0ba39e25abbeed1e3acf32395e6193262fc7c0067ba2d6f848a617e04fbc1397",
+      "scope": "The 42.7.8 metadata query contains two textual references to the current search path in one SELECT."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/9a5492d99ce43507e318ce4bb56030f74b773d48/pgjdbc/src/main/java/org/postgresql/jdbc/PgDatabaseMetaData.java#L1677-L1683",
+      "file_sha256": "0ba39e25abbeed1e3acf32395e6193262fc7c0067ba2d6f848a617e04fbc1397",
+      "scope": "The driver submits the assembled metadata query once."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/backend/utils/adt/name.c#L294-L299",
+      "file_sha256": "bd0db91f200a93691447536d7781effe9c5c8c7a6db7994c5590ea5e508770fb",
+      "scope": "The SQL function asks PostgreSQL to materialize the current search path."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/backend/catalog/namespace.c#L4815-L4826",
+      "file_sha256": "9833291dcd080db1c4cba9f1353f141704ce8dd96c522a65932c192a32142305",
+      "scope": "When temporary namespace creation is pending the backend tries to initialize it."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/backend/catalog/namespace.c#L4410-L4414",
+      "file_sha256": "9833291dcd080db1c4cba9f1353f141704ce8dd96c522a65932c192a32142305",
+      "scope": "While in recovery, initialization reports a read-only SQL transaction error."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/39cffa8f210279c1580faf3729e7442fbe7e506c/pgjdbc/src/main/java/org/postgresql/jdbc/PgDatabaseMetaData.java#L1665-L1677",
+      "file_sha256": "f4cc9108c1356fe57fcfde8417446d3005ffd126b7631200415881f3c220adc1",
+      "scope": "The open proposal tests the existing temporary namespace identifier in the catalog query."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC 42.7.8 / PostgreSQL 17.0 reference sources",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/4274",
+          "sample_kind": "Upstream report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_server_major_versions": [
+            14,
+            15,
+            16,
+            17
+          ],
+          "metadata_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/9a5492d99ce43507e318ce4bb56030f74b773d48/pgjdbc/src/main/java/org/postgresql/jdbc/PgDatabaseMetaData.java#L1665-L1671",
+          "sample_kind": "Reference 42.7.8 generated SQL",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "textual_search_path_references": 2
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/9a5492d99ce43507e318ce4bb56030f74b773d48/pgjdbc/src/main/java/org/postgresql/jdbc/PgDatabaseMetaData.java#L1677-L1683",
+          "sample_kind": "Default getSchemas metadata path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "metadata_statement_submissions": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/backend/utils/adt/name.c#L294-L299",
+          "sample_kind": "PostgreSQL 17 search-path lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fetches_search_path": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/backend/catalog/namespace.c#L4815-L4826",
+          "sample_kind": "Pending namespace branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "may_initialize_temp_namespace": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/backend/catalog/namespace.c#L4410-L4414",
+          "sample_kind": "Recovery branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "error_condition": "read_only_sql_transaction"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/39cffa8f210279c1580faf3729e7442fbe7e506c/pgjdbc/src/main/java/org/postgresql/jdbc/PgDatabaseMetaData.java#L1665-L1677",
+          "sample_kind": "Proposed change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "looks_up_existing_temp_namespace": true,
+          "confirmed_released": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The proposed fix has no confirmed shipped retest here. SQL text occurrences do not give runtime function call counts.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "pgjdbc 42.7.8": "9a5492d99ce43507e318ce4bb56030f74b773d48",
+    "pgjdbc #4275 proposed head": "39cffa8f210279c1580faf3729e7442fbe7e506c",
+    "PostgreSQL 17.0": "d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e"
+  }
+}
