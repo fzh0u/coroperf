@@ -1,0 +1,121 @@
+{
+  "checked_at": "2026-12-05T12:58:28.609253+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--20098",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "TensorRT-LLM rc5 collected GPU memory usage on an idle heartbeat. The linked worker log reports CUDA error 304 after the GPU state was checkpointed. The executor loop exited, startup probes returned HTTP 503 and the deployment test was cancelled at 30 minutes. Dynamo merged a snapshot-worker change that disables the metrics that enable this heartbeat.",
+    "zh-CN": "TensorRT-LLM rc5 的空闲心跳会读取 GPU 显存用量。关联日志显示，GPU 状态进入快照后，该读取返回 CUDA 304，执行循环随之退出。恢复后的启动探针持续返回 HTTP 503，部署测试在 30 分钟时被取消。Dynamo 已合并修改，在快照工作进程上关闭触发该心跳的指标。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/20098",
+  "source_issue_body_sha256": "0fc6aaf82edeec439049a3dbd0347f4e7a8e20b34868825085ecd205f61459ff",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-04T22:33:47Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The worker evidence in the PR and the rc5 source corroborate the failing idle metric. The merged Dynamo revision establishes the configuration change.",
+  "source_lines": [
+    {
+      "url": "https://github.com/NVIDIA/TensorRT-LLM/blob/d4314fac700084dddd87118c0570dc5732df2e1e/tensorrt_llm/_torch/pyexecutor/py_executor.py#L9778-L9792",
+      "file_sha256": "b1c1c16f0e12d4ebc858a7158a4dc92b792c845f82771012316d5a2dc5fed4e7",
+      "scope": "On an empty rank-zero request queue the due heartbeat collects statistics."
+    },
+    {
+      "url": "https://github.com/NVIDIA/TensorRT-LLM/blob/d4314fac700084dddd87118c0570dc5732df2e1e/tensorrt_llm/_torch/pyexecutor/py_executor.py#L9869-L9878",
+      "file_sha256": "b1c1c16f0e12d4ebc858a7158a4dc92b792c845f82771012316d5a2dc5fed4e7",
+      "scope": "The quiescent record goes through the iteration statistics updater."
+    },
+    {
+      "url": "https://github.com/NVIDIA/TensorRT-LLM/blob/d4314fac700084dddd87118c0570dc5732df2e1e/tensorrt_llm/_torch/pyexecutor/py_executor.py#L3737-L3745",
+      "file_sha256": "b1c1c16f0e12d4ebc858a7158a4dc92b792c845f82771012316d5a2dc5fed4e7",
+      "scope": "The updater reads free and total GPU memory to populate memory usage."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/e48dd7200e40bea3be494907084fa9ff1f981f9a/components/src/dynamo/trtllm/workers/llm_worker.py#L493-L508",
+      "file_sha256": "7e720b6f8729efa0c09fd918af695e9bd6bea2b728e10cae1e6e1c8a850c2105",
+      "scope": "The merged Dynamo change disables publishing iteration, per-request and forward-pass metrics for snapshot workers when either enabling metrics flag is set."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/e48dd7200e40bea3be494907084fa9ff1f981f9a/components/src/dynamo/trtllm/workers/llm_worker.py#L536-L542",
+      "file_sha256": "7e720b6f8729efa0c09fd918af695e9bd6bea2b728e10cae1e6e1c8a850c2105",
+      "scope": "The resulting configuration controls enable_iter_perf_stats in the engine argument map."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Dynamo TRT-LLM snapshot deployment and TensorRT-LLM v1.4.0rc5",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/20098",
+          "sample_kind": "Reported post-merge deployment test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "job_cancelled_after_min": 30,
+          "startup_probe_http_status": 503,
+          "worker_ready_before_cancellation": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/pull/20097",
+          "sample_kind": "Worker evidence in the linked PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_idle_heartbeat_period_s": 1,
+          "cuda_error_code": 304,
+          "mem_query": "cuMemGetInfo_v2"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/d4314fac700084dddd87118c0570dc5732df2e1e/tensorrt_llm/_torch/pyexecutor/py_executor.py#L3737-L3745",
+          "sample_kind": "TensorRT-LLM rc5 idle metrics path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sampled_resource": "GPU memory use",
+          "initiated_by": "idle heartbeat"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/e48dd7200e40bea3be494907084fa9ff1f981f9a/components/src/dynamo/trtllm/workers/llm_worker.py#L493-L508",
+          "sample_kind": "Merged snapshot-worker configuration change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "disabled_flags": [
+            "publish_metrics",
+            "publish_per_request_metrics",
+            "publish_forward_pass_metrics"
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Thirty minutes is the CI cancellation boundary. A paired post-change startup duration and a successful run time for this exact job are not established by the cited material.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "upstream_change": {
+    "base": "a1ba8eea0a64291980e825c3819760265a11c5a6",
+    "head": "bacbc5c210c5cac35f12b8ab6e32c1da8f7f1152",
+    "merge": "e48dd7200e40bea3be494907084fa9ff1f981f9a",
+    "merged": true,
+    "url": "https://github.com/ai-dynamo/dynamo/pull/20097",
+    "author_body_sha256": "d97856514653f7de837775ef170c86c23c57b081caf9ebaecc4f990d113ce4ab",
+    "pr_page_sha256": "93a5d87626bc14994456f485e22f9d6e7cd6bbd3f33b67f7cc8f795f20bf5782"
+  }
+}

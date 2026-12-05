@@ -1,0 +1,112 @@
+{
+  "checked_at": "2026-12-05T12:58:27.965030+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--4338",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the idle read path examined in PR #4331, pgJDBC wraps the socket timeout and the replication layer translates it to “no data”. When the configured status interval sets the effective cadence, 10 s implies 0.1 wake-ups per second per stream and 100 ms implies 10. These are interval-based estimates. CPU time and allocation bytes were not measured.",
+    "zh-CN": "在关联 PR #4331 的空闲读取路径上，pgJDBC 包装一次套接字超时异常，复制层收到后返回暂无数据。若由状态更新间隔决定唤醒频率，10 秒对应每条流每秒 0.1 次，100 毫秒对应每秒 10 次。这两个数按间隔推算，上游未测量 CPU 耗时或分配字节数。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/4338",
+  "source_issue_body_sha256": "4bf245d3bab27ef889409fda245b0377da895fd2920392c1a2221bb9409e8126",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-08-06T19:23:40Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source confirms how a propagated idle read timeout is wrapped and translated. The rates quantify the issue’s two interval examples.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/246e29f6a7ea6512abfdc232a24d8738ef797d31/pgjdbc/src/main/java/org/postgresql/replication/fluent/AbstractStreamBuilder.java#L14-L18",
+      "file_sha256": "690a4a0d2b6545033a904795853173c8812f65a460216a0a739f82541aab28f4",
+      "scope": "The default replication status interval in the cited revision is ten seconds."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/246e29f6a7ea6512abfdc232a24d8738ef797d31/pgjdbc/src/main/java/org/postgresql/core/v3/replication/V3ReplicationProtocol.java#L121-L137",
+      "file_sha256": "281edaaa8c26eeff6a7a5c68680a7766b41d480c8732b2004de613459dd8bf15",
+      "scope": "A nonzero status interval sets a socket read deadline, retaining a shorter positive socket timeout if one is already configured."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/246e29f6a7ea6512abfdc232a24d8738ef797d31/pgjdbc/src/main/java/org/postgresql/core/VisibleBufferedInputStream.java#L194-L203",
+      "file_sha256": "0c9cfb3c7f6959e3fa9a5e0311f4babd1e15174a9fb8f71ff60f3e7df9c4ac7f",
+      "scope": "On a blocking read this branch propagates the socket timeout when timeout propagation is enabled."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/246e29f6a7ea6512abfdc232a24d8738ef797d31/pgjdbc/src/main/java/org/postgresql/core/v3/QueryExecutorImpl.java#L1389-L1397",
+      "file_sha256": "47622e231ccdc8282dd06f090c650dd9847c14839f61b18b8c9c51ae647c6d69",
+      "scope": "On an idle COPY read timeout the query executor creates a PSQLException whose cause is the original socket timeout."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/246e29f6a7ea6512abfdc232a24d8738ef797d31/pgjdbc/src/main/java/org/postgresql/core/v3/replication/V3PGReplicationStream.java#L163-L177",
+      "file_sha256": "debe1a9c64936245340fb650c61c802133e4695de13b706e1917e8dc978d74f7",
+      "scope": "The replication layer recognizes the nested socket timeout and returns no data to its caller."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC logical replication, pinned PR #4331 head cited by issue #4338",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/246e29f6a7ea6512abfdc232a24d8738ef797d31/pgjdbc/src/main/java/org/postgresql/replication/fluent/AbstractStreamBuilder.java#L14-L18",
+          "sample_kind": "Default replication status interval",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "status_interval_ms": 10000
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/4338",
+          "sample_kind": "Illustrative idle cadence per stream when the status interval controls the wake-ups",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "interval_ms": [
+            10000,
+            100
+          ],
+          "estimated_wakeups_per_second": [
+            0.1,
+            10
+          ],
+          "wall_clock_sample": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/246e29f6a7ea6512abfdc232a24d8738ef797d31/pgjdbc/src/main/java/org/postgresql/core/v3/QueryExecutorImpl.java#L1389-L1397",
+          "sample_kind": "Exception objects on the propagated idle wake-up path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "socket_timeout_exceptions": 1,
+          "driver_wrapper_exceptions": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/246e29f6a7ea6512abfdc232a24d8738ef797d31/pgjdbc/src/main/java/org/postgresql/core/v3/replication/V3PGReplicationStream.java#L163-L177",
+          "sample_kind": "Disposition of the wrapped idle read timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "result": "null (no data)"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The estimates assume an idle stream, a propagated timeout and a status interval that governs the effective read deadline. They do not measure actual wake-ups, heap bytes or latency. The new return-value path discussed in #4338 is a proposal.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  }
+}

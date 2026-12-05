@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T12:58:28.264501+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1085",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "At a 500 ms timeout the reporter said 99.9% of requests avoided a timeout. At 200 ms they saw more timeout exceptions with eight counters at zero. In v1.2.6 those counters are read while formatting the error, after the synchronous wait expires. They cannot establish whether that request was sent or where it spent its time.",
+    "zh-CN": "报告者称，超时设为 500 毫秒时，99.9% 的请求未超时；改为 200 毫秒后，超时异常增多，八个诊断计数均为零。v1.2.6 在同步等待超时后才读取计数并生成错误信息。这些快照无法判定该请求是否已发出，也无法定位等待发生在哪里。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1085",
+  "source_issue_body_sha256": "7562adce1e3d65f0e8c01805f0162f7783e67bfb0b8fc8dd55b83f25647f322b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-04-04T09:08:44Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source confirms when the diagnostic was sampled. The original request delay and its location remain unresolved.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/ConnectionMultiplexer.cs#L2025-L2039",
+      "file_sha256": "080c2923fe84ca8e528f50038091b52a5748e2026c3671623cd039131ae99a1b",
+      "scope": "The 1.2.6 synchronous path attempts to post the message to the bridge before waiting. The timeout branch runs if that wait expires."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/ConnectionMultiplexer.cs#L2054-L2071",
+      "file_sha256": "080c2923fe84ca8e528f50038091b52a5748e2026c3671623cd039131ae99a1b",
+      "scope": "Detailed counters are queried after the wait expires, as the timeout message is formatted."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/PhysicalBridge.cs#L201-L218",
+      "file_sha256": "479cb803d290a120b0b45742a0045f744660ff1333d0f4cc00f1257fab62c494",
+      "scope": "Queue length is the sum of the current unsent, awaiting response and awaiting completion counts for the bridge."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/ServerEndPoint.cs#L396-L405",
+      "file_sha256": "c6909116d0b3cf42653c7f39b0ce26e12b3c70631052e648b35afd9e26e76fe8",
+      "scope": "When the requested bridge is absent the endpoint supplies zeros; otherwise it asks the bridge for its current counts."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis 1.2.6, mostly synchronous ASP.NET workload using Azure Redis",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1085",
+          "sample_kind": "Mostly synchronous Azure workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_timeout_ms": 500,
+          "reported_percent_without_timeout": 99.9
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1085",
+          "sample_kind": "Second timeout setting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_timeout_ms": 200,
+          "reported_timeout_rate": null,
+          "diagnostic_counters": {
+            "queue": 0,
+            "qu": 0,
+            "qs": 0,
+            "qc": 0,
+            "wr": 0,
+            "wq": 0,
+            "in": 0,
+            "ar": 0
+          }
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/ConnectionMultiplexer.cs#L2054-L2071",
+          "sample_kind": "Version 1.2.6 synchronous diagnostic timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "counter_read": "after the synchronous wait expires",
+          "counters_are_per_request_history": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1085",
+          "sample_kind": "Desired timeout, not a reported trial",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "target_ms": 100
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The thread has no sample size or numerical timeout rate at 200 ms, no per-request timestamps and no later paired rerun. The 100 ms value was a goal.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/1085#issuecomment-470675450": "08dcdce9dc733fda2dca7deae823df5c9c9bc7c19f3b856dd9a849acdfba7f7d",
+    "https://github.com/seredis/StackExchange.Redis/issues/1085#issuecomment-479815816": "28679dca0cfa0975ffa66517ace19b73b342d6967ffd7995004f809a88df9770"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  }
+}
