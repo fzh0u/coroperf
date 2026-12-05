@@ -1,0 +1,122 @@
+{
+  "checked_at": "2026-12-05T08:16:19.004987+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--6046",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With native notifications enabled, each ordinary RDMA endpoint registered two 16 MiB host buffers at construction. Its notification worker slept for 10 µs between empty polls. The reporter observed about 12,000 wakeups/s on an idle client. The separate two-sided control worker used a 100 µs idle sleep. PR #5723 proposed a per-engine opt-out and was open at review.",
+    "zh-CN": "启用原生通知时，每个普通 RDMA 端点在创建时注册两个 16 MiB 的主机缓冲区。通知线程每次空轮询后休眠 10 微秒，报告人在空闲客户端观察到约每秒 1.2 万次唤醒。双边 RDMA 的控制线程使用独立的 100 微秒空闲休眠间隔。允许单个引擎关闭该功能的 PR #5723 在核对时仍未合并。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/6046",
+  "source_issue_body_sha256": "51b63f39b332ae6e2a858723350e33151ef4243cb7e5cebf6f888bf404242792",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T04:31:45Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The allocation, registration and polling code identify the sources of baseline memory and wakeups. The registered-byte count is calculated from source constants.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/src/transport/rdma_transport/rdma_endpoint.cpp#L164-L169",
+      "file_sha256": "3b5d0d83be54d613805f5399e9b07e11003d565a04f79bb612c0cb6430810d85",
+      "scope": "The endpoint initializes its notification resources during construction if native notifications are enabled."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/include/transport/rdma_transport/rdma_endpoint.h#L162-L164",
+      "file_sha256": "4a18842c60422a51dff80311ef71ba26f77f6d5dc571e442d383add5de41266a",
+      "scope": "Each buffer has 256 slots of 65,536 bytes."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/src/transport/rdma_transport/rdma_endpoint.cpp#L500-L507",
+      "file_sha256": "3b5d0d83be54d613805f5399e9b07e11003d565a04f79bb612c0cb6430810d85",
+      "scope": "The endpoint separately allocates and registers send and receive buffers of the same size."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L412-L420",
+      "file_sha256": "58b5b1d2f66aba1b7b8f1b5a04668a5727810713d50300c29820a16fec3bbab0",
+      "scope": "The notification worker polls the completion queues and sleeps when no completion is found."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/src/transport/rdma_twosided/rdma_twosided_transport.cpp#L44-L53",
+      "file_sha256": "d2646c927dece43e37b7d55361898be7a1094bec3d14ecfe2d0602b8285e441d",
+      "scope": "Installation of the two-sided transport starts its worker when notifications are enabled."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/src/transport/rdma_twosided/ctrl_plane.cpp#L258-L276",
+      "file_sha256": "6ca6a832d082b518431166ec52429068c6aa75c77210e2836a3ea6b3165e6ded",
+      "scope": "The two-sided worker periodically checks control channels even when none have work."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/a4a690de8377ff2e5ca80ea5953644bdb3a2c3c5/mooncake-store/src/client_service.cpp#L975-L981",
+      "file_sha256": "a8cd4a564ab1f6fcc7eeedfb50fb4d8e2aaf7a3cee4e6069930de1d6e00791c6",
+      "scope": "The open proposal disables native notifications specifically on the Store-managed engine."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake classic RDMA native notifications and two-sided control worker",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/src/transport/rdma_transport/rdma_endpoint.cpp#L500-L507",
+          "sample_kind": "Nominal registered host-buffer bytes for one native-notification endpoint",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "slots_per_buffer": 256,
+          "bytes_per_slot": 65536,
+          "buffer_count": 2,
+          "bytes_per_endpoint": 33554432
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L412-L420",
+          "sample_kind": "Ordinary RDMA idle loop configured sleep",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "idle_sleep_us": 10
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/6046",
+          "sample_kind": "Issue author’s approximate idle-client wakeup rate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_wakeups_per_s_approx": 12000,
+          "transport": "ordinary rdma"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-transfer-engine/src/transport/rdma_twosided/ctrl_plane.cpp#L258-L276",
+          "sample_kind": "Two-sided RDMA idle loop configured sleep",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "idle_sleep_us": 100
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The two transports have distinct workers. Configured sleeps are not measured wakeup rates. No matched trace quantifies connection setup time, CPU savings or a post-change result.",
+  "upstream_comment_sha256": {},
+  "reviewed_pull_head": "a4a690de8377ff2e5ca80ea5953644bdb3a2c3c5",
+  "reviewed_pull_state": "open",
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/5723",
+    "body_sha256": "b5ff8124ca8f13d7714253e29212b5b4369739ff3d19752fb8a777e3bee1cc5c"
+  }
+}

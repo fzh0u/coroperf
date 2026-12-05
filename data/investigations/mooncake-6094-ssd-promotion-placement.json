@@ -1,0 +1,80 @@
+{
+  "checked_at": "2026-12-05T08:16:20.700768+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--6094",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Both prefetch and promotion tasks used a helper that requested a destination with zero preferred segments. The master could therefore allocate on a different client even when the SSD holder also had memory. The RFC proposes a local preference and supplies no placement counts, latency or throughput comparison.",
+    "zh-CN": "预取和数据提升任务共用一个分配函数，请求中的首选内存段列表为空。因此，即使 SSD 所在客户端有可用内存，主节点也可以选择其他客户端的内存段。RFC 提议增加本地优先选项，未报告实际落点次数、延迟或吞吐量对照。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/6094",
+  "source_issue_body_sha256": "85e7d648156eb52ca87619d40011ba7ad5886fcf0dc87786fcd639e4d451a068",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T08:07:26Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Empty preferences and the documented allocation policy explain the absence of a local placement guarantee. The issue requests a policy option.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-store/src/file_storage.cpp#L1688-L1696",
+      "file_sha256": "6d5f6d17a1c4e8a20c021ce88010b97b15ba81df0da5195181beb94d6501ed12",
+      "scope": "Disk promotion sends an empty list of preferred memory segments when requesting a destination."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-store/src/file_storage.cpp#L1804-L1809",
+      "file_sha256": "6d5f6d17a1c4e8a20c021ce88010b97b15ba81df0da5195181beb94d6501ed12",
+      "scope": "Best-effort prefetch uses the same promotion helper."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-store/src/file_storage.cpp#L1893-L1896",
+      "file_sha256": "6d5f6d17a1c4e8a20c021ce88010b97b15ba81df0da5195181beb94d6501ed12",
+      "scope": "The promotion-task path also uses the helper."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/docs/source/design/store/ssd-prefetch.md#L7-L13",
+      "file_sha256": "34be2d40559c224b4c54af6281623cc453a878cd9922e0178d5d20043aa3acfb",
+      "scope": "The design places the result in cluster memory allocated by the master, potentially on another client."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake Store SSD promotion and prefetch placement contract",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-store/src/file_storage.cpp#L1688-L1696",
+          "sample_kind": "Current master-allocation request for one promoted key",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preferred_segment_count": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/docs/source/design/store/ssd-prefetch.md#L7-L13",
+          "sample_kind": "Published SSD prefetch placement contract",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "holder_local_destination_guaranteed": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No observed remote-placement frequency, bandwidth or benchmark supports a claim about performance impact.",
+  "upstream_comment_sha256": {},
+  "review_outcome": "placement-policy proposal with no measured regression",
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}

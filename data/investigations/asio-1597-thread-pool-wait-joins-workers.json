@@ -1,0 +1,76 @@
+{
+  "checked_at": "2026-12-05T08:16:20.040300+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--1597",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Boost 1.83 thread_pool::wait releases the pool’s work reference and joins its threads. After wait returned in the example, the original pool workers had exited, so they could not execute the next posted handler. The issue gives no timing for the post call itself.",
+    "zh-CN": "Boost 1.83 的 thread_pool::wait 释放线程池持有的工作引用，再等待工作线程退出。因此示例中 wait 返回后，原池的工作线程已经退出，无法执行随后投递的处理函数。报告没有测量 post 调用本身的耗时。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/1597",
+  "source_issue_body_sha256": "58effe64ea2f1ff190039f8d787eee573e692d0ef686700c2b5e967e819ce2d1",
+  "upstream_state": "open",
+  "upstream_updated_at": "2025-02-25T02:17:54Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The release implementation and API contract explain the lack of worker execution after wait returns.",
+  "source_lines": [
+    {
+      "url": "https://github.com/boostorg/asio/blob/f2fbbd824c1fafa67c1b9c7ee6e4d2649b343a46/include/boost/asio/thread_pool.hpp#L137-L143",
+      "file_sha256": "a443d310ac40cf3ba679722536fcff83cfb1a9a8691ea383c948977b39ab166a",
+      "scope": "The documented wait concerns thread completion."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/f2fbbd824c1fafa67c1b9c7ee6e4d2649b343a46/include/boost/asio/impl/thread_pool.ipp#L87-L96",
+      "file_sha256": "7885fc2efb1802d46c8804aa64a4fb368412166e6ac87b36c642453835d66ba2",
+      "scope": "The constructor starts scheduler work and creates the pool threads."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/f2fbbd824c1fafa67c1b9c7ee6e4d2649b343a46/include/boost/asio/impl/thread_pool.ipp#L133-L137",
+      "file_sha256": "7885fc2efb1802d46c8804aa64a4fb368412166e6ac87b36c642453835d66ba2",
+      "scope": "wait releases the pool’s scheduler-work count and joins the worker threads."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Boost.Asio 1.83 thread_pool worker lifecycle",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/1597",
+          "sample_kind": "Configuration in the issue example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_threads": 10,
+          "posts_after_wait": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/boostorg/asio/blob/f2fbbd824c1fafa67c1b9c7ee6e4d2649b343a46/include/boost/asio/impl/thread_pool.ipp#L133-L137",
+          "sample_kind": "Boost 1.83 wait implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "releases_work_reference": true,
+          "joins_pool_threads": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue provides a usage example and no enqueue timing, trace or separate executor configuration. The demonstrated consequence is about handler execution on the joined pool.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  }
+}

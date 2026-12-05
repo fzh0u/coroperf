@@ -1,0 +1,98 @@
+{
+  "checked_at": "2026-12-05T08:16:19.370034+00:00",
+  "discovery_issue_id": "dotnet--runtime--31316",
+  "local_application_execution": false,
+  "summary": {
+    "en": "TestServer read the custom gRPC request through the default HttpContent stream factory. That factory returned a memory stream only after buffering finished, while the producer kept serialization open until its writer completed. This explains the delay before the consumer could read the body. The closing PR documented the API behavior.",
+    "zh-CN": "TestServer 通过 HttpContent 默认实现读取自定义 gRPC 请求体。默认实现先把内容写入内存，缓冲完成才返回可读流。推送端则一直等到写入方报告结束。两者组合，使消费端要等到请求体写完才能开始读取。关闭该 issue 的 PR 补充了 API 文档。"
+  },
+  "issue": "https://github.com/dotnet/runtime/issues/31316",
+  "source_issue_body_sha256": "9760c86f9ea52a56eb713982737abf8829dd78c8bdffbe4c023677de3d0e2881",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-03-22T10:26:46Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The cited base implementation and producer explain the completion dependency for this type of request content.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/corefx/blob/26d7b6626ab0385a1158e674855f81ab73f628e0/src/System.Net.Http/src/System/Net/Http/HttpContent.cs#L254-L271",
+      "file_sha256": "d0db375b3e544afb2271f79ccc100c4ba56ae2c75cdb97c3f9df751ce6a2c69b",
+      "scope": "The base reader delegates to the virtual content-stream factory when it has no prior buffer or cached stream."
+    },
+    {
+      "url": "https://github.com/dotnet/corefx/blob/26d7b6626ab0385a1158e674855f81ab73f628e0/src/System.Net.Http/src/System/Net/Http/HttpContent.cs#L453-L459",
+      "file_sha256": "d0db375b3e544afb2271f79ccc100c4ba56ae2c75cdb97c3f9df751ce6a2c69b",
+      "scope": "The default stream factory waits for content buffering before returning its memory stream."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-dotnet/blob/9e39edb0a3fc7a625085490bf64c2794870a519e/src/Grpc.Net.Client/Internal/PushStreamContent.cs#L40-L50",
+      "file_sha256": "ee6f9546ffea082ffa5d12b61d19a4f0243836ace288c0ebd37774f600577bdb",
+      "scope": "The push producer flushes headers and then keeps serialization open until the writer reports completion."
+    },
+    {
+      "url": "https://github.com/dotnet/dotnet-api-docs/blob/df7d9ef6c21011b626626c9a4ada9782bb3a4271/xml/System.Net.Http/HttpContent.xml#L901-L904",
+      "file_sha256": "64340ce18f702ae6a92ca97ae3c55846684637c0567e93fa3f62b35b0fafdf3d",
+      "scope": "The merged API documentation describes the buffering default and the derived implementation override."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Historical .NET HttpContent, ASP.NET Core TestServer and gRPC push content",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dotnet/runtime/issues/31316#issuecomment-547692176",
+          "sample_kind": "Reporter’s TestServer request-body consumption path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reader": "HttpContent.ReadAsStreamAsync",
+          "producer": "custom push content"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/corefx/blob/26d7b6626ab0385a1158e674855f81ab73f628e0/src/System.Net.Http/src/System/Net/Http/HttpContent.cs#L453-L459",
+          "sample_kind": "Base HttpContent stream availability",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "buffer_complete_before_return": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-dotnet/blob/9e39edb0a3fc7a625085490bf64c2794870a519e/src/Grpc.Net.Client/Internal/PushStreamContent.cs#L40-L50",
+          "sample_kind": "Historical gRPC request serialization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "awaits_writer_completion": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Derived content can override the stream factory. The issue supplies no measured first-byte delay or allocation total for this TestServer path. A separate comment about a JSON parser concerns a different workload.",
+  "upstream_comment_sha256": {
+    "https://github.com/dotnet/runtime/issues/31316#issuecomment-547692176": "a81c5a352e2afae32334f13d5a32baa736cbd9a33ad065c208794a693ea1ddb2",
+    "https://github.com/dotnet/runtime/issues/31316#issuecomment-604520491": "fe45e309189f924b73389e60db9d105ea6afea1317f508e9b747a49c290202e5"
+  },
+  "reviewed_pull_head": "df7d9ef6c21011b626626c9a4ada9782bb3a4271",
+  "reviewed_pull_state": "merged",
+  "discussion_coverage": {
+    "captured_comments": 17,
+    "upstream_comment_count": 17
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/dotnet/dotnet-api-docs/pull/8507",
+    "body_sha256": "e19695e9b3bd8777e81262146d65e4e463d2a6653022abae5fd814e49f5b30ce"
+  }
+}

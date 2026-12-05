@@ -1,0 +1,98 @@
+{
+  "checked_at": "2026-12-05T08:16:19.718524+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--689",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In asyncpg 0.22.0, the binary record-copy loop could not await the next row from the reporter’s asynchronous producer. PR #713 added an async-iteration branch and retained synchronous input. Its regression test passes a generator to one COPY call and expects 101 rows. The issue gives no throughput comparison.",
+    "zh-CN": "asyncpg 0.22.0 的二进制 COPY 用同步迭代读取记录，无法等待异步生产者的下一行。PR #713 新增异步迭代分支，并保留同步输入路径。回归测试把一个异步生成器交给一次 COPY 调用，预期写入 101 行。上游没有给出吞吐量对照。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/689",
+  "source_issue_body_sha256": "e26a526a79d92091661181fb6681c2aa0bd0d766688652336a7bce3b674df09c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-08-10T00:16:28Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The historical loop, revised protocol and regression test establish why the producer could not supply rows asynchronously.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/161607603adae789d4392502859cc7bbdec7240b/asyncpg/protocol/protocol.pyx#L435-L446",
+      "file_sha256": "40ab054763507aaa7bbf0b0d0fe86b11d1020446a2bd6cda38c1a60de67311fa",
+      "scope": "Version 0.22.0 reads record objects using synchronous iteration."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/2706ed2c20043c10e5549a1605cab6df57c0273c/asyncpg/protocol/protocol.pyx#L441-L449",
+      "file_sha256": "958e1ef78fad54bd5741a22bb8ea7fb6370a278ac5ef6082b27cb40635d4b2ac",
+      "scope": "The new branch awaits records from an asynchronous iterable before encoding its columns."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/2706ed2c20043c10e5549a1605cab6df57c0273c/asyncpg/protocol/protocol.pyx#L459-L466",
+      "file_sha256": "958e1ef78fad54bd5741a22bb8ea7fb6370a278ac5ef6082b27cb40635d4b2ac",
+      "scope": "Ordinary record iterables retain their existing loop."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/2706ed2c20043c10e5549a1605cab6df57c0273c/tests/test_copy.py#L655-L665",
+      "file_sha256": "1d4f8def6475da7f39f10b3d0c21cb230a85ee3ea4d7456b5e6b3de00ec129d8",
+      "scope": "The upstream test supplies an async generator and expects 101 rows from one COPY operation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/Cython",
+      "runtime": "asyncpg 0.22.0 binary record-copy protocol and merged async iterable support",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/blob/161607603adae789d4392502859cc7bbdec7240b/asyncpg/protocol/protocol.pyx#L435-L446",
+          "sample_kind": "Original binary record-copy input contract",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "iterates_asynchronously": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/2706ed2c20043c10e5549a1605cab6df57c0273c/asyncpg/protocol/protocol.pyx#L441-L449",
+          "sample_kind": "Merged async record-copy input path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "iterates_asynchronously": true,
+          "retains_sync_path": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/2706ed2c20043c10e5549a1605cab6df57c0273c/tests/test_copy.py#L655-L665",
+          "sample_kind": "Source-defined regression test expectation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "copy_invocations": 1,
+          "expected_rows": 101
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The row count is a regression-test expectation, not a performance measurement. No reconnect count, round-trip reduction or throughput gain was measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/689#issuecomment-792949798": "82a8843f55c2c210531f6befb17270a480e12543a3f34c011795a0ed4f203a30"
+  },
+  "reviewed_pull_head": "2706ed2c20043c10e5549a1605cab6df57c0273c",
+  "reviewed_pull_state": "merged",
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/MagicStack/asyncpg/pull/713",
+    "body_sha256": "9d0b5f99ea2892970301c76537d77b0fdcc6eb8914537e2166f623595252a8cc"
+  }
+}
