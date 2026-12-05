@@ -1,0 +1,120 @@
+{
+  "checked_at": "2026-12-05T13:44:36.914884+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--1296",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the 48.0.1 report, Q47 failed at stage 10. The posted window grouped on five columns, while its input sort listed four and omitted d_year. The unified plan could use a dependency that the distributed stage no longer knew. Merged PR #1306 enforces sort requirements at stage boundaries. Its regression test expects four result rows.",
+    "zh-CN": "48.0.1 的 Q47 在第 10 阶段失败。日志中窗口按 5 列分区，输入只按 4 列排序，少了 d_year。原计划可以利用的列依赖信息在分阶段后丢失。已合并的 PR #1306 在阶段边界重新检查排序要求，回归用例预期返回 4 行。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/1296",
+  "source_issue_body_sha256": "7a0de8ef3ccf26e8ca84d43aba53696518c56dc416149177e399e153b17f39e1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-09-01T16:02:07Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream plan and merged change identify the lost ordering information at a shuffle boundary.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/7d9fcd0fafd914e7a67b4ebeae31abd460803e91/ballista/scheduler/src/planner.rs#L125-L136",
+      "file_sha256": "af665c63b84135b091cf55fbe3805cda459ef7aebeec85641017257d7371418b",
+      "scope": "The merged planner enforces ordering on the child before writing a coalescing shuffle stage."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/7d9fcd0fafd914e7a67b4ebeae31abd460803e91/ballista/scheduler/src/planner.rs#L156-L170",
+      "file_sha256": "af665c63b84135b091cf55fbe3805cda459ef7aebeec85641017257d7371418b",
+      "scope": "The hash-repartition branch restores required ordering before constructing the shuffle writer."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/7d9fcd0fafd914e7a67b4ebeae31abd460803e91/ballista/client/tests/bugs.rs#L131-L143",
+      "file_sha256": "71ec84aea77051d00d2bc5340934ae735bc7b9d255569524259ca7de6d4e25a8",
+      "scope": "The regression fixture expects four rows for the window query."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista 48.0.1 Q47 report and merged stage-ordering change",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/issues/1296#issuecomment-3223060640",
+          "sample_kind": "Stage 10 physical plan in the reported failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": 10,
+          "window_partition_keys": [
+            "i_category",
+            "i_brand",
+            "s_store_name",
+            "s_company_name",
+            "d_year"
+          ],
+          "sort_keys": [
+            "i_category",
+            "i_brand",
+            "s_store_name",
+            "s_company_name"
+          ],
+          "shuffle_reader_partitions": 16
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1306",
+          "sample_kind": "Merged PR explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "accounting_scope": "a fact about column values available in the unified plan may be lost when stages are separated"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/7d9fcd0fafd914e7a67b4ebeae31abd460803e91/ballista/scheduler/src/planner.rs#L156-L170",
+          "sample_kind": "Stage planning change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sort_rule": "EnforceSorting",
+          "placement": "before hash shuffle writer"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion-ballista/blob/7d9fcd0fafd914e7a67b4ebeae31abd460803e91/ballista/client/tests/bugs.rs#L131-L143",
+          "sample_kind": "Regression fixture expectation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_result_rows": 4,
+          "query_runtime_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The four rows are the expected result of the reduced regression fixture. No before/after execution time or sort cost is reported.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion-ballista/issues/1296#issuecomment-3223060640": "2cd4a9491b88ce7eecfad6ba402d3e6208b0e7439e2d029212213eb130c212bd",
+    "https://github.com/apache/datafusion-ballista/issues/1296#issuecomment-3223573365": "abca4e1686cefa123346a7cabedd3c99ee6efb07769ccab39130c485c663e078"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "linked_changes": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/pull/1306",
+      "merge_commit": "7d9fcd0fafd914e7a67b4ebeae31abd460803e91",
+      "title": "fix: Ensure stage-level sort requirements are enforced in distributed planning",
+      "body_sha256": "80d12b730178ca55032f89dc8720f5cb1a753c5688439390c07c53e174f2ee71"
+    }
+  ]
+}
