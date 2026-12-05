@@ -1,0 +1,129 @@
+{
+  "checked_at": "2026-12-05T13:58:10.988613+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--1349",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A query configured with a 1 ms timeout returned three rows. Before PR #1364 the driver sent the query without starting a timer. Version 2.3.0 arms the timer when the query starts. A later upstream test covers both expiry and successful completion. The report gives no elapsed time for the three-row query.",
+    "zh-CN": "一条设置了 1 毫秒超时的查询返回了 3 行。PR #1364 之前，驱动发送查询时没有启动查询计时器。2.3.0 版在查询开始时按配置启动计时器，后续上游测试覆盖了超时和按时返回两种情况。报告未记录这次查询的实际耗时。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/1349",
+  "source_issue_body_sha256": "40263c700502d9028c885c08138db4d35983ada7335eceacb6e481b052e3dbff",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-08-10T00:46:52Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original three-row result, merged change referencing this issue, and tagged source establish the missing per-query timeout implementation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/4e22e33495287c4c46336154ccfba01d3b23e9df/lib/commands/query.js#L44-L57",
+      "file_sha256": "c206a62f13259a7d643e7b7aece8477b2944de0df37d41fadfa377e74dc9f809",
+      "scope": "Before the patch the Query start path sends the statement without arming a per-query timer."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/05e9e153a3c8530c957140b59a654a999e7c3c6e/lib/commands/query.js#L47-L60",
+      "file_sha256": "0657c7034402b806c761a3d8c0f6d55c6b8dc2bff46f40f4d0d06ba159c26d88",
+      "scope": "In 2.3.0 a query arms its configured timeout as the command starts, before writing the packet."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/05e9e153a3c8530c957140b59a654a999e7c3c6e/lib/commands/query.js#L290-L297",
+      "file_sha256": "0657c7034402b806c761a3d8c0f6d55c6b8dc2bff46f40f4d0d06ba159c26d88",
+      "scope": "The timer uses the configured duration."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/05e9e153a3c8530c957140b59a654a999e7c3c6e/lib/commands/query.js#L300-L314",
+      "file_sha256": "0657c7034402b806c761a3d8c0f6d55c6b8dc2bff46f40f4d0d06ba159c26d88",
+      "scope": "On expiry the driver reports a query timeout to the result callback or error listener."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/361d232c4b6bd3afd048427da0c4af012488d031/test/integration/connection/test-query-timeout.test.mts#L18-L39",
+      "file_sha256": "191e58d0af3f6e0b0acdf7925409d426af95ac2932827906f12d35142b82ea60",
+      "scope": "The later integration fixture checks the error code and the result under two different query deadlines."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 query implementation before PR #1364 and in release 2.3.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1349#issuecomment-865167630",
+          "sample_kind": "Reporter’s direct promise query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_timeout_ms": 1,
+          "returned_rows": 3,
+          "reported_elapsed_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/blob/4e22e33495287c4c46336154ccfba01d3b23e9df/lib/commands/query.js#L44-L57",
+          "sample_kind": "Pre-change query start path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "per_query_timer_armed": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/05e9e153a3c8530c957140b59a654a999e7c3c6e/lib/commands/query.js#L47-L60",
+          "sample_kind": "Query start path shipped in 2.3.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "per_query_timer_armed": true,
+          "coverage": "query command"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/361d232c4b6bd3afd048427da0c4af012488d031/test/integration/connection/test-query-timeout.test.mts#L18-L39",
+          "sample_kind": "Later upstream test expectations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_budget_ms": [
+            500,
+            5000
+          ],
+          "server_sleep_s": [
+            3,
+            1
+          ],
+          "expected_results": [
+            "PROTOCOL_SEQUENCE_TIMEOUT",
+            "one row"
+          ],
+          "observed_elapsed_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original mysql2 version and observed wall time were not supplied. Test budgets are configured values. The client timeout does not measure server execution time.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/1349#issuecomment-865167630": "054ea9671d1e85ebb9686207233b379e1f43c8c79200d96e70f879db7846f743",
+    "https://github.com/sidorares/node-mysql2/issues/1349#issuecomment-5234745352": "fab1b4144579d0e3a6837392c7d5df1e3d813ce20f54b6e47545b3b3a3bd26d3"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "linked_changes": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/pull/1364",
+      "merge_commit": "772bbbdc53fdb3b11cb3296bce7be63c4dfd6c86",
+      "title": "feat(query): add timeout option",
+      "body_sha256": "ce3d6ff5fe47b159767d7b451075e7b5b581dc18e8fe949ddfbc8d6b9cc225f8"
+    }
+  ]
+}

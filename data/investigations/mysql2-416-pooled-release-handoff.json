@@ -1,0 +1,100 @@
+{
+  "checked_at": "2026-12-05T13:58:11.291913+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--416",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The posted generator failed when it yielded the return value of release(). The promise wrapper returned undefined. For a live connection, the pool either puts it back on the free list or schedules one waiting borrower on the next tick. Both branches operate locally. The report gives no pool wait duration.",
+    "zh-CN": "示例中的生成器在 yield 归还连接的返回值时出错，release() 返回了 undefined。对于可用连接，池会将它放回空闲队列，或在下一次 nextTick 回调中交给一名等待者。两条路径的数据库往返次数均为 0。报告未给出等待连接的耗时。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/416",
+  "source_issue_body_sha256": "dc88d2aa0270df23f2bcfa411574e2a25ca88a8decb8f6228b6e6e5a5bc59974",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2016-10-10T15:26:33Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer confirmed the synchronous release contract. The contemporaneous wrapper returns no promise, and the live-connection handoff sends no command.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/63ff16b79ac776f0a369433021af7cfe544960bd/promise.js#L24-L26",
+      "file_sha256": "82ba936dc95ffe14ea26b4edf4847fc4484d60c5c1399300fc2688b94f68a7cd",
+      "scope": "The promise wrapper delegates release directly and returns undefined."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/63ff16b79ac776f0a369433021af7cfe544960bd/lib/pool_connection.js#L22-L27",
+      "file_sha256": "f81b1644b0ae033f90b1e099584bce50225b68ac509b84795030bfe111bce595",
+      "scope": "An active pooled connection is handed to its owning pool."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/63ff16b79ac776f0a369433021af7cfe544960bd/lib/pool.js#L82-L89",
+      "file_sha256": "10da95568c6220d6b79de4635f641dccd7d73c189b27d7c17918a898d09a4ead",
+      "scope": "For a live connection, release queues a callback for the oldest waiter on nextTick or returns the connection to the free list."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 source snapshot from September 28, 2016 and upstream API clarification",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/416",
+          "sample_kind": "Generator report after the SQL statement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "failed_yield": "release",
+          "yielded_value": "undefined",
+          "measured_wait_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/blob/63ff16b79ac776f0a369433021af7cfe544960bd/promise.js#L24-L26",
+          "sample_kind": "Contemporaneous promise wrapper",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "new_promises_in_release": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/63ff16b79ac776f0a369433021af7cfe544960bd/lib/pool.js#L82-L89",
+          "sample_kind": "Live connection, no waiting borrower",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "free_list_insertions": 1,
+          "database_round_trips_in_release": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/63ff16b79ac776f0a369433021af7cfe544960bd/lib/pool.js#L82-L89",
+          "sample_kind": "Live connection with a queued borrower",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waiters_dequeued": 1,
+          "handoff": "process.nextTick",
+          "database_round_trips_in_release": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The exact installed build and wall-clock timings are unknown. The zero round trips describe these release branches, not connection establishment or SQL execution.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/416#issuecomment-250232206": "f682607ab7943870505e70738f438d705593645247b87fbda93b5c478c24558a"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}
