@@ -1,0 +1,101 @@
+{
+  "checked_at": "2026-12-05T08:04:23.715600+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--397",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The query-stage scheduler used a bounded channel with 10,000 slots. Once it filled, a producer awaited a free slot before it could publish the next event. PR #398 made the capacity configurable and kept 10,000 as the default. The upstream report gives no queue occupancy or wait durations.",
+    "zh-CN": "查询阶段调度器使用可容纳一万条事件的有界通道。通道满时，发送方须等到出现空位才能投递下一条事件。PR #398 开放了容量配置，默认值仍为一万条。上游未记录实际队列占用量或等待时长。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/397",
+  "source_issue_body_sha256": "b1b6eb4a606ce985698ecba4211f254a9fb952f308e87b7ff5463b6b7168f52a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-10-21T03:56:08Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The old constructor and awaited bounded send establish the capacity constraint identified by the closing PR. The fix exposes the capacity as a setting.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/a1473d0c53570596d2460e563f4275aefbf0cfac/ballista/scheduler/src/scheduler_server/mod.rs#L121-L128",
+      "file_sha256": "5d75e56c9a3e77ce757fe8f1ab7d8a095ca54c58bf868e4569a8d66ad89fa302",
+      "scope": "The query-stage event loop was constructed with a fixed buffer capacity."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/a1473d0c53570596d2460e563f4275aefbf0cfac/ballista/core/src/event_loop.rs#L100-L104",
+      "file_sha256": "0f490ac7112b6a685a70765a0de1a9fca785e1733f8b9fc12b5aaeb3a1762bf7",
+      "scope": "The event loop creates a bounded channel using the supplied capacity."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/a1473d0c53570596d2460e563f4275aefbf0cfac/ballista/core/src/event_loop.rs#L135-L140",
+      "file_sha256": "0f490ac7112b6a685a70765a0de1a9fca785e1733f8b9fc12b5aaeb3a1762bf7",
+      "scope": "Event publication awaits the bounded send and can suspend until capacity is available."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/cde048fa55c86c5c67f131adad60673089d8df7b/ballista/scheduler/scheduler_config_spec.toml#L75-L79",
+      "file_sha256": "003cff77aa8ab8d7893f326986407010c9699a112cfcc96f772aafe8b6ae8c88",
+      "scope": "The merged scheduler option exposes the prior capacity as its default."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/cde048fa55c86c5c67f131adad60673089d8df7b/ballista/scheduler/src/scheduler_server/mod.rs#L132-L139",
+      "file_sha256": "590b8d8c5c82eee76b50e1d1e90d8f59e4a3593b7c271cc5c6abe19cb083e16e",
+      "scope": "The query-stage scheduler forwards the configured buffer size to the same event loop."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista historical query-stage scheduler bounded event channel",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/blob/a1473d0c53570596d2460e563f4275aefbf0cfac/ballista/scheduler/src/scheduler_server/mod.rs#L121-L128",
+          "sample_kind": "Historical query-stage event-loop constructor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "capacity_events": 10000,
+          "configurable": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/a1473d0c53570596d2460e563f4275aefbf0cfac/ballista/core/src/event_loop.rs#L135-L140",
+          "sample_kind": "Sender behavior for the existing query-stage channel",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waits_for_capacity": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/cde048fa55c86c5c67f131adad60673089d8df7b/ballista/scheduler/scheduler_config_spec.toml#L75-L79",
+          "sample_kind": "Merged scheduler configuration default",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "capacity_events": 10000,
+          "configurable": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The number is a configured event count. The source does not establish how often the queue filled, how long a producer waited, or how changing the setting affected throughput.",
+  "upstream_comment_sha256": {},
+  "reviewed_pull_head": "cde048fa55c86c5c67f131adad60673089d8df7b",
+  "reviewed_pull_state": "merged",
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/398",
+    "body_sha256": "624451a744c3cebdc89c0afbb6d4b17c49257cf4e3d50efbd165f55b73e5def6"
+  }
+}

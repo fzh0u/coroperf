@@ -1,0 +1,93 @@
+{
+  "checked_at": "2026-12-05T08:04:24.746968+00:00",
+  "discovery_issue_id": "pytorch--pytorch--120441",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The posted nightly graph wrapped the mutable flash-decoding operator and contained two copy-back nodes, one for K and one for V. The author reported lower throughput with compilation. The graph establishes the copies, but no operator timings quantify their contribution to the slowdown.",
+    "zh-CN": "上游贴出的每夜构建版计算图封装了会修改输入的Flash-Decoding 算子，并生成两个回写节点，分别写回 K 缓存和 V 缓存。报告人观察到编译后吞吐量下降。计算图能确认两次回写，现有证据未量出它们占减速的比例。"
+  },
+  "issue": "https://github.com/pytorch/pytorch/issues/120441",
+  "source_issue_body_sha256": "164f62a690d7fee6418ae1b824a2f74fc7f163908405fa44700f317c652d22db",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-07-15T00:17:37Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The nightly graph and compiler discussion establish the copy-back operations. Their wall-time impact on the original workload is unmeasured.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/97ff6cfd9c86c5c09d7ce775ab64ec5c99230f5d/torch/_higher_order_ops/auto_functionalize.py#L118-L136",
+      "file_sha256": "60aa25a219cb6d9492c48338cfa178e5c6f7047a4e115d4245214a8712e1f9e3",
+      "scope": "A later v2.3.0 implementation illustrates the fallback: it clones mutable arguments and returns their new values along with the operator result."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/CUDA",
+      "runtime": "PyTorch nightly functionalization IR, earlier 2.2.0 error and later v2.3.0 reference source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pytorch/pytorch/issues/120441#issuecomment-1960554304",
+          "sample_kind": "Posted nightly graph, operators counted in the printed IR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_copy_back_nodes": 2,
+          "cache_inputs": [
+            "key",
+            "value"
+          ],
+          "cache_tensor_shape": [
+            1,
+            5,
+            2,
+            4
+          ],
+          "cache_dtype": "bf16"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pytorch/pytorch/issues/120441#issuecomment-1961550554",
+          "sample_kind": "Original author’s qualitative nightly throughput comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "compiled_throughput": "lower than eager",
+          "tokens_per_second": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pytorch/pytorch/issues/120441#issuecomment-2227351339",
+          "sample_kind": "Separate contributor’s paged-attention observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_compiled_over_eager_ratio_approx": 0.5,
+          "attention_variant": "paged attention",
+          "same_as_original_run": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original environment reported 2.2.0; the graph came from an unspecified nightly. The v2.3.0 source is a later reference. A different paged-attention report cannot quantify the original slowdown. The review retrieved 11 of 12 comments.",
+  "upstream_comment_sha256": {
+    "https://github.com/pytorch/pytorch/issues/120441#issuecomment-1960554304": "eba39c5ead7faceb8fc1e82f41c78730fc330a00b1cb56a8527cfa0cba8401ce",
+    "https://github.com/pytorch/pytorch/issues/120441#issuecomment-1961550554": "704fe3a670aec2878bf73b66ef72d5e6095ebd876ab2d369834136a4cec357a6",
+    "https://github.com/pytorch/pytorch/issues/120441#issuecomment-1961810810": "32592ad3bf06f799d8587ab53afb395a0c764c9cc0ce3e0904058e031461606d",
+    "https://github.com/pytorch/pytorch/issues/120441#issuecomment-1962106729": "ffa5f723ba3fa7f66685dcc434e9d246f761b505d37417b835aa375ebc6cec05",
+    "https://github.com/pytorch/pytorch/issues/120441#issuecomment-2227351339": "d021f19bbe52ec065d70f8527cf371be33507b1f1e21a71b59f5cd411473d1ff"
+  },
+  "discussion_coverage": {
+    "captured_comments": 11,
+    "upstream_comment_count": 12
+  }
+}

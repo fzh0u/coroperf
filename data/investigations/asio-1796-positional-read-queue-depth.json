@@ -1,0 +1,101 @@
+{
+  "checked_at": "2026-12-05T08:04:23.365678+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--1796",
+  "local_application_execution": false,
+  "summary": {
+    "en": "At the reported Asio revision, reads on one file object shared a read queue. The next operation reached io_uring after its predecessor completed. The reporter saw about the same IOPS at application depths 1 and 32 for random 4 KiB direct reads. Absolute IOPS were not published.",
+    "zh-CN": "在报告使用的版本中，同一文件对象的定位读共用一个读队列，前一次内核 I/O 完成后才会提交下一项。上游用 4 KiB 随机直接读测试时，应用层并发深度从 1 提到 32，IOPS 基本不变。报告未给出绝对 IOPS。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/1796",
+  "source_issue_body_sha256": "726c98da0b0a7790e89a15f86b93814160a0220df27e82914bdacb2946b3923a",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-02T10:30:01Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported source revision establishes same-direction serialization for one file object and explains why raising application read depth did not raise kernel read concurrency.",
+  "source_lines": [
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/io_uring_service.hpp#L92-L101",
+      "file_sha256": "6302a086833bcf153f7a47b2955f561f29882ee895406d162fd202cec8f1a55f",
+      "scope": "Each I/O object owns one queue per operation type."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/io_uring_file_service.hpp#L234-L243",
+      "file_sha256": "4c2127d2e0696db83273fe71e516711965fd031194d54e75522c6ad049fbc685",
+      "scope": "A positional file read delegates to the descriptor service."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/io_uring_descriptor_service.hpp#L626-L633",
+      "file_sha256": "e4ad62e7590c4ef5485fcec06c8c8a3e43f9f4d69a2b8cca354ade6158bb0b6b",
+      "scope": "The positional read uses the read queue."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/io_uring_descriptor_service.hpp#L439-L447",
+      "file_sha256": "e4ad62e7590c4ef5485fcec06c8c8a3e43f9f4d69a2b8cca354ade6158bb0b6b",
+      "scope": "The positional write uses the separate write queue."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/impl/io_uring_service.ipp#L382-L405",
+      "file_sha256": "8af87e204dda2c73c46e2350f430bcf04cd0bbb6475f79a2f990801d17280e0c",
+      "scope": "On an empty queue the service prepares a submission for the first operation that needs kernel I/O."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/impl/io_uring_service.ipp#L413-L418",
+      "file_sha256": "8af87e204dda2c73c46e2350f430bcf04cd0bbb6475f79a2f990801d17280e0c",
+      "scope": "When an operation is already queued, the new operation is queued without preparing another submission."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/impl/io_uring_service.ipp#L1182-L1206",
+      "file_sha256": "8af87e204dda2c73c46e2350f430bcf04cd0bbb6475f79a2f990801d17280e0c",
+      "scope": "Completion removes finished operations and prepares the new head if further kernel I/O is needed."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Asio a512954b3, Linux io_uring positional file reads",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/1796",
+          "sample_kind": "Reported same-file positional-read comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "block_bytes": 4096,
+          "application_depths": [
+            1,
+            32
+          ],
+          "access": "random direct reads",
+          "reported_iops_comparison": "about the same",
+          "absolute_iops": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/blob/a512954b3f3cbb8c09bf6fe46b5d18f07b3b4815/include/asio/detail/impl/io_uring_service.ipp#L382-L405",
+          "sample_kind": "Pinned implementation, outstanding kernel submissions per same-file direction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_active_queue_heads_per_direction": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The throughput comparison is qualitative. There are no absolute IOPS, measured write results, latency distributions or kernel traces. Reads and writes use different queues.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  }
+}
