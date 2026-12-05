@@ -1,0 +1,171 @@
+{
+  "checked_at": "2026-12-05T22:38:55.863178+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2435",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Tokio 0.2.18 declares TcpStream::connect as an async function. The RFC’s example only constructs its future. When the future is polled and reaches socket registration, PollEvented makes one registration call, which looks up the current thread’s I/O driver. A missing driver raises the context error there. Handle::enter installs an existing runtime handle for a closure and restores the prior context afterwards. The RFC describes two single-thread runtimes in Linkerd, but provides no dispatch timing.",
+    "zh-CN": "Tokio 0.2.18 的 TcpStream::connect 是异步函数，RFC 的示例只构造了 future。轮询推进到套接字注册时，PollEvented 调用一次注册接口，随后查找当前线程的 I/O 驱动；驱动缺失会在这条路径上报错。Handle::enter 在闭包执行期间设置已有的运行时句柄，退出时恢复先前的上下文。RFC 提到 Linkerd 用两个单线程运行时分别处理数据面和控制面，没有给出分派耗时。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2435",
+  "source_issue_body_sha256": "736607ef12b63d0775154997bf733e0a67b48b8d4e7e0c4d390dc6d2682c7a0e",
+  "upstream_state": "open",
+  "upstream_updated_at": "2025-07-23T16:30:16Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The RFC names version 0.2.18 and discusses runtime discovery. The versioned sources locate the socket-registration boundary and the context scope.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/net/tcp/stream.rs#L79-L88",
+      "file_sha256": "0a94895f9b3f8f450e2cfd212f784a6044236fd0b9ed125db56b146a35bcc46b",
+      "scope": "TcpStream::connect constructs a future. The body resolves addresses and awaits connection attempts when polled."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/net/tcp/stream.rs#L100-L121",
+      "file_sha256": "0a94895f9b3f8f450e2cfd212f784a6044236fd0b9ed125db56b146a35bcc46b",
+      "scope": "The connect path wraps the socket for readiness polling."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/io/poll_evented.rs#L171-L185",
+      "file_sha256": "0b12aef3a94256edaf9e7f369c95be1c731372b33dc021fd752cb99b160f82b5",
+      "scope": "Constructing PollEvented makes one registration call on this path."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/io/registration.rs#L60-L75",
+      "file_sha256": "8538079a5772be35a87d03973871cc2ba872ff6090b4d57b6bcb2593770eb33f",
+      "scope": "Registration asks for the current driver handle."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/io/driver/mod.rs#L194-L203",
+      "file_sha256": "81191ae2ee401359d6168190f87858cd5ead324a95fd062b53128e0f995d8f03",
+      "scope": "A missing I/O handle is reported here."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/runtime/context.rs#L6-L19",
+      "file_sha256": "37547c9238abb6a021d25e56db06e39a1d6d007627ca2b55dbb657bc649039f4",
+      "scope": "The executing thread supplies its active runtime handle."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/runtime/handle.rs#L33-L40",
+      "file_sha256": "cb70ba21112c2b0dd2d375ee9ea6e22666df9af4c70f46fd4f88eb364d4b2acf",
+      "scope": "Handle::enter passes the existing handle and closure to context::enter."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/runtime/context.rs#L53-L73",
+      "file_sha256": "37547c9238abb6a021d25e56db06e39a1d6d007627ca2b55dbb657bc649039f4",
+      "scope": "The scoped guard restores the previous context after the closure exits."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 0.2.18 I/O runtime context",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2435",
+          "sample_kind": "RFC workload example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "single_thread_runtimes_in_linkerd_example": 2,
+          "roles": [
+            "data plane",
+            "control plane"
+          ],
+          "benchmark_samples": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/net/tcp/stream.rs#L79-L88",
+          "sample_kind": "0.2.18 async connect",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation_body_at_future_construction": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/net/tcp/stream.rs#L100-L121",
+          "sample_kind": "Connect path for one resolved address",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "socket_wrapped_for_readiness": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/io/poll_evented.rs#L171-L185",
+          "sample_kind": "PollEvented::new",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registration_calls_per_wrapper_construction": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/io/registration.rs#L60-L75",
+          "sample_kind": "Registration::new",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requests_current_io_handle": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/io/driver/mod.rs#L194-L203",
+          "sample_kind": "Driver handle lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "absent_io_handle": "context error"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/runtime/context.rs#L6-L19",
+          "sample_kind": "Active runtime context",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "storage": "thread-local"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/runtime/handle.rs#L33-L40",
+          "sample_kind": "Handle::enter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runtime_creations_at_this_entry": 0
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tokio-rs/tokio/blob/5376f9181f30961f8354c9f70d8e94e2d8a1d7bb/tokio/src/runtime/context.rs#L53-L73",
+          "sample_kind": "Scope exit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "restores_previous_context": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 9,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The literal RFC snippet never polls its future. Hostname resolution can involve earlier runtime-dependent work. The record covers the socket-registration path, not startup latency or all Tokio resources.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 33,
+    "upstream_comment_count": 33
+  },
+  "source_versions": {
+    "tokio-0.2.18": "5376f9181f30961f8354c9f70d8e94e2d8a1d7bb"
+  }
+}
