@@ -1,0 +1,97 @@
+{
+  "checked_at": "2026-12-05T05:16:26.609818+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The test hung for about 40 minutes in the suite and passed alone in 0.07 s. The old test advanced Tokio time only after its fake executor signalled. A parallel test could put a stub path in the shared cache, making synthesis return before it called the fake. The other branch then waited indefinitely. Merged PR #2693 isolates the cache in tests and checks for this early return. The original run has no task trace.",
+    "zh-CN": "用例在整套测试中挂起约 40 分钟，单独运行只需 0.07 秒。旧测试要等模拟执行器发出通知才推进 Tokio 时钟。并行用例写入共享缓存的占位路径可使调用提前返回，模拟执行器没有发出通知，另一分支就会一直等待。已合并的 #2693 隔离了测试缓存，并在调用提前返回时立即报错。原运行缺少任务轨迹。"
+  },
+  "issue": "https://github.com/stuarthopwood/refract/issues/2608",
+  "source_issue_body_sha256": "c6176517a0452231d11187cf909f99e234c217a1a1ddc264c1483bf33fa3aa41",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-03T09:16:06Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The merged change and source confirm a path to the indefinite wait. The original 40-minute instance lacks task or cache-state capture.",
+  "source_lines": [
+    {
+      "url": "https://github.com/stuarthopwood/refract/blob/0a2837ab1a25d13f1a1f8b9eaa60e0b6311d91c1/src-tauri/src/session/subagents_synthesis.test.rs#L400-L415",
+      "file_sha256": "6b8ac13275f06a4658883fae2e4f0ff20a47a471cf49649a5aa6ce9ad95abf9b",
+      "scope": "The test waits for both synthesis and a notification from the fake executor. Virtual-time advancement follows that notification."
+    },
+    {
+      "url": "https://github.com/stuarthopwood/refract/blob/0a2837ab1a25d13f1a1f8b9eaa60e0b6311d91c1/src-tauri/src/session/subagents_synthesis.test.rs#L47-L60",
+      "file_sha256": "6b8ac13275f06a4658883fae2e4f0ff20a47a471cf49649a5aa6ce9ad95abf9b",
+      "scope": "The fake signals after recording the call."
+    },
+    {
+      "url": "https://github.com/stuarthopwood/refract/blob/0a2837ab1a25d13f1a1f8b9eaa60e0b6311d91c1/src-tauri/src/session/subagents_synthesis.rs#L242-L250",
+      "file_sha256": "b93afc9007468b5a6ad1237f3e533cda83cdf6d1fb97ab379bca99033b1622f1",
+      "scope": "The original entry point reads the shared executable resolution."
+    },
+    {
+      "url": "https://github.com/stuarthopwood/refract/blob/0a2837ab1a25d13f1a1f8b9eaa60e0b6311d91c1/src-tauri/src/session/subagents_synthesis.rs#L444-L458",
+      "file_sha256": "b93afc9007468b5a6ad1237f3e533cda83cdf6d1fb97ab379bca99033b1622f1",
+      "scope": "A batch shim makes the function return before the executor and its timeout are reached."
+    },
+    {
+      "url": "https://github.com/stuarthopwood/refract/blob/c5c465e2d30861519c8984dd4ae316b526ac1bef/src-tauri/src/session/subagents_synthesis.rs#L247-L260",
+      "file_sha256": "726d6cb0f85e33e5fc6de5b0b3176f77886ae0d38a9cee88746ea0b58cf6cb0e",
+      "scope": "The change isolates the synthesis test from the process-wide executable cache."
+    },
+    {
+      "url": "https://github.com/stuarthopwood/refract/blob/c5c465e2d30861519c8984dd4ae316b526ac1bef/src-tauri/src/session/subagents_synthesis.test.rs#L404-L414",
+      "file_sha256": "eda8446f4cae22e0bef8fd38ba49709d896118a9b469a51036492c9eb4e85f50",
+      "scope": "The repaired test detects early completion while waiting for the fake."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Refract suite and isolated timing, upstream test and merged change",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/stuarthopwood/refract/issues/2608",
+          "sample_kind": "author-reported local CI-suite hang",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approximate_minutes": 40
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/stuarthopwood/refract/issues/2608",
+          "sample_kind": "isolated test run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "elapsed_seconds": 0.07,
+          "outcome": "passed"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/stuarthopwood/refract/issues/2608",
+          "sample_kind": "subsequent full-suite run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "outcome": "passed"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 0.07 s isolated pass and full-suite retry preceded repair verification. The PR does not report a paired rerun of the original 40-minute incident.",
+  "upstream_fix": {
+    "url": "https://github.com/stuarthopwood/refract/pull/2693",
+    "merge_revision": "7fb7980aa38d7d2aac8ece31b36b1e124b80bffc"
+  }
+}

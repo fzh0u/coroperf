@@ -1,0 +1,95 @@
+{
+  "checked_at": "2026-12-05T05:19:59.286550+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Windows CI found the rollback thread still alive after a 3 s join. The assertion spans the whole rollback, including disk writes. In that revision the tested branch commits the settings and applies them without directly calling patch_admin, the nested operation named in the error. The same commit passed on retry. No thread stack or phase timings identify what kept the original worker alive.",
+    "zh-CN": "Windows CI 等了 3 秒后，回滚线程仍在运行。这个断言覆盖整条回滚路径，包括文件写入。在失败版本中，测试走的分支会提交并应用设置，没有直接调用报错文案所指的嵌套操作 patch_admin。同一提交重跑通过。缺少线程栈和分阶段耗时，当次线程停留的位置仍未知。"
+  },
+  "issue": "https://github.com/dflippojr/agent-harness/issues/1129",
+  "source_issue_body_sha256": "110b93722f1392f3a76572f9494251cad999c6399b95c4827cba4de8297c01c5",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T04:04:57Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The timed assertion covers end-to-end rollback and does not identify a specific wait.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dflippojr/agent-harness/blob/479adbc85942ec04deda21b6973069309554fc90/tests/test_config_registry.py#L750-L761",
+      "file_sha256": "f4409babc4b17668f2b4b0283991d7e62316dcb5b9c2281900aea74c2922a6bf",
+      "scope": "The timed assertion observes thread liveness after the join, before inspecting rollback results."
+    },
+    {
+      "url": "https://github.com/dflippojr/agent-harness/blob/479adbc85942ec04deda21b6973069309554fc90/harness/settings_service.py#L551-L565",
+      "file_sha256": "992fabce606c4d9de3769fbb79d556ef571ef41d003b3be95cc4848129865a06",
+      "scope": "The test takes the non-dry-run branch. The separate planning path is guarded by dry_run."
+    },
+    {
+      "url": "https://github.com/dflippojr/agent-harness/blob/479adbc85942ec04deda21b6973069309554fc90/harness/settings_service.py#L572-L580",
+      "file_sha256": "992fabce606c4d9de3769fbb79d556ef571ef41d003b3be95cc4848129865a06",
+      "scope": "The measured worker covers a settings commit, application of values and audit work."
+    },
+    {
+      "url": "https://github.com/dflippojr/agent-harness/blob/479adbc85942ec04deda21b6973069309554fc90/harness/settings_service.py#L137-L145",
+      "file_sha256": "992fabce606c4d9de3769fbb79d556ef571ef41d003b3be95cc4848129865a06",
+      "scope": "The settings commit delegates to disk-backed storage."
+    },
+    {
+      "url": "https://github.com/dflippojr/agent-harness/blob/479adbc85942ec04deda21b6973069309554fc90/harness/managed_config.py#L378-L393",
+      "file_sha256": "de26d87af5a9bd9425887af622262f08148ac6e5a99e7485bf802dcc49fdb167",
+      "scope": "The store’s file writer flushes, calls fsync and replaces the destination. No failing-run timing for these calls is supplied."
+    },
+    {
+      "url": "https://github.com/dflippojr/agent-harness/blob/479adbc85942ec04deda21b6973069309554fc90/harness/managed_config.py#L142-L146",
+      "file_sha256": "de26d87af5a9bd9425887af622262f08148ac6e5a99e7485bf802dcc49fdb167",
+      "scope": "The in-process lock is reentrant."
+    },
+    {
+      "url": "https://github.com/dflippojr/agent-harness/blob/479adbc85942ec04deda21b6973069309554fc90/harness/managed_config.py#L159-L176",
+      "file_sha256": "de26d87af5a9bd9425887af622262f08148ac6e5a99e7485bf802dcc49fdb167",
+      "scope": "The outermost entry takes the OS file lock."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "agent-harness Windows rollback test, original CI result and retry",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dflippojr/agent-harness/issues/1129",
+          "sample_kind": "original Windows test result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_job": "https://github.com/dflippojr/agent-harness/actions/runs/47163941252/job/144458789873",
+          "wait_budget_s": 3,
+          "observed_worker_still_alive": true,
+          "assertion_line": 759
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dflippojr/agent-harness/issues/1129",
+          "sample_kind": "same-commit Windows retry",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_result": "passed",
+          "ci_attempt": 2
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Three seconds is the join timeout, not a measured lock wait or a measured file-write duration. The stack of the still-live thread was not logged.",
+  "ci_job": "https://github.com/dflippojr/agent-harness/actions/runs/47163941252/job/144458789873",
+  "retry_url": "https://github.com/dflippojr/agent-harness/actions/runs/47163941252/attempts/2",
+  "original_revision": "479adbc85942ec04deda21b6973069309554fc90"
+}
