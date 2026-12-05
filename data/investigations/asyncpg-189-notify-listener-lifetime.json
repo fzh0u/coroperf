@@ -1,0 +1,140 @@
+{
+  "checked_at": "2026-12-05T17:14:41.802502+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--189",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter registered one callback and received a NOTIFY inside the pool acquisition block. Later notifications from another session did not reach it. In asyncpg 0.12.0 the block’s exit returns the connection to the pool, and reset clears its callback registry. From that point, a newly arriving notification cannot schedule the earlier listener. The report gives no elapsed interval for delivery. Version 0.13.0 added a warning when a connection is returned with listeners still registered.",
+    "zh-CN": "报告者注册了一个回调，在借出连接的代码块内收到 NOTIFY，之后从其他会话发送的通知没有触发该回调。asyncpg 0.12.0 在退出代码块时归还连接，重置过程会清空回调表。此后新到的通知已找不到先前注册的回调。上游没有测量通知传递耗时。0.13.0 增加了告警，归还连接时仍有监听器就会提示。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/189",
+  "source_issue_body_sha256": "bd62ad02efae39ca459e73a2c4fa28cf169e40d2fae139eb696976f9a6dbbed7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-06-12T03:44:40Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The application’s acquisition block, the maintainer’s explanation, and the release, reset, and notification dispatch paths establish the lifetime of the original registration.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/connection.py#L112-L116",
+      "file_sha256": "e42bb9d7597f838ef624fff6c5658d8ab9cdee78fd8336ec9ed24d84cd0cef70",
+      "scope": "Registration stores the callback on the acquired connection after issuing LISTEN for a new channel."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/pool.py#L544-L548",
+      "file_sha256": "b47cbf593ab0564693d2056b945779e25f05308bd1e714628578d95816b4c4af",
+      "scope": "Exiting the acquisition context releases the connection."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/pool.py#L187-L190",
+      "file_sha256": "b47cbf593ab0564693d2056b945779e25f05308bd1e714628578d95816b4c4af",
+      "scope": "A normal pool return resets a reusable connection."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/connection.py#L994-L1000",
+      "file_sha256": "e42bb9d7597f838ef624fff6c5658d8ab9cdee78fd8336ec9ed24d84cd0cef70",
+      "scope": "Reset clears the connection’s callback registry before running the server-side reset query."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/connection.py#L1143-L1154",
+      "file_sha256": "e42bb9d7597f838ef624fff6c5658d8ab9cdee78fd8336ec9ed24d84cd0cef70",
+      "scope": "On a PostgreSQL server with the relevant capabilities, the reset SQL also stops listening if the session has listening channels."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/connection.py#L1096-L1105",
+      "file_sha256": "e42bb9d7597f838ef624fff6c5658d8ab9cdee78fd8336ec9ed24d84cd0cef70",
+      "scope": "A newly arriving notification for an unregistered channel schedules no callbacks."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/pool.py#L651-L657",
+      "file_sha256": "eb5e9c6481dabff885074575689cc2b925ed7a950a410044515098f1ea8fe5cc",
+      "scope": "The 0.13.0 pool documents a warning for listeners still registered at release."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/connection.py#L1157-L1176",
+      "file_sha256": "74c005ad33387485c89aae4c4ca706005e71e09d1d7494a6cb083d8583d8a396",
+      "scope": "The release hook counts remaining notification listeners and issues a warning when there are any."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.12.0 on PostgreSQL 9.4.12, with the 0.13.0 release warning checked separately",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/189",
+          "sample_kind": "Reporter’s comparison of the in-block notification and later notifications",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "callbacks_registered_in_example": 1,
+          "in_block_notification_seen": true,
+          "later_notification_seen": false,
+          "observation_window_s": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/pool.py#L544-L548",
+          "sample_kind": "End of the checked-out connection’s scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "exiting_acquire_context_releases_connection": true,
+          "listener_ttl_s": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/connection.py#L994-L1000",
+          "sample_kind": "Registration remaining on the same cleanly reset connection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registered_callbacks_in_example_before_release": 1,
+          "registered_callbacks_from_that_example_after_reset": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/189#issuecomment-328569768",
+          "sample_kind": "Upstream diagnosis of the later missing callbacks",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cause": "pooled connection returned; its listener is removed"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/pool.py#L651-L657",
+          "sample_kind": "Subsequent version’s diagnostic at pool release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver": "0.13.0",
+          "warns_on_active_notification_listener": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The one-to-zero count describes registrations in this example after a normal pool reset. It does not measure PostgreSQL delivery latency, and applies to subsequent arrivals rather than callbacks already queued for dispatch.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/189#issuecomment-328569768": "8eeb70965e980239d4fb8edc07f898027a5002ee9b86f2753af7af8fd26963a1",
+    "https://github.com/MagicStack/asyncpg/issues/189#issuecomment-328571820": "f20f97fd45c97419e3471ab6aea4584a6409808dd3da632a2c11cf1b034cdcec"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "v0.12.0": "3381b9116800468cccde5908cf1af09e359aae5b",
+    "v0.13.0": "572e4e973590f511a4e209490fa0b32926d491ec"
+  }
+}
