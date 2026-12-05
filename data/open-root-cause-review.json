@@ -4619,8 +4619,8 @@
         "zh-CN": "原报告等待四个 worker 重连时超时。本地在同一抛错路径上观测到两个 worker 缺席。四个 nanny 都已确认原 restart 请求，也都启动了替代进程。"
       },
       "patch": {
-        "en": "A patch against upstream main ddc75157d42b cancels a pending lost-worker timer on re-registration and replaces it on a new removal. Local tests verify the timer fix. Upstream review is pending submission.",
-        "zh-CN": "基于上游 main ddc75157d42b 的补丁在同名 worker 重新注册时取消旧定时器，在下一次移除时创建新定时器。补丁已在本地通过验证，尚未提交上游评审。"
+        "en": "PR #9423 is open. It cancels the pending cleanup timer when the worker name registers again. The targeted local regression passed along with all 26 tests in the test module.",
+        "zh-CN": "修复已提交到 PR #9423，当前开放待评审。同名 worker 注册时会取消此前排队的清理定时器。本地验证中，该回归用例及所在模块共 26 项测试全部通过。"
       },
       "coroperf_addition": {
         "en": "CoroPerf joined two Nanny.close task creations to the delayed worker-loss callback in SpecCluster and to the replacement PIDs the nannies were already starting. Both close tasks were created around 1.4 seconds into the sixth restart, about 15.06 seconds after the first restart began.",
@@ -4639,23 +4639,23 @@
         "zh-CN": "旧回调发起关闭时，两个较晚启动的进程仍在注册。新回归分别触发旧、新截止时间，并验证持续缺席的 worker 仍会被正常关闭。SpecCluster 测试文件全通过。"
       },
       "limits": {
-        "en": "The original workload ran once with the collector and selected Python boundaries. The exact timer enqueue was inferred from source and the creation timestamps, then isolated in a deterministic regression. The original workload was not replayed on the patch. Diagnosis speed and collection overhead remain unmeasured.",
-        "zh-CN": "原例只用采集器和指定 Python 观测点运行一次。旧定时器排入队列的时刻由源码和任务创建时间推断，再用确定性回归隔离验证。未在补丁版重跑原例。定位提速与采集开销尚未测量。"
+        "en": "The measurements come from one recorded restart series on 2024.2.1. The clock comparison uses the start and return of the observed registration calls. It does not identify the exact time the scheduler accepted a worker. The original application was not rerun with the patch.",
+        "zh-CN": "时间数据来自 2024.2.1 的一次重启序列。对照采用被观测注册调用的起止，无法据此确定调度器接纳 worker 的确切时刻。原应用未在补丁版上重跑。"
       },
       "first_step": {
-        "en": "Submit the patch and wait for upstream review.",
-        "zh-CN": "提交补丁并跟踪上游评审。"
+        "en": "Follow review and CI on PR #9423.",
+        "zh-CN": "跟进 PR #9423 的评审和 CI。"
       },
       "upstream_state": "open",
       "new_execution": true,
       "root_cause_confirmed": true,
-      "last_source_check": "2026-12-02T01:23:34+00:00",
+      "last_source_check": "2026-12-05T01:50:34.027966+00:00",
       "last_status_check": "2026-12-05T01:00:24+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-12-02T12:54:36Z",
       "upstream_comment_count": 3,
-      "fix_screen": "locally_verified_patch",
-      "source_review_path": "data/open-issue-dask-8534-20261202.json",
+      "fix_screen": "linked_open_unmerged_pr",
+      "source_review_path": "data/investigations/dask-8534-registration-timing.json",
       "reproducer": {
         "en": "The original 20-restart Client() program ran unchanged through Python -c.",
         "zh-CN": "将原始 Client() 和 20 次 restart 循环原样交给 Python -c 运行。"
@@ -4669,10 +4669,26 @@
         "zh-CN": "掉线清理回调可在同名 worker 成功重新注册后继续存活。这个名字再次暂时消失时，旧回调会在下一代 worker 仍注册的间隙关闭 nanny。确定性的「移除、注册、再移除」回归在固定上游 main 上触发同一关闭路径，按 worker 名维护一个可取消定时器后通过。启用慢测试后，test_spec_cluster.py 的 26 项测试全通过。"
       },
       "source_review_result": {
-        "en": "The delayed cleanup in the 2024.2.1 source still exists at the pinned main revision. The regression targets that cleanup in SpecCluster.",
-        "zh-CN": "2024.2.1 的延迟清理逻辑仍在固定的 main 修订中。新增回归覆盖的是 SpecCluster 的这条清理路径。"
+        "en": "The public PR is based on ddc75157. Its SpecCluster implementation matches the locally validated file byte for byte. The published test file has the same Python syntax tree as the one used for local validation.",
+        "zh-CN": "公开 PR 基于 ddc75157。其 SpecCluster 实现与本地验证文件逐字节一致，公开测试文件与本地验证版本的 Python 语法树一致。"
       },
-      "repair_patch_path": "data/dask-8534-lost-worker-timer.patch"
+      "repair_patch_path": "data/dask-8534-lost-worker-timer.patch",
+      "offline_review_result": {
+        "en": "Of the two missing workers, one had its supervisor close task created 112.4 ms before the recorded registration call began. The other close task was created 19.8 ms into its registration call. Both tasks were created about 1.4 s after the sixth restart began.",
+        "zh-CN": "两名缺席 worker 的时间线不同。第一条监管进程关闭任务在对应 worker 进入注册调用前 112.4 毫秒创建；第二条在对应注册调用开始后 19.8 毫秒创建，当时调用尚未返回。两条任务都在第六次重启开始约 1.4 秒后创建。"
+      },
+      "upstream_pull_request": "https://github.com/dask/distributed/pull/9423",
+      "upstream_pr_status": {
+        "url": "https://github.com/dask/distributed/pull/9423",
+        "status": "open",
+        "merged": false,
+        "merged_at": null,
+        "head_sha": "48b0845ee8aad541ed952de7e2ab8df59683cfe3",
+        "checked_at": "2026-12-05T01:50:34.024690+00:00",
+        "draft": false,
+        "method": "GitHub linked issue and rendered pull request"
+      },
+      "upstream_follow_up_url": "https://github.com/dask/distributed/issues/8534#issuecomment-7346065257"
     },
     {
       "id": "kotlin--kotlinx.coroutines--3976",
