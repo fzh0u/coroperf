@@ -1,0 +1,121 @@
+{
+  "checked_at": "2026-12-05T14:12:36.996341+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--351",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter’s H800 copied a 131,072-byte mapped buffer at 17,884.9 MB/s writing and 669.866 MB/s reading, as printed by GDRCopy. In the serving log, eight ranks each allocated 110,356 token slots and 7.22 GB of KV cache before registration failed. The reporter traced their failure to the expandable-segments allocator setting and removed the override. A different participant recovered by loading the peer-memory module.",
+    "zh-CN": "报告人的 H800 对一个 131,072 字节映射缓冲区做本机拷贝，GDRCopy 输出写入 17,884.9 MB/s、读取 669.866 MB/s。服务日志中，8 个进程各分配了 110,356 个 token 槽位和 7.22 GB KV 缓存，随后注册失败。报告人将问题定位到 expandable_segments 分配器配置，并移除了该设置。另一位参与者则在加载对等内存模块后恢复。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/351",
+  "source_issue_body_sha256": "f570e418985c21a8ba8eb4cc73b97782e4e6e72b6f3aad2f71178d1a0fb73bbe",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-06-24T12:00:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original reporter identified an allocator-dependent registration failure in their deployment. The independent local benchmark used a different allocation path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/NVIDIA/gdrcopy/blob/9ecf5e58bb947dcd20a759c63f4f1cbe2b1b6458/tests/copybw.cpp#L100-L114",
+      "file_sha256": "dc943ab0c2568a55d3399dcda799ed19f22036e433d541e6ff3198d2df353132",
+      "scope": "Reference GDRCopy 2.4.4 times repeated host writes to one GPU mapping and prints bytes per second divided by 1024 squared."
+    },
+    {
+      "url": "https://github.com/NVIDIA/gdrcopy/blob/9ecf5e58bb947dcd20a759c63f4f1cbe2b1b6458/tests/copybw.cpp#L119-L132",
+      "file_sha256": "dc943ab0c2568a55d3399dcda799ed19f22036e433d541e6ff3198d2df353132",
+      "scope": "Its read loop copies from the mapped device to the host and uses the same bandwidth divisor."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / C++",
+      "runtime": "H800 GDRCopy output and May 2025 SGLang serving logs, with GDRCopy v2.4.4 source for metric definitions",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-2870558818",
+          "sample_kind": "Standalone gdrcopy_copybw on H800 device 0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mapped_bytes": 131072,
+          "write_iterations": 10000,
+          "read_iterations": 100,
+          "write_bw_printed": 17884.9,
+          "read_bw_printed": 669.866,
+          "printed_unit": "MB/s",
+          "test_allocator": "cuMemAlloc"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-2870912900",
+          "sample_kind": "SGLang per-rank KV-cache logs preceding registration failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tp_ranks": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "token_capacity_per_rank": 110356,
+          "kv_size_per_rank_as_logged_gb": 7.22
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-2888725354",
+          "sample_kind": "Reporter’s diagnosis in the affected environment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_allocator_setting": "expandable_segments:True"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-2890977106",
+          "sample_kind": "Reporter’s follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator_override_removed": true,
+          "post_change_rdma_throughput": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-3000054493",
+          "sample_kind": "Independent participant’s resolution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "peer_memory_module_loaded": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The benchmark measures local host/device copies and reports MB/s as printed. Its installed version was not recorded. No inter-node transfer measurement or serving throughput after the change was provided.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-2870558818": "cfda613cdba406f37f76574cb2bbe078ac339cc3677f33ccd1d70848f6266f68",
+    "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-2870912900": "484d9185a9c5f9ad14029c6d04f772aa6d55f94d98f94f1c55dc6eb1d3b328ce",
+    "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-2888725354": "004e77b3cea1e328e09713a11d9ea96bff05aba1e048942afca6c0af21425828",
+    "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-2890977106": "c52e056598eb99cb5d25ae9b07fd704517c957e71cfe7fb320cfe8855b8eb615",
+    "https://github.com/kvcache-ai/Mooncake/issues/351#issuecomment-3000054493": "b219bcb3762304b2fdd07b9517e311d46791f3640a1997a42ad26b948d48c519"
+  },
+  "discussion_coverage": {
+    "captured_comments": 25,
+    "upstream_comment_count": 25
+  }
+}
