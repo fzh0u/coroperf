@@ -1,0 +1,131 @@
+{
+  "checked_at": "2026-12-05T22:47:30.243417+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--729",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "When a transaction scope times out and rolls back, its last enlisted connection can remove the transaction entry. The old close path still indexed that entry and threw KeyNotFoundException. The closing commit checks for the entry before iterating. One participant saw the failure after their configured 10-minute limit. Another linked occurrence reported less than 40 ms between two log entries, which does not measure its transaction lifetime.",
+    "zh-CN": "事务作用域超时并回滚后，最后一个登记连接退出时会移除事务条目；旧版关闭连接时仍按键索引，因而抛出 KeyNotFoundException。关闭此 issue 的提交改为先检查条目是否存在。一位参与者在超过配置的 10 分钟限时后遇到问题；另一例的“小于 40 毫秒”仅是相邻日志间隔，无法据此确定事务持续时间。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/729",
+  "source_issue_body_sha256": "ac3da2a274598f16e9ec869217e878acb13d9aee8cb333f972746e855f543587",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-01-22T14:19:24Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream closing commit identifies the timeout/rollback mechanism; both revisions confirm the change to DoCloseAsync.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/c15beb4e8f03a24f0c4f06592cfdee812eb8d193/src/MySqlConnector/MySqlConnection.cs#L1220-L1232",
+      "file_sha256": "e04a14387f5cdb4001d5265e2a03b252f1900d44da4e15463b0d126e39aebece",
+      "scope": "The old close path indexes the transaction map unconditionally."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/f100feeea0cadd8cdb61879191164a21954c48d6/src/MySqlConnector/MySqlConnection.cs#L369-L383",
+      "file_sha256": "1be8b739cacc916fd7bb351e17ae54dd87c28bcffada8118b6ec2c887a278126",
+      "scope": "Removing the final enlisted connection also removes the transaction key."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/f100feeea0cadd8cdb61879191164a21954c48d6/src/MySqlConnector/MySqlConnection.cs#L1220-L1235",
+      "file_sha256": "1be8b739cacc916fd7bb351e17ae54dd87c28bcffada8118b6ec2c887a278126",
+      "scope": "The closing commit now checks whether the transaction still has an entry."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector parent and issue-closing commit",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/729",
+          "sample_kind": "Original report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "observed_insert_ordinals": [
+            18,
+            19
+          ],
+          "exception_during": "DoCloseAsync",
+          "per_insert_timings_available": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/729#issuecomment-975753597",
+          "sample_kind": "TransactionScope follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_limit_minutes": 10,
+          "problem_reported_after_limit": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/729#issuecomment-852172104",
+          "sample_kind": "Separate linked occurrence",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preceding_log_gap_upper_bound_ms": 40,
+          "bound": "strict",
+          "transaction_duration_reported": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/c15beb4e8f03a24f0c4f06592cfdee812eb8d193/src/MySqlConnector/MySqlConnection.cs#L1220-L1232",
+          "sample_kind": "Parent of closing commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "close_requires_dictionary_entry": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/f100feeea0cadd8cdb61879191164a21954c48d6/src/MySqlConnector/MySqlConnection.cs#L369-L383",
+          "sample_kind": "Last connection leaves an enlistment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "removes_transaction_entry": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/f100feeea0cadd8cdb61879191164a21954c48d6/src/MySqlConnector/MySqlConnection.cs#L1220-L1235",
+          "sample_kind": "Closing commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checks_for_entry_before_iteration": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original report has insert ordinals rather than transaction timings. The 10-minute threshold belongs to a follow-up deployment. Other occurrences of the same exception may have a different cause.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/729#issuecomment-975753597": "77f888d99f155dc2ea46a86f66dfa9d32dd09ed7c5c702b27a9fdcb7f162ea93",
+    "https://github.com/mysql-net/MySqlConnector/issues/729#issuecomment-852172104": "b98113bc14f915f244b2f88ea61d636b8df366aced15e08eb58f7ca767e4c82d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 25,
+    "upstream_comment_count": 25
+  },
+  "source_versions": {
+    "parent": "c15beb4e8f03a24f0c4f06592cfdee812eb8d193",
+    "closing commit": "f100feeea0cadd8cdb61879191164a21954c48d6"
+  },
+  "closing_commit": {
+    "url": "https://github.com/mysql-net/MySqlConnector/commit/f100feeea0cadd8cdb61879191164a21954c48d6",
+    "sha": "f100feeea0cadd8cdb61879191164a21954c48d6",
+    "parent": "c15beb4e8f03a24f0c4f06592cfdee812eb8d193"
+  }
+}

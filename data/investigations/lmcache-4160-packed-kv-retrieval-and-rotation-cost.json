@@ -1,0 +1,160 @@
+{
+  "checked_at": "2026-12-05T22:47:30.563133+00:00",
+  "discovery_issue_id": "lmcache--lmcache--4160",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter estimated that about half of cross-engine CacheBlend retrieves failed and fell back to full recomputation. The old key rotation required separate K/V slices, while the reported layout stores both in one. Merged PR #4144 recognizes two packed layouts in rotation and transfer. It reports 2.4–3.6× speedup for in-place key rotation against a copy-based reference. A post-fix retrieval success rate and end-to-end serving speedup were not reported.",
+    "zh-CN": "报告者估计，跨引擎 CacheBlend 检索约有一半失败并回退到完整重算。旧键旋转路径要求 K 和 V 分占两个切片，报告中的打包布局将两者放在同一切片。已合并的 #4144 为旋转和传输补上两种打包布局。PR 报告就地旋转键比先复制再旋转的参考实现快 2.4–3.6 倍；没有给出修复后的检索成功率或端到端服务加速比。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/4160",
+  "source_issue_body_sha256": "3f452a8ab3ff534f8c77d11e67abcf2eecea9687b11890fe1f4d4c818f65c8c1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-07-20T19:39:24Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source comparison confirms the packed-format mismatch and both transfer dispatch changes. The failure fraction is a reporter estimate, and the PR benchmark is a separate operation-level comparison.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3cbbd64fd2910ffd80148b04cf762ba83a31773f/lmcache/v1/multiprocess/modules/blend_v3.py#L1470-L1478",
+      "file_sha256": "95b2baf0cace4122e42a5182c9b2f82e67c207fca40a1454f7d87dd661b0dd70",
+      "scope": "The pre-merge rotation path rejects the single outer slice used by the packed layout."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/cd2c0d6a6a982ec5e334bae7704e1029c06d3c97/lmcache/v1/multiprocess/modules/blend_v3.py#L1472-L1486",
+      "file_sha256": "8c5a1fd2ddd9a339130af7c217f93a09b27a7e64f624d0b2386db315d70d35ac",
+      "scope": "The merged implementation recognizes two fused formats."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/cd2c0d6a6a982ec5e334bae7704e1029c06d3c97/lmcache/v1/multiprocess/modules/blend_v3.py#L1515-L1529",
+      "file_sha256": "8c5a1fd2ddd9a339130af7c217f93a09b27a7e64f624d0b2386db315d70d35ac",
+      "scope": "The packed path rotates the key in place with a per-head stride."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/cd2c0d6a6a982ec5e334bae7704e1029c06d3c97/csrc/mem_kernels.cu#L598-L609",
+      "file_sha256": "c24fb1836d6fe8ad81cfabfae44551a3c958f1f58fa441ece8fbcf563e677741",
+      "scope": "The first transfer dispatch supports both fused formats."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/cd2c0d6a6a982ec5e334bae7704e1029c06d3c97/csrc/mem_kernels.cu#L636-L647",
+      "file_sha256": "c24fb1836d6fe8ad81cfabfae44551a3c958f1f58fa441ece8fbcf563e677741",
+      "scope": "The second transfer dispatch also supports them."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / C++",
+      "runtime": "LMCache CacheBlend V3, parent and merge of PR #4144",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/4160",
+          "sample_kind": "Reported cross-engine retrieves",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_failure_percent": 50,
+          "failed_retrieves": "full recompute",
+          "sample_count": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/3cbbd64fd2910ffd80148b04cf762ba83a31773f/lmcache/v1/multiprocess/modules/blend_v3.py#L1470-L1478",
+          "sample_kind": "Pre-merge rotation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "required_outer_kv_axis_size": 2,
+          "packed_layout_outer_axis_size_reported": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/blob/cd2c0d6a6a982ec5e334bae7704e1029c06d3c97/lmcache/v1/multiprocess/modules/blend_v3.py#L1472-L1486",
+          "sample_kind": "Merged format recognition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "packed_formats_accepted": 2
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/blob/cd2c0d6a6a982ec5e334bae7704e1029c06d3c97/lmcache/v1/multiprocess/modules/blend_v3.py#L1515-L1529",
+          "sample_kind": "Merged packed K rotation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "updates_key_in_place": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/blob/cd2c0d6a6a982ec5e334bae7704e1029c06d3c97/csrc/mem_kernels.cu#L598-L609",
+          "sample_kind": "First transfer dispatch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "packed_formats_added": 2
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/blob/cd2c0d6a6a982ec5e334bae7704e1029c06d3c97/csrc/mem_kernels.cu#L636-L647",
+          "sample_kind": "Second transfer dispatch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "packed_formats_added": 2
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/LMCache/LMCache/pull/4144",
+          "sample_kind": "Upstream rotation benchmark versus copy-based reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "speedup_range_x": [
+            2.4,
+            3.6
+          ],
+          "scope": "strided rotary operation",
+          "reference": "gather keys, rotate contiguous keys, scatter keys",
+          "end_to_end_serving_speedup_x": null
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/LMCache/LMCache/issues/4160#issuecomment-5026427193",
+          "sample_kind": "Upstream follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pull_request": 4144
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The retrieved sample count and a matched pre/post serving benchmark were not supplied. Merged source alone does not quantify a production recovery.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/4160#issuecomment-5026427193": "98234d08f5d4fc49c6cd876ffa52d2a8c3e5b8fba0ca67f0c853d173555b8f70"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "before merge": "3cbbd64fd2910ffd80148b04cf762ba83a31773f",
+    "merged implementation": "cd2c0d6a6a982ec5e334bae7704e1029c06d3c97"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/4144",
+    "body_sha256": "d309499fc09a69f10531829310fead008100af2e946ea8ad78e5167e52dfee8c",
+    "merge_commit_sha": "cd2c0d6a6a982ec5e334bae7704e1029c06d3c97",
+    "merged_at": "2026-07-20T19:01:13Z"
+  }
+}
