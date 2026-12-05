@@ -1,0 +1,186 @@
+{
+  "checked_at": "2026-12-05T15:56:16.044226+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--695",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "After inserting roughly 800 rows, the reporter sampled one connection’s pending queue 16 times. It fell from 1,620 to 1,606 commands. One server snapshot showed mysqld at 1.7% CPU. In a later single-connection comparison, queuing the queries took 6.550 s and awaiting each query took 6.932 s for the whole test, with 10,000 rows inserted in each case. Neither test measured the post-insert query delay from the original report.",
+    "zh-CN": "报告人在插入约 800 行后对单连接的待执行命令数采样 16 次，队列从 1,620 条降至 1,606 条。一次服务器快照显示 mysqld 占用 1.7% CPU。后来另一组单连接测试中，先将查询排队的整项耗时为 6.550 秒，逐条等待的整项耗时为 6.932 秒，两组各插入 10,000 行。原报告中插入完成后的查询延迟仍缺少单独计时。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/695",
+  "source_issue_body_sha256": "f0086a428c11bb88560ce0b14c5c4a0114c3c0b37e1e5fc26e8f63b5052309f5",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-01-29T21:29:09Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The 16 readings establish a backlog with net progress. The reviewed releases dispatch commands sequentially per connection. The exact 2017 driver version was not reported.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/5f65614a0d61e4ea23d6b1ce0f75548205ba49f7/lib/connection.js#L515-L523",
+      "file_sha256": "4ab529853ecd97ab9fecff9e71c4c973d6ec572e9df1fb46babfc3f04380fa04",
+      "scope": "After the active command finishes, mysql2 1.5.1 starts the next pending command on the connection."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/5f65614a0d61e4ea23d6b1ce0f75548205ba49f7/lib/connection.js#L534-L540",
+      "file_sha256": "4ab529853ecd97ab9fecff9e71c4c973d6ec572e9df1fb46babfc3f04380fa04",
+      "scope": "While one command is active, later submissions enter the queue measured by the reporter."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/25d5df7b4d867ed6ed1d754acfbc5c63c9fbf73c/lib/base/connection.js#L508-L515",
+      "file_sha256": "b0adc1e543c774b89d09289f3ad6ffe14f0c68f0d21073ff998d62559f7ff7ee",
+      "scope": "The 3.16.1 base version named in the later comparison also takes the next queued command at completion."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/25d5df7b4d867ed6ed1d754acfbc5c63c9fbf73c/lib/base/connection.js#L531-L537",
+      "file_sha256": "b0adc1e543c774b89d09289f3ad6ffe14f0c68f0d21073ff998d62559f7ff7ee",
+      "scope": "Commands submitted on a busy connection are appended to its queue."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "Node.js and mysql2, 2017 queue samples and a separate MySQL 8.4 comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349620927",
+          "sample_kind": "Original insert workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inserted_rows_approx": 800
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349618268",
+          "sample_kind": "Original connection configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connections": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349858247",
+          "sample_kind": "Requested interval for the client queue sampler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_interval_ms": 1000,
+          "actual_intervals_recorded": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349859407",
+          "sample_kind": "Successive pending-command counts from the reporter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pending_counts": [
+            1620,
+            1620,
+            1620,
+            1620,
+            1620,
+            1620,
+            1620,
+            1618,
+            1618,
+            1614,
+            1614,
+            1612,
+            1612,
+            1610,
+            1606,
+            1606
+          ],
+          "net_decrease": 14
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349861751",
+          "sample_kind": "One server-side process snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mysqld_cpu_percent": 1.7,
+          "host_cpu_idle_percent": 89.0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-3772648074",
+          "sample_kind": "Later timed case, queries queued then commit awaited",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "whole_case_ms": 6549.997416,
+          "inserted_rows": 10000,
+          "connection_limit": 1,
+          "map_callback_returns_queries": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-3772648074",
+          "sample_kind": "Later timed case, each query awaited",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "whole_case_ms": 6931.984375,
+          "inserted_rows": 10000,
+          "connection_limit": 1,
+          "per_query_timings_available": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/sidorares/node-mysql2/blob/5f65614a0d61e4ea23d6b1ce0f75548205ba49f7/lib/connection.js#L534-L540",
+          "sample_kind": "Per-connection command dispatch in the reference release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "active_commands_per_connection": 1,
+          "original_installed_version": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "A one-second timer interval was requested, but the readings have no timestamps. Net changes in queue depth do not give per-command latency or completed-command throughput. The later comparison used one run per case and a separate workload. Its map callback did not return query promises, and the queued commit was awaited.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349618268": "828a3b733f0cb1e7d484b25aa0ad7f422a9ca03fc53e214672e3002568194d5a",
+    "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349620927": "a3ae276bc531f053b9b644b4acc97e2fe39079f9b217b2d67b3b5ccf3f071c84",
+    "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349858247": "2b4eabcd650049b3bb1d96de4e3dcfad7071e459269ef238c222e1dc7575c178",
+    "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349859407": "833c1c2e2c73bb15cad26842b3729ed5e99d5d223f36da48f49e3295a9c85a92",
+    "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349861751": "66631141b23491e0ae38b5831eb06617f8b7fa46ce28161ae33bcda6b1ac3eab",
+    "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-3772648074": "3558462bec50c730366db6e54c40a34c11896b744caf626025a908d88dd2ddbd"
+  },
+  "discussion_coverage": {
+    "captured_comments": 26,
+    "upstream_comment_count": 26
+  },
+  "comparison_image": {
+    "url": "https://github.com/user-attachments/assets/a9676bee-0001-4136-9d1b-b87f1ea67da0",
+    "sha256": "8475d41c1f14d94d2bbbfcc20b8801b2826b3ef69c75375da06f9c4b38328d64"
+  },
+  "reference_packages": [
+    {
+      "version": "1.5.1",
+      "revision": "5f65614a0d61e4ea23d6b1ce0f75548205ba49f7",
+      "npm_url": "https://registry.npmjs.org/mysql2/1.5.1",
+      "published": "2017-11-19T04:34:43.761Z"
+    },
+    {
+      "version": "3.16.1",
+      "revision": "25d5df7b4d867ed6ed1d754acfbc5c63c9fbf73c",
+      "npm_url": "https://registry.npmjs.org/mysql2/3.16.1",
+      "published": "2026-01-16T04:50:53.939Z"
+    }
+  ]
+}
