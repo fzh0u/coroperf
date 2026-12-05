@@ -1,0 +1,132 @@
+{
+  "checked_at": "2026-12-05T06:04:07.281639+00:00",
+  "discovery_issue_id": "vllm-project--vllm--71280",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The benchmark used the raw request rate to decide whether to report latency including the client queue. Ramp-up and timestamped traces can keep that rate at infinity while still scheduling arrivals. With one client slot their queue-inclusive p99s were missing. Computing elapsed time per request before taking the percentile gave 384.2 and 367.5 ms, respectively. An independent client-only check confirmed the proposed fix.",
+    "zh-CN": "基准工具用原始请求速率判断是否报告含客户端排队时间的延迟。爬坡和按时间戳回放都可保留无穷大的默认速率，因此漏报了该指标。单并发槽测试中，先逐请求加上自己的排队时间，再取 p99，两种调度分别得到 384.2 和 367.5 毫秒。独立的客户端对照验证了补丁，改动仍在审阅。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/71280",
+  "source_issue_body_sha256": "8bcd577ce09c3d53537d0e093ff403e1ea3bfa83570026452693c25d09f8560c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T16:42:39Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "A reporting condition incorrectly used raw request rate as a proxy for scheduled arrivals. The recomputation and independent patch check identify the metric omission.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/db3dae1d79fce222be98641d680ae67ce85011d2/vllm/benchmarks/serve.py#L1426-L1436",
+      "file_sha256": "04c41def53f3df6fcf01e6de8db2b3a6c1e04fa7c1ef3409c48535c9a20833a1",
+      "scope": "Queue times were available for successful requests, but the raw-rate condition skipped the queue-inclusive calculation for scheduled arrivals using an infinite raw rate."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/db3dae1d79fce222be98641d680ae67ce85011d2/vllm/benchmarks/serve.py#L2157-L2170",
+      "file_sha256": "04c41def53f3df6fcf01e6de8db2b3a6c1e04fa7c1ef3409c48535c9a20833a1",
+      "scope": "Ramp-up arrivals use separate parameters and require the raw request rate to remain at its infinite default."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "vLLM benchmark client, three loopback requests, fixed/ramped/trace/all-at-once controls",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/issues/71280",
+          "sample_kind": "one representative three-request client loopback run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schedule": "Fixed 20 req/s",
+          "client_slots": 1,
+          "successful_requests": 3,
+          "reported_p99_e2e_ms": 168.6,
+          "reported_p99_queue_ms": 214.5,
+          "reported_p99_including_queue_ms": 383.1,
+          "recomputed_from_paired_request_times_p99_ms": 383.1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/issues/71280",
+          "sample_kind": "one representative three-request client loopback run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schedule": "Linear ramp 20 → 30 req/s",
+          "client_slots": 1,
+          "successful_requests": 3,
+          "reported_p99_e2e_ms": 155.2,
+          "reported_p99_queue_ms": 229.6,
+          "reported_p99_including_queue_ms": null,
+          "recomputed_from_paired_request_times_p99_ms": 384.2
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/issues/71280",
+          "sample_kind": "one representative three-request client loopback run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schedule": "Trace offsets 0, 50, 100 ms",
+          "client_slots": 1,
+          "successful_requests": 3,
+          "reported_p99_e2e_ms": 167.8,
+          "reported_p99_queue_ms": 212.6,
+          "reported_p99_including_queue_ms": null,
+          "recomputed_from_paired_request_times_p99_ms": 367.5
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/issues/71280",
+          "sample_kind": "one representative three-request client loopback run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schedule": "All requests at once (control)",
+          "client_slots": 1,
+          "successful_requests": 3,
+          "reported_p99_e2e_ms": 166.0,
+          "reported_p99_queue_ms": 311.0,
+          "reported_p99_including_queue_ms": null,
+          "recomputed_from_paired_request_times_p99_ms": 476.9
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/vllm-project/vllm/issues/71280#issuecomment-7417839122",
+          "sample_kind": "independent client-only check of proposed patch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schedules_with_matching_p50_and_p99": [
+            "ramp-up",
+            "self-timed trace"
+          ],
+          "successful_requests": 3,
+          "failed_requests": 1,
+          "client_slots": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Percentiles must be computed after adding each request’s latency and wait. These figures are client-benchmark timings and do not measure GPU inference.",
+  "upstream_comment_sha256": {
+    "https://github.com/vllm-project/vllm/issues/71280#issuecomment-7417839122": "712b7b6622fd575cf3d3af43dbe4966f40146a9b0407d9db916af75f10dbdaff"
+  },
+  "proposed_fix_state": {
+    "state": "open",
+    "url": "https://github.com/vllm-project/vllm/pull/71284"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/vllm-project/vllm/pull/71284",
+    "body_sha256": "8ad5832c5ae6407e7f3999bd8afffa0d56d2e61e1bacc35163e560a7489543e1"
+  }
+}

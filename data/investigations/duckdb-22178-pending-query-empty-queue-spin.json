@@ -1,0 +1,115 @@
+{
+  "checked_at": "2026-12-05T06:04:05.914547+00:00",
+  "discovery_issue_id": "duckdb--duckdb--22178",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The pending-query thread used 463.34 CPU seconds in 466.55 s elapsed. It retried an empty queue without sleeping. Routing that state through WaitForTask still used 415.13 CPU seconds in 419.00 s because the wait routine returns immediately when there is nothing to reschedule. Why the original query stopped producing runnable work is still open.",
+    "zh-CN": "未完成查询反复检查空队列，466.55 秒内消耗了 463.34 秒线程 CPU 时间。将该状态送入 WaitForTask 后，419 秒内仍消耗 415.13 秒 CPU 时间。没有待重新调度的任务时，等待函数会立即返回。已定位空转路径，原查询为何长期没有可运行任务仍待查。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/22178",
+  "source_issue_body_sha256": "4676553a1df0f4f458b336beeffe79978cc9a5dc1790c0ef369793061d4a11f3",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-04-21T06:05:12Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Release source and two production profiles identify the CPU spin, including why the first attempted change did not sleep. The initiating lack of runnable work remains unverified.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/8a5851971fae891f292c2714d86046ee018e9737/src/main/pending_query_result.cpp#L73-L80",
+      "file_sha256": "8f3a5ae9c429a32f5b075679c0f2e0c1bfa26746b61a237e60142682e126a80e",
+      "scope": "The pending-query loop waits for BLOCKED and immediately retries on NO_TASKS_AVAILABLE."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/8a5851971fae891f292c2714d86046ee018e9737/src/parallel/executor.cpp#L568-L582",
+      "file_sha256": "3ec2d58c227e7d42553b8ba39c7f0c387cfcb372f69c590718ddf9722a2a0444",
+      "scope": "When the scheduler yields no task and there is nothing to reschedule, the executor returns NO_TASKS_AVAILABLE."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/8a5851971fae891f292c2714d86046ee018e9737/src/parallel/executor.cpp#L472-L492",
+      "file_sha256": "3ec2d58c227e7d42553b8ba39c7f0c387cfcb372f69c590718ddf9722a2a0444",
+      "scope": "The wait routine returns before reaching the condition variable if its rescheduling queue is empty."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "DuckDB JDBC 1.5.2.0, production thread accounting and native itimer profile",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/22178",
+          "sample_kind": "reported JVM thread accounting before local change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cpu_s": 463.33881,
+          "elapsed_s": 466.55
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/issues/22178",
+          "sample_kind": "hot native branch transcribed from the reported itimer profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "TaskScheduler::GetTaskFromProducer",
+            "Executor::ExecuteTask",
+            "ClientContext::ExecuteTaskInternal",
+            "PendingQueryResult::ExecuteTaskInternal",
+            "PendingQueryResult::ExecuteInternal"
+          ],
+          "window_s": 30
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/issues/22178#issuecomment-4286265990",
+          "sample_kind": "thread accounting after routing the no-task state into WaitForTask",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cpu_s": 415.125,
+          "elapsed_s": 419
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/issues/22178#issuecomment-4286265990",
+          "sample_kind": "follow-up profile after local change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_hot_symbols": [
+            "Executor::WaitForTask",
+            "pthread_mutex_lock",
+            "pthread_mutex_unlock"
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    },
+    "recorded_stack": {
+      "observation_id": 2,
+      "source": "https://github.com/duckdb/duckdb/issues/22178",
+      "frames_root_to_leaf": [
+        "PendingQueryResult::ExecuteInternal",
+        "PendingQueryResult::ExecuteTaskInternal",
+        "ClientContext::ExecuteTaskInternal",
+        "Executor::ExecuteTask",
+        "TaskScheduler::GetTaskFromProducer"
+      ],
+      "stack_count_in_supplied_evidence": 1,
+      "folded_sha256": "eb669a7cf3d3fa8596db05a44bab862634ccf93f5c211e3489c92e79326c2756"
+    }
+  },
+  "limits": "The CPU and elapsed figures concern one thread. Only published frame sequences were available, with no per-frame sample counts or confirmed end-to-end fix.",
+  "upstream_comment_sha256": {
+    "https://github.com/duckdb/duckdb/issues/22178#issuecomment-4286265990": "5fd67ece55bfcc548337491f26182170dd50a585a6e3b38877bbcc21ee728489"
+  }
+}
