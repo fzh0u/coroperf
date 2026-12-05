@@ -1,0 +1,159 @@
+{
+  "checked_at": "2026-12-05T21:15:42.228790+00:00",
+  "discovery_issue_id": "netty--netty--8511",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For a registered channel in 4.1.30.Final, an off-executor addLast links the context on the caller and schedules one handler-added callback. In 5.0.0.Alpha5, the caller updates the handler list, and one event-loop task both links the context and calls the handler. On the event loop this work runs inline. The JMH benchmark adds five handlers in setup and times 100 read-complete events per invocation. It supplies no registration latency.",
+    "zh-CN": "对已注册的通道，Netty 4.1.30.Final 在执行器之外调用 addLast 时，由调用方接入处理器链，再提交一个回调任务。5.0.0.Alpha5 由调用方更新处理器列表，随后一个事件循环任务同时完成接链和回调。在事件循环内调用则直接完成。现有 JMH 基准在准备阶段加入五个处理器，每次计时触发 100 个读取完成事件，没有测量注册延迟。"
+  },
+  "issue": "https://github.com/netty/netty/issues/8511",
+  "source_issue_body_sha256": "4281f5d890bc266d6d70881f42fdbbddc10c1aead9b0b258e6c5f08a7cccea85",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-23T07:42:27Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The two revisions show which work runs on the caller and which work crosses the executor boundary for a successful single-handler addLast.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/3a9ac829d53e1da7365db2d8f544d7d112147321/transport/src/main/java/io/netty/channel/DefaultChannelPipeline.java#L204-L218",
+      "file_sha256": "6c16eea659c2929003d0a434dff7ba20f8116f2188c3ca4d7ee8cadb841ce87e",
+      "scope": "In 4.1.30.Final the caller links the new context inside the synchronized pipeline mutation."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/3a9ac829d53e1da7365db2d8f544d7d112147321/transport/src/main/java/io/netty/channel/DefaultChannelPipeline.java#L239-L245",
+      "file_sha256": "6c16eea659c2929003d0a434dff7ba20f8116f2188c3ca4d7ee8cadb841ce87e",
+      "scope": "This helper changes the pipeline traversal links."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/3a9ac829d53e1da7365db2d8f544d7d112147321/transport/src/main/java/io/netty/channel/DefaultChannelPipeline.java#L223-L236",
+      "file_sha256": "6c16eea659c2929003d0a434dff7ba20f8116f2188c3ca4d7ee8cadb841ce87e",
+      "scope": "For an already registered channel an off-executor call queues the handler-added callback."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/DefaultChannelPipeline.java#L183-L203",
+      "file_sha256": "2bf2786dd645a6268c1d69700d0ec40da06959af62e56c0c87ed813cf1ea809e",
+      "scope": "Alpha5 records the context in the handler list. Off-loop it schedules the link update. On-loop it invokes it directly."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/DefaultChannelPipeline.java#L206-L213",
+      "file_sha256": "2bf2786dd645a6268c1d69700d0ec40da06959af62e56c0c87ed813cf1ea809e",
+      "scope": "The queued or inline helper updates the links and then invokes the added callback."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/ChannelPipeline.java#L237-L241",
+      "file_sha256": "2eb3e7bae484f5a1ba8b23232a335d52dba0037141d83dcb7ab285d4a7d236cb",
+      "scope": "The public method still returns the pipeline."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/microbench/src/main/java/io/netty5/microbench/channel/DefaultChannelPipelineBenchmark.java#L58-L70",
+      "file_sha256": "98c46fa6249b5bb827591e12a2288eade43b97b108a09e9954c28bca9073d9a4",
+      "scope": "The upstream JMH harness adds four no-op handlers and one consuming handler in iteration setup."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/microbench/src/main/java/io/netty5/microbench/channel/DefaultChannelPipelineBenchmark.java#L77-L82",
+      "file_sha256": "98c46fa6249b5bb827591e12a2288eade43b97b108a09e9954c28bca9073d9a4",
+      "scope": "The timed operation fires read-complete events on the prepared pipeline."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.1.30.Final and 5.0.0.Alpha5 pipeline registration",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/blob/3a9ac829d53e1da7365db2d8f544d7d112147321/transport/src/main/java/io/netty/channel/DefaultChannelPipeline.java#L204-L218",
+          "sample_kind": "4.1.30.Final linked pipeline mutation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "add_last_updates_links_before_return": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/blob/3a9ac829d53e1da7365db2d8f544d7d112147321/transport/src/main/java/io/netty/channel/DefaultChannelPipeline.java#L223-L236",
+          "sample_kind": "4.1.30.Final registered off-executor path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tasks_submitted_for_callback": 1,
+          "link_update_inside_submitted_task": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/DefaultChannelPipeline.java#L183-L203",
+          "sample_kind": "Alpha5 successful single-handler registration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "off_event_loop_tasks_submitted": 1,
+          "on_event_loop_tasks_submitted": 0,
+          "handler_list_updated_by_caller": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/DefaultChannelPipeline.java#L206-L213",
+          "sample_kind": "Alpha5 scheduled or inline task",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "traversal_links_updated_before_handler_callback": true,
+          "link_update_and_callback_share_invocation": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/ChannelPipeline.java#L237-L241",
+          "sample_kind": "Alpha5 registration return",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "return_type": "ChannelPipeline",
+          "returns_completion_future": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/microbench/src/main/java/io/netty5/microbench/channel/DefaultChannelPipelineBenchmark.java#L58-L70",
+          "sample_kind": "Existing JMH iteration setup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "noop_handlers": 4,
+          "consuming_handlers": 1
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/microbench/src/main/java/io/netty5/microbench/channel/DefaultChannelPipelineBenchmark.java#L77-L82",
+          "sample_kind": "Existing JMH timed invocation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "read_complete_events": 100,
+          "timed_add_last_calls": 0,
+          "reported_add_last_latency_ns": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue is a design proposal and provides no measured contention, registration latency or throughput comparison. The JMH workload measures event propagation.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/8511#issuecomment-905348185": "2652a1c65eee9acc0593eded083d49355fc05c7db7a67527317d0aa686b45bce"
+  },
+  "discussion_coverage": {
+    "captured_comments": 11,
+    "upstream_comment_count": 11
+  },
+  "source_versions": {
+    "netty-4.1.30.Final": "3a9ac829d53e1da7365db2d8f544d7d112147321",
+    "netty-5.0.0.Alpha5": "9e08fdb5c220884c2509d9497d56815982888c06"
+  }
+}

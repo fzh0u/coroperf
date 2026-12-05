@@ -1,0 +1,147 @@
+{
+  "checked_at": "2026-12-05T21:16:04.063483+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--1885",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The maintainer observed a constructor in Next.js pages and an object holding that constructor under default in the app directory. mysql2 tried to construct its 15,000-entry parser cache from the entire import, so the app-directory path failed before the first cache lookup. After successful initialization, a hit avoids compilation and a miss compiles one parser. mysql2 3.11.4 uses a named cache factory. The issue provides no startup timing or cache occupancy.",
+    "zh-CN": "维护者观察到，Next.js 的 pages 目录得到构造函数，app 目录得到的对象则把构造函数放在 default 属性中。mysql2 直接用导入值初始化上限为 15,000 项的解析器缓存，因此 app 路径在首次缓存查询前就报错。正常初始化后，命中直接复用解析器，未命中才编译一次。3.11.4 改用具名工厂创建缓存。上游未记录启动耗时或实际缓存占用。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/1885",
+  "source_issue_body_sha256": "c16a4777521ffeaf887616f45c94de207887ab9d0d5c99e273a59ed26471390f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-11-05T11:52:22Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported module shape and direct constructor invocation explain the initialization failure in the cited Next.js app-directory case.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12/lib/parsers/parser_cache.js#L1-L7",
+      "file_sha256": "5f1b93cd1af480f36268d6fab3c7dcfc5997a08ed2d8f38ebe2464fa31616102",
+      "scope": "At module initialization mysql2 constructs its parser cache from the value returned directly by require."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12/lib/parsers/parser_cache.js#L9-L25",
+      "file_sha256": "5f1b93cd1af480f36268d6fab3c7dcfc5997a08ed2d8f38ebe2464fa31616102",
+      "scope": "The cache key includes parser mode, configuration and result field metadata."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12/lib/parsers/parser_cache.js#L28-L39",
+      "file_sha256": "5f1b93cd1af480f36268d6fab3c7dcfc5997a08ed2d8f38ebe2464fa31616102",
+      "scope": "A cache hit returns the parser. A miss compiles it and stores the result."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12/lib/parsers/text_parser.js#L205-L209",
+      "file_sha256": "9387ab1cdd653647fa2fbb19cf2376a891191ae90543f9471029d7a8229d6e56",
+      "scope": "The text row decoder uses this cache."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12/lib/parsers/binary_parser.js#L182-L186",
+      "file_sha256": "2df9a702a1231dcbf00a77107bf2543283158d2ab7327b738fac5f8b73a1e051",
+      "scope": "The binary decoder uses the cache with its own mode key."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/ea5adeafc4b0b868ea5ba86771e0e4cf14ee278f/lib/parsers/parser_cache.js#L1-L7",
+      "file_sha256": "5f1b93cd1af480f36268d6fab3c7dcfc5997a08ed2d8f38ebe2464fa31616102",
+      "scope": "Release 3.2.4 still constructs this cache through the direct import."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/05543c7508fb39ab7cf42317c35d7cf0cfe3aa60/lib/parsers/parser_cache.js#L1-L7",
+      "file_sha256": "ee4c25f038c5d68f3b22c785ad44699f16641d9c3a40204e0e43e8ac2de2464a",
+      "scope": "3.11.4 imports a named factory and configures the same maximum entry count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "Next.js 13.2 and mysql2 parser cache",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1885#issuecomment-1464855444",
+          "sample_kind": "Reported module shapes in Next.js",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "app_directory_export": "object with default constructor",
+          "pages_directory_export": "constructor"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1885#issuecomment-1464267713",
+          "sample_kind": "Reported environment from another affected developer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mysql2_range": "^3.2.0",
+          "next_range": "^13.2.4"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12/lib/parsers/parser_cache.js#L1-L7",
+          "sample_kind": "Initialization in issue-linked revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_cache_max_entries": 15000,
+          "cache_entries_measured_at_failure": null,
+          "cache_lookup_reached_on_constructor_failure": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12/lib/parsers/parser_cache.js#L9-L25",
+          "sample_kind": "Parser cache key",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "distinguishes_text_and_binary": true,
+          "includes_field_metadata": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/blob/fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12/lib/parsers/parser_cache.js#L28-L39",
+          "sample_kind": "Compiler calls per successful cache lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parser_compilations_on_hit": 0,
+          "parser_compilations_on_miss": 1,
+          "measured_compile_duration_ms": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sidorares/node-mysql2/blob/05543c7508fb39ab7cf42317c35d7cf0cfe3aa60/lib/parsers/parser_cache.js#L1-L7",
+          "sample_kind": "Implementation in mysql2 3.11.4",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "imported_factory": "createLRU",
+          "configured_cache_max_entries": 15000
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report does not measure startup time or memory. The 3.11.4 code establishes how that version imports the factory, not the result of a local Next.js retest.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/1885#issuecomment-1464855444": "ac4bee3872494c10caf20f99f5b3f579e897a4a1f0bbae336e199dd614172a03",
+    "https://github.com/sidorares/node-mysql2/issues/1885#issuecomment-1464267713": "d7abd3a5e18490b957ecf1ace581d7084eb9846f89019137f8d6998c3fc25d63"
+  },
+  "discussion_coverage": {
+    "captured_comments": 26,
+    "upstream_comment_count": 26
+  },
+  "source_versions": {
+    "Issue-linked mysql2 revision": "fd9bd714ba1ad8c863a54304c3e4e1ddcb0e9c12",
+    "mysql2 3.2.4": "ea5adeafc4b0b868ea5ba86771e0e4cf14ee278f",
+    "mysql2 3.11.4": "05543c7508fb39ab7cf42317c35d7cf0cfe3aa60"
+  }
+}

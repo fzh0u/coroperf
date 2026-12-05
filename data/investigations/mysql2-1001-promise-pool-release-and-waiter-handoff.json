@@ -1,0 +1,156 @@
+{
+  "checked_at": "2026-12-05T21:15:10.804410+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--1001",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The report called releaseConnection on the promise pool. In mysql2 1.6.5 the release method was on the checked-out connection. For a live connection with queued callers, its pool schedules one waiting caller on the next tick with that same connection. With no waiters it returns the connection to the free list. In 3.26.1 the promise pool also accepts releaseConnection(connection). The report contains no wait-time measurement.",
+    "zh-CN": "报告中的代码在 promise 连接池上调用 releaseConnection。mysql2 1.6.5 的归还方法位于借出的连接对象上。归还可用连接时，池会在下一个 tick 把同一连接交给一名等待者；无人等待时才放回空闲队列。3.26.1 的 promise 池也提供了 releaseConnection(connection)。上游没有记录排队耗时。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/1001",
+  "source_issue_body_sha256": "1e1ef6e480f1832011b3d547da66793d3b80022767a5a3bf7ddc34742267874e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-08-16T13:48:02Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The historical wrapper lacks the requested method, explaining why the call fails before a connection is returned. The source identifies the normal handoff operation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/promise.js#L307-L318",
+      "file_sha256": "1e6a8956e0b3eb37690ede9facc91c658de9b69cac30c8da49dca9f4ad0fd60e",
+      "scope": "The promise pool resolves the checkout to a wrapped pooled connection."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/promise.js#L375-L395",
+      "file_sha256": "1e6a8956e0b3eb37690ede9facc91c658de9b69cac30c8da49dca9f4ad0fd60e",
+      "scope": "The historical promise pool forwards three synchronous helpers. Pool-side releaseConnection is absent from the list and the class."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/promise.js#L85-L88",
+      "file_sha256": "1e6a8956e0b3eb37690ede9facc91c658de9b69cac30c8da49dca9f4ad0fd60e",
+      "scope": "Calling release on the wrapped connection delegates to its core connection."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/lib/pool_connection.js#L21-L26",
+      "file_sha256": "a39d2ceface8fc52fd4e136c35423eeae13cadd5885bae20c32d8e8d05e8bcfc",
+      "scope": "A live pooled connection returns itself to its owning pool."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/lib/pool.js#L87-L93",
+      "file_sha256": "a144a23ae8e368b95ad99375bc548bac668f98b615d15238b32c65983d0fed24",
+      "scope": "With waiting clients, release takes the next waiter and schedules delivery of the same connection. Otherwise it pushes the connection onto the free list."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/test/integration/test-pool-release.js#L8-L25",
+      "file_sha256": "8b3244ef75d237bf311da0283544a75f872ae1fa31db8cd367f2ba49b09b2dcc",
+      "scope": "The nested callback query/execute test checks total connections, free connections and pending waiters."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/39e06f84caee077de21339d77fff89f16502dee8/lib/promise/pool.js#L21-L36",
+      "file_sha256": "681df5847735c8e9849695a22e3d27354c4958fbbcdce8b584db2aa9feebe967",
+      "scope": "The 3.26.1 promise pool implements releaseConnection for a wrapped pooled connection."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 1.6.5 callback and promise pool; mysql2 3.26.1 promise pool",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1001",
+          "sample_kind": "Upstream failure point",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "successful_checkout_reported": true,
+          "release_helper_present_in_report": false,
+          "queue_wait_ms_reported": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/promise.js#L307-L318",
+          "sample_kind": "mysql2 1.6.5 manual checkout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns_promise_connection_wrapper": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/promise.js#L85-L88",
+          "sample_kind": "mysql2 1.6.5 wrapper release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "core_release_calls": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/lib/pool.js#L87-L93",
+          "sample_kind": "Release to an existing queue of waiters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waiters_selected": 1,
+          "next_tick_callbacks": 1,
+          "new_database_connections_on_this_branch": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/lib/pool.js#L87-L93",
+          "sample_kind": "Release without waiters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "free_list_pushes": 1,
+          "waiters_selected": 0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sidorares/node-mysql2/blob/821b2bcdc254c483e6879b5d4afc9757c55c7ed7/test/integration/test-pool-release.js#L8-L25",
+          "sample_kind": "Existing callback-pool integration test assertions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_calls": 7,
+          "execute_calls": 5,
+          "expected_free_connections": 1,
+          "expected_pending_waiters": 0,
+          "expected_total_connections_less_than": 3
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sidorares/node-mysql2/blob/39e06f84caee077de21339d77fff89f16502dee8/lib/promise/pool.js#L21-L36",
+          "sample_kind": "mysql2 3.26.1 pool-side helper",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "accepts_wrapped_pool_connection": true,
+          "delegates_to_connection_release": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter did not identify a precise installed version or time a checkout. The callback test assertions are independent coverage of pool accounting.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/1001#issuecomment-522014918": "c5a6584f8d009a89403433805f57ba0f4865114ebd38d996f65fe4d45f4ed96b"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "1.6.5": "821b2bcdc254c483e6879b5d4afc9757c55c7ed7",
+    "3.26.1": "39e06f84caee077de21339d77fff89f16502dee8"
+  }
+}
