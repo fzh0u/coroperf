@@ -5554,8 +5554,8 @@
         "zh-CN": "早期队列缓慢出队，与后来commit不返回，是否属于同一种故障？"
       },
       "known": {
-        "en": "The original queue keeps draining slowly; a later report describes a commit that stops resolving. The2026 maintainer comparison did not reproduce either reported workflow.",
-        "zh-CN": "原始队列仍缓慢出队，后续跟帖描述commit不再完成；2026年维护者对照未复现这些报告中的工作流。"
+        "en": "The original reporter used a single connection. Its driver command queue continued to shrink during the slowdown. A different user later counted in-flight transactions from a concurrent producer and reported a commit that stopped resolving.",
+        "zh-CN": "原报告使用单个连接，变慢期间驱动的命令队列仍在缩短。后来另一位用户统计了并发生产者的在途事务，并报告 commit 不再返回。"
       },
       "patch": {
         "en": "No repair PR is shown in Development. Bulk loading and transaction suggestions do not establish a repair for the original hang.",
@@ -5574,12 +5574,12 @@
         "zh-CN": "先复现一套固定的报告者工作流，比较挂起／正常运行的命令历史和数据库活动，再保持负载不变验证针对原因的改动。"
       },
       "limits": {
-        "en": "Several versions and reporter workloads are mixed in this long thread. The 2026 test is not a confirmed reproduction; async-resource lineage alone cannot prove server-side delay or command ownership.",
-        "zh-CN": "长讨论混有不同版本与报告者负载；2026 年测试不是已确认复现。仅 async-resource 祖先不能证明数据库延迟或命令所有权。"
+        "en": "Queue depth measures net backlog, so new arrivals can offset departures. The sample times, enqueue counts and identity of the active command are unknown. The two successful MySQL 8.4 tests used a different workload.",
+        "zh-CN": "队列长度只反映净积压，新入队与出队可能相互抵消。实际采样时刻、新入队数量和当时正在执行的命令均未知。两项成功的 MySQL 8.4 对照使用了不同负载。"
       },
       "first_step": {
-        "en": "Obtain one failing reporter workflow before running or changing a database workload.",
-        "zh-CN": "先取得一套报告者失败工作流，再执行或修改数据库负载。"
+        "en": "For one affected connection, align a command’s enqueue, dispatch, database completion and Promise settlement with the queue-depth record.",
+        "zh-CN": "按同一故障连接和命令编号，对齐入队、派发、数据库完成和 Promise 完成四个时刻，再与队列长度对照。"
       },
       "upstream_state": "open",
       "new_execution": false,
@@ -5593,15 +5593,24 @@
       "last_upstream_activity": "2026-01-29T21:29:09Z",
       "upstream_comment_count": 26,
       "source_review_result": {
-        "en": "The2017 reporter says the queue still drains slowly; the2019 report says commit stops resolving and supplies pseudocode only. The2026 maintainer comparison did not reproduce the behavior. These reports must not be combined into one confirmed permanent hang.",
-        "zh-CN": "2017年作者澄清队列仍缓慢出队；2019年跟帖称commit不再完成，但只给伪代码；2026年维护者对照未复现。不能把它们合并为一个已确认的永久挂起。"
+        "en": "The proposed sampler read the connection’s command queue on a 1,000 ms timer. The reporter supplied counts without timestamps. In 2019 another user saw in-flight transactions rise from about 4–5 to 100 and reported an unresolved commit. Those are different counters in different programs.",
+        "zh-CN": "采样代码用 1,000 毫秒定时器读取连接的命令队列，报告者贴出的读数没有时间戳。2019 年另一位用户观测到在途事务从约 4–5 个升至 100 个，并报告 commit 未返回。两个程序统计的对象不同。"
       },
       "input_gap": {
         "en": "A reproducing script with SQL/schema, producer scheduling, exact Node/mysql2 versions and server setup; the2019 follow-up names MySQL5.7.28 but omits the complete program.",
         "zh-CN": "需要包含SQL／schema、生产者调度、精确Node／mysql2版本及服务端配置的复现脚本；2019年跟帖只提到MySQL5.7.28，未提供完整程序。"
       },
-      "last_source_check": "2026-11-28T15:55:04+00:00",
-      "source_review_path": "data/open-issue-input-review-20261128.json"
+      "last_source_check": "2026-12-05T02:40:48.670980+00:00",
+      "source_review_path": "data/investigations/mysql2-695-single-connection-queue-depth.json",
+      "diagnosis_result": {
+        "en": "Sixteen consecutive reads on the original connection went from 1,620 queued commands to 1,606. Of the 15 intervals, five showed a decrease and ten showed no net change. Commands continued to leave a large backlog. The observations give no time for an individual dispatch, database response or Promise settlement.",
+        "zh-CN": "原连接的 16 次连续读数显示，排队命令从 1,620 条减至 1,606 条。15 个采样间隔中，5 个出现净下降，10 个净变化为零。积压期间队列仍有命令出队，记录中缺少单条命令的派发、数据库响应和 Promise 完成时间。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf imported the 16 queue depths and two timings from the 2026 comparison. The screenshot shows 10,000 rows inserted in each test, with total case times of 6.550 s and 6.932 s. In the case labelled Promise.all, the map callback returns neither query Promise. Both cases subsequently await commit. The totals give no per-command timing.",
+        "zh-CN": "CoroPerf 离线读取了 16 个队列读数和 2026 年对照的两条计时。截图显示两项测试各插入 10,000 行，整项分别用时 6.550 秒和 6.932 秒。名为 Promise.all 的测试中，map 回调没有返回两条查询各自的 Promise。两项测试随后都会等待 commit。这些总耗时无法给出单条命令的延迟。"
+      },
+      "upstream_follow_up_url": "https://github.com/sidorares/node-mysql2/issues/695#issuecomment-349859407"
     },
     {
       "id": "golang--go--54461",
