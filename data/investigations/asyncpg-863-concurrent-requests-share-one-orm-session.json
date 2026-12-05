@@ -1,0 +1,120 @@
+{
+  "checked_at": "2026-12-05T23:26:13.014973+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--863",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The handler entered an AsyncSession that had already been constructed. Entering that context returns the existing session. The reporter confirmed that parallel requests shared this object, as the SQLAlchemy maintainer suspected. The asyncpg 0.25.0 protocol rejects an overlapping operation on a busy connection. A later participant traced similar test failures to separate event loops. The original report gives no request rate or latency.",
+    "zh-CN": "处理函数对预先创建的 AsyncSession 使用了 async with，每次进入得到的仍是同一个会话。报告者确认并行请求共用了它，与 SQLAlchemy 维护者的判断一致。asyncpg 0.25.0 在连接已有操作进行时会拒绝重叠操作。后续另一位参与者把自己的测试故障归因于不同的事件循环。原报告没有给出请求速率或延迟。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/863",
+  "source_issue_body_sha256": "e9237c598ce215795e9d939df09a8c06093ec26da5799d78f89eeb1c1e1d0338",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-05-31T12:36:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original author confirmed concurrent use of the same ORM session. The context-entry and protocol source corroborate the object lifetime and the observed error.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/36420103f8dddae0c23a945eed5daf8bf1952f61/lib/sqlalchemy/ext/asyncio/session.py#L536-L540",
+      "file_sha256": "abed6c327b8234b199ac08865d97eaa42d770f7b540802ffc183f969ffb364e7",
+      "scope": "Entering the existing ORM session returns that same instance in this 1.4-series reference."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/protocol/protocol.pyx#L699-L708",
+      "file_sha256": "54d16cefd2c2ea236c0f8e3943682ebc5e52a2f8356592e4cfd7b36f61ecb470",
+      "scope": "The asyncpg protocol rejects new work if the connection already has an operation in progress."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.25.0 and SQLAlchemy 1.4.27 source reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/863",
+          "sample_kind": "Request handler session binding",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "session_instances_constructed_in_excerpt": 1,
+          "session_factory_invoked_on_context_entry": false,
+          "driver_version": "0.25.0"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/36420103f8dddae0c23a945eed5daf8bf1952f61/lib/sqlalchemy/ext/asyncio/session.py#L536-L540",
+          "sample_kind": "SQLAlchemy context entry",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns_existing_session": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/7a2dfdc327b49e474b1c1e8857581a1bc7252e6f/asyncpg/protocol/protocol.pyx#L699-L708",
+          "sample_kind": "asyncpg 0.25.0 protocol state check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rejects_overlapping_operation": true,
+          "action": "raise InterfaceError"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/863#issuecomment-1004344065",
+          "sample_kind": "ORM maintainer diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shared_object": "AsyncSession",
+          "concurrent_tasks": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/863#issuecomment-1004516869",
+          "sample_kind": "Reporter confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parallel_requests": true,
+          "shared_session": true,
+          "concurrency_count": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/issues/863#issuecomment-1229220920",
+          "sample_kind": "Different participant and test harness",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "distinct_event_loops_reported": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The exact ORM release was not reported. The number of parallel requests and the request timings are unknown. The later test-harness observation is a separate report.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/863#issuecomment-1004344065": "e6ef28168d1e5ca3f4f4c84b61083eeb4dbab4e21d86e9b71f53bb3dde8d4889",
+    "https://github.com/MagicStack/asyncpg/issues/863#issuecomment-1004516869": "8c5a544f8f39d2c315da95738bb2ab0d3fad4931581269c31309635d377595c4",
+    "https://github.com/MagicStack/asyncpg/issues/863#issuecomment-1229220920": "eae51739a71b866119e54f8ee5f097f52c48ab17c84c63c4ee763c63bd19f0cc"
+  },
+  "discussion_coverage": {
+    "captured_comments": 16,
+    "upstream_comment_count": 16
+  },
+  "source_versions": {
+    "v0.25.0": "7a2dfdc327b49e474b1c1e8857581a1bc7252e6f",
+    "SQLAlchemy 1.4.27 reference": "36420103f8dddae0c23a945eed5daf8bf1952f61"
+  }
+}

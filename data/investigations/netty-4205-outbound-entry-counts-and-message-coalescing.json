@@ -1,0 +1,140 @@
+{
+  "checked_at": "2026-12-05T23:26:13.332610+00:00",
+  "discovery_issue_id": "netty--netty--4205",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Netty links one outbound entry per added message. Flushing marks those entries, and the entry objects are recyclable. The reporter combined small writes before submitting the buffer and later reported about 200,000 entries before that change versus at most 200 in that comparison. An earlier comment mentioned roughly 200–500 after coalescing. Read scheduling and a Netty fix also changed. The thread provides no matched latency or throughput measurements to isolate their effects.",
+    "zh-CN": "Netty 每接收一条待写消息，就在出站缓冲区挂入一个条目；刷新会标记已有条目，条目对象可以回收复用。报告者在应用层先合并小块写入，再提交缓冲区。其最后一次对照中，改动前条目数容易达到约 20 万，合并后报告的上限为 200；更早的跟帖提到约 200 至 500。读调度和 Netty 实现也发生过变化，讨论没有可配对的延迟或吞吐数据来分离各项改动的影响。"
+  },
+  "issue": "https://github.com/netty/netty/issues/4205",
+  "source_issue_body_sha256": "3097693debae0a7fc027e60c50404acfb6325bebdf8de4ff6254d93921bf3300",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2015-09-25T23:49:54Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Message-level accounting explains why coalescing reduces the number of entries needed for the same payload. The numeric comparison is the reporter’s application observation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/5a43de10f7470f7132070565fbcb1ac9da6c599d/transport/src/main/java/io/netty/channel/ChannelOutboundBuffer.java#L114-L130",
+      "file_sha256": "177e8ade9796835db345685a56dea58ec5e94ff59092383e6c69c7554116e739",
+      "scope": "Every outgoing message submitted to this buffer gets an entry on the linked list."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/5a43de10f7470f7132070565fbcb1ac9da6c599d/transport/src/main/java/io/netty/channel/ChannelOutboundBuffer.java#L137-L156",
+      "file_sha256": "177e8ade9796835db345685a56dea58ec5e94ff59092383e6c69c7554116e739",
+      "scope": "A flush walks existing entries to mark them flushed."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/5a43de10f7470f7132070565fbcb1ac9da6c599d/transport/src/main/java/io/netty/channel/ChannelOutboundBuffer.java#L783-L789",
+      "file_sha256": "177e8ade9796835db345685a56dea58ec5e94ff59092383e6c69c7554116e739",
+      "scope": "An entry can be obtained from the recycler."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/5a43de10f7470f7132070565fbcb1ac9da6c599d/transport/src/main/java/io/netty/channel/ChannelOutboundBuffer.java#L811-L823",
+      "file_sha256": "177e8ade9796835db345685a56dea58ec5e94ff59092383e6c69c7554116e739",
+      "scope": "Cleared entries go back to the recycler."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.1 report and 4.1.0.Beta7 ChannelOutboundBuffer reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/4205#issuecomment-142659182",
+          "sample_kind": "Participant comparison of entry counts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_prior_count": 200000,
+          "reported_total_ceiling_after_coalescing": 200,
+          "reported_unit": "outbound Entry objects",
+          "sample_interval_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/issues/4205#issuecomment-142439087",
+          "sample_kind": "Earlier runs with application-side coalescing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_entry_counts_mentioned": [
+            200,
+            300,
+            500
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/5a43de10f7470f7132070565fbcb1ac9da6c599d/transport/src/main/java/io/netty/channel/ChannelOutboundBuffer.java#L114-L130",
+          "sample_kind": "Netty 4.1.0.Beta7 outbound accounting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "entries_linked_per_added_message": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/5a43de10f7470f7132070565fbcb1ac9da6c599d/transport/src/main/java/io/netty/channel/ChannelOutboundBuffer.java#L137-L156",
+          "sample_kind": "Scope of a flush",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "marks_existing_entries": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/blob/5a43de10f7470f7132070565fbcb1ac9da6c599d/transport/src/main/java/io/netty/channel/ChannelOutboundBuffer.java#L783-L789",
+          "sample_kind": "Entry acquisition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_recycler": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/blob/5a43de10f7470f7132070565fbcb1ac9da6c599d/transport/src/main/java/io/netty/channel/ChannelOutboundBuffer.java#L811-L823",
+          "sample_kind": "Entry recycling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "entry_returned_to_recycler": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/netty/netty/issues/4205#issuecomment-141699584",
+          "sample_kind": "Other changes mentioned in the incident",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "read_scheduling_changed": true,
+          "netty_fix_also_reported": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter did not supply a matched before-and-after profile, the exact build, a breakdown of live versus recycled entry objects, or the byte volume per run. An entry count does not establish one cause for the full incident.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/4205#issuecomment-142439087": "57df9dfbfa133f31628c053f5a8d1c1b00a7d76b76d06cccf3e01e90d10af492",
+    "https://github.com/netty/netty/issues/4205#issuecomment-142659182": "bb2e9853390e55d4666fdffe31e5dba4b203b004f1a5fd360af6b5eafac7567b",
+    "https://github.com/netty/netty/issues/4205#issuecomment-141699584": "5569ec3943c45a717a5226f076713b59e56c7d937ecb9dad0b53ac803ea5ac73"
+  },
+  "discussion_coverage": {
+    "captured_comments": 37,
+    "upstream_comment_count": 37
+  },
+  "source_versions": {
+    "netty-4.1.0.Beta7": "5a43de10f7470f7132070565fbcb1ac9da6c599d"
+  }
+}
