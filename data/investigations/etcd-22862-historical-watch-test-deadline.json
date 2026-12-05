@@ -1,0 +1,183 @@
+{
+  "checked_at": "2026-12-05T15:30:43.600593+00:00",
+  "discovery_issue_id": "etcd-io--etcd--22862",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "After restart, the test allowed 100 ms for a historical delete event. The server normally checks unsynchronized watchers every 100 ms, leaving little margin for client setup and delivery. The merged change raised both test waits to 5 s. The PR author reported 2 failures in 25 runs before the change and none in 100 after it. Public JUnit results show the named test failed at 1.26 s and passed at 1.06 s on the fix.",
+    "zh-CN": "重启后，测试只给历史删除事件 100 毫秒返回；服务端通常也每 100 毫秒检查一次待追赶的监听器，客户端建连和事件传递几乎没有余量。合并的修复把两处测试等待上限调至 5 秒。PR 作者报告，修改前 25 次中失败 2 次，修改后 100 次全部通过。公开 CI 记录显示，同一测试旧版用时 1.26 秒后失败，修复版用时 1.06 秒并通过。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/22862",
+  "source_issue_body_sha256": "c9ad7feeb8cf73787797523e8bdf99aab267758876687a21aeaff876e7ab8196",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-01T22:49:51Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The observed failure hits the watch deadline. Matching server and test sources, a deadline-only test change, the upstream repeated comparison and named CI results support a too-tight test deadline.",
+  "source_lines": [
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/70ea96cfb86d938b7daa9bb181046c62d361fc6a/tests/e2e/watch_test.go#L552-L564",
+      "file_sha256": "daf2193924ae8b62ec4ee59d11221a6bba0e50bd022281177c596f5d77830e71",
+      "scope": "The restarted test client requests the deletion revision and waits 100 ms for its event."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/70ea96cfb86d938b7daa9bb181046c62d361fc6a/server/storage/mvcc/watchable_store.go#L40-L47",
+      "file_sha256": "56893ad5fb77abadacb1e2fa6419ac7207123a7a8dee9e406f1edd49a6733dbb",
+      "scope": "The normal interval for checking unsynchronized watchers is 100 ms."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/70ea96cfb86d938b7daa9bb181046c62d361fc6a/server/storage/mvcc/watchable_store.go#L137-L151",
+      "file_sha256": "56893ad5fb77abadacb1e2fa6419ac7207123a7a8dee9e406f1edd49a6733dbb",
+      "scope": "A positive start revision at or before the current one enters the unsynchronized group."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/70ea96cfb86d938b7daa9bb181046c62d361fc6a/server/storage/mvcc/watchable_store.go#L230-L247",
+      "file_sha256": "56893ad5fb77abadacb1e2fa6419ac7207123a7a8dee9e406f1edd49a6733dbb",
+      "scope": "The normal timer is reset after a pass. Pending work that made progress can schedule a shorter follow-up."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/341f70b7fa936da51b911bc6b369a66ce334ca84/tests/e2e/watch_test.go#L536-L545",
+      "file_sha256": "d3bdf7ede1fc5fb016cda42b317c62a78f084b930a78856c96079f0df69439a5",
+      "scope": "The first wait also gets the longer deadline."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/341f70b7fa936da51b911bc6b369a66ce334ca84/tests/e2e/watch_test.go#L554-L565",
+      "file_sha256": "d3bdf7ede1fc5fb016cda42b317c62a78f084b930a78856c96079f0df69439a5",
+      "scope": "After restart the test now gives the event up to five seconds and returns when the response arrives."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd 3.8.0-alpha.0, Linux amd64 e2e CI and PR #22863 repeated tests",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/blob/70ea96cfb86d938b7daa9bb181046c62d361fc6a/tests/e2e/watch_test.go#L552-L564",
+          "sample_kind": "Previous post-restart watch deadline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wait_limit_ms": 100
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/blob/70ea96cfb86d938b7daa9bb181046c62d361fc6a/server/storage/mvcc/watchable_store.go#L40-L47",
+          "sample_kind": "Usual unsynchronized watch rescan interval",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rescan_interval_ms": 100
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/blob/341f70b7fa936da51b911bc6b369a66ce334ca84/tests/e2e/watch_test.go#L554-L565",
+          "sample_kind": "Revised test deadline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wait_limit_ms": 5000,
+          "changed_test_waits": 2
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/pull/22863",
+          "sample_kind": "PR author’s repeated runs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before_runs": 25,
+          "before_failures": 2,
+          "after_runs": 100,
+          "after_failures": 0
+        },
+        {
+          "id": 5,
+          "source": "https://storage.googleapis.com/kubernetes-ci-logs/pr-logs/pull/etcd-io_etcd/22856/pull-etcd-e2e-amd64/2123445432116842496/artifacts/junit_rxSCnWqG74.xml",
+          "sample_kind": "CI JUnit result for the named e2e test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_name": "TestResumeCompactionOnTombstone",
+          "duration_s": 1.26,
+          "failed": true
+        },
+        {
+          "id": 6,
+          "source": "https://storage.googleapis.com/kubernetes-ci-logs/pr-logs/pull/etcd-io_etcd/22863/pull-etcd-e2e-amd64/2127876317331329024/artifacts/junit_dU8E1H7V6o.xml",
+          "sample_kind": "CI JUnit result for the named e2e test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_name": "TestResumeCompactionOnTombstone",
+          "duration_s": 1.06,
+          "failed": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The JUnit values time the entire test. The source and reports do not directly measure an individual rescan tick, handshake or event transit in the failed run. Five seconds is a deadline, not a fixed wait or a measured server latency.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "linked_changes": [
+    {
+      "url": "https://github.com/etcd-io/etcd/pull/22863",
+      "merge_commit": "341f70b7fa936da51b911bc6b369a66ce334ca84",
+      "title": "tests/e2e: deflake TestResumeCompactionOnTombstone",
+      "body_sha256": "9ad724f8db3e9030e3ad05776af4fda0fd015c9e6144682cfc5562cf93965a58"
+    }
+  ],
+  "ci_test_results": [
+    {
+      "junit_url": "https://storage.googleapis.com/kubernetes-ci-logs/pr-logs/pull/etcd-io_etcd/22856/pull-etcd-e2e-amd64/2123445432116842496/artifacts/junit_rxSCnWqG74.xml",
+      "junit_sha256": "d6c05ac3716c35eaaa78ecbf995b6b7b6bc1e7e802399cf935da013785611c7b",
+      "result_url": "https://storage.googleapis.com/kubernetes-ci-logs/pr-logs/pull/etcd-io_etcd/22856/pull-etcd-e2e-amd64/2123445432116842496/finished.json",
+      "job_result": "FAILURE",
+      "pr_head": "37be668b5ad17c4025a2868a2aa14b2c790a0ba8",
+      "test_name": "TestResumeCompactionOnTombstone",
+      "duration_s": 1.26,
+      "failed": true
+    },
+    {
+      "junit_url": "https://storage.googleapis.com/kubernetes-ci-logs/pr-logs/pull/etcd-io_etcd/22863/pull-etcd-e2e-amd64/2127876317331329024/artifacts/junit_dU8E1H7V6o.xml",
+      "junit_sha256": "c1e38d6bf4a3530083ad2ebdeb3d94d9216b6b1077c6b9a8c72853b9226a1fdb",
+      "result_url": "https://storage.googleapis.com/kubernetes-ci-logs/pr-logs/pull/etcd-io_etcd/22863/pull-etcd-e2e-amd64/2127876317331329024/finished.json",
+      "job_result": "SUCCESS",
+      "pr_head": "e8304262049d46f349ddfee70f3ca1ce9fecdfb7",
+      "test_name": "TestResumeCompactionOnTombstone",
+      "duration_s": 1.06,
+      "failed": false
+    }
+  ],
+  "failing_job_sources": [
+    {
+      "pr_head": "37be668b5ad17c4025a2868a2aa14b2c790a0ba8",
+      "url": "https://raw.githubusercontent.com/etcd-io/etcd/37be668b5ad17c4025a2868a2aa14b2c790a0ba8/tests/e2e/watch_test.go",
+      "file": "tests/e2e/watch_test.go",
+      "sha256": "daf2193924ae8b62ec4ee59d11221a6bba0e50bd022281177c596f5d77830e71"
+    },
+    {
+      "pr_head": "37be668b5ad17c4025a2868a2aa14b2c790a0ba8",
+      "url": "https://raw.githubusercontent.com/etcd-io/etcd/37be668b5ad17c4025a2868a2aa14b2c790a0ba8/server/storage/mvcc/watchable_store.go",
+      "file": "server/storage/mvcc/watchable_store.go",
+      "sha256": "56893ad5fb77abadacb1e2fa6419ac7207123a7a8dee9e406f1edd49a6733dbb"
+    }
+  ],
+  "original_build_log": {
+    "url": "https://storage.googleapis.com/kubernetes-ci-logs/pr-logs/pull/etcd-io_etcd/22856/pull-etcd-e2e-amd64/2123445432116842496/build-log.txt",
+    "sha256": "48e1926e266fe484516ec72ec6050e574ba0c8afe1461217e8f4c25fa17ba966",
+    "failure_line": "watch_test.go:564: timed out getting watch response"
+  }
+}
