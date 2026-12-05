@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-05T17:26:26.313988+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--1388",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The opening Windows HTTP/2 report described delays in the first 10 of roughly 25 tasks. A separate single-threaded test reported zero CPU usage. A 48-byte read completed, and the next read had no return in the trace. Switching that descriptor to nonblocking mode made the test run correctly. A different contributor’s channel test printed all 100 distinct task IDs. Its 100 ms timer was a requested delay. The output has no per-task completion timestamps. The original HTTP/2 run has no trace that establishes which operation caused its delay.",
+    "zh-CN": "最初的 Windows HTTP/2 报告约有 25 个任务，其中最先启动的 10 个未按预期继续运行。另一项单线程测试报告 CPU 占用为零，跟踪显示一次读取返回 48 字节，下一次读取没有返回记录。描述符改为非阻塞后，该测试恢复正常。第三项通道测试列出了全部 100 个不同的任务 ID。100 毫秒是定时器的设定值，输出缺少各任务的完成时间。最初那组 HTTP/2 任务的等待位置仍待确认。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/1388",
+  "source_issue_body_sha256": "09696ef67df3e84a2f7a149b8f89470a2de45cf16c2cecee6d6396454eb71703",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-09-12T23:55:19Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The syscall and I/O-mode comparison identify a blocking descriptor in the single-thread test. The printed result establishes completion coverage in the 100-task test.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/50e5d401df9931eafabee554bb1a370958fc57d2/tokio/src/runtime/current_thread/mod.rs#L1-L5",
+      "file_sha256": "e1fcf375e75b55527c97b58a32e675cd8e8a3ac444c4db21be5d9d9067115af8",
+      "scope": "The reported alpha runtime uses a single current thread in this configuration."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/50e5d401df9931eafabee554bb1a370958fc57d2/tokio-reactor/src/poll_evented.rs#L361-L375",
+      "file_sha256": "e4de602e784dd21a834de3d9e921737943a19736f4244d3cbdfa260fc9176498",
+      "scope": "After readiness, the wrapper invokes the underlying read. It can return Pending on WouldBlock only after that read returns to the runtime."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 0.1.22 opening report, 0.2.0-alpha.1 single-thread PollEvented comparison, and independent 100-task channel example",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/1388",
+          "sample_kind": "Original Windows HTTP/2 workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_tasks": 25,
+          "first_tasks_reported_delayed": 10,
+          "individual_wait_times_available": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/1388#issuecomment-521680952",
+          "sample_kind": "A separate current-thread report with a syscall trace",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cpu_reported": "zero",
+          "completed_read_bytes": 48,
+          "next_read_return_visible": false,
+          "blocked_read_elapsed_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/1388#issuecomment-526939235",
+          "sample_kind": "Same descriptor test after changing I/O mode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "nonblocking_descriptor_reported_working": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/blob/50e5d401df9931eafabee554bb1a370958fc57d2/tokio-reactor/src/poll_evented.rs#L361-L375",
+          "sample_kind": "Tagged Tokio alpha read path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "calls_underlying_read_after_readiness": true,
+          "pending_on_would_block": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/1388#issuecomment-524428052",
+          "sample_kind": "Distinct IDs in a different contributor’s printed channel-test output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawned_tasks": 100,
+          "distinct_ids_received": 100,
+          "smallest": 0,
+          "largest": 99,
+          "requested_timer_delay_ms": 100,
+          "delivery_latency_samples": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These are separate programs and environments. The trace ends inside a read with no duration. There are no task wakeup timestamps or pending-operation stacks for the original HTTP/2 report.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/1388#issuecomment-521295591": "9c13025505ec6b9f7c23bb57d1e0522e3aa24a86d3f4cd88a54d26f2ca3b9775",
+    "https://github.com/tokio-rs/tokio/issues/1388#issuecomment-521680952": "25f4c3c3d970220d6e02c64fc906a3374ab80039d416ca7dcd59a6019a49f237",
+    "https://github.com/tokio-rs/tokio/issues/1388#issuecomment-526939235": "6a78ee14c77c317453dc86e8cb45c39c97abc535e257c6856156517daa7f5f43",
+    "https://github.com/tokio-rs/tokio/issues/1388#issuecomment-524428052": "8f15182315a3b0c3b483d2ffb5e57bc8e92d46bc7058473c59db16b73a6ba937",
+    "https://github.com/tokio-rs/tokio/issues/1388#issuecomment-531045699": "787d13de000fd8c909b0509b1f58fc04c06135ce80ddf4edf856730e976c90d2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 22,
+    "upstream_comment_count": 22
+  },
+  "source_versions": {
+    "tokio-0.1.22": "b4cb3226ab0c3cc6af272ba27ce176c84c79b73b",
+    "tokio-0.2.0-alpha.1": "50e5d401df9931eafabee554bb1a370958fc57d2"
+  }
+}

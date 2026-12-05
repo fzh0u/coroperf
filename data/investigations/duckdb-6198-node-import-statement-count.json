@@ -1,0 +1,135 @@
+{
+  "checked_at": "2026-12-05T17:26:26.628540+00:00",
+  "discovery_issue_id": "duckdb--duckdb--6198",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reported two-table export contains two CREATE TABLE and two COPY statements. DuckDB 0.6.1 expands IMPORT DATABASE into those four statements. Its Node.js binding submitted the whole list for a single prepare, which failed before data loading began. PR #6278 changed the binding. In 0.7.1, a successful four-statement import executes the three leading statements and prepares the final one. The upstream example includes a timer but gives no measured import duration.",
+    "zh-CN": "报告中的导出文件包含两条建表语句和两条 COPY。DuckDB 0.6.1 将一条 IMPORT DATABASE 展开成这四条 SQL，Node.js 绑定把它们交给一次只能预备一条语句的接口，数据尚未开始加载就报错。上游修复已合入 PR #6278。在 0.7.1 中，同样的四条语句按顺序处理，先执行前三条，再预备最后一条。报告中的代码带有计时器，但没有给出导入耗时。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/6198",
+  "source_issue_body_sha256": "707f926c0e2a1a89cbb4b9a1cc5ad72475c9ec5fca6e296c9fe952b3f749451d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-02-21T17:08:30Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two exported SQL files, debugger inspection, 0.6.1 prepare error, merged change and versioned binding test establish why import failed before executing the copy operations.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/919cad22e8090087ae33625661f26a5fc78d188b/src/function/pragma/pragma_queries.cpp#L66-L81",
+      "file_sha256": "70ad03530b89179924c7997686b67484fbca1bd42d286e76014b9468540470e6",
+      "scope": "The old import pragma concatenates schema.sql and load.sql into one query string."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/919cad22e8090087ae33625661f26a5fc78d188b/tools/nodejs/src/statement.cpp#L34-L41",
+      "file_sha256": "610e670184ed83fe07796e1022b3be265425ef4fc81db169cb4d941ea713c04f",
+      "scope": "The old binding passes the SQL text straight to the one-statement prepare API."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/919cad22e8090087ae33625661f26a5fc78d188b/src/main/client_context.cpp#L524-L533",
+      "file_sha256": "166edc69f8f0072961546c3ae9dd175241e0c2c24fabc3b79d9ae9dc5b57cff2",
+      "scope": "ClientContext rejects the parsed list when more than one statement is present."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/b00b93f0b14bfff869e1facfd86a6b556a6f1c6e/tools/nodejs/src/statement.cpp#L41-L57",
+      "file_sha256": "de80abfb140794ea9abcc98d735e6e3dfb728c2ea6c8077367805900f73c84af",
+      "scope": "The 0.7.1 binding extracts statements, runs each leading statement, and prepares the last one."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/b00b93f0b14bfff869e1facfd86a6b556a6f1c6e/tools/nodejs/test/prepare.test.ts#L353-L365",
+      "file_sha256": "e62605b76496323f3fb75e8719ef6272c3775423996569352a874170df7ea17d",
+      "scope": "The upstream binding test covers two leading inserts followed by a final select."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++ / JavaScript",
+      "runtime": "DuckDB Node.js binding 0.6.1 on Node 18.13.0, with the fix checked in DuckDB 0.7.1",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/6198#issuecomment-1425892930",
+          "sample_kind": "Statements in the reporter’s exported scripts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schema_create_table_statements": 2,
+          "data_copy_statements": 2,
+          "total_import_statements": 4
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/issues/6198#issuecomment-1429357852",
+          "sample_kind": "Upstream debugger’s statement list after expansion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "copy_statement_indices_zero_based": [
+            2,
+            3
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/blob/919cad22e8090087ae33625661f26a5fc78d188b/src/main/client_context.cpp#L524-L533",
+          "sample_kind": "Old prepare API cardinality check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_statements_for_prepare": 1,
+          "input_statements_from_report": 4,
+          "import_execution_started": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/blob/b00b93f0b14bfff869e1facfd86a6b556a6f1c6e/tools/nodejs/src/statement.cpp#L41-L57",
+          "sample_kind": "0.7.1 binding applied to the reported four-statement list on the successful path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "total_statements": 4,
+          "leading_statements_executed": 3,
+          "final_statements_prepared": 1,
+          "elapsed_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/duckdb/duckdb/blob/b00b93f0b14bfff869e1facfd86a6b556a6f1c6e/tools/nodejs/test/prepare.test.ts#L353-L365",
+          "sample_kind": "Fixed binding’s versioned test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "leading_insert_statements": 2,
+          "final_select_statements": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reported input establishes statement counts. The later three-plus-one breakdown is derived from the tagged implementation on the successful path. The thread supplies no rows per second, parsing time or COPY throughput.",
+  "upstream_comment_sha256": {
+    "https://github.com/duckdb/duckdb/issues/6198#issuecomment-1425892930": "97868b9a133f4a4cc7e0719faf80d0edcacf47381f163ca7d245e881f5e3774e",
+    "https://github.com/duckdb/duckdb/issues/6198#issuecomment-1429357852": "6c8eff4e83424abeabb277256c848e3cf63cf1bd6a4319eb33e3a02e12cc8982"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "v0.6.1": "919cad22e8090087ae33625661f26a5fc78d188b",
+    "v0.7.1": "b00b93f0b14bfff869e1facfd86a6b556a6f1c6e"
+  },
+  "closing_pull_request": {
+    "url": "https://github.com/duckdb/duckdb/pull/6278",
+    "number": 6278,
+    "state": "MERGED"
+  }
+}

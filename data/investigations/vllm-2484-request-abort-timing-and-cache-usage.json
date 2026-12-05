@@ -1,0 +1,174 @@
+{
+  "checked_at": "2026-12-05T17:26:25.996201+00:00",
+  "discovery_issue_id": "vllm-project--vllm--2484",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the opening report, 6–10 of 20 concurrent application requests typically finished. Each called the engine twice. KV cache usage reached 95% on successful sequences. A separate v0.3.0 run logged 62.3 and 62.1 tokens/s with only 5.5% and 5.7% KV occupancy before an abort. In another run on v0.5.5, a request was added at 11:52:56 and aborted at 11:57:57, an interval of 301 seconds. The tracker logs the request ID without a reason. A different deployment traced its aborts to a 30-second cross-cluster connection cap. The source of the 301-second cutoff remains unknown.",
+    "zh-CN": "原报告中，20 个并发应用请求通常有 6–10 个完成，每个请求调用引擎两次。成功序列的 KV 缓存占用最高达 95%。另一次 0.3.0 运行在中止前记录到 62.3 和 62.1 tokens/s，KV 占用分别为 5.5% 和 5.7%。在 0.5.5 的另一组日志中，同一请求从 11:52:56 加入到 11:57:57 中止，相隔 301 秒。日志只给出请求 ID。另一套部署确认跨集群连接上限为 30 秒，301 秒那次的超时来源仍未确定。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/2484",
+  "source_issue_body_sha256": "99c89b29b27ed33d0f0365a21e298576ef96f57f1d7cb9365a0d663c698b0ad7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-02-26T15:42:12Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The upstream connection-policy comparison explains the KServe/LiteLLM deployment. Versioned engine and HTTP paths explain why a client disconnect can produce an abort entry.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/1af090b57d0e23d268e79941f8084bf0a8ad8621/vllm/engine/llm_engine.py#L832-L850",
+      "file_sha256": "68a03ffaba787a17568f88c0bb2a93b33f182aae219ef00b1b830e9c3a9e98fc",
+      "scope": "vLLM 0.3.0 reports generation tokens per second over an engine logging window."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/1af090b57d0e23d268e79941f8084bf0a8ad8621/vllm/engine/llm_engine.py#L852-L856",
+      "file_sha256": "68a03ffaba787a17568f88c0bb2a93b33f182aae219ef00b1b830e9c3a9e98fc",
+      "scope": "The GPU KV percentage measures scheduler block occupancy."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/09c7792610ada9f88bbf87d32b472dd44bf23cc2/vllm/entrypoints/openai/serving_chat.py#L179-L182",
+      "file_sha256": "56cb2a6a4b28336e316e1d74b478d9d4ec909351440aa17c36c65c51b8661e7b",
+      "scope": "The v0.5.5 chat HTTP handler passes the disconnect predicate into output iteration."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/09c7792610ada9f88bbf87d32b472dd44bf23cc2/vllm/utils.py#L419-L427",
+      "file_sha256": "744c379dd72892beb97b3e193c9a6d556cdfe5754d2ae42dc39661c25e95517b",
+      "scope": "The HTTP wrapper checks for disconnect and on cancellation attempts to close the output iterator."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/09c7792610ada9f88bbf87d32b472dd44bf23cc2/vllm/engine/async_llm_engine.py#L114-L117",
+      "file_sha256": "b2c0e9ce81fd901c8dc57e4205117ec44ae422392d4fdf1502b5adbac126b1c2",
+      "scope": "Closing this async generator enters its cancellation path."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/09c7792610ada9f88bbf87d32b472dd44bf23cc2/vllm/engine/async_llm_engine.py#L195-L200",
+      "file_sha256": "b2c0e9ce81fd901c8dc57e4205117ec44ae422392d4fdf1502b5adbac126b1c2",
+      "scope": "The request tracker attaches its abort callback to the stream."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/09c7792610ada9f88bbf87d32b472dd44bf23cc2/vllm/engine/async_llm_engine.py#L212-L224",
+      "file_sha256": "b2c0e9ce81fd901c8dc57e4205117ec44ae422392d4fdf1502b5adbac126b1c2",
+      "scope": "The abort log identifies the request and queues cancellation. It records no originating timeout setting."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "vLLM original single-GPU application, tagged v0.3.0 and v0.5.5 logs, and a separate KServe/LiteLLM deployment",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/issues/2484",
+          "sample_kind": "Opening report, one GPU with two generation calls per application request",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrent_application_requests": 20,
+          "engine_calls_per_application_request": 2,
+          "reported_typical_completions": [
+            6,
+            10
+          ],
+          "reported_peak_kv_percent_for_successful_sequences": 95,
+          "engine_abort_ids_in_same_logged_second": 11
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/issues/2484#issuecomment-1929011239",
+          "sample_kind": "Reporter’s comparison of two ingress paths",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "direct_address_reported_working": true,
+          "domain_path_reported_aborts": true,
+          "identified_timer": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/issues/2484#issuecomment-1963142095",
+          "sample_kind": "v0.3.0 engine logging window before a separate abort",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clock": "12:13:05",
+          "generation_tokens_per_s": 62.3,
+          "gpu_kv_cache_percent": 5.5,
+          "running": 1,
+          "pending": 0,
+          "swapped": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/issues/2484#issuecomment-1963142095",
+          "sample_kind": "v0.3.0 engine logging window before a separate abort",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clock": "12:13:10",
+          "generation_tokens_per_s": 62.1,
+          "gpu_kv_cache_percent": 5.7,
+          "running": 1,
+          "pending": 0,
+          "swapped": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/vllm-project/vllm/issues/2484#issuecomment-2402467835",
+          "sample_kind": "v0.5.5 log pair with the same request ID",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "added": "11:52:56",
+          "aborted": "11:57:57",
+          "elapsed_s": 301,
+          "specific_timeout_owner": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/vllm-project/vllm/issues/2484#issuecomment-2418916607",
+          "sample_kind": "A different KServe/LiteLLM deployment with a confirmed policy",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cross_cluster_connection_cap_s": 30,
+          "reported_as_cause_in_this_deployment": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/vllm-project/vllm/blob/09c7792610ada9f88bbf87d32b472dd44bf23cc2/vllm/engine/async_llm_engine.py#L212-L224",
+          "sample_kind": "Scope of the tagged request-tracker abort message",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "contains_request_id": true,
+          "contains_abort_reason": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The deployment comparisons are independent. There is no end-to-end trace for the opening report or the 301-second interval. Aggregate tokens/s and cache occupancy are not per-request timing or evidence of a KV allocation failure.",
+  "upstream_comment_sha256": {
+    "https://github.com/vllm-project/vllm/issues/2484#issuecomment-1963142095": "5c788346cd300487507a70e728cc5a47564a45066a23890b49eb9ae35cd58cba",
+    "https://github.com/vllm-project/vllm/issues/2484#issuecomment-2402467835": "c4d290d785bea33564366fa132ae006bd0426486dcd141f56c346c208bed8d3d",
+    "https://github.com/vllm-project/vllm/issues/2484#issuecomment-1929011239": "e60a8a86f5bf60550c4c2a4829dcc51d916cffad2f003923b4c7ac4e4bca84eb",
+    "https://github.com/vllm-project/vllm/issues/2484#issuecomment-2418916607": "cc718a06c2df3b730324ced6469d5edea7312827606c7a2c67c8ffb9675f4b46",
+    "https://github.com/vllm-project/vllm/issues/2484#issuecomment-2420686896": "a981cbe0ee32662564085df41b0b3387bfb85f9160f039d613bbd7fd176e2d45"
+  },
+  "discussion_coverage": {
+    "captured_comments": 50,
+    "upstream_comment_count": 50
+  },
+  "source_versions": {
+    "v0.3.0": "1af090b57d0e23d268e79941f8084bf0a8ad8621",
+    "v0.5.5": "09c7792610ada9f88bbf87d32b472dd44bf23cc2"
+  }
+}
