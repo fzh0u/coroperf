@@ -1,0 +1,159 @@
+{
+  "checked_at": "2026-12-05T21:37:18.155144+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--1133",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "MySqlConnector 2.1.5 appended a batch separator to the reporter’s standalone INSERT. SphinxQL rejected the trailing semicolon. The example contains 43 ASCII bytes, so the SQL text grew to 44. In 2.1.7 an ordinary single command keeps its original 43 bytes, while concatenated commands still request separators between statements. These sizes exclude protocol framing.",
+    "zh-CN": "MySqlConnector 2.1.5 把批处理分隔符也加到了一条独立 INSERT 的末尾，SphinxQL 因多出的分号报错。原帖语句的 ASCII 文本为 43 字节，添加分号后为 44 字节。2.1.7 对普通独立命令保留原来的 43 字节，拼接多条命令时仍会在语句之间请求分隔符。这里统计的是 SQL 文本字节数，不含协议封装。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/1133",
+  "source_issue_body_sha256": "5b535a1e6c1790c12347b3208836dc497880a0ceafa6b8810f1a83936a5a5763",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-03-30T01:15:47Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The failed command, versioned statement writers, batch branch and upstream release confirmation identify the extra separator.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/c22dd56c4d286a0f0b7e7f296b5f595c20992a6a/src/MySqlConnector/Core/StatementPreparer.cs#L89-L98",
+      "file_sha256": "bcbd78e616be66e623a0094041001c8b043931233197fbfde827ddf623d87e75",
+      "scope": "In 2.1.5 text marked as needing a terminator receives a semicolon."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/StatementPreparer.cs#L90-L98",
+      "file_sha256": "5b757326728b4290eec3ff2409d1021e2f0ad7b56116996eb8e41be16c373154",
+      "scope": "In 2.1.7 the writer also requires the append flag before emitting that byte."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/SingleCommandPayloadCreator.cs#L246-L261",
+      "file_sha256": "dfbcc1e60ed750af8c25cac0c483bc3140d2de21d0cc9411107023b358d77ad8",
+      "scope": "The text-command path sets the flag for a separator request or the two special command behaviors."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/CommandExecutor.cs#L42-L55",
+      "file_sha256": "2738cfadd5723f3ef7d208910c6153df6724ac534daa6bf848bcffd27c28e4fe",
+      "scope": "The command executor constructs a payload without asking for an extra trailing separator, then sends it."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/ConcatenatedCommandPayloadCreator.cs#L29-L39",
+      "file_sha256": "8d371bec9f47a08dfa77a6abd42d79e21f0efa39aa8ae5c93829986e957cf074",
+      "scope": "MySqlBatch requests separators between commands in the concatenated payload."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/tests/MySqlConnector.Tests/StatementPreparerTests.cs#L202-L206",
+      "file_sha256": "ea3bbe4ff8c8d06a9b9d39bd0be719146a46b017139d893aec3d53d7a9ac12a3",
+      "scope": "The release test covers bare and terminated SELECT text with both flag values."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 2.1.5 and 2.1.7 / SphinxQL",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1133",
+          "sample_kind": "Reported command text",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "ExecuteNonQuery",
+          "statement_text_bytes": 43,
+          "reported_database_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/c22dd56c4d286a0f0b7e7f296b5f595c20992a6a/src/MySqlConnector/Core/StatementPreparer.cs#L89-L98",
+          "sample_kind": "2.1.5 SQL text for this statement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "added_terminator_bytes": 1,
+          "resulting_sql_text_bytes": 44
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/StatementPreparer.cs#L90-L98",
+          "sample_kind": "2.1.7 ordinary single text command",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "added_terminator_bytes": 0,
+          "resulting_sql_text_bytes": 43
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/SingleCommandPayloadCreator.cs#L246-L261",
+          "sample_kind": "Flag conditions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schema_only_enables_append": true,
+          "single_row_enables_append": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/CommandExecutor.cs#L42-L55",
+          "sample_kind": "Ordinary command executor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requests_trailing_separator": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/src/MySqlConnector/Core/ConcatenatedCommandPayloadCreator.cs#L29-L39",
+          "sample_kind": "Concatenated complete batch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "separator_requested_for_nonfinal_commands": true,
+          "automatically_requested_for_final_command": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/7c79eee026d6a0547a66b0b509468e6eca71ad4a/tests/MySqlConnector.Tests/StatementPreparerTests.cs#L202-L206",
+          "sample_kind": "Existing simple SELECT fixtures",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "option_input_combinations": 4,
+          "timing_assertions": 0
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1133#issuecomment-1046278975",
+          "sample_kind": "Maintainer release confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fixed_version": "2.1.7"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The byte counts follow the source and the text in the report. There is no packet capture or latency comparison for this case.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/1133#issuecomment-1034454491": "3e67be2a048245cd60b9fc44047f0bd7c9bec8846ea77a2480b133adb2f736b0",
+    "https://github.com/mysql-net/MySqlConnector/issues/1133#issuecomment-1038466951": "c81b54923af51e28c75ea20fc5b90429ae237f2ce455d2971b2bb2a069e9d334",
+    "https://github.com/mysql-net/MySqlConnector/issues/1133#issuecomment-1046278975": "5728b8d44197a6972f4658dd5b8b0d59d9847410cbb8eb8c2e4f6194fc870a55"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "2.1.5": "c22dd56c4d286a0f0b7e7f296b5f595c20992a6a",
+    "2.1.7": "7c79eee026d6a0547a66b0b509468e6eca71ad4a"
+  }
+}
