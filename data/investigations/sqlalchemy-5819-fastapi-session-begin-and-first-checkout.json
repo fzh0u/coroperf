@@ -1,0 +1,332 @@
+{
+  "checked_at": "2026-12-05T21:08:39.813814+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--5819",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Creating an engine and awaiting AsyncSession.begin() at startup normally leave the physical connection unopened. SQLAlchemy 1.4 checks out the connection on demand when SQL needs it. A later TechEmpower FastAPI benchmark created a session factory at startup and awaited one ORM lookup per request. With SQLAlchemy 1.4.45, mean HTTP latency was 2.64 ms at concurrency 16 and 13.02 ms at 512. These request timings include the whole application and do not isolate connection setup.",
+    "zh-CN": "在启动时创建引擎并等待 AsyncSession.begin()，默认不会打开物理连接。SQLAlchemy 1.4 在 SQL 执行需要时才取用连接。后来的 TechEmpower FastAPI 基准在启动时创建会话工厂，每个请求等待一次 ORM 查询。使用 SQLAlchemy 1.4.45 时，并发 16 和 512 的平均 HTTP 延迟分别为 2.64 和 13.02 毫秒。该基准测量整个请求，未单独测量建连耗时。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/5819",
+  "source_issue_body_sha256": "ed4e6ea99e65fd6e8e71a3a48681f43b40e131826a0bdb86993441dfa20828b7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-01-13T18:52:13Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source establishes why the proposed startup operations alone do not pre-open a database connection under default behavior.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/doc/build/core/engines.rst#L28-L34",
+      "file_sha256": "2b3024a7905f69ff06b7d8f030ce86e435e67bbc87a0623080996ece133b4c58",
+      "scope": "Constructing an engine and its pool does not open the first database connection."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/ext/asyncio/session.py#L203-L217",
+      "file_sha256": "a0cd718e866fbdd3e7c6fa2962a3268e6bdcce47d3c308deb44416b935f0cad0",
+      "scope": "Session-level begin normally needs no database I/O. A custom transaction-create event listener can perform I/O."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/ext/asyncio/session.py#L307-L313",
+      "file_sha256": "a0cd718e866fbdd3e7c6fa2962a3268e6bdcce47d3c308deb44416b935f0cad0",
+      "scope": "Starting the async transaction delegates to the ORM session."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/orm/session.py#L1527-L1531",
+      "file_sha256": "1cf21c5eab93cbd14988da5a79a3bf3fef169500423f7c3ce8e8b7f4a613d27e",
+      "scope": "ORM SQL execution obtains its bound connection before executing the statement."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/orm/session.py#L600-L609",
+      "file_sha256": "1cf21c5eab93cbd14988da5a79a3bf3fef169500423f7c3ce8e8b7f4a613d27e",
+      "scope": "The same transaction reuses a connection already associated with its bind."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/orm/session.py#L619-L628",
+      "file_sha256": "1cf21c5eab93cbd14988da5a79a3bf3fef169500423f7c3ce8e8b7f4a613d27e",
+      "scope": "A new engine bind requests a connection."
+    },
+    {
+      "url": "https://github.com/TechEmpower/FrameworkBenchmarks/blob/523534bb61450e3522d775a749ad060753e26e3a/frameworks/Python/fastapi/app_orm.py#L62-L76",
+      "file_sha256": "ce7e4eeb54de18a33dba72ee51b3eb7c15fe76c1bd496cf0fe7c14686f745542",
+      "scope": "The Round 23 FastAPI app constructs the async engine and stores a session factory during application startup."
+    },
+    {
+      "url": "https://github.com/TechEmpower/FrameworkBenchmarks/blob/523534bb61450e3522d775a749ad060753e26e3a/frameworks/Python/fastapi/app_orm.py#L103-L110",
+      "file_sha256": "ce7e4eeb54de18a33dba72ee51b3eb7c15fe76c1bd496cf0fe7c14686f745542",
+      "scope": "The single-query handler opens an AsyncSession context for the request and awaits the ORM read."
+    },
+    {
+      "url": "https://github.com/TechEmpower/FrameworkBenchmarks/blob/523534bb61450e3522d775a749ad060753e26e3a/frameworks/Python/fastapi/requirements-sqlalchemy.txt#L1-L2",
+      "file_sha256": "7665d3efd26fffa001b1d09a628214b4764f77cb349bdc3c6a2d6b5811f7bca1",
+      "scope": "Pinned ORM version for the benchmark."
+    },
+    {
+      "url": "https://github.com/TechEmpower/FrameworkBenchmarks/blob/523534bb61450e3522d775a749ad060753e26e3a/frameworks/Python/fastapi/requirements.txt#L1-L2",
+      "file_sha256": "29462e84f1d5eaa81a24c12fdd2276fb27785fa3fe5a4f0c913e7072377fe519",
+      "scope": "Pinned FastAPI version and asyncpg database driver."
+    },
+    {
+      "url": "https://github.com/TechEmpower/FrameworkBenchmarks/blob/523534bb61450e3522d775a749ad060753e26e3a/frameworks/Python/fastapi/benchmark_config.json#L86-L105",
+      "file_sha256": "4aea30ee7febd4a874594ada0de49be5748c2974f0a7169a03a08cbb6a70f06d",
+      "scope": "The fastapi-gunicorn-orm variant enables the single database query endpoint."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 1.4.0b1 async session and TechEmpower Round 23 FastAPI/SQLAlchemy 1.4.45",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/5819",
+          "sample_kind": "Upstream lifecycle question",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "startup_explicit_database_statements": 0,
+          "original_connect_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/doc/build/core/engines.rst#L28-L34",
+          "sample_kind": "Engine construction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "physical_connections_opened_during_default_construction": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/ext/asyncio/session.py#L203-L217",
+          "sample_kind": "Default session begin",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "database_io_required_without_custom_hooks": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/dba0c8133e6b58499bb1e57dc66862d77e1aae89/lib/sqlalchemy/orm/session.py#L1527-L1531",
+          "sample_kind": "SQL execution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "obtains_connection_for_bind_before_executing": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/5819#issuecomment-755933720",
+          "sample_kind": "Upstream usage example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "session_scope": "per request via dependency"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/TechEmpower/FrameworkBenchmarks/blob/523534bb61450e3522d775a749ad060753e26e3a/frameworks/Python/fastapi/app_orm.py#L62-L76",
+          "sample_kind": "Round 23 FastAPI ORM startup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "creates_session_factory": true,
+          "explicit_preconnect_in_setup": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/TechEmpower/FrameworkBenchmarks/blob/523534bb61450e3522d775a749ad060753e26e3a/frameworks/Python/fastapi/app_orm.py#L103-L110",
+          "sample_kind": "Round 23 single database query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "orm_lookups_per_request": 1,
+          "handler_awaits_lookup": true
+        },
+        {
+          "id": 8,
+          "source": "https://www.techempower.com/benchmarks/results/round23/ph.json",
+          "sample_kind": "TechEmpower Round 23 single-query HTTP result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 16,
+          "reported_requests": 90810,
+          "interval_s": 15,
+          "mean_http_latency_ms": 2.64,
+          "physical_connection_setup_time_ms": null
+        },
+        {
+          "id": 9,
+          "source": "https://www.techempower.com/benchmarks/results/round23/ph.json",
+          "sample_kind": "TechEmpower Round 23 single-query HTTP result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 32,
+          "reported_requests": 177300,
+          "interval_s": 15,
+          "mean_http_latency_ms": 2.7,
+          "physical_connection_setup_time_ms": null
+        },
+        {
+          "id": 10,
+          "source": "https://www.techempower.com/benchmarks/results/round23/ph.json",
+          "sample_kind": "TechEmpower Round 23 single-query HTTP result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 64,
+          "reported_requests": 266017,
+          "interval_s": 15,
+          "mean_http_latency_ms": 3.16,
+          "physical_connection_setup_time_ms": null
+        },
+        {
+          "id": 11,
+          "source": "https://www.techempower.com/benchmarks/results/round23/ph.json",
+          "sample_kind": "TechEmpower Round 23 single-query HTTP result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 128,
+          "reported_requests": 458223,
+          "interval_s": 15,
+          "mean_http_latency_ms": 3.69,
+          "physical_connection_setup_time_ms": null
+        },
+        {
+          "id": 12,
+          "source": "https://www.techempower.com/benchmarks/results/round23/ph.json",
+          "sample_kind": "TechEmpower Round 23 single-query HTTP result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 256,
+          "reported_requests": 593240,
+          "interval_s": 15,
+          "mean_http_latency_ms": 5.78,
+          "physical_connection_setup_time_ms": null
+        },
+        {
+          "id": 13,
+          "source": "https://www.techempower.com/benchmarks/results/round23/ph.json",
+          "sample_kind": "TechEmpower Round 23 single-query HTTP result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 512,
+          "reported_requests": 600506,
+          "interval_s": 15,
+          "mean_http_latency_ms": 13.02,
+          "physical_connection_setup_time_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 13,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "A user-defined transaction-create hook can do I/O. Neither the issue nor the cited benchmark records cold connection setup time or the author’s first-request latency.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/5819#issuecomment-755933720": "f474a01235bc64c506901903cc12f6bc4f2229372261e9172bae6f463f7f8c9e"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "SQLAlchemy 1.4.0b1": "dba0c8133e6b58499bb1e57dc66862d77e1aae89",
+    "FrameworkBenchmarks Round 23": "523534bb61450e3522d775a749ad060753e26e3a"
+  },
+  "upstream_benchmark": {
+    "round": 23,
+    "result_url": "https://www.techempower.com/benchmarks/results/round23/ph.json",
+    "result_sha256": "9300a12950f64852af228556e342896e971122cf821433382d7f8b6d432c1023",
+    "source_commit": "523534bb61450e3522d775a749ad060753e26e3a",
+    "run_uuid": "91a66052-9d86-446c-b31a-eadbd669ed08",
+    "environment": "Citrine",
+    "test_metadata": {
+      "project_name": "fastapi",
+      "name": "fastapi-gunicorn-orm",
+      "approach": "realistic",
+      "classification": "micro",
+      "database": "postgres",
+      "framework": "fastapi",
+      "language": "python",
+      "orm": "full",
+      "platform": "asyncio",
+      "webserver": "gunicorn",
+      "os": "linux",
+      "database_os": "linux",
+      "display_name": "FastAPI-gunicorn-orm",
+      "notes": "",
+      "versus": "None",
+      "tags": []
+    },
+    "result_path": "rawData.db.fastapi-gunicorn-orm",
+    "concurrency_levels": [
+      16,
+      32,
+      64,
+      128,
+      256,
+      512
+    ],
+    "raw_rows": [
+      {
+        "latencyAvg": "2.64ms",
+        "latencyStdev": "452.29us",
+        "latencyMax": "8.18ms",
+        "totalRequests": 90810,
+        "startTime": 1738704861,
+        "endTime": 1738704876
+      },
+      {
+        "latencyAvg": "2.70ms",
+        "latencyStdev": "522.37us",
+        "latencyMax": "8.82ms",
+        "totalRequests": 177300,
+        "startTime": 1738704878,
+        "endTime": 1738704893
+      },
+      {
+        "latencyAvg": "3.16ms",
+        "latencyStdev": "1.01ms",
+        "latencyMax": "43.23ms",
+        "totalRequests": 266017,
+        "startTime": 1738704895,
+        "endTime": 1738704910
+      },
+      {
+        "latencyAvg": "3.69ms",
+        "latencyStdev": "1.46ms",
+        "latencyMax": "57.33ms",
+        "totalRequests": 458223,
+        "startTime": 1738704912,
+        "endTime": 1738704927
+      },
+      {
+        "latencyAvg": "5.78ms",
+        "latencyStdev": "2.71ms",
+        "latencyMax": "68.91ms",
+        "totalRequests": 593240,
+        "startTime": 1738704929,
+        "endTime": 1738704944
+      },
+      {
+        "latencyAvg": "13.02ms",
+        "latencyStdev": "6.12ms",
+        "latencyMax": "121.25ms",
+        "totalRequests": 600506,
+        "startTime": 1738704946,
+        "endTime": 1738704961
+      }
+    ]
+  }
+}
