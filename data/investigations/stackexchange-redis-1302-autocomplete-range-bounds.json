@@ -1,0 +1,153 @@
+{
+  "checked_at": "2026-12-05T18:56:03.598238+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1302",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For autocomplete prefix 0123, the client compared the numeric lower bound as 123 while the suffixed upper bound retained its leading zero. It swapped the bounds before sending the Redis command. The monitor shows an offset of 0 and a limit of 50. Open PR #3334 uses bytewise ordering. Its six-member fixture expects three matches, and the author reports all five previously empty range cases pass with the change. No query duration is given.",
+    "zh-CN": "自动补全查询使用前缀 0123 时，客户端将下界按整数 123 参与比较，带后缀的上界仍保留前导零。比较结果让客户端在发送命令前交换了上下界。监控记录的偏移量为 0、返回上限为 50。尚未合并的 PR #3334 改用字节顺序，六个成员的测试集预期命中三个。作者报告，此前返回空结果的五组范围测试均已通过。报告未给出查询耗时。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1302",
+  "source_issue_body_sha256": "e2c6e971bd8f2402497501fff5384b98af54020a273ddc1272e7f129bfaa0919",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-02T16:18:03Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The wire commands, historical range comparison and proposed regression tests explain the empty range for the reported leading-zero prefix.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/bb0d231a81cc25fc3c8bb744ea9243bb8b1716cf/src/StackExchange.Redis/RedisDatabase.cs#L3414-L3419",
+      "file_sha256": "5d8e8f8732e4fcee4733468e6a73a69b5872f60a306073573d663fea7db65390",
+      "scope": "The asynchronous ascending path checks and orders bounds before sending ZRANGEBYLEX."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/bb0d231a81cc25fc3c8bb744ea9243bb8b1716cf/src/StackExchange.Redis/RedisDatabase.cs#L3376-L3384",
+      "file_sha256": "5d8e8f8732e4fcee4733468e6a73a69b5872f60a306073573d663fea7db65390",
+      "scope": "The historical client swaps range bounds when its comparison reports an inverted order."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/bb0d231a81cc25fc3c8bb744ea9243bb8b1716cf/src/StackExchange.Redis/RedisValue.cs#L355-L362",
+      "file_sha256": "fd8dad32789bf64404ceb5c9ae1ec1d590f3130743ad1c057b515b86412a30be",
+      "scope": "Both operands are simplified before choosing a comparison method."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/bb0d231a81cc25fc3c8bb744ea9243bb8b1716cf/src/StackExchange.Redis/RedisValue.cs#L948-L955",
+      "file_sha256": "fd8dad32789bf64404ceb5c9ae1ec1d590f3130743ad1c057b515b86412a30be",
+      "scope": "The numeric-looking lower bound can be converted from a string to an integer."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/bb0d231a81cc25fc3c8bb744ea9243bb8b1716cf/src/StackExchange.Redis/RedisValue.cs#L398-L401",
+      "file_sha256": "fd8dad32789bf64404ceb5c9ae1ec1d590f3130743ad1c057b515b86412a30be",
+      "scope": "The mixed-type fallback stringifies the simplified values."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/9d17974fcade6c89b29b233030fe281e75f9ab1c/src/StackExchange.Redis/RedisDatabase.cs#L5857-L5864",
+      "file_sha256": "00019857074d24ab29fef04cad4ca4480a09d61a76e55174cd0b9ad7b78df615",
+      "scope": "The base revision of the linked PR still uses the general comparison."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/f07737da9a1296c76097674c838efc254df669c2/src/StackExchange.Redis/RedisDatabase.cs#L5859-L5866",
+      "file_sha256": "99870d242b5d6ae5026309472870dabfebe419af2bcbc89136dec78148eb9e99",
+      "scope": "The proposed change uses lexicographic byte order for the bounds."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/f07737da9a1296c76097674c838efc254df669c2/tests/StackExchange.Redis.Tests/LexTests.cs#L208-L228",
+      "file_sha256": "94527150026da3048f2d70eb51993bd37af0ab06f6d45eaf6773c50e4ef02676",
+      "scope": "The byte-bound fixture has six members and expects three matches, in ascending or descending order."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis, source at the report date and open PR #3334",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1302",
+          "sample_kind": "Two monitored ZRANGEBYLEX commands",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_prefixes": [
+            "ABC",
+            "0123"
+          ],
+          "offset": 0,
+          "limit": 50,
+          "commands_with_reversed_bounds": 1,
+          "query_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/bb0d231a81cc25fc3c8bb744ea9243bb8b1716cf/src/StackExchange.Redis/RedisDatabase.cs#L3376-L3384",
+          "sample_kind": "Lower bound in the ordering comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_lower_bound": "0123",
+          "simplified_integer": 123,
+          "upper_bound_type": "string",
+          "previous_lower_bound_sent_as_upper": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/f07737da9a1296c76097674c838efc254df669c2/tests/StackExchange.Redis.Tests/LexTests.cs#L208-L228",
+          "sample_kind": "Expected cardinality in the open PR byte-bound test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fixture_members": 6,
+          "expected_matches": 3,
+          "expected_orders": [
+            "ascending",
+            "descending"
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/pull/3334",
+          "sample_kind": "PR author results for range regressions and selected tests",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "range_cases_returning_empty_before": 5,
+          "range_cases_passing_with_change": 5,
+          "selected_tests_passed": 565,
+          "selected_tests_failed": 0,
+          "selected_tests_skipped": 0,
+          "server": "Redis 7.4",
+          "framework": "net10.0"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original report did not identify an exact client build or a result-set size for its production data. The later fixture and selected test results belong to the open PR. The output limit is not an observed match count.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  },
+  "source_versions": {
+    "repository_revision_at_report": "bb0d231a81cc25fc3c8bb744ea9243bb8b1716cf",
+    "proposed_change_base": "9d17974fcade6c89b29b233030fe281e75f9ab1c",
+    "proposed_change_head": "f07737da9a1296c76097674c838efc254df669c2"
+  },
+  "proposed_change": {
+    "number": 3334,
+    "state": "open",
+    "merged": false,
+    "html_url": "https://github.com/seredis/StackExchange.Redis/pull/3334",
+    "base_sha": "9d17974fcade6c89b29b233030fe281e75f9ab1c",
+    "head_sha": "f07737da9a1296c76097674c838efc254df669c2",
+    "body_sha256": "55a0e85637e7bbf4a6ed3571bf725da72e82c7f1cdb5cf88be5e7130e19cf0f1"
+  }
+}
