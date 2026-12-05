@@ -1,0 +1,169 @@
+{
+  "checked_at": "2026-12-05T20:50:21.260754+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2558",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The discussion identifies an anonymous pipe as the reader’s input. In Tokio 0.3.7, AsyncFd can await readiness on a pollable descriptor. A tokio::fs::File read with an empty buffer instead dispatches a filesystem read to the blocking pool. The upstream socket-pair test uses a one-byte write for ten tasks waiting on the same descriptor. A separate test uses a 10 ms observation window. The issue contains no measured pipe latency or throughput.",
+    "zh-CN": "讨论中的输入是匿名管道。Tokio 0.3.7 的 AsyncFd 可以向运行时登记可轮询的描述符，等待可读通知。使用 tokio::fs::File 时，如果缓冲区为空，读取操作会提交到阻塞线程池。上游用一对 Unix 套接字测试了同一描述符上的 10 个等待任务，对端写入 1 字节后等待所有任务完成。另一项测试的 10 毫秒是观察窗口。讨论没有提供管道延迟或吞吐量实测值。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2558",
+  "source_issue_body_sha256": "d285551b8f5ed7e9375542f19bfa5084f03cbbf3ecdee33194994c87236ee221",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-12-09T22:50:58Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The implementation establishes how the two paths wait. The issue is a request for a general I/O adapter.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/src/io/async_fd.rs#L8-L16",
+      "file_sha256": "ae50b02331219023b4b9a8d71b9b5994dd8e94f4bc8853f558350c7d55ea1ee5",
+      "scope": "AsyncFd registers a pollable descriptor such as a Unix socket or pipe with the reactor for its lifetime."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/src/io/async_fd.rs#L196-L210",
+      "file_sha256": "ae50b02331219023b4b9a8d71b9b5994dd8e94f4bc8853f558350c7d55ea1ee5",
+      "scope": "A read readiness waiter awaits the registration and receives a readiness guard."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/src/fs/file.rs#L495-L513",
+      "file_sha256": "278f431adb50d6ae502664bc1d85e5e0c43c6168928bd57367dc594b0f20f000",
+      "scope": "A buffered file read can return immediately. An empty buffer submits the filesystem read as work."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/src/fs/mod.rs#L105-L111",
+      "file_sha256": "71c534e4463476cbe11de537728da902929bfcf6ed2ebbc1719528e376e8201c",
+      "scope": "The filesystem operation dispatches to the blocking pool."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/tests/io_async_fd.rs#L187-L204",
+      "file_sha256": "401eff02122d4114591511c50a52593f7146d0a84237fac609c44b9ff25d1603",
+      "scope": "The readiness test first waits with no input, then writes one byte from the peer."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/tests/io_async_fd.rs#L138-L153",
+      "file_sha256": "401eff02122d4114591511c50a52593f7146d0a84237fac609c44b9ff25d1603",
+      "scope": "The test uses a pair of nonblocking Unix stream sockets."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/tests/io_async_fd.rs#L353-L375",
+      "file_sha256": "401eff02122d4114591511c50a52593f7146d0a84237fac609c44b9ff25d1603",
+      "scope": "Ten tasks await read readiness on the same socket descriptor."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/tests/io_async_fd.rs#L384-L397",
+      "file_sha256": "401eff02122d4114591511c50a52593f7146d0a84237fac609c44b9ff25d1603",
+      "scope": "After all ten waiters reach the barrier, a single-byte write precedes their join."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 0.3.7 Unix AsyncFd, filesystem reader and upstream readiness tests",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2558#issuecomment-691983789",
+          "sample_kind": "Commenter workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "descriptor": "anonymous pipe",
+          "read_latency_reported_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/src/io/async_fd.rs#L8-L16",
+          "sample_kind": "AsyncFd registration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "readiness_registration_lifetime": "until AsyncFd is dropped"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/src/io/async_fd.rs#L196-L210",
+          "sample_kind": "AsyncFd read-ready operation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "awaits_reactor_registration": true,
+          "reads_application_bytes_in_readable_call": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/src/fs/file.rs#L495-L513",
+          "sample_kind": "tokio::fs::File::poll_read",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "buffered_branch_submissions": 0,
+          "empty_buffer_submissions_on_idle_branch": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/src/fs/mod.rs#L105-L111",
+          "sample_kind": "File read worker",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "filesystem_work_submission": "spawn_blocking"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/tests/io_async_fd.rs#L187-L204",
+          "sample_kind": "Existing no-input readiness test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_wait_window_ms": 10,
+          "payload_bytes_after_window": 1,
+          "measured_wakeup_latency_ms": null
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/tests/io_async_fd.rs#L353-L375",
+          "sample_kind": "Existing multi-waiter readiness test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waiting_tasks": 10,
+          "shared_read_descriptors": 1
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/blob/b8ba576192edba934f638eef290a791720755ef3/tokio/tests/io_async_fd.rs#L384-L397",
+          "sample_kind": "Existing multi-waiter test peer write and join",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bytes_written": 1,
+          "tasks_joined": 10,
+          "throughput_reported": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The socket-pair tests specify readiness behavior. They do not measure the commenter’s pipe workload or establish a performance regression.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/2558#issuecomment-691974469": "fa6b5ea073aa275ec71e2f1454263e0f692cd43d8afadc1eee3a12639b950f86",
+    "https://github.com/tokio-rs/tokio/issues/2558#issuecomment-691983789": "bcec492cd1e8ad92645768c150fb972b446f2dc80607239a3627bda97724bbd8",
+    "https://github.com/tokio-rs/tokio/issues/2558#issuecomment-742089262": "d168450d5b348e9105d23d287ceff910f3905666f037cc75017e1374c6be7de1"
+  },
+  "discussion_coverage": {
+    "captured_comments": 23,
+    "upstream_comment_count": 23
+  },
+  "source_versions": {
+    "tokio-0.3.7": "b8ba576192edba934f638eef290a791720755ef3"
+  }
+}

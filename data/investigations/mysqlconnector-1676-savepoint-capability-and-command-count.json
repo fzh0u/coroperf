@@ -1,0 +1,185 @@
+{
+  "checked_at": "2026-12-05T20:50:45.282876+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--1676",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On MySQL 8.4.11 and .NET 10, the reporter could save and roll back to a named savepoint with MySqlConnector 2.6.2, while SupportsSavepoints returned false. The driver inherited the base property. Each direct savepoint operation dispatches one database command. The existing async test creates two savepoints, inserts six rows and expects two rows after rollback and commit. Version 3.0.0 overrides the property to return true on .NET 5 and later. The issue reports no command latency.",
+    "zh-CN": "报告者在 MySQL 8.4.11 和 .NET 10 上使用 MySqlConnector 2.6.2 时，保存和回滚都成功，SupportsSavepoints 却返回 false。驱动继承了基类的默认值。每次直接执行保存点操作会提交一条数据库命令。已有异步测试创建两个保存点、插入六行，回滚并提交后预期留下两行。3.0.0 已覆盖该属性，在 .NET 5 及以上返回 true。上游没有报告命令耗时。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/1676",
+  "source_issue_body_sha256": "f6a99321908abbd687ca788ff511f6573aa1ad8ca239c709bda5fed25e7052fc",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-21T11:51:30Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The provider source, base class and released override establish the capability mismatch in the reported MySQL configuration.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Data.Common/src/System/Data/Common/DbTransaction.cs#L73-L84",
+      "file_sha256": "3e5acfb236ca754674bcbc0f61fdea152e0e7c8896d26e91d97c724bce3b1699",
+      "scope": "The .NET 10 base property reports false with no server I/O."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/MySqlTransaction.cs#L10-L14",
+      "file_sha256": "1e8dd1612c3596f253ad4ef6dd17c4d09cf910094322f9c033997dc62de91ad7",
+      "scope": "The MySqlConnector transaction derives from DbTransaction. The 2.6.2 source file has no override for the capability property."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/MySqlTransaction.cs#L93-L98",
+      "file_sha256": "1e8dd1612c3596f253ad4ef6dd17c4d09cf910094322f9c033997dc62de91ad7",
+      "scope": "For .NET 5 and later, ReleaseAsync dispatches to the savepoint command helper."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/MySqlTransaction.cs#L119-L124",
+      "file_sha256": "1e8dd1612c3596f253ad4ef6dd17c4d09cf910094322f9c033997dc62de91ad7",
+      "scope": "A named async rollback dispatches to the same helper."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/MySqlTransaction.cs#L145-L150",
+      "file_sha256": "1e8dd1612c3596f253ad4ef6dd17c4d09cf910094322f9c033997dc62de91ad7",
+      "scope": "An async save dispatches to the same helper."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/MySqlTransaction.cs#L152-L161",
+      "file_sha256": "1e8dd1612c3596f253ad4ef6dd17c4d09cf910094322f9c033997dc62de91ad7",
+      "scope": "Each direct savepoint operation reaching command execution awaits one nonquery command."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/tests/IntegrationTests/Transaction.cs#L334-L348",
+      "file_sha256": "aac81764dcce8a939a957ec89781bb3474e3ca36e78a347942225dc8c5fb221c",
+      "scope": "The existing async integration test saves twice, rolls back to the first savepoint and checks the two committed rows."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/34f779efddf2d5957784295cef629bfd1e2459b4/src/MySqlConnector/MySqlTransaction.cs#L163-L165",
+      "file_sha256": "bbedaebc4e839423a39467e5f41155114865b89a1414dd8e643726c3f25c2f59",
+      "scope": "The upstream fix overrides the capability on .NET 5 and later."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/95875a195369f0dd804f63ded2f95da3fed59ec2/src/MySqlConnector/MySqlTransaction.cs#L163-L165",
+      "file_sha256": "bbedaebc4e839423a39467e5f41155114865b89a1414dd8e643726c3f25c2f59",
+      "scope": "The 3.0.0 release includes the capability override."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/13b577c0a64e84934203d325fd121a0049eb836b/src/MySqlConnector/MySqlTransaction.cs#L163-L165",
+      "file_sha256": "bbedaebc4e839423a39467e5f41155114865b89a1414dd8e643726c3f25c2f59",
+      "scope": "The current upstream revision retains the override."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 2.6.2 and 3.0.0 with .NET 10 DbTransaction",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1676",
+          "sample_kind": "Reported MySQL environment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver_version": "2.6.2",
+          "mysql_version": "8.4.11",
+          "dotnet_major": 10,
+          "reported_flag": false,
+          "reported_direct_async_calls_succeed": [
+            "SaveAsync",
+            "RollbackAsync"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Data.Common/src/System/Data/Common/DbTransaction.cs#L73-L84",
+          "sample_kind": "Inherited transaction capability in 2.6.2",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "flag": false,
+          "capability_check_database_commands": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/MySqlTransaction.cs#L93-L98",
+          "sample_kind": "Direct async savepoint API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "named_operations": [
+            "save",
+            "rollback to",
+            "release"
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/MySqlTransaction.cs#L152-L161",
+          "sample_kind": "Savepoint command dispatch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "nonquery_commands_per_direct_call_reaching_dispatch": 1,
+          "server_elapsed_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/tests/IntegrationTests/Transaction.cs#L334-L348",
+          "sample_kind": "Upstream async rollback test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows_inserted": 6,
+          "savepoints_created": 2,
+          "named_rollbacks": 1,
+          "expected_committed_values": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/34f779efddf2d5957784295cef629bfd1e2459b4/src/MySqlConnector/MySqlTransaction.cs#L163-L165",
+          "sample_kind": "Merged provider fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "capability_override": true,
+          "minimum_dotnet_major_for_override": 5
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/95875a195369f0dd804f63ded2f95da3fed59ec2/src/MySqlConnector/MySqlTransaction.cs#L163-L165",
+          "sample_kind": "MySqlConnector 3.0.0 release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "flag": true,
+          "capability_check_database_commands": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The integration assertions and source call count are not timing measurements. The report does not establish the behavior of other database engines.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/1676#issuecomment-6314909375": "c670b028bb7c08938f8bee58ca7e67554179289c978696bd0daf44f66045dc84"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "MySqlConnector 2.6.2": "775689bb3e1ab55d16171e0795264fa746e364c4",
+    "MySqlConnector master at review": "13b577c0a64e84934203d325fd121a0049eb836b",
+    ".NET 10.0.0": "60629d14374c56f1cb51819049ad1fa529307f8d",
+    "MySqlConnector 3.0.0": "95875a195369f0dd804f63ded2f95da3fed59ec2",
+    "Upstream fix for #1676": "34f779efddf2d5957784295cef629bfd1e2459b4"
+  }
+}
