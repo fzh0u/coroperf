@@ -1,0 +1,131 @@
+{
+  "checked_at": "2026-12-05T14:40:28.667750+00:00",
+  "discovery_issue_id": "ray-project--ray--34159",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "RLlib converted the entire saved optimizer dictionary to tensors on the policy device. When GPU training resumed, Adam received a CUDA tensor where it expected a CPU scalar. Merged PR #35024 preserves the parameter groups and converts only the optimizer state. One commenter continued on CPU after switching the requested GPUs from 1 to 0, with 2 CPUs requested in both runs. The thread has no post-fix GPU throughput measurement.",
+    "zh-CN": "RLlib 恢复检查点时把整个优化器字典转成了策略设备上的张量。恢复 GPU 训练后，Adam 需要 CPU 标量，却收到了 CUDA 张量。已合并的 PR #35024 保留参数组原值，只转换优化器状态。一位用户把申请的 GPU 从 1 张改为 0 张后在 CPU 上继续训练，两次都申请了 2 个 CPU。讨论中没有修复后的 GPU 吞吐测量。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/34159",
+  "source_issue_body_sha256": "b294053b7cef4b4c92ee778ab8b7789bce3eccc43c008b7a8d6eb2d9b6195e67",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-05-08T00:08:00Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The optimizer traceback, maintainer diagnosis, affected source and merged correction identify why GPU checkpoint restore led to the Adam scalar-device error.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ray-project/ray/blob/5b99dd9b79d8e1d26b0254ab2f3d270331369a0e/rllib/policy/torch_policy_v2.py#L950-L957",
+      "file_sha256": "6a17a024ceefbaa6e6203ea10d4d9167392bfe04a26d898eea9e3d020c064c6d",
+      "scope": "In Ray 2.3.1 the V2 policy converts the full saved optimizer dictionary on restore."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/67706f9af903cf8a06dad54bfeaa93e5a83fb51d/rllib/policy/torch_policy_v2.py#L991-L1003",
+      "file_sha256": "3040b56c8bd22a1d7f20294381deefdb4a2d91f6338b5e819ce0c04b9449cf6f",
+      "scope": "The merged V2 change retains the parameter group values and converts only the optimizer state."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/67706f9af903cf8a06dad54bfeaa93e5a83fb51d/rllib/policy/torch_policy.py#L776-L787",
+      "file_sha256": "45e08c9ae54d9f31cc3a19e11ab37236b5fce236d4f834d12354387f48151c22",
+      "scope": "The other Torch policy implementation received the same change."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / PyTorch",
+      "runtime": "Ray 2.3.1 source, upstream RLlib restore traceback, Tune resource requests and merged PR #35024",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/34159",
+          "sample_kind": "Failure during the first reported attempt to resume training",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "optimizer": "Adam",
+          "failing_stage": "multi-tensor optimizer update",
+          "expected_scalar_device": "cpu",
+          "observed_scalar_device": "cuda:0"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/issues/34159#issuecomment-1520697770",
+          "sample_kind": "Ray Tune resource requests in one commenter’s two configurations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "available_gpus": 1,
+          "requested_gpus": [
+            1,
+            0
+          ],
+          "requested_cpus": [
+            2,
+            2
+          ],
+          "available_cpus": 2,
+          "utilization_measured": false,
+          "training_rate_measured": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/blob/5b99dd9b79d8e1d26b0254ab2f3d270331369a0e/rllib/policy/torch_policy_v2.py#L950-L957",
+          "sample_kind": "Checkpoint restoration before the fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "converts_full_optimizer_dictionary": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/blob/67706f9af903cf8a06dad54bfeaa93e5a83fb51d/rllib/policy/torch_policy_v2.py#L991-L1003",
+          "sample_kind": "Checkpoint restoration after merged PR 35024",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parameter_groups_preserved": true,
+          "optimizer_state_converted_on_policy_device": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/issues/34159#issuecomment-1533899580",
+          "sample_kind": "Maintainer diagnosis and limits of the user follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scalar_hyperparameters_should_remain_on_host": true,
+          "reporter_gpu_retest_after_patch": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The resource lines describe reservations. CPU continuation was reported by one participant, and another could not use that workaround. The thread includes no measured post-patch GPU run by the original reporter.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/34159#issuecomment-1520697770": "802baf456643de45a362426e36ca67448be84ccd8aea8dd8c06653f2f124772b",
+    "https://github.com/ray-project/ray/issues/34159#issuecomment-1533899580": "9bb0b419fc3a84d53a9c184c1a0f5017150d90a25843701ee5ac1bb60a269044",
+    "https://github.com/ray-project/ray/issues/34159#issuecomment-1533927789": "f63053c26f100c277a2de2c58a39062f8a558677666d69cd8a525a11273bbf08",
+    "https://github.com/ray-project/ray/issues/34159#issuecomment-1522548990": "fdc7f6f1635bd2c121cf6cf827fd4b9ed700b464473ca2e352d9af3a620fed7f"
+  },
+  "discussion_coverage": {
+    "captured_comments": 32,
+    "upstream_comment_count": 32
+  },
+  "linked_changes": [
+    {
+      "url": "https://github.com/ray-project/ray/pull/35024",
+      "merge_commit": "67706f9af903cf8a06dad54bfeaa93e5a83fb51d",
+      "title": "[RLlib] Fixed bug in restoring a gpu trained algorithm",
+      "body_sha256": "bf4e5331ae67874b813348ce2b6b04bab743562c410e605cb46250a6f24ed689"
+    }
+  ]
+}
