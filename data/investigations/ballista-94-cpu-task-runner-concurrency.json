@@ -1,0 +1,105 @@
+{
+  "checked_at": "2026-12-05T07:55:45.712679+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--94",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The executor advertised its configured task slots, but the dedicated runtime that ran CPU tasks always started four worker threads. PR #95 passed the same task-count setting to that runtime. The issue provides no workload timings to quantify the throughput impact.",
+    "zh-CN": "执行器向调度器报告配置的任务槽位数，运行 CPU 任务的专用线程池却固定启动 4 个工作线程。PR #95 让线程池也读取同一项配置。上游没有提供负载耗时或吞吐量对照。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/94",
+  "source_issue_body_sha256": "cefa496244d25a83627985d5dad2ea083326d01f83c034709914d614464e1d7e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-07-27T08:02:16Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The old constructor, worker-thread builder and advertised slot field establish the mismatch. The merged change propagates the executor setting to the CPU runtime.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/9e842a0f4dca317990313849cdfee65626430283/ballista/rust/executor/src/executor_server.rs#L294-L305",
+      "file_sha256": "4064ec6ceb60f39d9a10fe20949f1f03342f74aa2999a00ea51b29c37ca0f94b",
+      "scope": "The old server handed the literal four to the dedicated CPU-task runtime."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/9e842a0f4dca317990313849cdfee65626430283/ballista/rust/executor/src/cpu_bound_executor.rs#L94-L109",
+      "file_sha256": "67c0ae401f9276d81314e9df9a5b5ca774f2bd97bf615f1ad6320d9c594fcb23",
+      "scope": "The constructor uses this argument as the Tokio runtime worker-thread count."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/9e842a0f4dca317990313849cdfee65626430283/ballista/rust/executor/src/main.rs#L106-L115",
+      "file_sha256": "1df52019bfb61483cdd8f8870dd8f08b5235ed969e120fb8d1aff5b88e81e07c",
+      "scope": "The old executor already advertised the configured concurrency as its slot count."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/5bd612cf5f1ab2ea8302cacd4a2ac3de770f3b62/ballista/rust/executor/src/main.rs#L125-L131",
+      "file_sha256": "a7bd992d19343378b5df6efb3e2f7d0ed9b2d1d2b6b98f93204b899681f127d1",
+      "scope": "The CLI passes its task count into the Executor."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/5bd612cf5f1ab2ea8302cacd4a2ac3de770f3b62/ballista/rust/executor/src/standalone.rs#L76-L83",
+      "file_sha256": "0a229c2e970100ef357819192e7a38f5a1c61947c174a268ad787157bd8b7405",
+      "scope": "The standalone constructor passes its task count into the Executor as well."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/5bd612cf5f1ab2ea8302cacd4a2ac3de770f3b62/ballista/rust/executor/src/executor_server.rs#L294-L305",
+      "file_sha256": "c2940f50d8300120b7216eec9f3bfb2f361906dded7f82213caea6a871f4072d",
+      "scope": "The merged server sizes the dedicated runner using the executor’s configured task count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Historical Ballista executor server, dedicated Tokio task runtime",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/blob/9e842a0f4dca317990313849cdfee65626430283/ballista/rust/executor/src/executor_server.rs#L294-L305",
+          "sample_kind": "Historical push task-runner constructor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cpu_worker_threads": 4,
+          "uses_configured_task_count": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/9e842a0f4dca317990313849cdfee65626430283/ballista/rust/executor/src/main.rs#L106-L115",
+          "sample_kind": "Old executor registration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "advertised_slots_source": "configured concurrent_tasks"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/5bd612cf5f1ab2ea8302cacd4a2ac3de770f3b62/ballista/rust/executor/src/executor_server.rs#L294-L305",
+          "sample_kind": "Merged push task-runner constructor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cpu_worker_threads_source": "configured concurrent_tasks"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Four is the runtime worker-thread count. The report gives no actual slot setting, measured throughput or observed number of concurrent tasks. The confirmed finding applies to the historical executor-server task runner.",
+  "upstream_comment_sha256": {},
+  "reviewed_pull_head": "5bd612cf5f1ab2ea8302cacd4a2ac3de770f3b62",
+  "reviewed_pull_state": "merged",
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/95",
+    "body_sha256": "46596b552626031b49b190b829dc8a6bc359c6f65203205bdeabac6c1fec04c2"
+  }
+}
