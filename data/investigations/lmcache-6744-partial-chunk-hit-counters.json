@@ -1,0 +1,108 @@
+{
+  "checked_at": "2026-12-05T06:22:26.064079+00:00",
+  "discovery_issue_id": "lmcache--lmcache--6744",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A lookup returned the partial chunk boundary to vLLM, but its hit counter only multiplied the number of full chunks by their size. For a repeated 1,000-token prompt, the engine and retrieval event both recorded 960 tokens while the hit counter showed 768. Across 25 requests the counter missed 896 retrieved tokens. The merged fix counts the L1 tail and includes probed tail tokens in the denominator.",
+    "zh-CN": "查找结果把末尾不足一块的命中边界返回给 vLLM，命中计数器却只统计完整块。重复输入 1,000 个 token 时，引擎和取回事件都记录了 960 个，命中计数器只记了 768 个。25 次请求中，和实际取回量相比共少记 896 个。已合并的修复补计 L1 尾块命中，也把探测到的尾部长度纳入分母。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/6744",
+  "source_issue_body_sha256": "ce6787804ca9c97a2aba4c9d7f479c0f34beb41165f12cfa0b70d3175dae9e80",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-24T19:15:21Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The event, engine and retrieval counts distinguish a reporting error from a lost cache hit. The targeted regression tests pass on the merged change.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/e0e64d0e70b1bb64176b9e9303abdbbb86433104/lmcache/v1/multiprocess/modules/lookup.py#L805-L811",
+      "file_sha256": "bd1ef05afdc215ab7a93f78123b80f7e5e99d5b097a8dbcc3e695f4b9486e5cf",
+      "scope": "The event’s hit count is formed from the count of full chunks only."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/e0e64d0e70b1bb64176b9e9303abdbbb86433104/lmcache/v1/multiprocess/modules/lookup.py#L840-L845",
+      "file_sha256": "bd1ef05afdc215ab7a93f78123b80f7e5e99d5b097a8dbcc3e695f4b9486e5cf",
+      "scope": "The caller already receives the partial-hit boundary when it is available."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/d43e7322d507574af35e2a6911b00c331f817095/lmcache/v1/multiprocess/modules/lookup.py#L818-L830",
+      "file_sha256": "17e20bcc5002aa997ba73a881f504f23f156b61047d370fbdff0e2fbc4bf4b25",
+      "scope": "The merged counter update adds the L1 tail beyond the counted prefix."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/d43e7322d507574af35e2a6911b00c331f817095/lmcache/v1/multiprocess/modules/lookup.py#L309-L315",
+      "file_sha256": "17e20bcc5002aa997ba73a881f504f23f156b61047d370fbdff0e2fbc4bf4b25",
+      "scope": "The denominator includes the partial tail for lookups that probe it."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache MP with partial-chunk saving and vLLM, upstream single-GPU run",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/6744",
+          "sample_kind": "Repeat prompt with a partial final chunk",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens": 1000,
+          "chunk_tokens": 256,
+          "engine_external_tokens": 960,
+          "retrieved_tokens": 960,
+          "lookup_hit_tokens": 768,
+          "tail_boundary_tokens": 960
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/6744",
+          "sample_kind": "Upstream workload totals",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "request_count": 25,
+          "lookup_hit_tokens": 15616,
+          "retrieved_tokens": 16512,
+          "engine_external_tokens": 16511,
+          "omitted_tail_tokens_vs_retrieved": 896
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/pull/6783",
+          "sample_kind": "Focused partial-tail accounting tests",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checks": 4,
+          "failed_on_base": 4,
+          "passed_with_fix": 4
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "For the 25-request total the engine reported one fewer token than the retrieval event. The 896-token difference is relative to LMCache retrieval. These are token counts, not latency measurements.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/LMCache/LMCache/pull/6783",
+    "state": "closed",
+    "merged": true,
+    "merge_commit_sha": "8a76cb1a0fb01718b8d5dfb9d7b151f22cdb0da5",
+    "title": "[MP][Observability] Count unfull-chunk tail hits in lookup hit metrics",
+    "base": "e0e64d0e70b1bb64176b9e9303abdbbb86433104",
+    "head": "d43e7322d507574af35e2a6911b00c331f817095"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/6783",
+    "body_sha256": "71ff6dc4e07da779c78354d39459cb6c48718b00e2c29470d08f5a4abbc0e8bb"
+  }
+}

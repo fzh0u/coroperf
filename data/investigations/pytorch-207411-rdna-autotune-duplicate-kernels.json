@@ -1,0 +1,144 @@
+{
+  "checked_at": "2026-12-05T06:22:25.379738+00:00",
+  "discovery_issue_id": "pytorch--pytorch--207411",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Inductor varied an MFMA instruction option on RDNA even though Triton generated identical kernel instructions for those candidates. On gfx1100, removing duplicates cut exhaustive tuning of a 4096³ bf16 matrix multiplication from 1,335 to 672 s. The ordinary flex attention backward list shrank from 22 to 11, while the first call still took about 14–15 s with parallel compilation. The patch is under review.",
+    "zh-CN": "Inductor 在 RDNA 上枚举了两种 MFMA 指令设置，但 Triton 为成对候选生成了相同的内核指令。gfx1100 上，去重使 4096³ 的 bf16 矩阵乘法穷举调优从 1,335 秒降至 672 秒。常规 flex attention 反向计算的候选从 22 个降至 11 个，编译并行执行，首次调用仍约为 14–15 秒。补丁仍在审阅。"
+  },
+  "issue": "https://github.com/pytorch/pytorch/issues/207411",
+  "source_issue_body_sha256": "aa1567f20582091741bacf91f02f9a74d5eee76b0bbb665d1902adaaf5cc5488",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T02:50:35Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The machine-code comparison and measured pruning identify redundant work in the autotuner on the tested non-MFMA target.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/82249b1adf60bdf5c256b566de1e7d7835640a3c/torch/_inductor/heuristics/template/triton.py#L2057-L2062",
+      "file_sha256": "d45e230380fa7065060c8f6f3aa1fd67d37cbc5247e5fa6fc197e4a591738ede",
+      "scope": "The old exhaustive matrix multiplication list enumerates both settings."
+    },
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/31e9109b2c59fce9085323a4b493e3341e8331bb/torch/_inductor/heuristics/template/triton.py#L1980-L1984",
+      "file_sha256": "759ba495bbfeee8c3ee5321a450ffe5a53a2f31f52dee1edcfe6db69721d07bd",
+      "scope": "The patch checks architecture capabilities before varying the two compiler options."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/Triton",
+      "runtime": "PyTorch Inductor, AMD gfx1100, ROCm 10.1 for timings",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pytorch/pytorch/pull/208214",
+          "sample_kind": "PR candidate-list size on non-MFMA targets",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "config_list": "exhaustive_configs",
+          "before": 3000,
+          "after": 1500
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pytorch/pytorch/pull/208214",
+          "sample_kind": "PR candidate-list size on non-MFMA targets",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "config_list": "flex_attn_bwd_autotune_configs",
+          "before": 22,
+          "after": 11
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pytorch/pytorch/pull/208214",
+          "sample_kind": "PR candidate-list size on non-MFMA targets",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "config_list": "exhaustive_flex_attn_fwd_configs",
+          "before": 288,
+          "after": 144
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pytorch/pytorch/pull/208214",
+          "sample_kind": "PR candidate-list size on non-MFMA targets",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "config_list": "exhaustive_flex_attn_bwd_configs",
+          "before": 2400,
+          "after": 1200
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/pytorch/pytorch/pull/208214",
+          "sample_kind": "PR candidate-list size on non-MFMA targets",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "config_list": "exhaustive_flex_decode_configs",
+          "before": 192,
+          "after": 48
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/pytorch/pytorch/issues/207411#issuecomment-7393784186",
+          "sample_kind": "Measured exhaustive bf16 matrix multiplication autotuning on gfx1100",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "matrix_shape": [
+            4096,
+            4096,
+            4096
+          ],
+          "unpruned_s": 1335,
+          "pruned_s": 672
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/pytorch/pytorch/issues/207411#issuecomment-7393784186",
+          "sample_kind": "Reported approximate range for first flex attention call on gfx1100",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "time_s_range": [
+            14,
+            15
+          ],
+          "applies_to": "both arms"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reported elapsed times measure search and first use. They do not establish a steady-state inference speedup or imply that MFMA targets can discard the same options.",
+  "upstream_comment_sha256": {
+    "https://github.com/pytorch/pytorch/issues/207411#issuecomment-7393784186": "a2f9da4cb3a135f473700ca60800ca93d1af590a3550ec9ce59a5974fbdc0374"
+  },
+  "fix_state": {
+    "html_url": "https://github.com/pytorch/pytorch/pull/208214",
+    "state": "open",
+    "merged": false,
+    "title": "[ROCm][Inductor] Only autotune matrix_instr_nonkdim on MFMA archs",
+    "base": "82249b1adf60bdf5c256b566de1e7d7835640a3c",
+    "head": "31e9109b2c59fce9085323a4b493e3341e8331bb"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/pytorch/pytorch/pull/208214",
+    "body_sha256": "e8dbd674e55b5155db98686102806e8dbc1d3d1233a183f73be41c2835f47f24"
+  }
+}

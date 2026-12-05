@@ -1,0 +1,128 @@
+{
+  "checked_at": "2026-12-05T06:22:25.721270+00:00",
+  "discovery_issue_id": "duckdb--duckdb--27750",
+  "local_application_execution": false,
+  "summary": {
+    "en": "DuckDB sized its thread pools from machine and cgroup limits while overlooking the CPUs available to the process. On a 40-thread host restricted to 10 CPUs, a remote Parquet scan with the 40-thread default had 13% lower throughput and used 17% more CPU time per GiB than with 10 workers. On a separate VM restricted to two CPUs, the proposed patch changed the worker/async defaults from 12/48 to 2/8.",
+    "zh-CN": "DuckDB 根据整机和 cgroup 限额设置线程数，漏掉了进程实际可用的 CPU。在一台仅允许使用 10 个 CPU 的 40 线程主机上，与手动设置 10 个线程相比，默认 40 线程的远程 Parquet 扫描吞吐量低 13%，每 GiB 的 CPU 时间多 17%。在另一台限用两个 CPU 的虚拟机上，补丁把工作线程和异步线程的默认值从 12/48 改为 2/8。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/27750",
+  "source_issue_body_sha256": "f4252123ca73a43b04ffb194fa8963ef613772b41bb686f19de4060f29cac2bb",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-24T06:54:48Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Source and before/after setting checks establish the missing affinity cap. The scan comparison quantifies its cost for one workload.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/1641475ef1db08ec063631ff6a8f08d9d6736ae7/src/main/config.cpp#L700-L724",
+      "file_sha256": "a742176b81e19fe6e00ca0b056c314c66f79c027e6b4b6fa866a9ff05b19b544",
+      "scope": "The old Linux default uses machine concurrency and cgroup/SLURM settings. Async defaults derive from that count."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/abcdc05a7ae4fd0f0fd10defe068ac057b96b31c/src/main/config.cpp#L707-L718",
+      "file_sha256": "5c3ae59679b82f9b80fd47ef2c9c692b18fde58fdad9b90dd836a9e37e37923d",
+      "scope": "The proposed glibc path reads the main thread’s allowed CPU mask."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/abcdc05a7ae4fd0f0fd10defe068ac057b96b31c/src/main/config.cpp#L731-L742",
+      "file_sha256": "5c3ae59679b82f9b80fd47ef2c9c692b18fde58fdad9b90dd836a9e37e37923d",
+      "scope": "The proposed default limits the cgroup count by the affinity count on the non-SLURM path."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "DuckDB v2.0.0 Linux VM configuration and separate x86_64 remote Parquet scan",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/27750",
+          "sample_kind": "v2.0.0 VM, OS affinity and configured defaults",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "host_vcpus": 8,
+          "affinity_cpus": 2,
+          "configured_threads": 8,
+          "configured_async_threads": 32
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/issues/27750",
+          "sample_kind": "Remote Parquet scan on separate x86_64 host, 40-thread default versus 10-thread setting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "affinity_cpus": 10,
+          "default_threads": 40,
+          "compared_threads": 10,
+          "default_throughput_difference_percent": -13,
+          "default_cpu_time_per_GiB_difference_percent": 17
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/pull/27844",
+          "sample_kind": "PR configuration comparison on separate 12-CPU VM",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "affinity_method": "(no limit)",
+          "old_threads": 12,
+          "old_async_threads": 48,
+          "new_threads": 12,
+          "new_async_threads": 48
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/pull/27844",
+          "sample_kind": "PR configuration comparison on separate 12-CPU VM",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "affinity_method": "taskset",
+          "old_threads": 12,
+          "old_async_threads": 48,
+          "new_threads": 2,
+          "new_async_threads": 8
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/duckdb/duckdb/pull/27844",
+          "sample_kind": "PR configuration comparison on separate 12-CPU VM",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "affinity_method": "numactl",
+          "old_threads": 12,
+          "old_async_threads": 48,
+          "new_threads": 2,
+          "new_async_threads": 8
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The scan compares thread settings. The patch comparison measures configured thread counts on a different machine. The proposed affinity calculation retains a separate SLURM path.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/duckdb/duckdb/pull/27844",
+    "state": "open",
+    "merged": false,
+    "title": "Limit the default thread count by the CPU affinity mask",
+    "base": "1641475ef1db08ec063631ff6a8f08d9d6736ae7",
+    "head": "abcdc05a7ae4fd0f0fd10defe068ac057b96b31c"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/duckdb/duckdb/pull/27844",
+    "body_sha256": "6c85a63f9b75a45b86b815cc1f96da5c76492921ba15604fe7c3d92fe6958bb3"
+  }
+}

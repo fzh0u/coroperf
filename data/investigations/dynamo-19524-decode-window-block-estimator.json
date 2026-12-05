@@ -1,0 +1,81 @@
+{
+  "checked_at": "2026-12-05T06:22:27.085461+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--19524",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The vLLM self-benchmark summed per-request admission peaks when assessing sliding-window decode batches. For 64 requests at 8K on Inkling Small, it estimated 885,504 KV blocks against 234,180 available and rejected native warm-up. Source confirms the estimate. A CPU-side change was reported, but the corrected footprint and successful native GPU warm-up at this point still lack published measurements.",
+    "zh-CN": "vLLM 自基准评估滑窗解码批次时，将各请求预填充准入时的峰值相加。在 Inkling Small 的 64 个 8K 请求上，估算需要 885,504 个 KV 块，可用量为 234,180，因此原生预热被跳过。源码可核实估算逻辑。上游已报告针对该逻辑的 CPU 测试，修正后实际占用多少块、能否在同一 GPU 配置完成预热仍待实测。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/19524",
+  "source_issue_body_sha256": "c0a605745c7c415dc6dc3d6a0236e11088b2071f216aae996cfec4644f365b6a",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-27T15:13:05Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source supports how the gate computes required capacity. The reported number is an estimate and the available-block number is the comparison budget.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/b8e416b2c5ff72666c3ae2eab8ea4c4aab4cd121/components/src/dynamo/vllm/instrumented_scheduler.py#L4432-L4445",
+      "file_sha256": "f99205c03d3bc7442964fe6e816664d5db877ce8d1334604014a847d78cc65bf",
+      "scope": "The block estimate can be capped by the admission-time peak for window groups."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/b8e416b2c5ff72666c3ae2eab8ea4c4aab4cd121/components/src/dynamo/vllm/instrumented_scheduler.py#L4807-L4813",
+      "file_sha256": "f99205c03d3bc7442964fe6e816664d5db877ce8d1334604014a847d78cc65bf",
+      "scope": "The decode feasibility check sums the count per request and compares it with usable capacity."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/b8e416b2c5ff72666c3ae2eab8ea4c4aab4cd121/components/src/dynamo/vllm/instrumented_scheduler.py#L7123-L7133",
+      "file_sha256": "f99205c03d3bc7442964fe6e816664d5db877ce8d1334604014a847d78cc65bf",
+      "scope": "The native warm-up calculation sums a per-request peak estimate across the fleet."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Dynamo vLLM self-benchmark, Inkling Small on H200 TP4",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/19524",
+          "sample_kind": "Reported native warm-up capacity decision on H200",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Inkling Small",
+          "tensor_parallelism": 4,
+          "requests": 64,
+          "context_label": "8K",
+          "estimated_required_blocks": 885504,
+          "available_blocks": 234180,
+          "observed": "native warm-up rejected the point"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/19524",
+          "sample_kind": "Window configuration for the reported point",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "short_convolution_groups": 6,
+          "short_convolution_window_tokens": 4,
+          "sliding_window_groups": 5,
+          "sliding_window_tokens": 512
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No matched native GPU run in the supplied evidence establishes the corrected footprint or successful warm-up after releasing expired blocks.",
+  "upstream_comment_sha256": {
+    "https://github.com/ai-dynamo/dynamo/issues/19524#issuecomment-7221778444": "61175b49d945c8bb3b62dff0288bc12b7f48a81f95a47ee8963b5fb4fc214a20"
+  }
+}
