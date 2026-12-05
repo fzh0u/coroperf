@@ -2880,29 +2880,29 @@
       "url": "https://github.com/pascal-lab/vide/issues/394",
       "language": "Rust / SystemVerilog",
       "stage": "follow_up",
-      "last_source_check": "2026-12-04T21:18:46+00:00",
+      "last_source_check": "2026-12-05T02:52:40.429304+00:00",
       "upstream_state": "open",
       "last_upstream_activity": "2026-12-04T06:40:43Z",
       "upstream_comment_count": 2,
       "new_execution": false,
       "root_cause_confirmed": false,
-      "source_review_path": "data/investigations/vide-394-navigation.json",
+      "source_review_path": "data/investigations/vide-394-profile-reparse-scope.json",
       "upstream_follow_up_url": "https://github.com/pascal-lab/vide/issues/394#issuecomment-7403695475",
       "question": {
         "en": "What makes Go to Definition reparse all 129 roots after a comment edit, and how much time does that cost?",
         "zh-CN": "为什么只改一行注释，“转到定义”就会重解析 129 个根文件？这占了多少请求时间？"
       },
       "known": {
-        "en": "With diagnostics disabled on the public verilog-ethernet input, the first jump took 411 ms in 1.2.5 and 1,293 ms in 1.3.0. After a comment edit it took 442 and 1,317 ms. Each value is the median of three runs per release.",
-        "zh-CN": "报告者在公开的 verilog-ethernet 工程关闭诊断后，首次跳转在 1.2.5 和 1.3.0 分别耗时 411 和 1,293 毫秒。添加一行注释后分别耗时 442 和 1,317 毫秒。各值为每版三次运行的中位数。"
+        "en": "On the pinned public Verilog project the reporter tested the same definition jump before and after adding a comment to rtl/udp_complete.v. Each published timing is a median of three runs with diagnostics disabled. A separate logging run counted parsed roots.",
+        "zh-CN": "报告者在固定版本的公开 Verilog 工程中测试了同一处定义跳转，随后在 rtl/udp_complete.v 添加注释并重复测量。各耗时为关闭诊断后三次运行的中位数。解析根文件数来自另一次独立记录。"
       },
       "source_review_result": {
-        "en": "In 1.2.5 parsed_compilation_unit parses the requested file. In 1.3.0 the same query for a compilation root reads parsed_profile. That query reads the text of all included roots and parses each root in a new Slang session. Editing even a comment changes a text input to that query.",
-        "zh-CN": "1.2.5 的 parsed_compilation_unit 解析请求指定的文件。1.3.0 查询编译根文件时会读取 parsed_profile。该查询依赖配置中各根文件的文本，并在新的 Slang 会话中逐个解析根文件。只改注释也会改变它的输入。"
+        "en": "At the exact input revision, rtl/*.v selects 98 files and lib/axis/rtl/*.v selects 31. The 128 untouched roots comprise 1,576,302 source bytes in Git. On a profile cache miss the 1.3.0 source registers the profile buffers in a new Slang session, then iterates over every root to parse it.",
+        "zh-CN": "按报告使用的 Git 版本，rtl/*.v 匹配 98 个文件，lib/axis/rtl/*.v 匹配 31 个。128 个未改根文件在仓库中合计 1,576,302 字节。1.3.0 在配置缓存失效后，会在新的 Slang 会话中注册缓冲区，再逐个解析根文件。"
       },
       "diagnosis_result": {
-        "en": "This change in parse granularity accounts for the two 129-root passes reported in a separate 1.3.0 logging run, on the first jump and after editing one root. The share of request latency spent parsing remains unmeasured.",
-        "zh-CN": "1.3.0 首次跳转和编辑一个根文件后的首次跳转都解析了 129 个根文件。两次全量解析与该版本按编译配置缓存解析结果的机制吻合。解析占请求耗时的比例仍待测量。"
+        "en": "Vide 1.3.0 caches the parsed compilation profile. Changing the text of one root invalidates that result, so the next jump rebuilds the profile and parses all its roots. The two configured globs in the public project match exactly 129 files. After the comment-only edit the reporter saw all 129 parsed again, including the other 128 unchanged files.",
+        "zh-CN": "Vide 1.3.0 按编译配置缓存解析结果。一个根文件的文本变化会使这份结果失效，于是下次跳转会重建配置并重新解析其中全部根文件。公开工程配置的两个文件匹配规则恰好选中 129 个文件。报告者只改一个文件的注释，下一次跳转仍重新解析了全部 129 个，包括其余 128 个内容未变的文件。"
       },
       "coroperf_addition": {
         "en": "Link each navigation request to its worker and compare time spent parsing with queueing and semantic lookup.",
@@ -2925,16 +2925,16 @@
         "zh-CN": "报告者在首次跳转和注释编辑后的首次跳转都记录到 129 个根文件。源码中的循环在每次重新计算时会遍历配置中的全部根文件。"
       },
       "limits": {
-        "en": "Warm jumps rose from 0.3 to 30.2 ms and peak RSS from 390 to 772 MiB. The public data cannot apportion either change to the parse loop. No local release benchmark was run for this review.",
-        "zh-CN": "热缓存跳转从 0.3 增至 30.2 毫秒，峰值 RSS 从 390 增至 772 MiB。现有记录无法把这两项差异归因于解析循环。本次分析使用上游测量。"
+        "en": "The full reparse is explained for this public input. The measurements do not split request latency among waiting, parsing and semantic lookup. Source byte counts describe the checked-in files. Peak RSS and warm-cache latency cannot be apportioned from these data.",
+        "zh-CN": "已定位公开工程全量重解析的原因。现有计时无法拆分请求排队、解析和语义查找各自的耗时。字节数取自仓库文件，峰值 RSS 和热缓存延迟的来源仍待确认。"
       },
       "first_step": {
         "en": "Measure queue, parse and symbol-resolution time for each jump.",
         "zh-CN": "按跳转分别测量排队、解析和符号查找耗时。"
       },
       "offline_review_result": {
-        "en": "CoroPerf indexed the two reported parse passes. The report supplies the root counts but no worker identity, timestamp or call stack for either pass.",
-        "zh-CN": "CoroPerf 整理了报告中的两次解析记录。报告给出了每次的根文件数，两次记录都缺工作线程标识、时间戳和调用栈。"
+        "en": "CoroPerf imported eight published medians from the two releases. The 1.3.0 jump took 882 ms longer on first use and 875 ms longer after the edit. A warm repeat took 29.9 ms longer. The separate parse-count log covers only first use and the edit.",
+        "zh-CN": "CoroPerf 离线整理了两个版本的 8 项中位数。1.3.0 首次跳转比 1.2.5 多用 882 毫秒，注释编辑后多用 875 毫秒，热缓存重复跳转多用 29.9 毫秒。独立日志只记录了首次和编辑后两次跳转的解析数量。"
       },
       "last_status_check": "2026-12-05T01:00:11+00:00",
       "status_check_method": "GitHub issue API"
