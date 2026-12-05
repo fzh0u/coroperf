@@ -1,0 +1,149 @@
+{
+  "checked_at": "2026-12-05T12:37:01.365846+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--46",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The 0.1.0-alpha17 API drains the idle queue under a semaphore and awaits one disposal per queued session. A borrowed session is already outside that queue and can be put back when capacity allows. In the separately reviewed 2.4.0 implementation, a clear advances the pool generation, so an older borrowed session is disposed on return. The sources establish disposal order and counts without a measured clear duration.",
+    "zh-CN": "0.1.0-alpha17 在持有信号量时逐个清理空闲会话，每取出一个就等待一次释放完成。已借出的会话当时不在队列里，归还时若仍有容量，可以重新入池。对照的 2.4.0 版本会在清理时递增连接池代数，旧代会话归还时随即释放。现有证据能确定释放顺序和次数，未给出清理耗时。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/46",
+  "source_issue_body_sha256": "4a15f5c46012f70aa78141d288be08885b5c3bd551abc2573535f43aa4b3cc58",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-01-18T15:35:41Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The NuGet release notes and issue-closing commit identify the initial implementation. The two pinned sources determine which sessions a clear disposes and how returns are handled.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/46d18593110ae91a50ac486a7b09ede6e7a48037/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L44-L61",
+      "file_sha256": "e4533c11a2bec576b93fe727bbf98bbfd87b1344f5fc533e4f802103fcde8bd2",
+      "scope": "The original API holds the pool semaphore and disposes each queued session before it dequeues the next."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/46d18593110ae91a50ac486a7b09ede6e7a48037/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L10-L22",
+      "file_sha256": "e4533c11a2bec576b93fe727bbf98bbfd87b1344f5fc533e4f802103fcde8bd2",
+      "scope": "Borrowing removes a queued session from consideration by the drain."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/46d18593110ae91a50ac486a7b09ede6e7a48037/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L26-L40",
+      "file_sha256": "e4533c11a2bec576b93fe727bbf98bbfd87b1344f5fc533e4f802103fcde8bd2",
+      "scope": "The initial return path requeues when below capacity. It has no generation check."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/46d18593110ae91a50ac486a7b09ede6e7a48037/src/MySqlConnector/Serialization/MySqlSession.cs#L17-L23",
+      "file_sha256": "360992eaa471fbed9b1cbae2fcefdf4163a5d92083e7e6da9e34bbadd20b8fdf",
+      "scope": "A pooled session delegates its return to the pool."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/46d18593110ae91a50ac486a7b09ede6e7a48037/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L82-L91",
+      "file_sha256": "e4533c11a2bec576b93fe727bbf98bbfd87b1344f5fc533e4f802103fcde8bd2",
+      "scope": "Clearing all pools snapshots the list and awaits the clear for each pool."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/76f8c519f746d65b1847a5bf5f168a2744589958/src/MySqlConnector/Core/ConnectionPool.cs#L208-L216",
+      "file_sha256": "790ab7b7ed7a95bc7ff1de4391d2e787e519668a3c6fef4da2d0e5275943861d",
+      "scope": "In 2.4.0, a clear advances the pool generation and schedules cleanup of older idle sessions."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/76f8c519f746d65b1847a5bf5f168a2744589958/src/MySqlConnector/Core/ConnectionPool.cs#L160-L171",
+      "file_sha256": "790ab7b7ed7a95bc7ff1de4391d2e787e519668a3c6fef4da2d0e5275943861d",
+      "scope": "The later return health check rejects a different pool generation."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/76f8c519f746d65b1847a5bf5f168a2744589958/src/MySqlConnector/Core/ConnectionPool.cs#L184-L201",
+      "file_sha256": "790ab7b7ed7a95bc7ff1de4391d2e787e519668a3c6fef4da2d0e5275943861d",
+      "scope": "A returning session that fails the health check is disposed rather than requeued."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector introducing release 0.1.0-alpha17 and separate 2.4.0 comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/46#issuecomment-245435649",
+          "sample_kind": "Release introducing the API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release": "0.1.0-alpha17"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/46d18593110ae91a50ac486a7b09ede6e7a48037/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L44-L61",
+          "sample_kind": "Completed clear of the original idle queue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "awaited_dispose_calls_per_queued_session": 1,
+          "disposals_in_flight_per_clear": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/46d18593110ae91a50ac486a7b09ede6e7a48037/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L10-L22",
+          "sample_kind": "Borrowed sessions in the initially cleared queue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checked_out_sessions_in_queue": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/46d18593110ae91a50ac486a7b09ede6e7a48037/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L26-L40",
+          "sample_kind": "Original return path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "under_capacity": "enqueues the session",
+          "checks_pool_generation": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/76f8c519f746d65b1847a5bf5f168a2744589958/src/MySqlConnector/Core/ConnectionPool.cs#L208-L216",
+          "sample_kind": "Release 2.4.0 pool clear",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "generation_increments_per_clear": 1
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/76f8c519f746d65b1847a5bf5f168a2744589958/src/MySqlConnector/Core/ConnectionPool.cs#L184-L201",
+          "sample_kind": "Release 2.4.0 return after a generation change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "old_session_disposed": true,
+          "old_session_requeued": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "One disposal per idle session assumes the original clear completes normally. Source comparison does not establish the first release that introduced generation tracking. No workload timings were supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/46#issuecomment-245435649": "276a3200fc97b40762c667d55d29de4d872035e109b9e46cfc47d80f16021374",
+    "https://github.com/mysql-net/MySqlConnector/issues/46#issuecomment-245435919": "5bf99cfb67f429b34cef4044d3dea9e66e96d7efc32fe25b31013544104b354d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "package_manifest": {
+    "url": "https://api.nuget.org/v3-flatcontainer/mysqlconnector/0.1.0-alpha17/mysqlconnector.nuspec",
+    "sha256": "48f6c2cbdb505738e340a4070f257e231899152a5ecf2106c2b8caf76434d291",
+    "version": "0.1.0-alpha17",
+    "source_revision": "46d18593110ae91a50ac486a7b09ede6e7a48037",
+    "commit_subject": "Add ClearPool methods. Fixes #46"
+  }
+}
