@@ -1,0 +1,102 @@
+{
+  "checked_at": "2026-12-05T08:55:24.292442+00:00",
+  "discovery_issue_id": "apache--datafusion--3777",
+  "local_application_execution": false,
+  "summary": {
+    "en": "SchemaProvider.table had to return a table provider immediately, so it could not directly await remote metadata. Merged PR #4607 made table lookup asynchronous and let the planning path await it. Table-name enumeration and catalog schema selection stayed synchronous. The issue recorded no query latency measurements.",
+    "zh-CN": "旧 SchemaProvider.table 必须直接返回表对象，无法在该接口中等待远程元数据。已合并的 PR #4607 将表查找改为异步，由规划阶段等待结果。表名枚举和目录中的 schema 查找仍是同步调用。上游没有提供查询延迟的测量值。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/3777",
+  "source_issue_body_sha256": "68768d8b2bd3867493c79452506efb3e00d1ea58fc66f761ed3f8d75569190a1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-01-06T07:18:57Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The trait change and planning call site identify the synchronous boundary that prevented an asynchronous remote lookup.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/087ac099394bb275d55a860d9ec029ce23078aa2/datafusion/core/src/catalog/schema.rs#L33-L39",
+      "file_sha256": "9aca9a39ee804dca687ad08f78908e61a6e6f723744679454cb7c453bb5aaf65",
+      "scope": "The historical schema provider returned a table provider immediately."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/7ae6900577e6f3d24dffdf1deb713fe0c87b40e5/datafusion/core/src/catalog/schema.rs#L35-L41",
+      "file_sha256": "d212a4e649928fd9c04f6f2c3a4f998928f706a648c3426db3390fa56c816687",
+      "scope": "The new table lookup is async. Enumerating names is still synchronous."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/7ae6900577e6f3d24dffdf1deb713fe0c87b40e5/datafusion/core/src/catalog/catalog.rs#L102-L108",
+      "file_sha256": "31aa22e9fc3b90b28455b0499f75c680a7dfc65d7561003cf50843034a1a0d89",
+      "scope": "CatalogProvider still exposes synchronous schema selection."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/7ae6900577e6f3d24dffdf1deb713fe0c87b40e5/datafusion/core/src/execution/context.rs#L1703-L1710",
+      "file_sha256": "31769a8d2dbb7e221f97a86ea484c6ec3a768da42dc06442786ae0e2260637c7",
+      "scope": "During planning, SessionState awaits the provider for each resolved table reference."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion remote catalog metadata and SQL planning",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/blob/087ac099394bb275d55a860d9ec029ce23078aa2/datafusion/core/src/catalog/schema.rs#L33-L39",
+          "sample_kind": "Old SchemaProvider trait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "table_lookup_async": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/blob/7ae6900577e6f3d24dffdf1deb713fe0c87b40e5/datafusion/core/src/catalog/schema.rs#L35-L41",
+          "sample_kind": "Merged SchemaProvider trait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "table_lookup_async": true,
+          "enumeration_async": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/blob/7ae6900577e6f3d24dffdf1deb713fe0c87b40e5/datafusion/core/src/execution/context.rs#L1703-L1710",
+          "sample_kind": "Merged table-reference resolution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "planner_awaits_provider": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The change establishes API capability. No matched remote-service workload measures its effect on planning time.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 23,
+    "upstream_comment_count": 36
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "7ae6900577e6f3d24dffdf1deb713fe0c87b40e5",
+  "pull_provenance": {
+    "head": "7ae6900577e6f3d24dffdf1deb713fe0c87b40e5",
+    "base": "087ac099394bb275d55a860d9ec029ce23078aa2",
+    "merge": "fad77a4b278a441e343fb6caa76f6e3bcd27e248",
+    "merged": true,
+    "url": "https://github.com/apache/datafusion/pull/4607"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion/pull/4607",
+    "body_sha256": "60af9c55753cc5e60379313d342a85d9e6157eb59cb5011401b027eb8393f840"
+  }
+}
