@@ -3424,18 +3424,18 @@
       "url": "https://github.com/greghaskins/csi-miami/issues/127",
       "language": "Go",
       "stage": "follow_up",
-      "last_source_check": "2026-12-03T14:00:57.678536+00:00",
+      "last_source_check": "2026-12-05T03:00:42.573357+00:00",
       "upstream_state": "open",
       "new_execution": true,
       "root_cause_confirmed": false,
-      "source_review_path": "data/investigations/csi-127-audit.json",
+      "source_review_path": "data/investigations/csi-127-fixture-and-drain-wait-intervals.json",
       "question": {
         "en": "Which goroutine holds up the volume package when a named Drain test stalls?",
         "zh-CN": "卷测试包停在报告点名的 Drain 测试时，哪个 goroutine 仍在等待？"
       },
       "diagnosis_result": {
-        "en": "All 21 package runs passed. In three traces, 797 intervals inside Item.Drain ran from entry into Syscall or Waiting until the test goroutine ran again. The longest interval in each trace was in unlinkat. The maxima were 0.074 ms in the baseline, 0.642 ms on shared CPUs with tmpfs and 0.575 ms on shared CPUs with local disk. The reported timeout still needs a trace from a failing run.",
-        "zh-CN": "21 次整包测试均通过。三份轨迹共记录 797 段 Item.Drain 内的等待，从测试 goroutine 进入系统调用或等待状态计到它再次运行。三组最长的一段都在 unlinkat，单独运行、共享 CPU 配 tmpfs、共享 CPU 配本地磁盘分别为 0.074、0.642、0.575 毫秒。原报告中的超时仍需失败现场轨迹定位。"
+        "en": "In the three successful Go traces, each of the 24 selected test-body goroutines had its longest observed syscall-or-wait interval while orphanEnv was preparing the test fixture, before its first observed wait inside Drain. The longest fixture interval across the traces was 8.091 ms, in a cache write on shared CPUs. The upstream 90–120 s package timeout still lacks a failing goroutine trace.",
+        "zh-CN": "在 3 份成功的 Go 轨迹中，所选 24 个测试 goroutine 各自最长的一段系统调用或等待，都发生在 orphanEnv 准备测试环境时，早于它在 Drain 内的第一段已观测等待。三组中最长的一段是共享 CPU 时写入缓存的 8.091 毫秒。上游 90–120 秒的整包超时仍缺故障 goroutine 轨迹。"
       },
       "known": {
         "en": "The reporter saw 4 timeouts in 4 full-package runs on a busy 8-core host with 90 s or 120 s limits. Each of the four named Drain tests passed in isolation. At the reported baseline 22a915d, none of the four calls t.Parallel(). In all 21 local package logs, each named test finished before the next one started. Only two socket tests entered parallel mode, after all four Drain tests had finished.",
@@ -3462,18 +3462,26 @@
         "zh-CN": "在超过原始时限的执行里查找最后一个 Drain 栈帧和它的等待对象。"
       },
       "limits": {
-        "en": "Same CPU affinity across local runs. The original host workload, storage behavior and scheduling interleaving remain unknown.",
-        "zh-CN": "本地并发运行使用相同的 CPU 集合。报告现场的工作负载、存储行为和调度顺序仍未知。"
+        "en": "One archived trace per workload covers the eight identified goroutines in the four named tests and their subtests. The interval comparison covers transitions from Running into Syscall or Waiting. A stack from the upstream timeout is needed to identify its phase and awaited operation.",
+        "zh-CN": "每种负载各有一份归档轨迹，覆盖四项测试及其子测试中识别出的 8 个 goroutine。比较范围为从 Running 进入 Syscall 或 Waiting 的区间。上游仍需超时时刻的栈才能确定所处阶段和等待对象。"
       },
       "input_gap": {
         "en": "The timed-out process on the affected host, or its goroutine dump or runtime trace.",
         "zh-CN": "需要受影响主机上超时进程的 goroutine 转储或运行时轨迹。"
       },
       "first_step": {
-        "en": "Compare a timeout dump with the four completed test paths.",
-        "zh-CN": "取得超时转储后，可逐一与四项已完成的测试路径比对。"
+        "en": "For the test named at the package timeout, check whether its last stack is in fixture setup, the Drain method or cleanup, then identify the awaited operation.",
+        "zh-CN": "对整包超时时点名的测试，先从最后的栈区分测试准备、Drain 方法和收尾阶段，再定位所等待的操作。"
       },
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "status_check_error": "HTTP Error 403: rate limit exceeded",
+      "source_review_result": {
+        "en": "The fixture creates a test environment and cache, then writes a drain record. The four named tests call this helper during setup. Its file operations can therefore appear on a live test stack before the volume drain begins.",
+        "zh-CN": "辅助函数先创建测试环境和缓存，再写入 drain 记录。报告点名的四项测试都会在准备阶段调用它，因此测试栈可以在卷清理开始前就显示文件操作。"
+      },
+      "offline_review_result": {
+        "en": "The longest setup intervals were 0.751 ms with the package alone on tmpfs, 8.091 ms on shared CPUs with tmpfs, and 1.773 ms on shared CPUs with local disk. Their leaf calls were pwrite, pwrite and mkdirat respectively. In the same traces, the longest intervals inside Drain were 0.074, 0.642 and 0.575 ms. These are individual intervals from leaving Running to running again.",
+        "zh-CN": "单独运行且使用 tmpfs、共享 CPU 且使用 tmpfs、共享 CPU 且使用本地磁盘时，准备阶段最长的单段等待分别为 0.751、8.091、1.773 毫秒，对应 pwrite、pwrite、mkdirat。同三份轨迹中，Drain 内最长的单段等待分别为 0.074、0.642、0.575 毫秒。每段从 goroutine 离开 Running 计至再次运行。"
+      }
     },
     {
       "id": "ristik--bft-core--1440",
