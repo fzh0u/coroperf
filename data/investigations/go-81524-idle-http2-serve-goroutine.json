@@ -1,0 +1,107 @@
+{
+  "checked_at": "2026-12-05T11:20:49.754865+00:00",
+  "discovery_issue_id": "golang--go--81524",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The merged development change lets an idle HTTP/2 connection’s serve loop exit and restarts it when work arrives. A fully idle connection retains the reader goroutine. BenchmarkClientServer/h2 reported 68 allocations per operation before and after, with timing unchanged within noise. The change report does not give a byte saving per connection.",
+    "zh-CN": "已合入开发分支的改动允许 HTTP/2 连接空闲时退出服务循环，收到新工作后再启动。完全空闲的连接只保留读帧协程。上游 BenchmarkClientServer/h2 在修改前后均为每次操作 68 次分配，耗时差异处于测量噪声范围。上游未给出每条空闲连接节省的字节数。"
+  },
+  "issue": "https://github.com/golang/go/issues/81524",
+  "source_issue_body_sha256": "a2473dfa606cf781f7df2b3bdbbe4992bec1f8d5a81474eb2f051294f71a15ec",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T12:24:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "One goroutine no longer remains attached to each fully idle connection. Handler goroutines may remain when a request is still in progress.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/5c51011e82ed754af072baaf4338ff35e76fe705/src/net/http/internal/http2/server.go#L934-L944",
+      "file_sha256": "de980aae0b6b582f5325d63527d72f4d55266e3eac9f4beda9b97cde27b3a2ac",
+      "scope": "An otherwise idle connection retains the reader and any application handlers. The serve loop can exit."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/5c51011e82ed754af072baaf4338ff35e76fe705/src/net/http/internal/http2/server.go#L1034-L1038",
+      "file_sha256": "de980aae0b6b582f5325d63527d72f4d55266e3eac9f4beda9b97cde27b3a2ac",
+      "scope": "The serve loop returns when it has no runnable work and the park transition succeeds."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/5c51011e82ed754af072baaf4338ff35e76fe705/src/net/http/internal/http2/server.go#L1164-L1172",
+      "file_sha256": "de980aae0b6b582f5325d63527d72f4d55266e3eac9f4beda9b97cde27b3a2ac",
+      "scope": "A sender resumes the parked serve loop on demand."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/5c51011e82ed754af072baaf4338ff35e76fe705/doc/next/6-stdlib/99-minor/net/http/80735.md#L1-L5",
+      "file_sha256": "340a8c39ce04ff4b3d49db4bd062e745f07c1a0d328820bfcad4adf7417718d1",
+      "scope": "The development release note describes the idle state transition."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Go HTTP/2 server at merged CL 831084",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/golang/go/commit/5c51011e82ed754af072baaf4338ff35e76fe705",
+          "sample_kind": "Connection goroutines with no running handlers at the inspected revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before": [
+            "serve",
+            "readFrames"
+          ],
+          "after": [
+            "readFrames"
+          ],
+          "one_fewer_per_fully_idle_connection": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/commit/5c51011e82ed754af072baaf4338ff35e76fe705",
+          "sample_kind": "Upstream BenchmarkClientServer/h2 report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocations_per_op_before": 68,
+          "allocations_per_op_after": 68,
+          "ns_per_op_description": "unchanged within noise"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/blob/5c51011e82ed754af072baaf4338ff35e76fe705/src/net/http/internal/http2/server.go#L1164-L1172",
+          "sample_kind": "Resumption on new work",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "resumes_on_demand": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The per-operation allocation count and the number of live idle goroutines measure different things. This finding is pinned to the development change.",
+  "upstream_comment_sha256": {
+    "https://github.com/golang/go/issues/81524#issuecomment-5668444288": "0d2d56940043ffb936091b2994ab58cb2ace29d6332f7b1ab47d04d7e7a4b64f"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "merged_change": {
+    "url": "https://github.com/golang/go/commit/5c51011e82ed754af072baaf4338ff35e76fe705",
+    "review_url": "https://go-review.googlesource.com/c/go/+/831084",
+    "linked_from": "https://github.com/golang/go/issues/81524#issuecomment-5668444288",
+    "commit": "5c51011e82ed754af072baaf4338ff35e76fe705",
+    "commit_message_sha256": "34feb4d7bda0cccc519ca45abc4e398e00d381e1b76d99d22f76a3541b3fbbc4"
+  }
+}
