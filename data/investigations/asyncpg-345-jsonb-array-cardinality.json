@@ -1,0 +1,130 @@
+{
+  "checked_at": "2026-12-05T18:53:17.046636+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--345",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In asyncpg 0.17.0, the array encoder treated each two-key dictionary as a nested array and passed its keys individually to the custom JSONB codec. PostgreSQL 9.6.9 received four JSON strings alongside two integer IDs. The reported INSERT yielded four rows, with NULL IDs in the last two. The separate application UPDATE in the discussion has no reported row count or timing.",
+    "zh-CN": "asyncpg 0.17.0 的数组编码器把每个含两个键的字典当成嵌套数组，将键逐个传给自定义 JSONB 编码器。PostgreSQL 9.6.9 展开了四个 JSON 字符串，另一列只有两个整数 ID，所以示例 INSERT 产生四行，后两行的 ID 为 NULL。报告另提到的应用 UPDATE 未给出行数或耗时。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/345",
+  "source_issue_body_sha256": "a1f8ff30d2c79bc7953be2c60b9ca3fdd180e39f5916c708ba46e290dfb2efe3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-08-27T21:15:54Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Reported table contents, the user’s codec observation and the versioned encoder explain the doubled row count in the INSERT example.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/protocol/codecs/array.pyx#L28-L44",
+      "file_sha256": "a3fc62371c28cef71fe218656dc6c0319bdf1451ab1ff968ddb6f063bfc4ad13",
+      "scope": "The nested-array test accepts sized iterables such as dictionaries. Strings and binary values are scalar here."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/protocol/codecs/array.pyx#L61-L70",
+      "file_sha256": "a3fc62371c28cef71fe218656dc6c0319bdf1451ab1ff968ddb6f063bfc4ad13",
+      "scope": "Shape discovery adds a dimension when the first dictionary is recognized as an iterable."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/protocol/codecs/array.pyx#L81-L95",
+      "file_sha256": "a3fc62371c28cef71fe218656dc6c0319bdf1451ab1ff968ddb6f063bfc4ad13",
+      "scope": "At the innermost dimension, iterating a dictionary yields its keys to the element codec."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/2f895f784fb31bf008162e9c52cc0b2c717823e8/doc/src/sgml/func.sgml#L12428-L12439",
+      "file_sha256": "e212bfbfbfc40c2fed7dabf3b323aac91828edc7e6da8a9bb92f3fd229c40808",
+      "scope": "The PostgreSQL 9.6.9 documentation illustrates NULL padding on the shorter side of multi-array unnest."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.17.0, PostgreSQL 9.6.9, custom binary JSONB codec",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/345",
+          "sample_kind": "Intended INSERT input",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "integer_ids": 2,
+          "json_objects": 2,
+          "keys_per_json_object": [
+            2,
+            2
+          ],
+          "expected_rows": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/345",
+          "sample_kind": "Reporter INSERT result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "actual_rows": 4,
+          "non_null_ids": 2,
+          "null_ids": 2,
+          "json_string_results": 4,
+          "query_duration_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/345#issuecomment-413916032",
+          "sample_kind": "Reporter observation at the custom codec",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "examples_of_inputs": "dictionary keys rather than full dictionaries",
+          "confirmed_key_examples": 2
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/protocol/codecs/array.pyx#L81-L95",
+          "sample_kind": "Encoding in the reported release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inferred_json_array_shape": [
+            2,
+            2
+          ],
+          "leaf_values": 4
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/postgres/postgres/blob/2f895f784fb31bf008162e9c52cc0b2c717823e8/doc/src/sgml/func.sgml#L12428-L12439",
+          "sample_kind": "Server multi-array unnest semantics",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shorter_array_padding": "SQL NULL",
+          "reported_production_update_count": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This conclusion covers the supplied two-object INSERT. The production UPDATE and other driver releases have no corresponding measurements in the report.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/345#issuecomment-413899970": "66a3bdda1d5a17ee1eb276382624e71c1dcec7cd32f258d3c38772876f9575c2",
+    "https://github.com/MagicStack/asyncpg/issues/345#issuecomment-413916032": "eac7a2f2ae5c4f1b3e8aa7eccb2a83948fedaecb1d7c7a9097208bbdab1b2bd6"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "v0.17.0": "d2308e84254b0c301157527b50b835b8615c6d83",
+    "PostgreSQL REL9_6_9": "2f895f784fb31bf008162e9c52cc0b2c717823e8"
+  }
+}

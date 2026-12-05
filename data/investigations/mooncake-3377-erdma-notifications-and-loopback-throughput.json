@@ -1,0 +1,147 @@
+{
+  "checked_at": "2026-12-05T18:53:16.407779+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--3377",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The control-path test sent 2,000 notifications in about 191 ms after warm-up. Its 95 µs figure divides batch elapsed time by the notification count. A separate single-host, single-NIC loopback run with 64 KiB blocks reported 94,900 completed batches/s and 6.22 GB/s over 30 seconds, with zero reported payload mismatches. This RFC supplies no cross-host bandwidth measurement for that run.",
+    "zh-CN": "控制通道预热后用约 191 毫秒发送并收齐 2,000 条通知。95 微秒取自整批耗时除以通知数。另一组数据通道测试在单机上共用一块网卡，以 64 KiB 块回环传输 30 秒，报告每秒完成约 94,900 批、吞吐 6.22 GB/s，载荷校验未发现不匹配。这组数据未测量跨主机带宽。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/3377",
+  "source_issue_body_sha256": "b172a3bf383f9953f45f593fbfdb30b2693c8f0659c3646f8b6062617daa0cee",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-04T03:11:28Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Performance evidence for a transport RFC. The linked PRs measured a notification batch and a local data loopback benchmark on different paths.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/3224c5b54850000bef145806d6d83d3b4305fc32/mooncake-transfer-engine/tests/rdma_notify_test.cpp#L185-L195",
+      "file_sha256": "1f36441be79c2e97e72159e8c7ecf467f9118d30fa5e5869d2dca3afbc2a3768",
+      "scope": "The 32 warm-up sends are drained before the measured batch starts."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/3224c5b54850000bef145806d6d83d3b4305fc32/mooncake-transfer-engine/tests/rdma_notify_test.cpp#L195-L209",
+      "file_sha256": "1f36441be79c2e97e72159e8c7ecf467f9118d30fa5e5869d2dca3afbc2a3768",
+      "scope": "The timer covers submission and receipt of all 2,000 notifications; elapsed microseconds divided by count is a batch average."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d4d0595c34128beed8a4d188b2b86846b1a398fd/mooncake-transfer-engine/example/rdma_twosided_bench.cpp#L503-L510",
+      "file_sha256": "08f9f36b29b86a245b54c13e6a6a6ea2e2afde2046ad020329c2857b1074a5d8",
+      "scope": "The inspected data benchmark prints decimal GB/s and completed batches per second."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/d4d0595c34128beed8a4d188b2b86846b1a398fd/mooncake-transfer-engine/example/rdma_twosided_bench.cpp#L520-L525",
+      "file_sha256": "08f9f36b29b86a245b54c13e6a6a6ea2e2afde2046ad020329c2857b1074a5d8",
+      "scope": "The benchmark labels its setup as single-NIC loopback."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake classic Transfer Engine, merged notification PR #3440 and data-path PR #3613",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/3440",
+          "sample_kind": "Reported notification batch on eRDMA",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "notifications": 2000,
+          "elapsed_ms_approx": 191,
+          "notifications_per_sec_approx": 10500,
+          "elapsed_per_notification_us_approx": 95
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/3224c5b54850000bef145806d6d83d3b4305fc32/mooncake-transfer-engine/tests/rdma_notify_test.cpp#L195-L209",
+          "sample_kind": "Notification test timing scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "warmup_notifications": 32,
+          "timed_notifications": 2000,
+          "timer_end": "after all timed notifications are received",
+          "per_notification_rtt_percentiles": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/3613#issuecomment-5408351398",
+          "sample_kind": "Reported data-plane loopback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "threads": 16,
+          "queue_depth_per_thread": 4,
+          "block_size_kib": 64,
+          "run_duration_seconds": 30,
+          "completed_batches_approx": 2850000,
+          "batch_iops_approx": 94900,
+          "throughput_decimal_gb_s": 6.22,
+          "reported_failures": 0,
+          "reported_stamp_mismatches": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/d4d0595c34128beed8a4d188b2b86846b1a398fd/mooncake-transfer-engine/example/rdma_twosided_bench.cpp#L503-L510",
+          "sample_kind": "Benchmark reporting units and topology",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bytes_per_gb": 1000000000,
+          "hosts": 1,
+          "network_interfaces_used": 1,
+          "measured_cross_host_gb_s": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The throughput figure applies to the reported loopback run. No per-notification tail latency, cross-node line rate or matched speedup over the one-sided transport was supplied for these figures. The inspected data-benchmark revision documents metric definitions; the comment does not identify the exact binary.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "merged_notification_test": "3224c5b54850000bef145806d6d83d3b4305fc32",
+    "inspected_data_benchmark_head": "d4d0595c34128beed8a4d188b2b86846b1a398fd"
+  },
+  "benchmark_reports": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/pull/3440",
+      "body_sha256": "02f0d1141895c8570a8dc4b868c0a97cb8c150b186ca771c06c4b6c19734dc7a"
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/pull/3613#issuecomment-5408351398",
+      "body_sha256": "2d63d1b78740050d072c7acc207b51ebca0a7cee8b7d3eeb74a930a990d46306"
+    }
+  ],
+  "changes": [
+    {
+      "html_url": "https://github.com/kvcache-ai/Mooncake/pull/3440",
+      "number": 3440,
+      "state": "closed",
+      "merged": true,
+      "head_sha": "f95ddeaff9b26f8b9432c44a7fea3a08053f1332",
+      "merge_commit_sha": "3224c5b54850000bef145806d6d83d3b4305fc32"
+    },
+    {
+      "html_url": "https://github.com/kvcache-ai/Mooncake/pull/3613",
+      "number": 3613,
+      "state": "open",
+      "merged": false,
+      "head_sha": "d4d0595c34128beed8a4d188b2b86846b1a398fd",
+      "merge_commit_sha": null
+    }
+  ]
+}

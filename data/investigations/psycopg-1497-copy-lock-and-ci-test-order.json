@@ -1,0 +1,146 @@
+{
+  "checked_at": "2026-12-05T18:53:16.726126+00:00",
+  "discovery_issue_id": "psycopg--psycopg--1497",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Debian’s riscv64 run of Psycopg 3.3.5 verified both copied rows, then saw a worker finish before the test recorded its COPY exit marker. The marker ran after the connection lock had been released. The upstream change moves it inside the protected block. The selection took 611.76 seconds with 3,262 tests passed and one failed. The report gives no COPY duration or lock-wait time.",
+    "zh-CN": "Debian 在 riscv64 上测试 Psycopg 3.3.5 时，两行 COPY 数据均通过校验。测试释放连接锁后才记录退出标记，因此等待的工作线程可能先完成，造成顺序断言失败。上游已将标记移入持锁区间。该轮测试耗时 611.76 秒，3,262 项通过、1 项失败。日志未给出 COPY 或锁等待耗时。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/1497",
+  "source_issue_body_sha256": "ed58b42a3a072c4468dd1f06c11cd7bb7ef82ca2bd3de8fe22d53a4f9c6de09a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-05T00:29:19Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The CI trace, original assertion, cursor lock scope and accepted test change explain the intermittent assertion independently of COPY row correctness.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/bced8a8993064a378d5ca852215d99f73f4c6cae/psycopg/psycopg/cursor.py#L323-L328",
+      "file_sha256": "9fedba5e8322628df838d749a7f48a7b9082601ab3b4d552ce594c5487f13e0f",
+      "scope": "The cursor holds the connection lock while yielding the COPY context."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/bced8a8993064a378d5ca852215d99f73f4c6cae/tests/test_copy.py#L1099-L1107",
+      "file_sha256": "0953e3264faf78eedc23bc96a0cb794eeeaa2f37c60d155d44df8c61544deffb",
+      "scope": "The old test appended its exit marker after leaving the protected COPY block."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/bced8a8993064a378d5ca852215d99f73f4c6cae/tests/test_copy.py#L1145-L1162",
+      "file_sha256": "0953e3264faf78eedc23bc96a0cb794eeeaa2f37c60d155d44df8c61544deffb",
+      "scope": "The two-row check precedes the assertion on the order of the seven log events."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/81d0f97bf9bb471dfa32b37d37f013875b38b90b/tests/test_copy.py#L1100-L1108",
+      "file_sha256": "b96d4534180e9cbed57a275ab73579543cddde9d655ba1123b09093e276c10e2",
+      "scope": "The synchronous test records completion inside the protected body."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/81d0f97bf9bb471dfa32b37d37f013875b38b90b/tests/test_copy_async.py#L1122-L1130",
+      "file_sha256": "cd256329b26f9377178902350c8ef1bedec093a233fce56328250898df6ba166",
+      "scope": "The same change is present in the async test source."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Psycopg 3.3.5 Debian riscv64 test and upstream COPY tests before and after the accepted change",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://ci.debian.net/data/autopkgtest/testing/riscv64/p/psycopg3/77833266/log.gz",
+          "sample_kind": "Debian test selection on riscv64",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "passed": 3262,
+          "failed": 1,
+          "skipped": 143,
+          "deselected": 3045,
+          "expected_failures": 2,
+          "pytest_elapsed_s": 611.76,
+          "copy_statement_elapsed_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://ci.debian.net/data/autopkgtest/testing/riscv64/p/psycopg3/77833266/log.gz",
+          "sample_kind": "First failed assertion in the COPY test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "copied_rows_passing_equality_check": 2,
+          "first_different_zero_based_log_index": 3,
+          "observed_event": "worker_completed",
+          "expected_event": "exited_copy"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/issues/1497",
+          "sample_kind": "Reporter runs under controlled scheduling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "instrumented_runs": 5,
+          "instrumented_assertion_failures": 5,
+          "initial_uninstrumented_runs": 1,
+          "initial_uninstrumented_passes": 1,
+          "natural_failure_rate": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/blob/bced8a8993064a378d5ca852215d99f73f4c6cae/tests/test_copy.py#L1099-L1107",
+          "sample_kind": "Old concurrency test ordering",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "worker_completions_expected": 3,
+          "end_marker_location": "after releasing the connection lock"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/psycopg/psycopg/blob/81d0f97bf9bb471dfa32b37d37f013875b38b90b/tests/test_copy.py#L1100-L1108",
+          "sample_kind": "Accepted test change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "end_marker_location": "inside the protected COPY body",
+          "production_code_files_changed": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter’s five forced schedules do not estimate spontaneous failure frequency. The suite duration is not a per-test or database operation duration.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/1497#issuecomment-7428300388": "dbba1cd58ad1590031c8d884a62d3d50f59757b6f3e340a799967ebfd684d0fd"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "issue_revision": "bced8a8993064a378d5ca852215d99f73f4c6cae",
+    "upstream_change": "81d0f97bf9bb471dfa32b37d37f013875b38b90b"
+  },
+  "upstream_ci_log": {
+    "url": "https://ci.debian.net/data/autopkgtest/testing/riscv64/p/psycopg3/77833266/log.gz",
+    "sha256_uncompressed": "d85be75a908050f96c85cc439208434feafab3ab986d0a61fa6e79fe24d2be02",
+    "architecture": "riscv64"
+  },
+  "upstream_change": {
+    "sha": "81d0f97bf9bb471dfa32b37d37f013875b38b90b",
+    "url": "https://github.com/psycopg/psycopg/commit/81d0f97bf9bb471dfa32b37d37f013875b38b90b",
+    "files": [
+      "tests/test_copy.py",
+      "tests/test_copy_async.py"
+    ]
+  }
+}
