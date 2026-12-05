@@ -1,0 +1,135 @@
+{
+  "checked_at": "2026-12-05T23:10:11.248412+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--13738",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With SQLAlchemy 2.1.6 the reporter saw 0 checked-out connections after cyclic GC on Python 3.14 and 1 on Python 3.15. The one-slot pool then timed out on its next checkout. Python 3.15 could run the finalizer before clearing a weak reference without a callback, so the pool skipped check-in. SQLAlchemy 2.1.7 registers a callback on that reference to ensure it clears in time.",
+    "zh-CN": "报告者使用 SQLAlchemy 2.1.6，在循环垃圾回收后看到 Python 3.14 的已借出连接数为 0，而 Python 3.15 仍为 1。连接池只有一个名额，下一次借用因此超时。Python 3.15 运行终结器时，无回调的弱引用仍可能指向连接包装对象，连接池因而跳过归还。SQLAlchemy 2.1.7 为该弱引用注册回调，使它在终结器检查前清除。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/13738",
+  "source_issue_body_sha256": "4162ad56f69310703d6a2db2206e01254aa12b37f0a9ae133195694b28626486",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-01T15:19:47Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter’s paired pool counts, the cleanup predicate and the changed tagged checkout implementation agree on the cause of the lost slot.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/2f6968cc126d4da2d2eabc5a51285472bb9bfc9e/lib/sqlalchemy/pool/base.py#L722-L727",
+      "file_sha256": "c8fff05e6e4e9fd8a7fab1d7407fcb24aa01749fbb6bbbb74b2f2746b3127fab",
+      "scope": "This checkout records a weak reference without a callback."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/2f6968cc126d4da2d2eabc5a51285472bb9bfc9e/lib/sqlalchemy/pool/base.py#L772-L775",
+      "file_sha256": "c8fff05e6e4e9fd8a7fab1d7407fcb24aa01749fbb6bbbb74b2f2746b3127fab",
+      "scope": "Cleanup requires the record weak reference to have already cleared."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/2f6968cc126d4da2d2eabc5a51285472bb9bfc9e/lib/sqlalchemy/pool/base.py#L973-L981",
+      "file_sha256": "c8fff05e6e4e9fd8a7fab1d7407fcb24aa01749fbb6bbbb74b2f2746b3127fab",
+      "scope": "The finalizer returns early if the cleanup predicate is false."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/lib/sqlalchemy/pool/base.py#L727-L741",
+      "file_sha256": "14a8d52dbb4961de16b60a12507263f994eb318446e8e45f9c74a6954dfd64bf",
+      "scope": "The 2.1.7 implementation attaches a callback to order weak-reference clearing before finalization."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 2.1.6 and 2.1.7, CPython 3.14 and 3.15 reports",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13738",
+          "sample_kind": "Pool accounting after cyclic GC",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checked_out_python_3_14": 0,
+          "checked_out_python_3_15": 1,
+          "pool_size": 1,
+          "max_overflow": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13738",
+          "sample_kind": "Next checkout in the Python 3.15 report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_deadline_s": 1.0,
+          "observed": "TimeoutError"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/2f6968cc126d4da2d2eabc5a51285472bb9bfc9e/lib/sqlalchemy/pool/base.py#L722-L727",
+          "sample_kind": "SQLAlchemy 2.1.6 checkout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "weakref_has_callback": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/2f6968cc126d4da2d2eabc5a51285472bb9bfc9e/lib/sqlalchemy/pool/base.py#L772-L775",
+          "sample_kind": "SQLAlchemy 2.1.6 cleanup condition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requires_dead_referent": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/2f6968cc126d4da2d2eabc5a51285472bb9bfc9e/lib/sqlalchemy/pool/base.py#L973-L981",
+          "sample_kind": "SQLAlchemy 2.1.6 finalizer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns_before_checkin_when_condition_false": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/44c4f82ab87ee5c65190fac56e0b6cd9576426f4/lib/sqlalchemy/pool/base.py#L727-L741",
+          "sample_kind": "SQLAlchemy 2.1.7 checkout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "weakref_has_callback": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13738#issuecomment-6500666664",
+          "sample_kind": "Reporter’s follow-up on a draft fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "manual_resolution_reported": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reported one-second timeout was the configured deadline for the subsequent checkout. No GC duration or throughput comparison was measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/13738#issuecomment-6500666664": "18a5d792a08c1cf9c1cd753bdaec94c95deb336dd247cbddf8f1532e1535d211"
+  },
+  "discussion_coverage": {
+    "captured_comments": 11,
+    "upstream_comment_count": 11
+  },
+  "source_versions": {
+    "2.1.6": "2f6968cc126d4da2d2eabc5a51285472bb9bfc9e",
+    "2.1.7": "44c4f82ab87ee5c65190fac56e0b6cd9576426f4"
+  }
+}

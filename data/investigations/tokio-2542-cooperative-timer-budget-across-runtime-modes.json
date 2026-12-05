@@ -1,0 +1,135 @@
+{
+  "checked_at": "2026-12-05T23:10:10.605359+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2542",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A pending timer poll used to consume the task’s cooperative budget. PR #2549 restores that budget when the poll makes no progress. In a participant’s macOS comparison, the multithread runtime went from 3 of 3 runs timing out to 0 of 3. The current-thread runtime timed out in all 3 runs on both revisions: the ready branch kept the task running without yielding to the timer driver. Each trial had a 10-second deadline.",
+    "zh-CN": "旧版定时器轮询即使仍在等待，也会消耗任务的协作预算。PR #2549 会在轮询未取得进展时恢复预算。一位参与者在 macOS 上对照测试，多线程运行时由 3 次全部超时变为 3 次均完成。单线程运行时在改动前后均为 3 次全部超时，因为持续就绪的分支没有让出线程，定时器驱动无法运行。每次测试限时 10 秒。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2542",
+  "source_issue_body_sha256": "7f7f4cebb1e6841f959679f8e5a6e356817f58b8e1c38fca2ea775aa9c6c99d8",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-02T14:47:08Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The code change and the participant’s before-and-after comparison establish the multithread budget regression. The single-thread outcome was recorded independently in the same matrix.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/1e54a35325fa371d61c428ead5879a6bb1b0ddf6/tokio/src/coop.rs#L154-L166",
+      "file_sha256": "f2d81b07381e0206bcecfaaf79a74cb6ed3a58daf2cb881bdf1c7fa6d4f3aace",
+      "scope": "The old budget check commits the decrement before the resource returns its poll result."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/9f63911adc5b809fd3df7cfbb736897a86895e0c/tokio/src/coop.rs#L163-L172",
+      "file_sha256": "3501d9777be0c28d1d6de47e8c1546fed003de73ae0bc6174377e547be636c14",
+      "scope": "Dropping the guard restores the saved budget when progress has not been marked."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/9f63911adc5b809fd3df7cfbb736897a86895e0c/tokio/src/time/driver/registration.rs#L41-L49",
+      "file_sha256": "c8ca64c50339032764d54d3af650deb0021e9f96b424c2e0d8661519e7b144c1",
+      "scope": "The timer registers progress in the Ready branch of Poll::map."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio parent and merge commit for PR #2549, plus participant release matrix",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2542#issuecomment-6580084769",
+          "sample_kind": "Participant timing protocol",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trials_per_cell": 3,
+          "wall_timeout_s": 10,
+          "os": "macOS arm64",
+          "deadline_in_example_ms": 50
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/2542#issuecomment-6580084769",
+          "sample_kind": "Parent of PR 2549",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "multithread_timeouts": 3,
+          "current_thread_timeouts": 3,
+          "trials_per_cell": 3
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/2542#issuecomment-6580084769",
+          "sample_kind": "PR 2549 commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "multithread_timeouts": 0,
+          "current_thread_timeouts": 3,
+          "trials_per_cell": 3
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/2542#issuecomment-6580084769",
+          "sample_kind": "Tokio 0.2.22 release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "multithread_timeouts": 0,
+          "current_thread_timeouts": 3,
+          "trials_per_cell": 3
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/blob/1e54a35325fa371d61c428ead5879a6bb1b0ddf6/tokio/src/coop.rs#L154-L166",
+          "sample_kind": "Before PR 2549",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "budget_debited_before_resource_poll": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/blob/9f63911adc5b809fd3df7cfbb736897a86895e0c/tokio/src/coop.rs#L163-L172",
+          "sample_kind": "After PR 2549",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "unused_debit_restored": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/blob/9f63911adc5b809fd3df7cfbb736897a86895e0c/tokio/src/time/driver/registration.rs#L41-L49",
+          "sample_kind": "Timer polling after the change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "progress_marked_only_when_timer_ready": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The macOS participant ran three trials per cell. The 10-second cutoff bounds observation and does not measure an indefinite stall. The timer deadline in the example was 50 ms. The captured discussion was open.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/2542#issuecomment-6580084769": "d76c83089897577088ae160f08711f2ecdcb9468127b4ba0833c665f0c35cabb"
+  },
+  "discussion_coverage": {
+    "captured_comments": 24,
+    "upstream_comment_count": 24
+  },
+  "source_versions": {
+    "old": "1e54a35325fa371d61c428ead5879a6bb1b0ddf6",
+    "new": "9f63911adc5b809fd3df7cfbb736897a86895e0c"
+  }
+}
