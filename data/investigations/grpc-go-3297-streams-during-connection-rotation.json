@@ -1,0 +1,148 @@
+{
+  "checked_at": "2026-12-05T20:13:37.240175+00:00",
+  "discovery_issue_id": "grpc--grpc-go--3297",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The proxy was set to rotate each connection after 10 requests. A new RPC could start before the client received GOAWAY. gRPC-Go 1.26.0 marks affected streams above the last accepted ID as unprocessed and allows one transparent retry on this path. The report quotes three draining errors and three transport-closing errors, then mentions successful calls. It gives no total call count or trace of each transport closure.",
+    "zh-CN": "代理设为每条连接处理 10 次请求后轮换。客户端收到 GOAWAY 前仍可能发起 RPC。gRPC-Go 1.26.0 将超过对端最后接收编号的受影响流标为未处理，这条路径允许一次透明重试。报告摘录了三条连接排空错误和三条传输关闭错误，随后也有调用成功。缺少调用总数和逐次关闭记录，无法计算失败率或确定每次关闭的起因。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/3297",
+  "source_issue_body_sha256": "d71caf3e8be6f2a6da3776aa8ac568fbad8834524e5e2ab0305c083f893e1691",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-05-25T19:28:57Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer identifies the timing window for draining errors and the tagged implementation confirms stream accounting and retry eligibility.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/internal/transport/http2_client.go#L1103-L1111",
+      "file_sha256": "6b05d357dd2a86c5d39a9b4506c702535a9d45a292f5ce324bf87a2604bd78e3",
+      "scope": "The client connection receives the GOAWAY notification before the transport enters draining state."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/internal/transport/http2_client.go#L1112-L1125",
+      "file_sha256": "6b05d357dd2a86c5d39a9b4506c702535a9d45a292f5ce324bf87a2604bd78e3",
+      "scope": "Streams above the announced last ID and within the previous upper bound are marked unprocessed."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/internal/transport/http2_client.go#L1069-L1079",
+      "file_sha256": "6b05d357dd2a86c5d39a9b4506c702535a9d45a292f5ce324bf87a2604bd78e3",
+      "scope": "The handler obtains its lower boundary from the HTTP/2 frame."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/internal/transport/http2_client.go#L670-L679",
+      "file_sha256": "6b05d357dd2a86c5d39a9b4506c702535a9d45a292f5ce324bf87a2604bd78e3",
+      "scope": "While waiting to start a stream, GOAWAY and transport shutdown select distinct errors."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/internal/transport/transport.go#L747-L752",
+      "file_sha256": "d716bc212e9f21c6a52af290249933a9f0272e0176cc7e8dcc3babae7ca823a7",
+      "scope": "The two errors have distinct definitions in this revision."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/stream.go#L470-L485",
+      "file_sha256": "f6388900abd6ab7692ba01b61f4e1da892928cf6d4a0d6488b8fe7352de63c41",
+      "scope": "An eligible uncommitted RPC gets one transparent retry via the first-attempt branch."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "gRPC-Go v1.26.0 with the HTTP/2 proxy configuration reported upstream",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/issues/3297",
+          "sample_kind": "Reported connection rotation limit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_requests_per_connection": 10,
+          "measured_rpc_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/issues/3297",
+          "sample_kind": "Visible RPC error excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "excerpt_lines": 6,
+          "draining_lines": 3,
+          "closing_lines": 3,
+          "total_calls_observed": null,
+          "overall_failure_rate": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/issues/3297#issuecomment-571338780",
+          "sample_kind": "Upstream attribution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "new_stream_can_overlap_graceful_close": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/internal/transport/http2_client.go#L1103-L1111",
+          "sample_kind": "GOAWAY processing order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "notifies_client_connection_before_marking_transport_draining": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/internal/transport/http2_client.go#L1112-L1125",
+          "sample_kind": "Outstanding stream accounting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "marks_streams_above_last_id_unprocessed_within_prior_bound": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/grpc/grpc-go/blob/f5b0812e6fe574d90da76b205e9eb51f6ddb1919/stream.go#L470-L485",
+          "sample_kind": "Transparent retry of an unprocessed stream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_transparent_retries_in_first_attempt_branch": 1
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/grpc/grpc-go/issues/3297#issuecomment-571615519",
+          "sample_kind": "Reporter follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "successful_calls_after_failures": true,
+          "more_common_error_reported": "the connection is draining",
+          "measured_retry_delay_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The six quoted errors have no denominator, timestamps or frame trace. The initiating event for each transport-closing message is unknown.",
+  "upstream_comment_sha256": {
+    "https://github.com/grpc/grpc-go/issues/3297#issuecomment-571338780": "360980c3715861fbba7907eb8d0491189ca13157be1c9494af40e4cd8976b629",
+    "https://github.com/grpc/grpc-go/issues/3297#issuecomment-571615519": "723dd43145485d8383476ec2fe49fccb33b435102bfb7c0ceed9350066d12b52"
+  },
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  },
+  "source_versions": {
+    "gRPC-Go v1.26.0": "f5b0812e6fe574d90da76b205e9eb51f6ddb1919"
+  }
+}

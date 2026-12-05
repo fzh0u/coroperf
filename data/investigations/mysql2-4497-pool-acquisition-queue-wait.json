@@ -1,0 +1,148 @@
+{
+  "checked_at": "2026-12-05T20:13:36.918963+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--4497",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter describes a transaction holding one connection while another acquisition waited for pool capacity. The reviewed main branch queues that acquisition without a deadline. The suggested 5,000 ms pool limit and 1,000 ms per-call limit are example settings. Two PRs remain open. One would preserve a deadline when a waiter re-enters the queue. The other would remove waiters when their signal aborts. The report gives no measured queue wait.",
+    "zh-CN": "据报告，事务仍占用一条连接，另一次获取则在等待池中出现空位。核对的主分支会将该请求排队，没有获取截止时间。5,000 毫秒和 1,000 毫秒分别是建议的池级和单次调用配置。两项提案仍开放，一项在重新排队时保留原截止时间，另一项在收到取消信号时移除等待者。现场排队时长缺少实测值。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/4497",
+  "source_issue_body_sha256": "73c8c36d8d78b8fb73a8267c7cee3825f6a18d455ab8e9e3df2f5fd2571074bf",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-01T04:28:14Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Source identifies the wait for pool capacity. The two proposed implementations and their assertions describe possible queue behavior.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/df12e5f5615e05429207971af41629b6754d13ed/lib/base/pool.js#L108-L121",
+      "file_sha256": "5df87bb1564dd4fd1cebaeab0f50af9881a71bc28f31f4ed761f434e4b07c6ab",
+      "scope": "The waiting branch appends the callback after checking the queue limit and does not arm an acquisition timer."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/df12e5f5615e05429207971af41629b6754d13ed/lib/base/pool.js#L88-L105",
+      "file_sha256": "5df87bb1564dd4fd1cebaeab0f50af9881a71bc28f31f4ed761f434e4b07c6ab",
+      "scope": "Opening a new connection is a separate branch from waiting for a pool slot."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/6361797f086a8235cafe1506ff493c108ae6e842/lib/base/pool.js#L120-L145",
+      "file_sha256": "f76ff4e87c9b640144217ce85eaa61bea5d84879a5ade4574f38b86841f9c763",
+      "scope": "PR 4498 preserves the original queue deadline on re-entry and removes an expired waiter."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/6361797f086a8235cafe1506ff493c108ae6e842/test/integration/test-pool-acquire-timeout.test.mts#L26-L35",
+      "file_sha256": "bda46ee082b467d27c1eb8888fdad62c440509494915986d6029559650e649c5",
+      "scope": "The proposed integration test sets a 150 ms budget for an acquisition."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/6361797f086a8235cafe1506ff493c108ae6e842/test/integration/test-pool-acquire-timeout.test.mts#L71-L80",
+      "file_sha256": "bda46ee082b467d27c1eb8888fdad62c440509494915986d6029559650e649c5",
+      "scope": "The proposed test expects zero queued callbacks and one free connection after release."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/c783bb476747a7de8c2f161ff81975a4c35b855f/lib/base/pool.js#L51-L69",
+      "file_sha256": "c173be7f93b73f8eb57aef6016ac51756291ae1b6c2d4c69f441426fdc16f6eb",
+      "scope": "PR 4734 removes the waiter on abort and returns a connection delivered after settlement."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/c783bb476747a7de8c2f161ff81975a4c35b855f/test/unit/pool/test-abort-signal.test.mts#L172-L195",
+      "file_sha256": "e8a3e0132749c43727ac6fbeec7c7afa9cb07694548470a5b251e84fe3fa821f",
+      "scope": "One proposed test checks a promise and a callback waiting on the same signal."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 main and the reviewed heads of open PRs 4498 and 4734",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/4497",
+          "sample_kind": "Reporter proposal examples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suggested_pool_acquisition_budget_ms": 5000,
+          "suggested_per_call_budget_ms": 1000,
+          "measured_pool_wait_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/blob/df12e5f5615e05429207971af41629b6754d13ed/lib/base/pool.js#L108-L121",
+          "sample_kind": "Reviewed main queue branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "queue_has_acquisition_timer": false,
+          "waits_for_pool_availability": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/6361797f086a8235cafe1506ff493c108ae6e842/lib/base/pool.js#L120-L145",
+          "sample_kind": "Open PR 4498 queue timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requeue_preserves_original_deadline": true,
+          "timed_out_waiter_removed": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/6361797f086a8235cafe1506ff493c108ae6e842/test/integration/test-pool-acquire-timeout.test.mts#L71-L80",
+          "sample_kind": "Open PR 4498 test expectations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_acquisition_budget_ms": 150,
+          "expected_waiters_after_timeout": 0,
+          "expected_free_connections_after_release": 1,
+          "test_elapsed_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/blob/c783bb476747a7de8c2f161ff81975a4c35b855f/lib/base/pool.js#L51-L69",
+          "sample_kind": "Open PR 4734 cancellation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "abort_removes_waiter": true,
+          "late_connection_returned": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sidorares/node-mysql2/blob/c783bb476747a7de8c2f161ff81975a4c35b855f/test/unit/pool/test-abort-signal.test.mts#L172-L195",
+          "sample_kind": "Open PR 4734 test expectations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_waiters_before_and_after_abort": [
+            2,
+            0
+          ],
+          "expected_remaining_abort_listeners": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The application version, queue timestamps and ownership trace are absent. The linked proposals were open when reviewed. Test assertions are expectations.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "main at review": "df12e5f5615e05429207971af41629b6754d13ed",
+    "proposed acquisition timeout in PR 4498": "6361797f086a8235cafe1506ff493c108ae6e842",
+    "proposed abort signal in PR 4734": "c783bb476747a7de8c2f161ff81975a4c35b855f"
+  }
+}
