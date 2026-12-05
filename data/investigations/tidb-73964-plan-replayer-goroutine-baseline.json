@@ -1,0 +1,138 @@
+{
+  "checked_at": "2026-12-05T04:12:38.650942+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Build 3679 failed the leak assertion in 0.49 s after both RestoreClient.Close calls returned. Goroutine 11437 was receiving from the plan-replayer task channel. Its recorded creator was goroutine 11447 in Domain.StartPlanReplayerHandle. The test snapshots existing goroutine IDs, while the shared mock cluster starts its Domain workers asynchronously and stays alive across tests. The assertion counted a newly visible Domain worker during the importer-close check. The rerun passed.",
+    "zh-CN": "构建 3679 中，两次 RestoreClient.Close 都已返回，用例在 0.49 秒时因协程泄漏断言失败。协程 11437 正在等待计划回放任务通道，创建它的是 Domain.StartPlanReplayerHandle 中的协程 11447。测试先记录已有协程的编号，而包级模拟集群会异步启动后台协程，直到整组测试结束才关闭。因此，检查导入器关闭时，多算了一个基线快照之后才出现的 Domain 工作协程。重跑通过。"
+  },
+  "issue": "https://github.com/pingcap/tidb/issues/73964",
+  "upstream_state": "OPEN",
+  "upstream_updated_at": "2026-12-01T00:06:08Z",
+  "source_issue_body_sha256": "420ab2c9f132c437dc395ac1efbbd6fada54477939d6616707cb1c643f29ab47",
+  "root_cause_confirmed": false,
+  "original_failure_attributed": true,
+  "original_build": {
+    "url": "https://do.pingcap.net/jenkins/job/pingcap/job/tidb/job/ghpr_unit_test/3679/",
+    "log": "https://do.pingcap.net/jenkins/job/pingcap/job/tidb/job/ghpr_unit_test/3679/consoleText",
+    "case_index": "https://do.pingcap.net/jenkins/job/pingcap/job/tidb/job/ghpr_unit_test/3679/artifact/bazel-go-test-problem-cases.json",
+    "package": "br/pkg/restore/snap_client",
+    "case": "TestSnapClientCloseClosesImporterWithoutRestorer",
+    "shard": 14,
+    "shard_count": 50,
+    "build_result": "SUCCESS",
+    "case_duration_s": 0.49,
+    "failing_line": "client_test.go:913",
+    "successful_close_log_entries": 2,
+    "rerun": "passed",
+    "prow_base": "727915525b98b6fabf74f4455f451cee299f4a75",
+    "prow_pr_head": "51b9778840fa84fab88d8ddb5aa3c36161ad5bf5",
+    "pr": "https://github.com/pingcap/tidb/pull/73235"
+  },
+  "source_lines": [
+    {
+      "url": "https://github.com/pingcap/tidb/blob/727915525b98b6fabf74f4455f451cee299f4a75/br/pkg/restore/snap_client/client_test.go#L865-L873",
+      "file_sha256": "4b5fb47ff1d5ed761a0a72f9fe7d7d04cfa8fae7f6410647b0c07b61b6bd1a34",
+      "scope": "The case takes a snapshot of pre-existing goroutines."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/727915525b98b6fabf74f4455f451cee299f4a75/br/pkg/restore/snap_client/client_test.go#L905-L914",
+      "file_sha256": "4b5fb47ff1d5ed761a0a72f9fe7d7d04cfa8fae7f6410647b0c07b61b6bd1a34",
+      "scope": "Both client closes and the fake server stop precede the failing leak check at line 913."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/727915525b98b6fabf74f4455f451cee299f4a75/br/pkg/restore/snap_client/main_test.go#L39-L52",
+      "file_sha256": "98274eca4a2891c7dea6e08e3c99557c9d37fb1807eb81c60a55164c8dbd4542",
+      "scope": "The package-level fixture remains alive until after the tests return."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/727915525b98b6fabf74f4455f451cee299f4a75/br/pkg/mock/mock_cluster.go#L74-L84",
+      "file_sha256": "97d8b521eeb1d9b6a6e5c978f583ee9f0b47b1c4f39074e1631cf01dbb8efbc7",
+      "scope": "The shared mock cluster bootstraps a TiDB domain."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/727915525b98b6fabf74f4455f451cee299f4a75/pkg/session/session.go#L4814-L4825",
+      "file_sha256": "8fcaf9673dc6d4779537e50d3bf7a048dfc6f119d9727065f84293495e3e01da",
+      "scope": "The session startup starts the plan-replayer handle."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/727915525b98b6fabf74f4455f451cee299f4a75/pkg/domain/domain.go#L1909-L1921",
+      "file_sha256": "77dac9f4cc09d474aeed4e6b1220b4d0f4eaf3d004ef3b8b25611a9033718f04",
+      "scope": "The Domain starts dump workers asynchronously and closes their task channel on domain exit."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/727915525b98b6fabf74f4455f451cee299f4a75/pkg/domain/plan_replayer.go#L404-L410",
+      "file_sha256": "2a0563358a6b42b03c47d628111be40390c364582434e76f1ff5b00bb58a0023",
+      "scope": "The worker idles receiving background dump tasks."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/727915525b98b6fabf74f4455f451cee299f4a75/pkg/domain/plan_replayer.go#L508-L511",
+      "file_sha256": "2a0563358a6b42b03c47d628111be40390c364582434e76f1ff5b00bb58a0023",
+      "scope": "Handle shutdown closes the workers’ channel."
+    },
+    {
+      "url": "https://github.com/uber-go/goleak/blob/v1.3.0/options.go#L100-L107",
+      "file_sha256": "f0549d309f78dca04d5a42aa5f07583edd09c2f1562137b34446dc57ac216d8b",
+      "scope": "IgnoreCurrent excludes only the goroutine IDs present at the time of the snapshot."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "TiDB Jenkins build 3679, failing shard 14",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": "waiter",
+          "coroutine_id": "11437",
+          "capture_reason": "diagnostic_stacktrace",
+          "sample_kind": "Reported Go leak-check stack",
+          "frames": [
+            {
+              "function": "github.com/pingcap/tidb/pkg/domain.(*planReplayerTaskDumpWorker).run",
+              "file": "pkg/domain/plan_replayer.go",
+              "line": 406
+            }
+          ],
+          "runtime_state": "chan receive",
+          "ownership_evidence": "goroutine ID in original leak dump"
+        },
+        {
+          "id": "creator-reference",
+          "coroutine_id": "11447",
+          "capture_reason": "creator_reference",
+          "sample_kind": "Creator frame printed for the blocked goroutine",
+          "frames": [
+            {
+              "function": "github.com/pingcap/tidb/pkg/domain.(*Domain).StartPlanReplayerHandle.func2",
+              "file": "pkg/domain/domain.go",
+              "line": 1917
+            }
+          ],
+          "ownership_evidence": "created-by trailer in the same dump"
+        }
+      ],
+      "edges": [
+        {
+          "kind": "goroutine_created_by",
+          "from": "waiter",
+          "to": "creator-reference",
+          "evidence": "Go created-by trailer"
+        }
+      ]
+    },
+    "result": {
+      "instances": 2,
+      "observations": 1,
+      "attributed_observations": 1,
+      "creator_links": 1,
+      "recorded_parent_links": 1,
+      "query_matches": 1,
+      "diagnostics": 0
+    },
+    "query": "planReplayerTaskDumpWorker",
+    "matching_instance": "11437",
+    "reported_creator": "11447"
+  },
+  "limits": "The Go runtime identifies the goroutine and its creator in the failing dump. The shared-fixture lifetime and exclusion-by-ID semantics are source-verified. The actual baseline ID list and precise creation timestamp were not logged. The excerpt does not establish an importer connection leak, and no fix was tested locally."
+}
