@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "formosa-ventures--arneb--440",
+      "reference": "formosa-ventures/arneb #440",
+      "url": "https://github.com/formosa-ventures/arneb/issues/440",
+      "language": "Rust / Tokio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-04T15:27:52Z",
+      "last_source_check": "2026-12-05T00:25:43.724557+00:00",
+      "source_review_path": "data/investigations/arneb-440-stream-consumption.json",
+      "upstream_follow_up_url": "https://github.com/formosa-ventures/arneb/actions/runs/47359663627/job/145152479262",
+      "question": {
+        "en": "Had the partition read already delivered data when the 20-second timer expired?",
+        "zh-CN": "20 秒计时器触发时，分区读取是否已经交付过数据？"
+      },
+      "known": {
+        "en": "A macOS CI test panicked at flight_service.rs line 1643 with Elapsed. The author reported five local passes on macOS at about 0.1 s each.",
+        "zh-CN": "macOS CI 中，测试在 flight_service.rs 第 1643 行因 Elapsed 报错。作者报告在本地 macOS 上运行五次均通过，每次约 0.1 秒。"
+      },
+      "diagnosis_result": {
+        "en": "The timeout occurred while consuming the stream after at least one batch. The client reads the first batch before returning the stream, then gives it to the consumer immediately. An empty stream would have ended on its first poll. The loop reached its deadline before it received a terminal error or EOF. This localization follows from the panic site and the pinned source.",
+        "zh-CN": "根据报错位置和该提交的源码，超时发生在至少收到首批数据之后。客户端先读首批，再返回数据流，消费者第一次读取就能拿到这批数据。空流则会在第一次读取时结束。后续消费循环直到截止仍未收到错误或流结束信号。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf aligned the panic site with two distinct macOS nextest executions on the same commit. The whole suite step failed in 11 min 38 s on attempt 1 and passed in 9 min 04 s on attempt 2. The retry record gives no individual test time.",
+        "zh-CN": "CoroPerf 核对了报错位置和同一提交上两次独立的 macOS nextest 执行。整套测试步骤首次耗时 11 分 38 秒并失败，第二次耗时 9 分 04 秒并通过。重跑记录中没有这项测试的单独耗时。"
+      },
+      "source_review_result": {
+        "en": "The 20 s covers the entire consumption loop, after fetch_partition has returned. Later polls may wait for a further batch or for the client to reopen a stream after an error. Neither the number of delivered batches nor a reopen attempt was logged.",
+        "zh-CN": "20 秒预算从 fetch_partition 返回后开始，覆盖整个消费循环。后续读取可能在等下一批数据，也可能在等客户端在出错后重新打开数据流。日志没有记录批次数或重新打开的过程。"
+      },
+      "validation": {
+        "en": "The locked Tokio 1.54.1 implementation polls the wrapped future before checking the deadline. The pinned futures-util 0.3.34 iterator returns empty-stream EOF immediately. Both source archives match the Cargo.lock checksums.",
+        "zh-CN": "锁定的 Tokio 1.54.1 会先轮询被计时的 future，再检查截止时间。futures-util 0.3.34 的内存迭代器会立即返回空流结束信号。两个源码归档的 SHA-256 均与 Cargo.lock 一致。"
+      },
+      "patch": {
+        "en": "The issue remains open. The successful macOS suite retry used the same commit.",
+        "zh-CN": "此 issue 仍开放，macOS 整套测试重跑通过时使用的是同一提交。"
+      },
+      "required_evidence": {
+        "en": "The last delivered batch with its timestamp, any following error or reopen events, and the consumer task stack from that failed run.",
+        "zh-CN": "需要该次失败中最后一批数据的时间戳、随后的错误或重新打开事件，以及消费者任务当时的栈。"
+      },
+      "coroperf_addition": {
+        "en": "Align the last completed batch with the consumer wait and any stream-reopen interval in the same run.",
+        "zh-CN": "在同一次运行中，将最后一批数据与消费者的等待、可能的重新打开区间对齐。"
+      },
+      "diagnosis_plan": {
+        "en": "Identify the first pending operation after the last delivered batch and determine whether a terminal event reached the consumer.",
+        "zh-CN": "定位交付最后一批数据后仍在等待的操作，核对终止事件是否已送达消费者。"
+      },
+      "limits": {
+        "en": "The panic identifies the outer consumption deadline. There is no failed-task stack or timing for a single stream poll. Which operation prevented completion is unresolved.",
+        "zh-CN": "报错只能确定消费循环的截止时间。失败记录没有任务栈，也没有某一次读取的耗时，具体哪个操作阻止了结束仍待确认。"
+      },
+      "first_step": {
+        "en": "Find the consumer task and last batch timestamp from the same failing interval.",
+        "zh-CN": "在同一次失败中对应消费者任务与最后一批数据的时间戳。"
+      }
+    },
+    {
       "id": "hatchet-dev--hatchet--5722",
       "reference": "hatchet-dev/hatchet #5722",
       "url": "https://github.com/hatchet-dev/hatchet/issues/5722",
