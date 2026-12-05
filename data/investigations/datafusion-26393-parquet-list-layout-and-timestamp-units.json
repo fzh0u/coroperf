@@ -1,0 +1,155 @@
+{
+  "checked_at": "2026-12-05T19:41:43.624760+00:00",
+  "discovery_issue_id": "apache--datafusion--26393",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The INT96 converter assumed a list group named list. Three legacy layouts missed the microsecond conversion and kept nanosecond timestamps. In the reported four-by-four comparison, the years 9999, 1600 and 2263 became 1816, 2184 and 1678 in each affected layout. The 2020 control stayed correct. Merged PR #26464 identifies INT96 leaves by their depth-first positions within each top-level field.",
+    "zh-CN": "INT96 转换代码假定列表的中间分组名为 list。三种旧布局因此漏掉微秒转换，保留了纳秒精度。上游比较了四种布局和四个日期。三种旧布局都把 9999、1600、2263 年读成了 1816、2184、1678 年，2020 年的对照值正确。已合并的 PR #26464 改为按每个顶层字段内的深度优先顺序识别 INT96 叶列。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/26393",
+  "source_issue_body_sha256": "c635e6a17947986ccfadf922ea7801490eb2c0a378bbcaf76df14c43e04d32b7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-25T16:59:36Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source, reporter’s layout matrix and upstream correction establish why the legacy list scans returned different timestamp values.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/cdc2fc041b6a812a24933abc40da6475dbbf5729/datafusion/datasource-parquet/src/schema_coercion.rs#L649-L657",
+      "file_sha256": "d5a979be3fb1650ae41a5e86743bbdf8c701a0063bce80fd48ccafb54b7daf1d",
+      "scope": "Old list handling rebuilds the physical column name using a fixed intermediate group."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/2f828d374375491577061332c499b4d683cf96ab/datafusion/datasource-parquet/src/schema_coercion.rs#L529-L537",
+      "file_sha256": "8e06e4646cbfacdc7bb213fb7d07b7ac199c2230b0c913708d4d5b7b69fb95c8",
+      "scope": "The merged code records whether each leaf is INT96 using physical leaf order within its top-level field."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/2f828d374375491577061332c499b4d683cf96ab/datafusion/datasource-parquet/src/schema_coercion.rs#L566-L582",
+      "file_sha256": "8e06e4646cbfacdc7bb213fb7d07b7ac199c2230b0c913708d4d5b7b69fb95c8",
+      "scope": "The conversion follows the Arrow leaf order through the logical list."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/2f828d374375491577061332c499b4d683cf96ab/datafusion/datasource-parquet/src/schema_coercion.rs#L1483-L1500",
+      "file_sha256": "8e06e4646cbfacdc7bb213fb7d07b7ac199c2230b0c913708d4d5b7b69fb95c8",
+      "scope": "The regression checks that non-INT96 nanoseconds survive and separately checks a projected, reordered schema."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion Parquet schema coercion, reported revision cdc2fc04 and merged PR #26464",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/26393",
+          "sample_kind": "Reporter layout and value matrix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "layout_count": 4,
+          "timestamps_per_layout": 4,
+          "layout_names": [
+            "standard",
+            "Spark legacy",
+            "Hive",
+            "two-level"
+          ],
+          "input_years": [
+            9999,
+            1600,
+            2263,
+            2020
+          ],
+          "requested_timestamp_unit": "microsecond"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/26393",
+          "sample_kind": "Result matrix in the issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "standard_correct_values": 4,
+          "legacy_layouts_affected": 3,
+          "wrong_values_per_legacy_layout": 3,
+          "total_incorrect_cells": 9,
+          "total_cells": 16,
+          "unchanged_control_year": 2020,
+          "scan_elapsed_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/issues/26393",
+          "sample_kind": "Calendar years returned in each affected layout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_years": [
+            9999,
+            1600,
+            2263,
+            2020
+          ],
+          "result_years": [
+            1816,
+            2184,
+            1678,
+            2020
+          ],
+          "observed_timestamp_unit": "nanosecond"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/blob/cdc2fc041b6a812a24933abc40da6475dbbf5729/datafusion/datasource-parquet/src/schema_coercion.rs#L649-L657",
+          "sample_kind": "Older physical schema lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "assumed_list_group_name": "list"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/blob/2f828d374375491577061332c499b4d683cf96ab/datafusion/datasource-parquet/src/schema_coercion.rs#L529-L537",
+          "sample_kind": "Merged conversion rule",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "match_leaves": "depth-first position within each top-level field",
+          "only_int96_leaves_selected": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These counts describe data values and timestamp units. The issue reports no scan latency or throughput, and does not give a post-fix measurement for the same file set.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/26393#issuecomment-7168839135": "fe9c8beb993a9d4e3cf50a695e35bfd47f93a4f0e15d83763ef9477a740c38d9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "report": "cdc2fc041b6a812a24933abc40da6475dbbf5729",
+    "PR 26464 merge": "2f828d374375491577061332c499b4d683cf96ab"
+  },
+  "upstream_change": {
+    "html_url": "https://github.com/apache/datafusion/pull/26464",
+    "merged": true,
+    "state": "closed",
+    "base_sha": "290ad15cc842167ca4d3c0774ccdf3a1d9d61862",
+    "head_sha": "eaf61e963eef61e3022ced6a86c09b263779d691",
+    "merge_commit_sha": "2f828d374375491577061332c499b4d683cf96ab",
+    "body_sha256": "32f0516a159a241ae5f0829f010ee548bec018fa4f312a6171303dbd62edb44b"
+  }
+}
