@@ -1,0 +1,96 @@
+{
+  "checked_at": "2026-12-05T07:43:36.388748+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--1563",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter had sized each task’s memory pool as if the executor shared one pool. The discussion’s shared-pool example instead created it outside the runtime producer. The merged executor option divides a total budget by the slot count and creates a pool per task. Its 8 GB, eight-slot example gives each task 1 GB. This bounds memory accounted to the pools.",
+    "zh-CN": "报告人按整台执行器共享一份内存池来设额度，实际使用的配置却为每个任务单独建池。讨论中的共享示例把池建在运行时工厂外。已合并的执行器选项则将总额度均分给各槽位，再为每个任务建池。文档示例中，8 GB 分给 8 个槽位，每个任务可用 1 GB。这个数字约束的是计入池的内存。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/1563",
+  "source_issue_body_sha256": "0a8755ee407121d90d06a011a4d7a48355900e68076c1371363ebc0bc927652b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-04-29T19:07:35Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter identified the original pool-ownership assumption. The example and merged code establish how a shared pool differs from isolated per-task limits.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/d6a96f6322080ddd942764ba64ceb5f02b4ffb2e/docs/source/user-guide/tuning-guide.md#L76-L87",
+      "file_sha256": "3a0f4a16d854d8ee5c33973d946776105490b91120ad66c29dce1fc18e4cd5e1",
+      "scope": "The guide distinguishes SI from IEC sizes and describes equal isolated per-task shares."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/d6a96f6322080ddd942764ba64ceb5f02b4ffb2e/ballista/executor/src/executor_process.rs#L1004-L1020",
+      "file_sha256": "56a498b199893a8159700c45ebe86f305141d7fe8eeb58e9311459de0c1e35ee",
+      "scope": "The upstream test checks the limit returned by a runtime constructed with an eight-GiB budget and eight slots."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/d6a96f6322080ddd942764ba64ceb5f02b4ffb2e/ballista/executor/src/executor_process.rs#L87-L101",
+      "file_sha256": "56a498b199893a8159700c45ebe86f305141d7fe8eeb58e9311459de0c1e35ee",
+      "scope": "The wrapper divides the budget, then allocates a fresh pool inside each runtime producer invocation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista executor runtime producer and merged memory-pool configuration",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/issues/1563#issuecomment-4290483723",
+          "sample_kind": "Suggested custom producer, explicitly shared pool example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_budget_bytes": 2000000,
+          "pool_created_outside_producer": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/d6a96f6322080ddd942764ba64ceb5f02b4ffb2e/docs/source/user-guide/tuning-guide.md#L76-L87",
+          "sample_kind": "Published configuration example in the tuning guide, decimal units",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "total_budget_bytes": 8000000000,
+          "concurrent_slots": 8,
+          "per_task_bytes": 1000000000
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/d6a96f6322080ddd942764ba64ceb5f02b4ffb2e/ballista/executor/src/executor_process.rs#L1004-L1020",
+          "sample_kind": "Source-defined regression assertion, binary units",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "total_budget_bytes": 8589934592,
+          "concurrent_slots": 8,
+          "expected_per_task_bytes": 1073741824
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original custom producer and process RSS trace were not supplied. The numerical examples describe configured pool limits. They do not establish a peak RSS reduction.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion-ballista/issues/1563#issuecomment-4290483723": "5b80d4032c9a661e5e71bcc24d77b234ca04e63302583a8f91b66cf896ed064c",
+    "https://github.com/apache/datafusion-ballista/issues/1563#issuecomment-4301331200": "d6526292cf29fe40e0a61898681453ba2477ba85ca756ea6e06e3311f627dff6"
+  },
+  "pull_state": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/1624",
+    "merged": true,
+    "head": "d6a96f6322080ddd942764ba64ceb5f02b4ffb2e"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/1624",
+    "body_sha256": "f12a9677d50824a421cb7791ccbd14321544265bf6b76d2cd166a317af3abe38"
+  }
+}

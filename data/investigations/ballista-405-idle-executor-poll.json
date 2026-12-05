@@ -1,0 +1,97 @@
+{
+  "checked_at": "2026-12-05T07:43:37.049763+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--405",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The historical pull executor slept for 100 ms after a poll returned no work. A job becoming ready during that sleep waited for a later poll. At the checked main revision, the standalone executor still uses timer polling, now at 50 ms. A separately wired notification path can wake early and uses one second only as a fallback.",
+    "zh-CN": "旧版拉取式执行器领不到任务时会休眠 100 毫秒。在这段时间就绪的任务需要等后续轮询。在本次核对的 main 版本中，独立执行器仍走定时轮询，间隔为 50 毫秒；接入工作通知的路径可以提前唤醒，一秒定时器只作兜底。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/405",
+  "source_issue_body_sha256": "62748cbf43ecf323d6d9f3b2335a7ab0b99a1f709c5d1f065aaccf1f8fe1542e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-06T19:38:20Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The idle branch directly explains the additional wait for work that arrives between polls. The checked standalone call site determines which present-day branch is used.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/b4e2d8186fe9d9b26576be73220167beb49cc347/ballista/executor/src/execution_loop.rs#L121-L133",
+      "file_sha256": "809dfa5ef51b43fe9b8b4a65a28e988a3a308e9a53660c76ccfc32bd35c894cb",
+      "scope": "With no assignment the historical pull loop sleeps before polling the scheduler again."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/executor/src/execution_loop.rs#L53-L59",
+      "file_sha256": "35fa2069d23843784e0707b40cabb134122834682ad70764532e96ec9da23a41",
+      "scope": "At the checked main revision, polling-only and notification-enabled loops use different idle intervals."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/executor/src/execution_loop.rs#L298-L311",
+      "file_sha256": "35fa2069d23843784e0707b40cabb134122834682ad70764532e96ec9da23a41",
+      "scope": "The notified branch races a work notification against the fallback timer."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/executor/src/executor_process.rs#L993-L1001",
+      "file_sha256": "5adeecc4b08cfc3643fa4bdee5adf7b5f33746dec008b1fa1401817943da6530",
+      "scope": "The standalone executor process passes no wake-up handle to its pull loop."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista historical pull execution loop and pinned main revision 33e055f97",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/blob/b4e2d8186fe9d9b26576be73220167beb49cc347/ballista/executor/src/execution_loop.rs#L121-L133",
+          "sample_kind": "Historical pull executor, delay requested on an idle pass",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "idle_poll_interval_ms": 100
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/executor/src/execution_loop.rs#L53-L59",
+          "sample_kind": "Checked revision, polling-only timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "idle_poll_interval_ms": 50,
+          "notification_wakeup": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/executor/src/execution_loop.rs#L53-L59",
+          "sample_kind": "Checked revision, notification-enabled fallback timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fallback_interval_ms": 1000,
+          "can_wake_on_notification": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion-ballista/blob/33e055f97b17c6b261abac418c563ddff5a02493/ballista/executor/src/executor_process.rs#L993-L1001",
+          "sample_kind": "Checked standalone pull executor startup path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "notification_handle_passed": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These are configured idle intervals. The issue did not publish an arrival-to-start latency distribution, and the residual delay varies with arrival time.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion-ballista/issues/405#issuecomment-6693719595": "e01fa97d88f805da01f3aeea4077a1d0abbc8f7b28fa2da3d65271bab1f4f8ba"
+  }
+}

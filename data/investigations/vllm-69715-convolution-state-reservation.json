@@ -1,0 +1,139 @@
+{
+  "checked_at": "2026-12-05T07:43:36.033711+00:00",
+  "discovery_issue_id": "vllm-project--vllm--69715",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the reported H200, the four-token convolution window inherited the sliding-window manager’s in-flight allowance. The reporter accounted for 6,156 of about 8,545 reserved blocks per 64K request in six convolution groups. Halving the scheduling budget to 4,096 raised the printed capacity to 585,760 tokens, yet peak running requests in the 16K test fell from 60 to 33.",
+    "zh-CN": "在报告中的 H200 上，四个 token 的卷积窗口沿用了滑动窗口管理器的在途预算。按报告分解，一个 64K 请求约预留 8,545 个块，其中六组卷积状态占 6,156 个。把调度预算减半至 4,096 后，启动日志报告的容量升至 585,760 个 token，但 16K 请求测试中同时运行的请求峰值从 60 降至 33。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/69715",
+  "source_issue_body_sha256": "f3876a0dd14e16a2346df4eac58e91cf349fb379faac334965f717283aec51fc",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T03:03:09Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The versioned window registration and admission formula, block breakdown and scheduling-budget comparison identify the source of the high reservation in the reported configuration.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/f2f9edcac30d128bc090a3c032e4ba125716a641/vllm/models/inkling/nvidia/sconv_swa_attn.py#L159-L167",
+      "file_sha256": "6b3c610e043ec00ce2a8ea65607eca9f15b1194d0951bda75c0494eac38db48a",
+      "scope": "The convolution window is set from the kernel size."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/f2f9edcac30d128bc090a3c032e4ba125716a641/vllm/models/inkling/nvidia/sconv_swa_attn.py#L198-L208",
+      "file_sha256": "6b3c610e043ec00ce2a8ea65607eca9f15b1194d0951bda75c0494eac38db48a",
+      "scope": "Convolution state registers with the sliding-window manager."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/f2f9edcac30d128bc090a3c032e4ba125716a641/vllm/v1/core/single_type_kv_cache_manager.py#L1114-L1126",
+      "file_sha256": "9ad9616d7821322ea5c7f4202c61b9467464181b6d6bf545fb7457d01ff0d6fa",
+      "scope": "The admission calculation includes scheduled tokens in addition to the retained sliding window."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/f2f9edcac30d128bc090a3c032e4ba125716a641/vllm/config/vllm.py#L660-L669",
+      "file_sha256": "d0e9eb2ff60f21277ce0eeb52d5026844394ae51138637f3a74fd97f3513a8be",
+      "scope": "The configured in-flight bound scales with concurrent batches and the token budget."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "vLLM f2f9edcac, Inkling 2 Mini H200 upstream counters and separate GB10 startup log",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/issues/69715",
+          "sample_kind": "H200 startup capacity estimates by model format",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model_variant": "NVFP4",
+          "max_model_len": 65536,
+          "reported_tokens": 330339,
+          "reported_max_concurrency": 5.04
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/issues/69715",
+          "sample_kind": "H200 startup capacity estimates by model format",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model_variant": "MXFP8 experts",
+          "max_model_len": 65536,
+          "reported_tokens": 299549,
+          "reported_max_concurrency": 4.57
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/issues/69715",
+          "sample_kind": "H200 request benchmark, peaks from sampled metrics",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "offered_concurrency": 64,
+          "input_tokens_per_request": 16384,
+          "output_tokens_per_request": 256,
+          "peak_running_requests": 60,
+          "peak_kv_usage_fraction": 0.754,
+          "total_preemptions": 0,
+          "sample_interval_s": 2
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/issues/69715",
+          "sample_kind": "Reported decomposition of the reservation for one 64K request",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "conv_groups": 6,
+          "blocks_per_conv_group": 1026,
+          "conv_reserved_blocks": 6156,
+          "reported_total_blocks_approx": 8545,
+          "conv_window_tokens": 4,
+          "conv_block_tokens": 16,
+          "in_flight_bound_tokens": 16384
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/vllm-project/vllm/issues/69715",
+          "sample_kind": "H200 smaller scheduling budget, startup and separate serving measurements",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_num_batched_tokens": 4096,
+          "reported_capacity_tokens": 585760,
+          "reported_max_concurrency": 8.94,
+          "peak_running_16k_test": 33,
+          "chat_throughput_change_approx_pct": -9
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/vllm-project/vllm/issues/69715#issuecomment-7430753305",
+          "sample_kind": "Independent GB10 startup report, different deployment configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": "GB10",
+          "kv_pool_gib": 25,
+          "max_model_len": 131072,
+          "reported_capacity_tokens": 353763,
+          "reported_max_concurrency": 2.7
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Startup capacity, peak active requests and physical occupancy describe different quantities. The inferred total capacity and proposed patch gains are not measured maxima. The GB10 observation is a separate configuration.",
+  "upstream_comment_sha256": {
+    "https://github.com/vllm-project/vllm/issues/69715#issuecomment-7430753305": "e90cca522477e323497b79190512b0f4b5c85a15564de394fe2eee0050fe4e5c"
+  }
+}

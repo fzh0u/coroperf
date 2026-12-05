@@ -1,0 +1,262 @@
+{
+  "checked_at": "2026-12-05T07:43:37.377243+00:00",
+  "discovery_issue_id": "apache--datafusion--27003",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With 45 ms added per GET, the disjoint-range query fell from 26.24 s to 0.94 s with an explicit input buffer. Overlapping ranges changed from 1.15 s to 0.88 s. The 55.2.0 release already spawns a producer per merge input with one batch of look-ahead on the reported multithreaded runtime. The added buffer allows up to 1 GiB per partition. No per-input trace establishes what fraction of the speedup came from the extra depth.",
+    "zh-CN": "每次 GET 增加 45 毫秒延迟时，显式增加输入缓冲使键范围互不相交的查询从 26.24 秒降至 0.94 秒；键范围重叠时则从 1.15 秒降至 0.88 秒。55.2.0 的发布包显示，在报告所用的多线程运行时，合并算子本来就为每路输入启动生产任务并预读一个批次。新增缓冲的配置上限为每分区 1 GiB。缺少逐输入的跟踪，尚不能量化增加缓冲深度对这次加速的贡献。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/27003",
+  "source_issue_body_sha256": "36c3789a22d585f499873036e30cabdb715abbb36d3bad3442f696bdc57d06d3",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-01T20:48:37Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The benchmark establishes a buffer-sensitive performance difference and a key-range effect. The release implementation contradicts the premise that the baseline spawned no producers.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/500744d5c25499055e3b2ca46b022bc425989203/datafusion/physical-plan/src/sorts/sort_preserving_merge.rs#L383-L391",
+      "file_sha256": "978059035066b4c6d0bb7cce11f79c217f3c070593328e78b7a756715831a7bf",
+      "scope": "The shipping multipartition merge wraps each input stream in a one-batch channel."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/500744d5c25499055e3b2ca46b022bc425989203/datafusion/physical-plan/src/common.rs#L190-L202",
+      "file_sha256": "dff53164c25589d1e24da70955c3d2ec8ebf384f993ccfa1e413fed708045d3c",
+      "scope": "The helper spawns a producer when running under a multithreaded Tokio runtime, as in the report."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/500744d5c25499055e3b2ca46b022bc425989203/datafusion/physical-plan/src/common.rs#L209-L217",
+      "file_sha256": "dff53164c25589d1e24da70955c3d2ec8ebf384f993ccfa1e413fed708045d3c",
+      "scope": "The producer reserves a channel slot before polling for the next input batch."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/500744d5c25499055e3b2ca46b022bc425989203/datafusion/physical-plan/src/sorts/merge.rs#L270-L287",
+      "file_sha256": "980c996cfa91c44cd4fcd6ea64039ebdb35557351b169a1ed3d7fcfc32e67090",
+      "scope": "When its cursor empties, the merge asks the stream with the current smallest key for another batch."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/500744d5c25499055e3b2ca46b022bc425989203/datafusion/physical-plan/src/buffer.rs#L104-L110",
+      "file_sha256": "d6ae782f96612329febd9b064f3df3d4effb900adadd93f14b41d258f286bcb5",
+      "scope": "BufferExec takes its capacity in bytes. Its configured capacity is per partition."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion 55.2.0 upstream sorted aggregate benchmark and verified published crate",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "disjoint",
+          "plan": "as planned",
+          "added_ms_per_get": 45,
+          "query_s": 26.24,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "disjoint",
+          "plan": "as planned",
+          "added_ms_per_get": 0,
+          "query_s": 0.58,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "disjoint",
+          "plan": "repartition override",
+          "added_ms_per_get": 45,
+          "query_s": 21.72,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "disjoint",
+          "plan": "repartition override",
+          "added_ms_per_get": 0,
+          "query_s": 0.5,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "disjoint",
+          "plan": "input BufferExec",
+          "added_ms_per_get": 45,
+          "query_s": 0.94,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "disjoint",
+          "plan": "input BufferExec",
+          "added_ms_per_get": 0,
+          "query_s": 0.11,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "overlapping",
+          "plan": "as planned",
+          "added_ms_per_get": 45,
+          "query_s": 1.15,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "overlapping",
+          "plan": "as planned",
+          "added_ms_per_get": 0,
+          "query_s": 0.09,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "overlapping",
+          "plan": "repartition override",
+          "added_ms_per_get": 45,
+          "query_s": 0.93,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "overlapping",
+          "plan": "repartition override",
+          "added_ms_per_get": 0,
+          "query_s": 0.09,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "overlapping",
+          "plan": "input BufferExec",
+          "added_ms_per_get": 45,
+          "query_s": 0.88,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Published query duration from the comparison table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "key_ranges": "overlapping",
+          "plan": "input BufferExec",
+          "added_ms_per_get": 0,
+          "query_s": 0.1,
+          "parquet_files": 32,
+          "output_rows": 32000
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/apache/datafusion/blob/500744d5c25499055e3b2ca46b022bc425989203/datafusion/physical-plan/src/sorts/sort_preserving_merge.rs#L383-L391",
+          "sample_kind": "Published implementation, look-ahead limit passed for each input",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_channel_capacity_batches": 1
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/apache/datafusion/issues/27003",
+          "sample_kind": "Explicit BufferExec in reporter’s harness",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_buffer_bytes_per_partition": 1073741824,
+          "tokio_worker_threads": 16
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 14,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The file-level GET count in the issue was inferred from elapsed time. There are no directly measured per-input GET counts or concurrency timelines. Buffer capacity is configured, not measured occupancy.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/27003#issuecomment-7325301776": "55fce9eb144c17639d970939401f472cbea622c7d93a004664650bd44f7e7400"
+  },
+  "published_crate": {
+    "url": "https://static.crates.io/crates/datafusion-physical-plan/datafusion-physical-plan-55.2.0.crate",
+    "crate_sha256": "b1451d6817e5ac0dd21819b19949d1c420ab51d748f55dd9a96ecb5418a24c97",
+    "source_files": {
+      "common.rs": "dff53164c25589d1e24da70955c3d2ec8ebf384f993ccfa1e413fed708045d3c",
+      "sorts/sort_preserving_merge.rs": "978059035066b4c6d0bb7cce11f79c217f3c070593328e78b7a756715831a7bf",
+      "buffer.rs": "d6ae782f96612329febd9b064f3df3d4effb900adadd93f14b41d258f286bcb5",
+      "sorts/merge.rs": "980c996cfa91c44cd4fcd6ea64039ebdb35557351b169a1ed3d7fcfc32e67090"
+    },
+    "reference_tag": "55.2.0"
+  }
+}
