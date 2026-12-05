@@ -1,0 +1,139 @@
+{
+  "checked_at": "2026-12-05T07:16:22.557196+00:00",
+  "discovery_issue_id": "ray-project--ray--67446",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Each fresh Linux interpreter imported Ray and NumPy in 350–450 ms, with another 1.5–1.9 s to import PyTorch. The reference prototype preloaded modules once and shared pages across workers through copy-on-write. On a 64-vCPU host, PyTorch actor startup was 24.74× faster for one cold actor and 9.01× faster for a batch of 32, using three-trial medians. Across 32 actors the host saved 5.27 GiB of proportional set size.",
+    "zh-CN": "Linux 上每个新解释器导入 Ray 和 NumPy 要花 350–450 毫秒，导入 PyTorch 还要 1.5–1.9 秒。参考原型让父进程统一预加载模块，worker 通过写时复制共享内存页。在 64 vCPU 主机上，三次试验的中位数显示，单个 PyTorch actor 冷启动加速 24.74 倍，32 个批量启动加速 9.01 倍。32 个 actor 的主机 PSS 合计减少了 5.27 GiB。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/67446",
+  "source_issue_body_sha256": "06c07368e9d9a4cf9384e561a86ad14baff21a593765c296029bad9873e91136",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-25T00:32:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The fresh-worker import times, private-page measurements and preloaded-parent comparison identify repeated interpreter and module initialization as sources of startup and memory cost.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ray-project/ray/blob/5a18d2703045ce35de128eae7bdad5e20252bcf1/python/ray/_private/workers/fork_server.py#L382-L390",
+      "file_sha256": "e93f948c7c463357f02594d7d5de382ad3fac5fff436a1a0f93cfff805a4e578",
+      "scope": "The prototype imports configured modules once in the parent."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/5a18d2703045ce35de128eae7bdad5e20252bcf1/python/ray/_private/workers/fork_server.py#L850-L857",
+      "file_sha256": "e93f948c7c463357f02594d7d5de382ad3fac5fff436a1a0f93cfff805a4e578",
+      "scope": "The parent forks the worker after preload."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray Linux fork-server reference prototype, upstream CPU actor startup and PSS measurements",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/67446",
+          "sample_kind": "Fresh interpreter, upstream import costs and base process private dirty memory",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ray_and_numpy_import_ms_range": [
+            350,
+            450
+          ],
+          "base_ray_private_dirty_mib": 66.2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/issues/67446",
+          "sample_kind": "Fresh interpreter with PyTorch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pytorch_import_s_range": [
+            1.5,
+            1.9
+          ],
+          "worker_private_dirty_mib": 189.6,
+          "actors_for_host_pss": 32,
+          "host_pss_gib": 6.04
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/pull/67272",
+          "sample_kind": "Prototype PyTorch actor startup against cold spawns, median of three trials",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "actors": 1,
+          "cpu_vcpus": 64,
+          "startup_speedup": 24.74
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/pull/67272",
+          "sample_kind": "Prototype PyTorch actor startup against cold spawns, median of three trials",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "actors": 32,
+          "cpu_vcpus": 64,
+          "startup_speedup": 9.01
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/pull/67272",
+          "sample_kind": "Prototype versus cold PyTorch workers, host proportional set size",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "actors": 32,
+          "pss_before_over_after": 7.91,
+          "pss_saved_gib": 5.27
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ray-project/ray/pull/67272",
+          "sample_kind": "Prototype, base Ray batched startup with two baselines",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "speedup_vs_cold_range": [
+            4.04,
+            9.81
+          ],
+          "speedup_vs_default_prestart_range": [
+            1.23,
+            3.27
+          ]
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/ray-project/ray/pull/67272",
+          "sample_kind": "Prototype base Ray host proportional set size",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "actors": 64,
+          "pss_before_over_after": 4.38,
+          "pss_saved_gib": 3.24
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reported factors describe a reference prototype on a CPU host. Steady-state request throughput and GPU workloads were outside this comparison.",
+  "upstream_comment_sha256": {},
+  "upstream_pull_request": {
+    "url": "https://github.com/ray-project/ray/pull/67272",
+    "body_sha256": "b56ce08c768bdd84ad6b01d786575324ca45fd434d67178766f26d436a6ae2bb"
+  }
+}

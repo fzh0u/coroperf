@@ -1,0 +1,94 @@
+{
+  "checked_at": "2026-12-05T07:16:22.205169+00:00",
+  "discovery_issue_id": "lmcache--lmcache--4508",
+  "local_application_execution": false,
+  "summary": {
+    "en": "When slot allocation was delayed, the connector read the same 512-token lookup twice and recorded 1,024 stored tokens. Store metadata then skipped tokens 512 through 1,023. A later prefix lookup stops at that gap. The two original adapter tests failed before the candidate change and passed alongside two new tests afterward. PR #4520 was open at review time.",
+    "zh-CN": "等待分配缓存槽位时，连接器两次读到同一份 512 token 的命中结果，把已存长度记成了 1,024。下一次写入跳过了第 512 至 1,023 个位置，后续前缀查找在这个缺口停止。修复前原有两项适配器测试失败，候选修复后这两项和新增两项均通过。复核时 PR #4520 仍处于开放状态。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/4508",
+  "source_issue_body_sha256": "41bc85ee9e700fd088bbc796ed5837e205b6dcd7ca244498b9a145cabca04918",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T02:05:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Repeated lookup accounting explains the inflated watermark and gap in the reported connector tests.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/00f763c12221de1420d192b405c0cb8ee06a1b80/lmcache/integration/vllm/lmcache_mp_connector.py#L730-L735",
+      "file_sha256": "3fd1634bd42863a979c6becb44d2a8824e6ac660be07c47b9e4b5f9fccf4f350",
+      "scope": "The historical connector adds the returned count each time it polls a matched lookup."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9555c667cef3142fd053001940ff85df9fe404a5/lmcache/integration/vllm/lmcache_mp_metadata.py#L136-L153",
+      "file_sha256": "2a4c9686bf5e6476271e51f7222d2e36cc54b2817c6c1fb4e86ac3a4b8dcef82",
+      "scope": "The candidate head accounts for the change from the previously recorded lookup."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache MP connector at 00f763c1, vLLM 0.23.0, upstream adapter tests",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/4508",
+          "sample_kind": "Reported adapter test, stored-token accounting after a repeated scheduler poll",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lookup_result_tokens": 512,
+          "recorded_stored_tokens": 1024,
+          "adapter_stored_tokens": 512
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/4508",
+          "sample_kind": "Reported adapter test, store metadata after retry",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "store_start_token": 1024,
+          "unstored_start_inclusive": 512,
+          "unstored_end_exclusive": 1024
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/pull/4520",
+          "sample_kind": "Upstream adapter tests on reported revision before candidate fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_tests_failed": 2,
+          "real_cache_server": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/pull/4520",
+          "sample_kind": "Upstream adapter tests including two new cases after candidate fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_tests_passed": 2,
+          "additional_tests_passed": 2,
+          "real_cache_server": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The tests used a scheduler-adapter double. Production occurrence, cache hit-rate impact and latency were not measured.",
+  "upstream_comment_sha256": {},
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/4520",
+    "body_sha256": "039d949b2afd08dfc25dc3984f73e4adbebbb4518c45e6ac51ae877d364fbb27"
+  }
+}
