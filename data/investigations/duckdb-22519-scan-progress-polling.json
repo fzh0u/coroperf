@@ -1,0 +1,126 @@
+{
+  "checked_at": "2026-12-05T10:23:24.792344+00:00",
+  "discovery_issue_id": "duckdb--duckdb--22519",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter observed one progress callback at the start of a CREATE TABLE AS scan, with zero rows read, and no further polls until near completion. A streaming SELECT updated incrementally. In v1.5.3 the client polls progress after its task returns, which can delay display updates. Another developer saw normal updates on 1.5.3-dev219. The issue closed for a planned 2.0 retest without a posted outcome.",
+    "zh-CN": "报告者在建表扫描开始时记录到一次进度回调，已读行数为 0，直到接近完成才再次轮询。相同数据源上的流式 SELECT 会持续更新。DuckDB v1.5.3 的客户端在执行任务返回后才轮询进度，这可以解释显示停滞。另一位开发者在 1.5.3-dev219 上看到正常更新。上游关闭条目时计划用 2.0 复测，尚无复测结果。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/22519",
+  "source_issue_body_sha256": "e9176f4f652cc1a98768c36f4c51ed1448944230e2a1c7ddc5b97258df05300f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-06T13:24:06Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The inspected code establishes the order of polling. The reported callback observations are consistent with a long task between polls.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/14eca11bd9d4a0de2ea0f078be588a9c1c5b279c/src/main/client_context.cpp#L649-L658",
+      "file_sha256": "d5b4d9c1bc6af98bcad7612cb70d590214a29876e8674f1c5315894c12f55a5d",
+      "scope": "The client polls progress only after ExecuteTask returns on this path."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/14eca11bd9d4a0de2ea0f078be588a9c1c5b279c/src/main/pending_query_result.cpp#L71-L80",
+      "file_sha256": "8f3a5ae9c429a32f5b075679c0f2e0c1bfa26746b61a237e60142682e126a80e",
+      "scope": "The pending-query loop drives task polling until a result is ready."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/14eca11bd9d4a0de2ea0f078be588a9c1c5b279c/src/parallel/executor.cpp#L588-L595",
+      "file_sha256": "3ec2d58c227e7d42553b8ba39c7f0c387cfcb372f69c590718ddf9722a2a0444",
+      "scope": "A single client invocation can enter partial work on a task."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/14eca11bd9d4a0de2ea0f078be588a9c1c5b279c/src/common/progress_bar/progress_bar.cpp#L71-L75",
+      "file_sha256": "22062ac5438cf9379397b591b81bafe0b344ef20462624cdb9e308f410f512e6",
+      "scope": "Start initializes state and the profiler. It does not launch a polling thread in the inspected release."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/14eca11bd9d4a0de2ea0f078be588a9c1c5b279c/src/common/progress_bar/progress_bar.cpp#L107-L115",
+      "file_sha256": "22062ac5438cf9379397b591b81bafe0b344ef20462624cdb9e308f410f512e6",
+      "scope": "The Update method requests progress from the current pipelines."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "DuckDB CLI CTAS/COPY progress polling, inspected release v1.5.3",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/22519",
+          "sample_kind": "Reporter’s table_scan_progress instrumentation on CTAS",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "phase": "start",
+          "reported_initial_polls": 1,
+          "reported_rows_read": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/issues/22519",
+          "sample_kind": "Reporter’s CLI display and callback observations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_display_percent": 0,
+          "near_end_display": "approximately 100%",
+          "callbacks_near_completion": "thousands per second, as described by reporter",
+          "streaming_select": "updated incrementally"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/issues/22519#issuecomment-4418915423",
+          "sample_kind": "Independent developer’s follow-up trial",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "1.5.3-dev219",
+          "revision_prefix": "2a172f10f4",
+          "reproduced": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/issues/22519#issuecomment-6017240139",
+          "sample_kind": "Issue closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "planned_retest": "2.0",
+          "outcome_posted": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/duckdb/duckdb/blob/14eca11bd9d4a0de2ea0f078be588a9c1c5b279c/src/main/client_context.cpp#L649-L658",
+          "sample_kind": "DuckDB v1.5.3 source order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sequence": [
+            "execute task",
+            "poll progress",
+            "return task result"
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report supplies no raw timestamp series, measured task duration or scan-throughput comparison. The follow-up on a different build did not reproduce the symptom.",
+  "upstream_comment_sha256": {
+    "https://github.com/duckdb/duckdb/issues/22519#issuecomment-4418915423": "cc47f99f8702647b0b01c3dd0db847eeec4eb6a55134ee3db5530f15e3f9eca4",
+    "https://github.com/duckdb/duckdb/issues/22519#issuecomment-6017240139": "b935346c24df4e5e51edc6ad9806e8db623e1338d8d52e187247587a2cdabe32"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  }
+}
