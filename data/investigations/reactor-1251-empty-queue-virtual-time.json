@@ -1,0 +1,122 @@
+{
+  "checked_at": "2026-12-05T08:52:08.276715+00:00",
+  "discovery_issue_id": "reactor--reactor-core--1251",
+  "local_application_execution": false,
+  "summary": {
+    "en": "When the queue was empty, advancing time updated the deferred value visible to now(), while new deadlines used the older committed clock. Merged PR #2017 made manually created virtual schedulers advance immediately by default and kept deferred advancement for StepVerifier.withVirtualTime.",
+    "zh-CN": "队列为空时，推进的时间先记入待生效值。now() 已将其计入读数，新任务的截止时间却仍从旧时钟起算。已合并的 PR #2017 将手动创建的虚拟调度器改为默认立即推进，StepVerifier.withVirtualTime 则保留延后生效的行为。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/1251",
+  "source_issue_body_sha256": "ee3d5020ab9330dffc6f9d2b37ccc66637e509cd802e24728cdfb44e8a365122",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-01-22T16:59:30Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The clock read, queue-drain guard and scheduling expressions account for the mismatch in the test scheduler.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/2bf8b183e054280b81de9f48cbc60d5920c2f7d8/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L254-L259",
+      "file_sha256": "f3d5be2194b64c75e75f3d36aa86c984a92488f598b03324a04be6bab5364f95",
+      "scope": "Reading the virtual clock included pending advances."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/2bf8b183e054280b81de9f48cbc60d5920c2f7d8/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L320-L328",
+      "file_sha256": "f3d5be2194b64c75e75f3d36aa86c984a92488f598b03324a04be6bab5364f95",
+      "scope": "The virtual drain only committed deferred time when there were queued tasks."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/2bf8b183e054280b81de9f48cbc60d5920c2f7d8/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L433-L439",
+      "file_sha256": "f3d5be2194b64c75e75f3d36aa86c984a92488f598b03324a04be6bab5364f95",
+      "scope": "A new delayed task computed its deadline from the committed nanoTime alone."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/c45a062734012c43eda450c8408519b6c4b04171/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L54-L71",
+      "file_sha256": "9267f00a0597fd3dd6f5604351697b5360df6755c7b321c54a8ef9f67db37f86",
+      "scope": "Manual scheduler creation defaults to immediate empty-queue clock advancement."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/c45a062734012c43eda450c8408519b6c4b04171/reactor-test/src/main/java/reactor/test/StepVerifier.java#L221-L224",
+      "file_sha256": "29e1518c3c4b7babc37b14e6a835194810628181718c5740850b3b33eb0152cd",
+      "scope": "StepVerifier explicitly opts into deferred behavior on this withVirtualTime path."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/c45a062734012c43eda450c8408519b6c4b04171/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L337-L344",
+      "file_sha256": "9267f00a0597fd3dd6f5604351697b5360df6755c7b321c54a8ef9f67db37f86",
+      "scope": "The new flag decides whether the clock advances when the queue is empty."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Test VirtualTimeScheduler and StepVerifier",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/blob/2bf8b183e054280b81de9f48cbc60d5920c2f7d8/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L254-L259",
+          "sample_kind": "Historical virtual clock reported by now()",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "includes_deferred_time": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/blob/2bf8b183e054280b81de9f48cbc60d5920c2f7d8/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L433-L439",
+          "sample_kind": "Historical delayed-task deadline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "includes_deferred_time": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/blob/c45a062734012c43eda450c8408519b6c4b04171/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L54-L71",
+          "sample_kind": "Merged default for manually created virtual clock",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "defer": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/blob/c45a062734012c43eda450c8408519b6c4b04171/reactor-test/src/main/java/reactor/test/StepVerifier.java#L221-L224",
+          "sample_kind": "Merged StepVerifier.withVirtualTime default",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "defer": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The behavior concerns virtual time; it does not measure a wall-clock scheduling lag.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/1251#issuecomment-576001468": "bb08b0d8f07bc5995c702e4e88a82faccd4af8029f55bc285bfcc0bda25846f4"
+  },
+  "discussion_coverage": {
+    "captured_comments": 13,
+    "upstream_comment_count": 13
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "c45a062734012c43eda450c8408519b6c4b04171",
+  "pull_provenance": {
+    "head": "c45a062734012c43eda450c8408519b6c4b04171",
+    "base": "2bf8b183e054280b81de9f48cbc60d5920c2f7d8",
+    "merge": "302429b295d78460f0cec750562405f5e577233c",
+    "merged": true,
+    "url": "https://github.com/reactor/reactor-core/pull/2017"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/reactor/reactor-core/pull/2017",
+    "body_sha256": "df92267996827e95bd3f03a56d90c99361eeebafdc56120bdda1379cf3a53fa3"
+  }
+}

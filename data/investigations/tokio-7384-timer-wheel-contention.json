@@ -1,0 +1,268 @@
+{
+  "checked_at": "2026-12-05T08:52:06.890211+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--7384",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The global timer wheel serialized registration and cancellation on one lock. On aarch64 with glibc and timers that never fired, the alternative processed 1.786M versus 377k requests/s at 32 cores, but 198k versus 206k at four. In two four-core profiles, timer-related Rust allocation/deallocation frames accounted for 0.71% of recorded weight with glibc and 0.10% with jemalloc. PR #7467 merged the alternative as opt-in.",
+    "zh-CN": "旧时间轮在登记和取消定时器时争用同一把锁。在 aarch64、glibc、定时器均未到期的基准中，改用每个工作线程独立的时间轮后，32 核从每秒 37.7 万增至 178.6 万请求，4 核则从 20.6 万降至 19.8 万。两份四核火焰图中，定时器路径下所选 Rust 分配和释放栈帧分别占 glibc 录制权重的 0.71%、jemalloc 的 0.10%。PR #7467 合并时需显式启用该实现。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/7384",
+  "source_issue_body_sha256": "c1e30f7102d0d0831b863f2f863ee1296cb2bea08145aae1acc8877060f4053c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-11-27T13:40:09Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Versioned code establishes the shared lock and the local wheel design. The throughput table describes a specific workload. CoroPerf processes the weighted physical stack prefixes from both upstream profiles.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/749322d3510a6828d9b118027fddedbc2d174d28/tokio/src/runtime/time/mod.rs#L308-L314",
+      "file_sha256": "e59c976435ce61b0502042a48785e8a316f94cad221aad1daa6f3315abd43c19",
+      "scope": "The prior driver takes the shared state lock to clear timer entries."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/749322d3510a6828d9b118027fddedbc2d174d28/tokio/src/runtime/time/mod.rs#L326-L339",
+      "file_sha256": "e59c976435ce61b0502042a48785e8a316f94cad221aad1daa6f3315abd43c19",
+      "scope": "Timer registration updates use the same lock."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f6115395b9dcb8d4e0108e98fefee4874d77829a/tokio/src/runtime/time_alt/context.rs#L3-L20",
+      "file_sha256": "8dc92f1367831f547176f45b7046ca2be561d65eec534e22465d5892fa732a7e",
+      "scope": "The alternative timer creates a timing wheel inside the local context."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f6115395b9dcb8d4e0108e98fefee4874d77829a/tokio/src/runtime/builder.rs#L372-L376",
+      "file_sha256": "92f781a2b9d2f3cf291130584544316bd31083a9d145b375bca39c67b6293503",
+      "scope": "The merged alternative was opt-in and unstable at the reviewed revision."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio multi-thread time driver, aarch64 benchmark and four-core profiles",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/7747#issuecomment-3585734556",
+          "sample_kind": "aarch64 throughput, timers never fire; table rounded to thousands of requests/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "glibc",
+          "cores": 2,
+          "global_requests_per_s": 101000,
+          "alternative_requests_per_s": 98000
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/7747#issuecomment-3585734556",
+          "sample_kind": "aarch64 throughput, timers never fire; table rounded to thousands of requests/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "glibc",
+          "cores": 4,
+          "global_requests_per_s": 206000,
+          "alternative_requests_per_s": 198000
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/7747#issuecomment-3585734556",
+          "sample_kind": "aarch64 throughput, timers never fire; table rounded to thousands of requests/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "glibc",
+          "cores": 8,
+          "global_requests_per_s": 413000,
+          "alternative_requests_per_s": 413000
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/7747#issuecomment-3585734556",
+          "sample_kind": "aarch64 throughput, timers never fire; table rounded to thousands of requests/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "glibc",
+          "cores": 16,
+          "global_requests_per_s": 818000,
+          "alternative_requests_per_s": 880000
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/7747#issuecomment-3585734556",
+          "sample_kind": "aarch64 throughput, timers never fire; table rounded to thousands of requests/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "glibc",
+          "cores": 32,
+          "global_requests_per_s": 377000,
+          "alternative_requests_per_s": 1786000
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/7747#issuecomment-3585734556",
+          "sample_kind": "aarch64 throughput, timers never fire; table rounded to thousands of requests/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "jemalloc",
+          "cores": 2,
+          "global_requests_per_s": 103000,
+          "alternative_requests_per_s": 103000
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/7747#issuecomment-3585734556",
+          "sample_kind": "aarch64 throughput, timers never fire; table rounded to thousands of requests/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "jemalloc",
+          "cores": 4,
+          "global_requests_per_s": 210000,
+          "alternative_requests_per_s": 208000
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/user-attachments/assets/2fb9b8dd-560f-4ae7-806a-a2d70b17c415",
+          "sample_kind": "4-core flamegraph weight in Rust allocation/deallocation wrappers below named Tokio timer frames",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "alloc::alloc::alloc",
+            "alloc::alloc::Global::alloc_impl",
+            "<alloc::alloc::Global as core::alloc::Allocator>::allocate",
+            "alloc::alloc::exchange_malloc",
+            "alloc::boxed::Box<T>::new",
+            "alloc::sync::Arc<T>::new",
+            "tokio::runtime::time::wheel::entry::Handle::new"
+          ],
+          "allocator": "glibc",
+          "total_profile_weight": 451025901080,
+          "weight": 3107010964
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/user-attachments/assets/2fb9b8dd-560f-4ae7-806a-a2d70b17c415",
+          "sample_kind": "4-core flamegraph weight in Rust allocation/deallocation wrappers below named Tokio timer frames",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "alloc::alloc::dealloc",
+            "<alloc::alloc::Global as core::alloc::Allocator>::deallocate",
+            "<&A as core::alloc::Allocator>::deallocate",
+            "<alloc::sync::Weak<T,A> as core::ops::drop::Drop>::drop",
+            "core::ptr::drop_in_place<alloc::sync::Weak<tokio::runtime::time::wheel::entry::Entry,&alloc::alloc::Global>>",
+            "alloc::sync::Arc<T,A>::drop_slow",
+            "<alloc::sync::Arc<T,A> as core::ops::drop::Drop>::drop",
+            "core::ptr::drop_in_place<alloc::sync::Arc<tokio::runtime::time::wheel::entry::Entry>>",
+            "core::ptr::drop_in_place<tokio::runtime::time::wheel::entry::Handle>"
+          ],
+          "allocator": "glibc",
+          "total_profile_weight": 451025901080,
+          "weight": 115654196
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/user-attachments/assets/c9c75594-edd2-4720-a6f7-86ede9f1a3f0",
+          "sample_kind": "4-core flamegraph weight in Rust allocation/deallocation wrappers below named Tokio timer frames",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "alloc::alloc::alloc",
+            "alloc::alloc::Global::alloc_impl",
+            "<alloc::alloc::Global as core::alloc::Allocator>::allocate",
+            "alloc::alloc::exchange_malloc",
+            "alloc::boxed::Box<T>::new",
+            "alloc::sync::Arc<T>::new",
+            "tokio::runtime::time::wheel::entry::Handle::new"
+          ],
+          "allocator": "jemalloc",
+          "total_profile_weight": 460319470943,
+          "weight": 333824056
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/user-attachments/assets/c9c75594-edd2-4720-a6f7-86ede9f1a3f0",
+          "sample_kind": "4-core flamegraph weight in Rust allocation/deallocation wrappers below named Tokio timer frames",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "alloc::alloc::dealloc",
+            "<alloc::alloc::Global as core::alloc::Allocator>::deallocate",
+            "<&A as core::alloc::Allocator>::deallocate",
+            "<alloc::sync::Weak<T,A> as core::ops::drop::Drop>::drop",
+            "core::ptr::drop_in_place<alloc::sync::Weak<tokio::runtime::time::wheel::entry::Entry,&alloc::alloc::Global>>",
+            "alloc::sync::Arc<T,A>::drop_slow",
+            "<alloc::sync::Arc<T,A> as core::ops::drop::Drop>::drop",
+            "core::ptr::drop_in_place<alloc::sync::Arc<tokio::runtime::time::wheel::entry::Entry>>",
+            "core::ptr::drop_in_place<tokio::runtime::time::wheel::entry::Handle>"
+          ],
+          "allocator": "jemalloc",
+          "total_profile_weight": 460319470943,
+          "weight": 130601255
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 11,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The profile comparison supports an allocation cost on the timer path. It does not assign the whole throughput difference to the allocator or supply lock-wait times. The upstream baseline version labels disagree.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/7384#issuecomment-3411470108": "3a3cfa1e377a5f77284a2b21e89b1f9de928ec643e57fe6b91e116a8959b2faf",
+    "https://github.com/tokio-rs/tokio/issues/7384#issuecomment-3585926330": "c5b5f6908ee32d521bd282f58c84d73ca69438bfba2c7ed7b740aa1b75c884aa"
+  },
+  "discussion_coverage": {
+    "captured_comments": 23,
+    "upstream_comment_count": 24
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "f6115395b9dcb8d4e0108e98fefee4874d77829a",
+  "pull_provenance": {
+    "head": "f6115395b9dcb8d4e0108e98fefee4874d77829a",
+    "base": "749322d3510a6828d9b118027fddedbc2d174d28",
+    "merge": "73d733a3415af98d72c2cce40612c4e59adbd5d8",
+    "merged": true,
+    "url": "https://github.com/tokio-rs/tokio/pull/7467"
+  },
+  "external_benchmark": {
+    "url": "https://github.com/tokio-rs/tokio/issues/7747#issuecomment-3585734556",
+    "source_body_sha256": "3eeb4f5dc79fec19b71db9cf8876e03a9ac88cb1873818c81ceb37c654663763",
+    "updated_at": "2025-11-27T13:06:30Z"
+  },
+  "attachments": [
+    {
+      "url": "https://github.com/user-attachments/assets/2fb9b8dd-560f-4ae7-806a-a2d70b17c415",
+      "linked_from": "https://github.com/tokio-rs/tokio/issues/7384#issuecomment-3411470108",
+      "file_sha256": "9221789dd891e2c38d277573398d65baea5ec33d9332d077ee2545b8fdfa23cb",
+      "mime_type": "image/svg+xml",
+      "allocator": "glibc",
+      "total_profile_weight": 451025901080,
+      "selected_profile_weight": 3222665160
+    },
+    {
+      "url": "https://github.com/user-attachments/assets/c9c75594-edd2-4720-a6f7-86ede9f1a3f0",
+      "linked_from": "https://github.com/tokio-rs/tokio/issues/7384#issuecomment-3411470108",
+      "file_sha256": "19b0e717c9ce9b370a313bce6c4c9b5f1f7bfc8575214a7e5b7be5542381d763",
+      "mime_type": "image/svg+xml",
+      "allocator": "jemalloc",
+      "total_profile_weight": 460319470943,
+      "selected_profile_weight": 464425311
+    }
+  ],
+  "profile_selection": "Exact inferno x/w coordinates; each disjoint range counted once at the outer Rust alloc::alloc::{alloc,dealloc} frame having a Tokio time ancestor. Physical frames extend from the wrapper up to the nearest matched Tokio timer frame. Weights are the source SVG units; they are not allocation counts.",
+  "baseline_version_note": "The benchmark prose names 1.47.1 while the table header names 1.48.0. The comparison is labeled global versus alternative wheel.",
+  "upstream_pull_request": {
+    "url": "https://github.com/tokio-rs/tokio/pull/7467",
+    "body_sha256": "e5ba7e3aff5ec79b9f12b59f1a9dc9e687bfcdd2d0504a3f427ce5060156431e"
+  }
+}

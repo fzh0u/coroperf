@@ -1,0 +1,99 @@
+{
+  "checked_at": "2026-12-05T08:52:07.600187+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--6080",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The existing Python path builds per-range requests and allocates a batch ID on each submission. Open PR #6121 reuses a prepared handle. For 32 × 64-byte writes over local TCP, median submit time fell from 79.58 to 71.53 µs with four lanes and from 60.37 to 49.73 µs with one. Four-lane end-to-end medians were 1.979 and 1.962 ms, with considerable variation across runs.",
+    "zh-CN": "现有 Python 接口每次提交都逐段构造请求并分配批次 ID，待审 PR #6121 将其改为复用已准备的句柄。本机 TCP 反复写入 32 段、每段 64 字节时，四通道的提交中位耗时从 79.58 降至 71.53 微秒，单通道从 60.37 降至 49.73 微秒。四通道端到端耗时中位数分别为 1.979 和 1.962 毫秒，各轮波动较大。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/6080",
+  "source_issue_body_sha256": "ac9ab8ea480ef6f09935449f85f9c9897de47f1e1cf1dbc2975772f9d5383b38",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T08:01:28Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The code paths and paired upstream benchmark establish the repeated setup cost and the submit-time improvement when preparation is amortized.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af/mooncake-integration/transfer_engine/transfer_engine_py.cpp#L1301-L1317",
+      "file_sha256": "c2d2f910bc395ff02b42c1db8abf03aefcb366f2d2e24e5398b5395d87cf214b",
+      "scope": "The existing one-shot operation appends per-range requests then allocates a batch ID."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/ffc0e226c15f05d90f4a2d45011c2b4a573f85d5/mooncake-integration/transfer_engine/transfer_engine_py.cpp#L1306-L1318",
+      "file_sha256": "e3a9abb8354aa4c3bd69cca1a0bf6c29a5b3a75516bb885e12dc10ee56696b04",
+      "scope": "The proposed prepare step builds and stores the batch description before the repeat loop."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/ffc0e226c15f05d90f4a2d45011c2b4a573f85d5/mooncake-integration/transfer_engine/transfer_engine_py.cpp#L2225-L2233",
+      "file_sha256": "e3a9abb8354aa4c3bd69cca1a0bf6c29a5b3a75516bb885e12dc10ee56696b04",
+      "scope": "The proposed repeated Python submit accepts only the prepared handle."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++/Python",
+      "runtime": "Mooncake classic TransferEngine Python repeated-submit benchmark on local TCP",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/6121",
+          "sample_kind": "Repeated local TCP writes, median of five run medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tcp_lanes": 4,
+          "ranges": 32,
+          "bytes_per_range": 64,
+          "one_shot_submit_us": 79.58,
+          "prepared_submit_us": 71.53,
+          "one_shot_end_to_end_ms": 1.979,
+          "prepared_end_to_end_ms": 1.962
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/6121",
+          "sample_kind": "Repeated local TCP writes, median of five run medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tcp_lanes": 1,
+          "ranges": 32,
+          "bytes_per_range": 64,
+          "one_shot_submit_us": 60.37,
+          "prepared_submit_us": 49.73,
+          "one_shot_end_to_end_ms": 1.961,
+          "prepared_end_to_end_ms": 1.74
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Preparation was outside the timed loop. The values are medians of five per-run medians. The four-lane end-to-end change ranged from −2.7% to +86.2%. These runs did not cover RDMA or GPU memory.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "reviewed_pull_state": "open",
+  "reviewed_pull_head": "ffc0e226c15f05d90f4a2d45011c2b4a573f85d5",
+  "pull_provenance": {
+    "head": "ffc0e226c15f05d90f4a2d45011c2b4a573f85d5",
+    "base": "2e4f2c8fbf63d78d2f9594e59e4504b3d5f488af",
+    "merge": "000e0069d954d6a1b1cd2b78936784172347b73b",
+    "merged": false,
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/6121"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/6121",
+    "body_sha256": "1a2e1adc704b05324e3e108d628ba92729508831c14567ccd95f378736cc84d0"
+  }
+}

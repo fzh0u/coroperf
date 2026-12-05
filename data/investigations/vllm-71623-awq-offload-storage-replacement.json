@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T08:52:07.240312+00:00",
+  "discovery_issue_id": "vllm-project--vllm--71623",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the reporter’s RTX 3090, an 8 GiB offload budget reduced model-loading memory from 19.97 to 11.86 GiB in v0.25.1. Versions 0.33.0 and 0.34.0 both stayed at 19.84 GiB. Repacking could replace the backing storage without clearing the offload marker, so the loader skipped moving weights back. The pointer check in open PR #71656 passed both targeted CUDA cases on a Tesla T4.",
+    "zh-CN": "报告人的 RTX 3090 上，8 GiB 卸载预算在 0.25.1 中将模型加载显存从 19.97 降至 11.86 GiB。0.33.0 和 0.34.0 开关卸载均为 19.84 GiB。AWQ 重排可替换参数的底层存储却保留卸载标记，加载器因此跳过回迁。仍在审阅的 PR #71656 增加存储指针检查，在 Tesla T4 上通过了两个针对性用例。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/71623",
+  "source_issue_body_sha256": "a990ac28e5b596a8d52afabcadb3b631dea3c9b918f6d4ec08d1163228b3c2bd",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T06:03:14Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The paired model-loading measurements establish the regression. The released guard and the upstream targeted before/after storage test identify the missed storage replacement.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/62d4bc3c7e33b1b6c906e233e6af2d3506c482ca/vllm/model_executor/model_loader/utils.py#L251-L263",
+      "file_sha256": "593685e149d001e9ee16b03f7008f6682fb6479a6ce0af0cd147b7afec8c5c0f",
+      "scope": "The v0.34.0 loader restores CPU-backed storage only when the old offload marker is absent."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/3821ebb6a946ebf05a4c4f895c664798684ef75a/vllm/model_executor/model_loader/utils.py#L232-L237",
+      "file_sha256": "68e57f553f862ff83cc0ea53f7ff8871e0e374d05a3073d1197f4a8dd8d12f98",
+      "scope": "The proposal remembers the original storage pointer of each UVA-offloaded parameter."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/3821ebb6a946ebf05a4c4f895c664798684ef75a/vllm/model_executor/model_loader/utils.py#L253-L263",
+      "file_sha256": "68e57f553f862ff83cc0ea53f7ff8871e0e374d05a3073d1197f4a8dd8d12f98",
+      "scope": "The proposal also restores offloading when repacking changes the storage despite the marker surviving."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/CUDA",
+      "runtime": "vLLM AWQ Marlin model loading with CPU-backed UVA storage",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/issues/71623",
+          "sample_kind": "Reported model-loading GPU memory on the same 24 GB RTX 3090",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "vllm_version": "0.25.1",
+          "offload_disabled_gib": 19.97,
+          "eight_gib_budget_gib": 11.86
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/issues/71623",
+          "sample_kind": "Reported model-loading GPU memory on the same 24 GB RTX 3090",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "vllm_version": "0.33.0",
+          "offload_disabled_gib": 19.84,
+          "eight_gib_budget_gib": 19.84
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/issues/71623",
+          "sample_kind": "Reported model-loading GPU memory on the same 24 GB RTX 3090",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "vllm_version": "0.34.0",
+          "offload_disabled_gib": 19.84,
+          "eight_gib_budget_gib": 19.84
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/pull/71656",
+          "sample_kind": "Upstream targeted CUDA storage tests on Tesla T4",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before_passed": 1,
+          "before_failed": 1,
+          "after_passed": 2,
+          "after_failed": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The targeted T4 tests use a small layer. A post-change RTX 3090 run on the reported 36B model is not available. PyTorch versions differed across the historical vLLM releases.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "reviewed_pull_state": "open",
+  "reviewed_pull_head": "3821ebb6a946ebf05a4c4f895c664798684ef75a",
+  "pull_provenance": {
+    "head": "3821ebb6a946ebf05a4c4f895c664798684ef75a",
+    "base": "24ec35f5dd626ed75609a89867606f362153d39b",
+    "merge": "b7881ac0ce12e6c38779d9fd1f4e62371971a676",
+    "merged": false,
+    "url": "https://github.com/vllm-project/vllm/pull/71656"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/vllm-project/vllm/pull/71656",
+    "body_sha256": "2f57d05e7ef44fd304bf43b050ce911b7b5edc803c9330a67f73a7a4783aea57"
+  }
+}
