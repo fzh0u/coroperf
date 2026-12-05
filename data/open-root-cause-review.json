@@ -6373,12 +6373,12 @@
         "zh-CN": "在同一次匹配的训练运行中比较前两轮，并用多次故障记录确认最早缺失事件是否一致。"
       },
       "limits": {
-        "en": "The exact distributed DAPO workload and all-rank trace have not been reproduced locally. A follow-up with a similar symptom used a different training configuration.",
-        "zh-CN": "原分布式 DAPO 任务和全 rank 轨迹尚未本地复现。另一份相似报告使用了不同训练配置。"
+        "en": "The elapsed time includes waiting since the work was created. Device execution time, the other ranks' calls and the development build's verl commit are missing. The reporter said increasing the timeout did not help, without a second timed watchdog record. No distributed training job was run locally.",
+        "zh-CN": "上述时长包含工作项创建后的等待。现有记录缺少设备执行时间、其他 rank 的调用和 verl 开发构建的提交号。报告者反馈调大超时仍无效，但未给出第二份带时长的 watchdog 记录。本轮未运行分布式训练。"
       },
       "first_step": {
-        "en": "Recover the original resolved Hydra configuration and collect the transition from first actor update to second rollout.",
-        "zh-CN": "先对齐原始生效的 Hydra 配置，再采集从第一轮 actor 更新到第二轮 rollout 的过渡轨迹。"
+        "en": "Align an existing per-rank flight recorder or collective log by process-group membership and operation signature around the second rollout, including the worker Ray reported dead.",
+        "zh-CN": "用已有的逐 rank 记录，按进程组成员和集合操作特征对齐第二轮 rollout，并覆盖 Ray 报告死亡的 worker。"
       },
       "input_gap": {
         "en": "Matching distributed launch configuration and a capture covering the second rollout on all ranks.",
@@ -6391,16 +6391,25 @@
       "upstream_comment_count": 5,
       "upstream_reaction_count": 0,
       "last_status_check": "2026-12-05T01:00:39+00:00",
-      "last_source_check": "2026-12-01T17:44:17.247759+00:00",
+      "last_source_check": "2026-12-05T02:13:05.065374+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "new_execution": false,
       "root_cause_confirmed": false,
       "source_review_result": {
-        "en": "GitHub shows 5 comments and 0 reactions. The discussion and repair search were reviewed for the specific case above.",
-        "zh-CN": "GitHub 有 5 条评论、0 个表态。已核对这条具体故障的讨论和修复线索。"
+        "en": "PyTorch 2.7.1 measures work age on the host's steady clock from work construction. The watchdog fired 7 ms beyond the 1,200 s limit. Its status line prints timed-out sequence 26, last enqueued 26 and last completed 126. Point-to-point and collective work can use separate counters, so these values alone do not reconstruct peer order.",
+        "zh-CN": "PyTorch 2.7.1 从工作项创建开始，用主机单调时钟计时。watchdog 在 1,200 秒限额后 7 毫秒报错。状态行分别打印超时序号 26、最后入队序号 26、最后完成序号 126。点对点与集合通信可使用不同计数器，单凭这三个值无法还原各 rank 的先后顺序。"
       },
-      "source_review_path": "data/open-issues-domains-20261202.json",
-      "fix_screen": "no_matching_cause_or_fix_found_in_scope"
+      "source_review_path": "data/investigations/verl-3873-rank-watchdog-and-actor-identity.json",
+      "fix_screen": "no_matching_cause_or_fix_found_in_scope",
+      "diagnosis_result": {
+        "en": "During the second rollout, rank 3 reported that default-group ALLREDUCE #26 had one input and one output element and was still outstanding after 1,200.007 s. The trainer was waiting on the rollout result. Its ActorDiedError names a different WorkerDict PID on another host. The log does not identify the first rank that stopped progressing.",
+        "zh-CN": "第二轮 rollout 中，rank 3 记录默认进程组的第 26 号 ALLREDUCE 在 1,200.007 秒后仍未完成，输入与输出各 1 个元素。训练器当时在等待 rollout 返回。Ray 的 ActorDiedError 指向另一台主机上的另一个 WorkerDict 进程。现有日志无法确定哪个 rank 最先停止推进。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf organized five records from the first-step marker, watchdog, group status and Ray traceback. The summary and detailed log repeat the same rank-3 timestamp and sequence, counted once. The watchdog PID is 97397 and the actor Ray reported dead is PID 97740.",
+        "zh-CN": "CoroPerf 从第一轮完成标记、watchdog、进程组状态和 Ray 栈整理出 5 条记录。摘要与详细日志中的 rank 3 超时具有相同时间戳和序号，只计一次。记录超时的进程为 PID 97397，Ray 报告死亡的 actor 为 PID 97740。"
+      },
+      "upstream_follow_up_url": "https://github.com/verl-project/verl/issues/3873#issuecomment-3839764942"
     },
     {
       "id": "gazebosim--gz-sim--3355",
