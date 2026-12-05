@@ -1,0 +1,156 @@
+{
+  "checked_at": "2026-12-05T14:43:19.667975+00:00",
+  "discovery_issue_id": "lmcache--lmcache--4668",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Two engines shared one CacheBlend server. After A warmed 96 documents, B processed its first shuffled batch at 40,020 tokens/s against a cold reference of 18,097 tokens/s. Median latency fell from 1,583 to 692 ms. The next three batches ran at 18,590, 18,067 and 18,061 tokens/s. The server code confirms that both engines use its token matcher. The measurements show the initial benefit and its decline, but do not isolate the cause of the decline.",
+    "zh-CN": "两台引擎共用一台 CacheBlend 服务。A 预热 96 篇文档后，B 处理首批重排文档的吞吐为 40,020 token/s，冷基线为 18,097 token/s，中位延迟从 1,583 毫秒降至 692 毫秒。随后三批的吞吐分别为 18,590、18,067 和 18,061 token/s。源码确认两台引擎共用服务端的 token 匹配索引。现有计时可以确认收益集中在首批，后续回落的原因仍未单独验证。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/4668",
+  "source_issue_body_sha256": "098eb010db69bdf80bd1e8d65ba836119e30c73b9ddd9dab4917982138bd8f6c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-08-21T02:57:53Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Both engines were configured to use the same server-side matcher. With only engine A warming the corpus, engine B had a first-batch throughput gain on shuffled documents, as measured by the reporter.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9fc6e1afe83335a1c41b31662470fa115b2b6ac8/lmcache/v1/multiprocess/server.py#L278-L285",
+      "file_sha256": "b2288411832a688fd6f9db5b03059cfbac743f3e751e3b6c7840896bc1a38217",
+      "scope": "The server constructs the V3 blend module with the shared server context."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9fc6e1afe83335a1c41b31662470fa115b2b6ac8/lmcache/v1/multiprocess/modules/blend_v3.py#L549-L556",
+      "file_sha256": "dd1c76bb56af3f04ba42895229e331539e191b17dd0f5aa8dd25e86a5501aa39",
+      "scope": "The module owns the matcher."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9fc6e1afe83335a1c41b31662470fa115b2b6ac8/lmcache/v1/multiprocess/modules/blend_v3.py#L864-L871",
+      "file_sha256": "dd1c76bb56af3f04ba42895229e331539e191b17dd0f5aa8dd25e86a5501aa39",
+      "scope": "Fingerprint registration feeds this matcher."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9fc6e1afe83335a1c41b31662470fa115b2b6ac8/lmcache/v1/multiprocess/modules/blend_v3.py#L875-L883",
+      "file_sha256": "dd1c76bb56af3f04ba42895229e331539e191b17dd0f5aa8dd25e86a5501aa39",
+      "scope": "Lookup checks registered token subsequences with the same matcher."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/9fc6e1afe83335a1c41b31662470fa115b2b6ac8/lmcache/v1/multiprocess/modules/blend_v3.py#L980-L985",
+      "file_sha256": "dd1c76bb56af3f04ba42895229e331539e191b17dd0f5aa8dd25e86a5501aa39",
+      "scope": "The server module submits prefetch through its context storage manager."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / CUDA",
+      "runtime": "LMCache 9fc6e1af, two RTX PRO 6000 Blackwell GPUs, gpt-oss-20b at TP=1 per engine, upstream CacheBlend timing test",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/4668",
+          "sample_kind": "Three cold reference runs on engine B",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "throughput_tokens_per_s": [
+            18097,
+            18098,
+            18096
+          ],
+          "reported_cold_reference_tokens_per_s": 18097,
+          "cold_p50_ms": 1583,
+          "corpus_documents": 96,
+          "tokens_per_document": 2048
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/4668",
+          "sample_kind": "Novel-order batch on engine B after warmup on A",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch": 0,
+          "throughput_tokens_per_s": 40020,
+          "speedup_vs_cold": 2.21,
+          "p50_ms": 692
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/4668",
+          "sample_kind": "Novel-order batch on engine B after warmup on A",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch": 1,
+          "throughput_tokens_per_s": 18590,
+          "speedup_vs_cold": 1.03,
+          "p50_ms": 1583
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/4668",
+          "sample_kind": "Novel-order batch on engine B after warmup on A",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch": 2,
+          "throughput_tokens_per_s": 18067,
+          "speedup_vs_cold": 1.0,
+          "p50_ms": 1585
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/4668",
+          "sample_kind": "Novel-order batch on engine B after warmup on A",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch": 3,
+          "throughput_tokens_per_s": 18061,
+          "speedup_vs_cold": 1.0,
+          "p50_ms": 1586
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/blob/9fc6e1afe83335a1c41b31662470fa115b2b6ac8/lmcache/v1/multiprocess/server.py#L278-L285",
+          "sample_kind": "Shared server setup in this experiment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "engines": 2,
+          "blend_servers": 1,
+          "warmup_passes_on_engine_a": 2,
+          "server_matcher_serves_both_engines": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/LMCache/LMCache/issues/4668",
+          "sample_kind": "Scope of the timing comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_batch_reported_failures": 0,
+          "server_prior_traffic_approx_minutes": 110,
+          "direct_per_batch_retrieved_token_counts": null,
+          "isolated_cause_of_later_decline": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The timing comparison supplies no batch-level retrieved token counts or experiment isolating the cause of decay. The server had prior traffic, and the reporter used new document contents to separate this test.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}
