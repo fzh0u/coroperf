@@ -1,0 +1,149 @@
+{
+  "checked_at": "2026-12-05T16:52:24.485275+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--10241",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The report describes a request failing after about 10 hours, a 30-second heartbeat interval and pool_recycle=300. The helper reads the pool count and issues one SELECT 1 per invocation. In 1.4.48 the pool checks the age threshold and pings the selected non-fresh connection at checkout. The report does not trace heartbeats to the connection that later failed. PendingRollbackError follows when reconnection is attempted with an invalid transaction still present. The maintainer requested a complete stack trace to diagnose the original disconnect.",
+    "zh-CN": "报告在约 10 小时后再次请求时发现断连。代码注释给出的心跳周期是 30 秒，每次调用只执行一条 SELECT 1。SQLAlchemy 1.4.48 在从池中取连接时检查 300 秒的回收阈值，并对选中的旧连接做预检。记录中无法将心跳对应到后来断开的连接。连接失效后，活动事务会阻止重连并触发 PendingRollbackError。上游缺少完整调用栈，首次断连的原因仍待确认。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/10241",
+  "source_issue_body_sha256": "fe0a1d43bfbb02df6011a8dd2592f70e42a5686626b1727767fdae205ec507c4",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-08-16T09:23:17Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The versioned checkout and reconnect paths establish the scope of the timing settings and explain the second exception.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b71d50730367493c17473019c7c4c791c9be84d5/lib/sqlalchemy/pool/base.py#L492-L500",
+      "file_sha256": "5514dd798bbb718566b0bf6198f06bd7dd2ff4662242f8ba49691ea465ce94f0",
+      "scope": "Pool checkout resolves the concrete database connection for a record."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b71d50730367493c17473019c7c4c791c9be84d5/lib/sqlalchemy/pool/base.py#L631-L639",
+      "file_sha256": "5514dd798bbb718566b0bf6198f06bd7dd2ff4662242f8ba49691ea465ce94f0",
+      "scope": "SQLAlchemy compares the age of the connection at checkout with the configured recycle threshold."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b71d50730367493c17473019c7c4c791c9be84d5/lib/sqlalchemy/pool/base.py#L918-L930",
+      "file_sha256": "5514dd798bbb718566b0bf6198f06bd7dd2ff4662242f8ba49691ea465ce94f0",
+      "scope": "A pre-ping checks the selected non-fresh connection during checkout."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b71d50730367493c17473019c7c4c791c9be84d5/lib/sqlalchemy/engine/base.py#L645-L654",
+      "file_sha256": "a2668288569bf47f5be2f282fda57ba7da7cabec71153384e9a4350a88b51491",
+      "scope": "An invalidated connection with an outstanding transaction reaches the rollback guard before reconnecting."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/b71d50730367493c17473019c7c4c791c9be84d5/lib/sqlalchemy/engine/base.py#L620-L627",
+      "file_sha256": "a2668288569bf47f5be2f282fda57ba7da7cabec71153384e9a4350a88b51491",
+      "scope": "This guard raises the secondary error included in the report."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 1.4.48, PyMySQL and the reported application connection-pool configuration",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/10241",
+          "sample_kind": "Reporter’s interval before another request showed a disconnect",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_hours_until_reported_request": 10,
+          "individual_query_runtime_ms": null,
+          "continuous_connection_idle_duration_s": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/10241",
+          "sample_kind": "Application heartbeat example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "interval_s_stated_in_comment": 30,
+          "select_1_calls_per_helper_invocation": 1,
+          "heartbeat_execution_count_observed": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/b71d50730367493c17473019c7c4c791c9be84d5/lib/sqlalchemy/pool/base.py#L631-L639",
+          "sample_kind": "Pool recycle threshold checked on acquisition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "threshold_s_configured": 300,
+          "runs_on_checkout": true,
+          "periodic_background_recycle": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/b71d50730367493c17473019c7c4c791c9be84d5/lib/sqlalchemy/pool/base.py#L918-L930",
+          "sample_kind": "Connection tested at checkout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_pre_ping_enabled": true,
+          "scope": "selected non-fresh DBAPI connection"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/b71d50730367493c17473019c7c4c791c9be84d5/lib/sqlalchemy/engine/base.py#L645-L654",
+          "sample_kind": "Tagged driver wrapper behavior after invalidation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "transaction_present_blocks_reconnect": true,
+          "original_disconnect_cause_established": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/discussions/10240#discussioncomment-6741624",
+          "sample_kind": "Upstream discussion evidence gap",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "complete_stack_trace_available_to_maintainer": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/10241#issuecomment-1680248220",
+          "sample_kind": "Issue disposition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_as_duplicate_of_discussion": true,
+          "fix_identified": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The ten hours refer to when a later request failed. The report provides no per-connection idle interval, heartbeat timestamps, server wait_timeout or server-side disconnect reason.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/10241#issuecomment-1680248220": "23142f205f6a43e3fec3161992b8c946050091c959785bb6eac9a18ae2fc8a8a"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "reviewed_version": {
+    "tag": "rel_1_4_48",
+    "sha": "b71d50730367493c17473019c7c4c791c9be84d5"
+  },
+  "canonical_discussion_comment": {
+    "url": "https://github.com/sqlalchemy/sqlalchemy/discussions/10240#discussioncomment-6741624",
+    "rendered_text_sha256": "cc51db213238e4afd2c942d44153adf1e95d736d66bdca95f2fee75695f1af72"
+  }
+}

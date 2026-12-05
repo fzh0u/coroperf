@@ -1,0 +1,168 @@
+{
+  "checked_at": "2026-12-05T16:52:24.484495+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--1097",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the second identical upsert, Workbench reported 0 affected rows and mysql2 2.1.0 reported 1. MySQL 8.0.18 increments the matched-row counter even when the value stays the same. mysql2 enables FOUND_ROWS by default and reads that count from the reply. With the flag disabled the server reports zero for this case. A real value change reports 2 for one existing row under either setting. These counts describe statement results and cannot by themselves measure physical writes or write throughput.",
+    "zh-CN": "第二次向同一行写入相同值时，Workbench 报告 0 行受影响，mysql2 2.1.0 报告 1 行。MySQL 8.0.18 会先计入匹配到的行，mysql2 默认启用 FOUND_ROWS，因此读到 1。关闭该标志时，这次操作返回 0。若确实改变了这一行的值，两种设置都返回 2。用 affectedRows 统计写入吞吐时，不能把它直接当作实际改写的行数。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/1097",
+  "source_issue_body_sha256": "f82677208e3da05d8c957c6c3cf866be291ee6f1dcc3a75cccd49df397bbfca0",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-01-10T08:19:32Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The tagged client default, server counters and official INSERT documentation establish how one unchanged row can produce the reported 0 and 1.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/a0ea513b0d4929e6ee61639a09f38a85ac01f7fa/lib/connection_config.js#L149-L152",
+      "file_sha256": "d1039024db2f9981b1763302f82d490a4ff96ee15b78e5a9ca2ec92884f77326",
+      "scope": "The client combines its defaults with any flags supplied for the connection."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/a0ea513b0d4929e6ee61639a09f38a85ac01f7fa/lib/connection_config.js#L185-L190",
+      "file_sha256": "d1039024db2f9981b1763302f82d490a4ff96ee15b78e5a9ca2ec92884f77326",
+      "scope": "mysql2 2.1.0 enables the found-rows capability by default."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/a0ea513b0d4929e6ee61639a09f38a85ac01f7fa/lib/commands/client_handshake.js#L52-L54",
+      "file_sha256": "f4e539c4c8fde4584966e74462ce59e5e159ee70d9da0da80d8ed81e7d0b93d8",
+      "scope": "The client includes its selected capability flags in the connection response."
+    },
+    {
+      "url": "https://github.com/mysql/mysql-server/blob/91a17cedb1ee880fe7915fb14cfd74c04e8d6588/sql/sql_insert.cc#L1768-L1769",
+      "file_sha256": "106904fa45871754c273ca9d9558fb30335ccd0eefc4900f4266efbbfb2e7723",
+      "scope": "The duplicate-key path counts the touched row before testing whether its stored values changed."
+    },
+    {
+      "url": "https://github.com/mysql/mysql-server/blob/91a17cedb1ee880fe7915fb14cfd74c04e8d6588/sql/sql_insert.cc#L1820-L1833",
+      "file_sha256": "106904fa45871754c273ca9d9558fb30335ccd0eefc4900f4266efbbfb2e7723",
+      "scope": "A changed duplicate takes the update path, which increments both the updated and copied counters when the engine actually updates the row."
+    },
+    {
+      "url": "https://github.com/mysql/mysql-server/blob/91a17cedb1ee880fe7915fb14cfd74c04e8d6588/sql/sql_insert.cc#L723-L731",
+      "file_sha256": "106904fa45871754c273ca9d9558fb30335ccd0eefc4900f4266efbbfb2e7723",
+      "scope": "For this single-row insert, MySQL reports copied plus deleted plus either touched or updated according to the client capability."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/a0ea513b0d4929e6ee61639a09f38a85ac01f7fa/lib/packets/resultset_header.js#L27-L30",
+      "file_sha256": "6b0ebcadc7c40f915a22a69684dc5556cf19a09c8f0c43aafcf4ab747380bb15",
+      "scope": "The driver decodes the affected-rows value sent by MySQL."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript / C++",
+      "runtime": "mysql2 2.1.0 and MySQL Server 8.0.18",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1097",
+          "sample_kind": "Reporter’s second identical single-row upsert",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client": "Workbench",
+          "distinct_existing_rows_targeted": 1,
+          "affected_rows_reported": 0,
+          "values_changed": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1097",
+          "sample_kind": "Reporter’s second identical single-row upsert",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client": "mysql2 2.1.0",
+          "distinct_existing_rows_targeted": 1,
+          "affected_rows_reported": 1,
+          "values_changed": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/a0ea513b0d4929e6ee61639a09f38a85ac01f7fa/lib/connection_config.js#L185-L190",
+          "sample_kind": "Default connection capability in the tagged driver",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client": "mysql2 2.1.0",
+          "found_rows_enabled_by_default": true
+        },
+        {
+          "id": 4,
+          "source": "https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html",
+          "sample_kind": "MySQL single-row duplicate-key insert count semantics",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "insert one new row",
+          "affected_rows_without_found_rows": 1,
+          "affected_rows_with_found_rows": 1
+        },
+        {
+          "id": 5,
+          "source": "https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html",
+          "sample_kind": "MySQL single-row duplicate-key insert count semantics",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "existing row changes value",
+          "affected_rows_without_found_rows": 2,
+          "affected_rows_with_found_rows": 2
+        },
+        {
+          "id": 6,
+          "source": "https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html",
+          "sample_kind": "MySQL single-row duplicate-key insert count semantics",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "existing row retains its value",
+          "affected_rows_without_found_rows": 0,
+          "affected_rows_with_found_rows": 1
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql/mysql-server/blob/91a17cedb1ee880fe7915fb14cfd74c04e8d6588/sql/sql_insert.cc#L723-L731",
+          "sample_kind": "Affected-rows computation for the reported no-op",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "copied": 0,
+          "deleted": 0,
+          "touched": 1,
+          "updated": 0,
+          "reported_with_default_mysql2_flag": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Workbench’s negotiated flags were not captured. Its observed zero agrees with the no-FOUND_ROWS case. The issue has no storage I/O, statement latency or throughput measurements.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/1097#issuecomment-572924153": "d55322a2d1871b716d1aedb3b252334c330f83c5c3eece6a590c55934b38197c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "documentation": {
+    "url": "https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html",
+    "source_sha256": "dcdc6d78a2e9faf5332cf002b29a52e0ce913a180df662e366d1502c70fb350c",
+    "paragraph_sha256": "eaa714b3d7a1523a40bdf28c5878c0e8989b41682eca9621c491d9265c6ea0f6"
+  },
+  "release_tags": {
+    "v2.1.0": "a0ea513b0d4929e6ee61639a09f38a85ac01f7fa",
+    "mysql-8.0.18": "91a17cedb1ee880fe7915fb14cfd74c04e8d6588"
+  }
+}

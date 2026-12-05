@@ -83070,6 +83070,16 @@
         "https://fzh0u.github.io/coroperf/data/investigations/tikv-16543-cdc-scan-lag-and-sorter-disk.json"
       ],
       "reviewed_at": "2026-12-05T16:43:57.877851+00:00"
+    },
+    "sidorares--node-mysql2--1097": {
+      "status": "excluded_after_review",
+      "reason": "mysql2 2.1.0 requests FOUND_ROWS. MySQL 8.0.18 reports one touched row for an unchanged duplicate-key update under that capability.",
+      "reason_zh": "mysql2 2.1.0 默认请求 FOUND_ROWS，MySQL 8.0.18 因此把一次值未变的重复键更新计为 1 行受影响。",
+      "sources": [
+        "https://github.com/sidorares/node-mysql2/issues/1097",
+        "https://fzh0u.github.io/coroperf/data/investigations/mysql2-1097-affected-rows-counter.json"
+      ],
+      "reviewed_at": "2026-12-05T16:52:24.484495+00:00"
     }
   },
   "supplemental_records": [
@@ -90020,6 +90030,24 @@
       "summary_zh": "上游记录的负载约为 25 MB/s，初始扫描超过 24 小时仍未完成。TiKV 日志显示下游拥塞，监控图上的 RegionNotFound 错误率在 02:55 约为每分钟 60 万次，到 03:55 仍约为 20 万次。维护者将阻塞追到 TiCDC 磁盘写满，并关联了 TiFlow #10641。PR #10652 修复了排序器对过期表范围的清理。修复方的独立对照图中，修改前磁盘占用升至约 2.0 GiB，修改后则多次从约 0.5 GiB 回落到约 0.1 GiB。",
       "path": "data/investigations/tikv-16543-cdc-scan-lag-and-sorter-disk.json",
       "checked_at": "2026-12-05T16:43:57.877851+00:00"
+    },
+    {
+      "id": "mysql2-1097-affected-rows-counter",
+      "title": "mysql2 #1097 · Why an unchanged row still counted as one affected row",
+      "title_zh": "mysql2 #1097 · 重复写入相同值，为何受影响行数仍为 1",
+      "summary": "On the second identical upsert, Workbench reported 0 affected rows and mysql2 2.1.0 reported 1. MySQL 8.0.18 increments the matched-row counter even when the value stays the same. mysql2 enables FOUND_ROWS by default and reads that count from the reply. With the flag disabled the server reports zero for this case. A real value change reports 2 for one existing row under either setting. These counts describe statement results and cannot by themselves measure physical writes or write throughput.",
+      "summary_zh": "第二次向同一行写入相同值时，Workbench 报告 0 行受影响，mysql2 2.1.0 报告 1 行。MySQL 8.0.18 会先计入匹配到的行，mysql2 默认启用 FOUND_ROWS，因此读到 1。关闭该标志时，这次操作返回 0。若确实改变了这一行的值，两种设置都返回 2。用 affectedRows 统计写入吞吐时，不能把它直接当作实际改写的行数。",
+      "path": "data/investigations/mysql2-1097-affected-rows-counter.json",
+      "checked_at": "2026-12-05T16:52:24.484495+00:00"
+    },
+    {
+      "id": "sqlalchemy-10241-pool-heartbeat-and-recycle-timing",
+      "title": "SQLAlchemy #10241 · A 30-second heartbeat, a 300-second recycle threshold and a disconnect after about 10 hours",
+      "title_zh": "SQLAlchemy #10241 · 30 秒心跳、300 秒回收阈值与约 10 小时后出现的断连",
+      "summary": "The report describes a request failing after about 10 hours, a 30-second heartbeat interval and pool_recycle=300. The helper reads the pool count and issues one SELECT 1 per invocation. In 1.4.48 the pool checks the age threshold and pings the selected non-fresh connection at checkout. The report does not trace heartbeats to the connection that later failed. PendingRollbackError follows when reconnection is attempted with an invalid transaction still present. The maintainer requested a complete stack trace to diagnose the original disconnect.",
+      "summary_zh": "报告在约 10 小时后再次请求时发现断连。代码注释给出的心跳周期是 30 秒，每次调用只执行一条 SELECT 1。SQLAlchemy 1.4.48 在从池中取连接时检查 300 秒的回收阈值，并对选中的旧连接做预检。记录中无法将心跳对应到后来断开的连接。连接失效后，活动事务会阻止重连并触发 PendingRollbackError。上游缺少完整调用栈，首次断连的原因仍待确认。",
+      "path": "data/investigations/sqlalchemy-10241-pool-heartbeat-and-recycle-timing.json",
+      "checked_at": "2026-12-05T16:52:24.485275+00:00"
     }
   ],
   "deferred_registry": [
@@ -117400,14 +117428,14 @@
     "previous_observed_at": "2026-12-05T14:21:59+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T16:44:04+00:00",
+  "ledger_refreshed_at": "2026-12-05T16:53:36+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T16:44:04+00:00",
+    "assembled_at": "2026-12-05T16:53:36+00:00",
     "comparison_reported_at": "2026-12-05T16:23:47+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1217,
+    "review_decisions": 1218,
     "new_review_decision_ids": [
       "apache--datafusion--27543",
       "grpc--grpc-go--8693",
@@ -117415,6 +117443,7 @@
       "lmcache--lmcache--5522",
       "magicstack--asyncpg--1335",
       "ray-project--ray--68814",
+      "sidorares--node-mysql2--1097",
       "tikv--tikv--16543"
     ],
     "manual_holds": 93,
