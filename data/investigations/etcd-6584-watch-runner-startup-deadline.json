@@ -1,0 +1,155 @@
+{
+  "checked_at": "2026-12-05T15:57:36.427967+00:00",
+  "discovery_issue_id": "etcd-io--etcd--6584",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter traced the wait to the initial revision read and then identified incorrect endpoints. In the merged 2016 test runner, client connection setup had a 5-second timeout. The subsequent revision read used a context with no deadline. Only after that read succeeded did the runner set the 60-second deadline used by its writer and watcher checks. The discussion provides no elapsed time for the initial read.",
+    "zh-CN": "报告人将等待定位在启动时读取 revision 的步骤，随后确认端点配置有误。2016 年合入的测试程序给客户端建立连接设置了 5 秒超时，接下来的首次读取使用没有截止时间的上下文。只有读取成功后，程序才为写入和 watch 校验开始 60 秒计时。讨论中没有记录首次读取实际等了多久。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/6584",
+  "source_issue_body_sha256": "71ff421e2ecba407c5fe013a91471a3f0514111360172af91cac506e3542fe8f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-08-28T01:32:08Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The merged runner and matching client source establish why the 60-second test budget did not bound the reported startup stage. The endpoint configuration is the reporter’s own diagnosis.",
+  "source_lines": [
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L222-L227",
+      "file_sha256": "c2b18115d848ed23fd8849f087f69521062daac00df7b3d2bfebed42da550384",
+      "scope": "The initial watcher implementation configures 60 seconds for its timed phase."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L239-L249",
+      "file_sha256": "c2b18115d848ed23fd8849f087f69521062daac00df7b3d2bfebed42da550384",
+      "scope": "The initial revision lookup receives context.Background(), which has no deadline."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L249-L255",
+      "file_sha256": "c2b18115d848ed23fd8849f087f69521062daac00df7b3d2bfebed42da550384",
+      "scope": "The runner starts the 60-second clock after it has received the initial revision."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L262-L269",
+      "file_sha256": "c2b18115d848ed23fd8849f087f69521062daac00df7b3d2bfebed42da550384",
+      "scope": "The rate-limited writer uses the timed context."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L293-L305",
+      "file_sha256": "c2b18115d848ed23fd8849f087f69521062daac00df7b3d2bfebed42da550384",
+      "scope": "The watcher validation loop exits when the timed context is done."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L362-L369",
+      "file_sha256": "c2b18115d848ed23fd8849f087f69521062daac00df7b3d2bfebed42da550384",
+      "scope": "The client is constructed with a separate five-second connection timeout."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/clientv3/client.go#L295-L309",
+      "file_sha256": "570c146265bfbe9993d181849b6be91f5c6037bd1aeaeb75728e370ebbedc2ab",
+      "scope": "Client initialization waits for connection readiness under the configured timeout."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/clientv3/kv.go#L97-L100",
+      "file_sha256": "62e84bf5ab981c5ec5b56bb4bdeefc3b65d5caa03bf8f9dca97a2597713982fe",
+      "scope": "Get passes its caller context through."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/clientv3/kv.go#L138-L146",
+      "file_sha256": "62e84bf5ab981c5ec5b56bb4bdeefc3b65d5caa03bf8f9dca97a2597713982fe",
+      "scope": "Range uses the supplied context in this client revision."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Historical etcd functional-test watcher runner, merged PR #6635",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/6584#issuecomment-254287439",
+          "sample_kind": "Maintainer’s target duration for the watcher test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "target_seconds": 60
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/issues/6584#issuecomment-254510099",
+          "sample_kind": "Reported startup stage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": "initial revision lookup",
+          "observed_elapsed_seconds": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/issues/6584#issuecomment-254512095",
+          "sample_kind": "Reporter’s configuration correction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "incorrect_endpoints_reported": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L362-L369",
+          "sample_kind": "Client connection readiness timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_seconds": 5
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L239-L249",
+          "sample_kind": "Initial revision read in the merged runner",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "caller_deadline_seconds": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/etcd-io/etcd/blob/24c284160bc5f12a30fce25148ca40ce26c98280/tools/functional-tester/etcd-runner/main.go#L249-L255",
+          "sample_kind": "Start of the timed phase",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_seconds": 60,
+          "after_initial_revision_read": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No timestamps or RPC trace were posted for the wait. The issue concerns the historical test runner. These settings do not establish production etcd request latency or the behavior of later releases.",
+  "upstream_comment_sha256": {
+    "https://github.com/etcd-io/etcd/issues/6584#issuecomment-254287439": "04a613e61db14f0fb1cf425a42a45e218ecbc73186d028786af8d19c62903aec",
+    "https://github.com/etcd-io/etcd/issues/6584#issuecomment-254510099": "ce1793c928d3a5b1064e18b4d5023ad29298da9d22298c91fec67f334ca07af8",
+    "https://github.com/etcd-io/etcd/issues/6584#issuecomment-254512095": "15d5182ac99a5eba5d771767b624c848886bdeb64a0f98be9a571cbede30336d",
+    "https://github.com/etcd-io/etcd/issues/6584#issuecomment-256209109": "2aeb1ec8e90fa4235c4d205e2e8794e84fc87616a3fac60018b01f293f678800"
+  },
+  "discussion_coverage": {
+    "captured_comments": 43,
+    "upstream_comment_count": 43
+  },
+  "runner_change": {
+    "revision": "24c284160bc5f12a30fce25148ca40ce26c98280",
+    "number": 6635,
+    "title": "etcd-runner:added watch runner",
+    "url": "https://github.com/etcd-io/etcd/pull/6635",
+    "status": "MERGED"
+  }
+}
