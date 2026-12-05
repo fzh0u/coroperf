@@ -1,0 +1,165 @@
+{
+  "checked_at": "2026-12-05T20:29:30.864900+00:00",
+  "discovery_issue_id": "psycopg--psycopg--73",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The requested Psycopg 3 async file interface is still open. In psycopg2 2.9.10, reading to the end first makes one tell and two seek calls. Its data read holds the connection lock while libpq can wait for server input. PostgreSQL 17’s client file import and export helpers use 8,192-byte chunks. Psycopg 3 can await ordinary SQL execution, the path proposed in the issue. The discussion has no transfer timing or throughput comparison.",
+    "zh-CN": "Psycopg 3 的异步大对象文件接口仍是开放提案。psycopg2 2.9.10 从当前位置读到末尾时，先查询一次位置并定位两次，再读取数据。读取期间持有连接锁，libpq 可能等待服务端响应。PostgreSQL 17 的客户端文件导入和导出函数每块处理最多 8,192 字节。提案考虑改走 Psycopg 3 已能异步等待的 SQL 执行路径，讨论中没有传输耗时或吞吐量对比。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/73",
+  "source_issue_body_sha256": "681a21d182692b35c6292227ab3fbd6563a10d0a4457fe9edca06dfd63c1642e",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-29T20:42:36Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source identifies synchronous waiting, positioning calls and the fixed buffer used by separate client file helpers.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg2/blob/a805acf59f402f554e95624b5e27518169ca7715/psycopg/lobject_type.c#L123-L145",
+      "file_sha256": "99ad0883145124b92eb3741e5110ffeaf800216f0e799bc068f382dd426eb4a3",
+      "scope": "For a successful read to the end, the wrapper tells once and seeks twice to determine the size before reading."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg2/blob/a805acf59f402f554e95624b5e27518169ca7715/psycopg/lobject_int.c#L342-L354",
+      "file_sha256": "ddd9e815758b75be3c6e943066276dee8c596b9c7731ab851892ac1588f5020a",
+      "scope": "During the libpq read the driver releases the Python GIL and holds the connection mutex."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/interfaces/libpq/fe-lobj.c#L266-L279",
+      "file_sha256": "11774a558f0194e65ea8e1059153e2757e7688d5863204b92209ca73db7315c8",
+      "scope": "libpq calls the server large-object read function and inspects the returned result status."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/interfaces/libpq/fe-exec.c#L3014-L3018",
+      "file_sha256": "edec54b194ead709442310296b8ce143f493ba64e1351aa2285d3f4684720824",
+      "scope": "PQfn invokes the protocol function-call path."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/interfaces/libpq/fe-protocol3.c#L2058-L2069",
+      "file_sha256": "4de496c52a4e83cb39375605278b000544bd8b9be499411fcfbaedc93c819fce",
+      "scope": "The protocol routine flushes the request and can wait for readable input."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/interfaces/libpq/fe-lobj.c#L39-L44",
+      "file_sha256": "11774a558f0194e65ea8e1059153e2757e7688d5863204b92209ca73db7315c8",
+      "scope": "The libpq client file-transfer helpers use an 8192-byte buffer."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/interfaces/libpq/fe-lobj.c#L699-L705",
+      "file_sha256": "11774a558f0194e65ea8e1059153e2757e7688d5863204b92209ca73db7315c8",
+      "scope": "Client-side file import writes each nonempty chunk into the large object."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/interfaces/libpq/fe-lobj.c#L786-L793",
+      "file_sha256": "11774a558f0194e65ea8e1059153e2757e7688d5863204b92209ca73db7315c8",
+      "scope": "Client-side export reads a chunk and writes it to the local file."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/dfce629f2a8e867256cf35383cfa0a66c93ae8a8/psycopg/psycopg/cursor_async.py#L89-L96",
+      "file_sha256": "7db180d9d1d2ec2d078f79e5b4c7a20b11983155d338c43089a202c58baba84f",
+      "scope": "Psycopg 3’s ordinary async query path awaits connection progress inside the connection lock."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "psycopg2 2.9.10, PostgreSQL 17.0 libpq and Psycopg 3.2.9 async cursor",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/73",
+          "sample_kind": "Requested interface",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_file_like_async_interface": true,
+          "reported_transfer_throughput": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg2/blob/a805acf59f402f554e95624b5e27518169ca7715/psycopg/lobject_type.c#L123-L145",
+          "sample_kind": "psycopg2 successful unsized read helper calls",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tell_calls": 1,
+          "seek_calls": 2,
+          "read_calls": 1,
+          "additional_positioning_calls_for_nonnegative_size": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg2/blob/a805acf59f402f554e95624b5e27518169ca7715/psycopg/lobject_int.c#L342-L354",
+          "sample_kind": "psycopg2 read execution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "holds_connection_mutex_during_libpq_read": true,
+          "releases_python_gil_during_libpq_read": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/interfaces/libpq/fe-protocol3.c#L2058-L2069",
+          "sample_kind": "libpq read wait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "protocol_call_can_wait_for_socket_input": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/postgres/postgres/blob/d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e/src/interfaces/libpq/fe-lobj.c#L39-L44",
+          "sample_kind": "PostgreSQL 17 libpq file import and export",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "file_helper_chunk_bytes": 8192,
+          "bytes_per_application_read_in_issue": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/psycopg/psycopg/blob/dfce629f2a8e867256cf35383cfa0a66c93ae8a8/psycopg/psycopg/cursor_async.py#L89-L96",
+          "sample_kind": "Psycopg 3 async query path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cursor_awaits_connection_progress": true,
+          "async_large_object_throughput": null
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/psycopg/psycopg/issues/73#issuecomment-6507243645",
+          "sample_kind": "Maintainer prioritization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "feature_priority": "low",
+          "published_implementation_in_issue": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The proposal supplies no async large-object implementation, workload sizes or measured throughput. Call counts describe the successful code path, not wire round trips.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/73#issuecomment-6507243645": "e04a0f55093aff4b74b42d1fd99aa3f5e3f29908e5ab6d54a579cfdcb159da00"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "psycopg2 2.9.10": "a805acf59f402f554e95624b5e27518169ca7715",
+    "PostgreSQL 17.0": "d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e",
+    "Psycopg 3.2.9": "dfce629f2a8e867256cf35383cfa0a66c93ae8a8"
+  }
+}
