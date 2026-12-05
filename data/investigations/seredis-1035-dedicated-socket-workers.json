@@ -1,0 +1,120 @@
+{
+  "checked_at": "2026-12-05T10:53:59.899943+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1035",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The v2 client uses a dedicated scheduler for much of its socket work. CLR thread-pool minimums do not set its worker count. At PR #1115’s revision, the shared instance requested ten workers and an ordinary custom instance defaulted to five. The merged overload let callers select the dedicated count. The discussion contains no throughput comparison between pool sizes.",
+    "zh-CN": "v2 客户端的大部分套接字调度使用专用线程池，CLR 线程池的最小线程数不会改变它的大小。PR #1115 对应的共享实例配置 10 个线程，普通自建实例默认 5 个。合并后的构造函数允许显式指定专用线程数。上游没有比较不同线程数的吞吐量。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1035",
+  "source_issue_body_sha256": "d950ccace69552f5b55c97fd0a627561ea92f0dbac7c0d78ddc0ba43f484b5d7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-03-14T18:09:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The constructor defaults and dedicated scheduler explain the reported worker-count difference and why changing CLR minimums does not configure it.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/93ee0fb67caf0ac693cd45db68b8db07987a9bde/src/StackExchange.Redis/SocketManager.cs#L65-L75",
+      "file_sha256": "4041aee60d4d5d7c97ead7d4422fbe4832a5f81d7de0be71e84c4deb7f434e8a",
+      "scope": "Before the change the constructor accepting the worker count was private."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/b2b675564782d94e514834d97f682481b496ee56/src/StackExchange.Redis/SocketManager.cs#L26-L46",
+      "file_sha256": "266010e4662ae643d5907b4ffc6d6b5f275097728a01bbebdfc8dac57770412e",
+      "scope": "Constructors default to the regular manager’s worker count when an explicit positive count is not supplied."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/b2b675564782d94e514834d97f682481b496ee56/src/StackExchange.Redis/SocketManager.cs#L89-L96",
+      "file_sha256": "266010e4662ae643d5907b4ffc6d6b5f275097728a01bbebdfc8dac57770412e",
+      "scope": "The shared manager requests twice the regular default."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/b2b675564782d94e514834d97f682481b496ee56/src/StackExchange.Redis/SocketManager.cs#L112-L116",
+      "file_sha256": "266010e4662ae643d5907b4ffc6d6b5f275097728a01bbebdfc8dac57770412e",
+      "scope": "The base default is five in this revision."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/b2b675564782d94e514834d97f682481b496ee56/src/StackExchange.Redis/SocketManager.cs#L54-L66",
+      "file_sha256": "266010e4662ae643d5907b4ffc6d6b5f275097728a01bbebdfc8dac57770412e",
+      "scope": "The configured value is passed to the dedicated scheduler."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis v2 SocketManager at PR #1115",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1035#issuecomment-452229838",
+          "sample_kind": "Maintainer explanation of scheduling domain",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scheduler": "dedicated Redis pool for most internals"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/b2b675564782d94e514834d97f682481b496ee56/src/StackExchange.Redis/SocketManager.cs#L26-L46",
+          "sample_kind": "Default custom manager",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workers": 5
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/b2b675564782d94e514834d97f682481b496ee56/src/StackExchange.Redis/SocketManager.cs#L89-L96",
+          "sample_kind": "Default shared manager",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workers": 10
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/pull/1115",
+          "sample_kind": "Merged configuration change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "worker_count_publicly_configurable": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These are configured worker counts. The issue supplies no utilization measurements, optimal production setting or measured effect on latency.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/1035#issuecomment-452229838": "c7b1566d8672c5ef499b617b6dcb75f47295e876c50b2409fad8ed7c49739080",
+    "https://github.com/seredis/StackExchange.Redis/issues/1035#issuecomment-458527498": "df2bc127974290f228775c0fe47c6276aa40a215b8af6a4269f8977624675473",
+    "https://github.com/seredis/StackExchange.Redis/issues/1035#issuecomment-599112783": "26ae6e5ab25b77b75baada17c35b12379e03cc633847284fc029218be1b55572"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "b2b675564782d94e514834d97f682481b496ee56",
+  "pull_provenance": {
+    "base": "93ee0fb67caf0ac693cd45db68b8db07987a9bde",
+    "head": "b2b675564782d94e514834d97f682481b496ee56",
+    "merge": "76c4462d214ce93276348dc306903c5a8f90a10a",
+    "merged": true,
+    "url": "https://github.com/seredis/StackExchange.Redis/pull/1115"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/seredis/StackExchange.Redis/pull/1115",
+    "body_sha256": "ff7a0cd4ce270cca6d0feb6daba761a24fc26932e8b58582b05fd43db71a6387"
+  }
+}

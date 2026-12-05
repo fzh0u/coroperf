@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T10:54:00.567819+00:00",
+  "discovery_issue_id": "dotnet--runtime--32125",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In merged PR #34948, HttpClient.Send passes synchronous mode to the shared core. The HTTP connection then uses Stream.Write and Stream.Read. Send extracts the result after a debug assertion that its ValueTask is complete. The caller can block during transport I/O. The issue supplies no matched latency or thread-occupancy benchmark.",
+    "zh-CN": "在已合并的 PR #34948 中，HttpClient.Send 以同步模式调用共用逻辑，连接层使用 Stream.Write 和 Stream.Read。Send 在调试断言确认 ValueTask 已完成后取回结果。调用线程可能在传输读写期间阻塞。上游没有提供同条件的延迟或线程占用对照。"
+  },
+  "issue": "https://github.com/dotnet/runtime/issues/32125",
+  "source_issue_body_sha256": "cdc9b2f0f5f0bf5a4ac451a8c002c976a4f5cc1b1877de364b3b9a383df7c80f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-12-30T19:00:15Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The call chain and maintainer explanation locate the wait at synchronous transport work. The final result accessor consumes an already-complete ValueTask on the inspected path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/runtime/blob/7844fbf39812bd591dc10dc0fdfbd5fc1137d507/src/libraries/System.Net.Http/src/System/Net/Http/HttpClient.cs#L464-L472",
+      "file_sha256": "aa43f5618ad3f55d8a23f0c370c30493a915e3f69063ed81a6c64bebdcaf6635",
+      "scope": "The synchronous entry calls the shared core in synchronous mode and expects the ValueTask to be complete before extracting its result."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/7844fbf39812bd591dc10dc0fdfbd5fc1137d507/src/libraries/System.Net.Http/src/System/Net/Http/HttpClient.cs#L511-L518",
+      "file_sha256": "aa43f5618ad3f55d8a23f0c370c30493a915e3f69063ed81a6c64bebdcaf6635",
+      "scope": "The shared core chooses the synchronous handler branch."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/7844fbf39812bd591dc10dc0fdfbd5fc1137d507/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/HttpConnection.cs#L1268-L1281",
+      "file_sha256": "9f61550ffbc3d637409885ba8ceccdb7f49374607cbe4e72c4eb3d371db325b3",
+      "scope": "The HTTP connection writes directly to the stream in the synchronous branch."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/7844fbf39812bd591dc10dc0fdfbd5fc1137d507/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/HttpConnection.cs#L1445-L1454",
+      "file_sha256": "9f61550ffbc3d637409885ba8ceccdb7f49374607cbe4e72c4eb3d371db325b3",
+      "scope": "The synchronous connection read is a direct Stream.Read call."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": ".NET HttpClient and HTTP connection implementation at PR #34948",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dotnet/runtime/blob/7844fbf39812bd591dc10dc0fdfbd5fc1137d507/src/libraries/System.Net.Http/src/System/Net/Http/HttpClient.cs#L464-L472",
+          "sample_kind": "Caller mode in the merged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "async_mode": false,
+          "debug_asserts_task_complete": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/runtime/blob/7844fbf39812bd591dc10dc0fdfbd5fc1137d507/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/HttpConnection.cs#L1268-L1281",
+          "sample_kind": "HTTP connection transport in synchronous mode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "write": "Stream.Write"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/dotnet/runtime/blob/7844fbf39812bd591dc10dc0fdfbd5fc1137d507/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/HttpConnection.cs#L1445-L1454",
+          "sample_kind": "HTTP connection read in synchronous mode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "read": "Stream.Read"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/dotnet/runtime/issues/32125#issuecomment-726102236",
+          "sample_kind": "Maintainer’s explanation for the result accessor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wait_for_outstanding_async_io": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This is an implementation finding for the inspected handler and revision. It provides no timing for arbitrary handlers, protocol versions or applications.",
+  "upstream_comment_sha256": {
+    "https://github.com/dotnet/runtime/issues/32125#issuecomment-726102236": "b7a08c692cdb133683f751c381de389e4d9dbf2c415fc36fdec3dd24ddc079ff"
+  },
+  "discussion_coverage": {
+    "captured_comments": 21,
+    "upstream_comment_count": 113
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "7844fbf39812bd591dc10dc0fdfbd5fc1137d507",
+  "pull_provenance": {
+    "base": "a755e742cad93fb173b47a95f68168c29ae95fb6",
+    "head": "7844fbf39812bd591dc10dc0fdfbd5fc1137d507",
+    "merge": "313b16535fd10252fc39dd4c8ece76418acc568b",
+    "merged": true,
+    "url": "https://github.com/dotnet/runtime/pull/34948"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/dotnet/runtime/pull/34948",
+    "body_sha256": "4d561d1f11631bccd2a4d46e8da7cfaf278e43380f879f4fb20a0638374a66d7"
+  }
+}

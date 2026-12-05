@@ -54879,6 +54879,56 @@
         "https://fzh0u.github.io/coroperf/data/investigations/tikv-3695-file-logging-queue-policy.json"
       ],
       "reviewed_at": "2026-12-05T10:43:18.044923+00:00"
+    },
+    "stackexchange--stackexchange.redis--1035": {
+      "status": "excluded_after_review",
+      "reason": "The v2 default shared socket manager requested ten dedicated workers and a custom instance defaulted to five. PR #1115 exposed the count. No latency benchmark was supplied.",
+      "reason_zh": "v2 的默认共享 SocketManager 配置 10 个专用线程，普通自建实例默认 5 个。PR #1115 开放了设置线程数的接口，上游没有提供延迟基准。",
+      "sources": [
+        "https://github.com/seredis/StackExchange.Redis/issues/1035",
+        "https://fzh0u.github.io/coroperf/data/investigations/seredis-1035-dedicated-socket-workers.json"
+      ],
+      "reviewed_at": "2026-12-05T10:53:59.899943+00:00"
+    },
+    "dotnet--runtime--15963": {
+      "status": "excluded_after_review",
+      "reason": "Two screenshots cover different workloads and units. A separate sync/async comparison changes where requests queue and cannot isolate the cost of asynchronous I/O.",
+      "reason_zh": "两张截图使用了不同的负载和指标。另一个同步与异步对比改变了请求的排队位置，无法单独测出异步 I/O 的开销。",
+      "sources": [
+        "https://github.com/dotnet/runtime/issues/15963",
+        "https://fzh0u.github.io/coroperf/data/investigations/dotnet-15963-sync-async-benchmark-context.json"
+      ],
+      "reviewed_at": "2026-12-05T10:54:00.204264+00:00"
+    },
+    "dotnet--runtime--32125": {
+      "status": "excluded_after_review",
+      "reason": "PR #34948 uses synchronous stream reads and writes for the inspected HTTP path. Its result accessor consumes a completed ValueTask.",
+      "reason_zh": "PR #34948 中所查 HTTP 连接路径采用同步流读写。最后取回结果时，ValueTask 已完成。",
+      "sources": [
+        "https://github.com/dotnet/runtime/issues/32125",
+        "https://fzh0u.github.io/coroperf/data/investigations/dotnet-32125-synchronous-httpclient-send.json"
+      ],
+      "reviewed_at": "2026-12-05T10:54:00.567819+00:00"
+    },
+    "apache--datafusion-ballista--1321": {
+      "status": "excluded_after_review",
+      "reason": "PR #1322 kept a cross join’s input order when the right-hand input had multiple output partitions. The regression assertion checks the plan and supplies no execution-time result.",
+      "reason_zh": "PR #1322 在交叉连接右侧有多个输出分区时保留输入顺序。回归断言核对了计划，上游没有提供执行耗时。",
+      "sources": [
+        "https://github.com/apache/datafusion-ballista/issues/1321",
+        "https://fzh0u.github.io/coroperf/data/investigations/ballista-1321-cross-join-input-order.json"
+      ],
+      "reviewed_at": "2026-12-05T10:54:00.896276+00:00"
+    },
+    "npgsql--npgsql--6731": {
+      "status": "excluded_after_review",
+      "reason": "Npgsql documents one roundtrip for two batched statements and two for individually awaited commands. The discussion provides no measured time savings.",
+      "reason_zh": "Npgsql 文档示例中的两条语句合成批次需一次往返，分别发送并等待需两次。讨论未测量节省的时间。",
+      "sources": [
+        "https://github.com/npgsql/npgsql/issues/6731",
+        "https://fzh0u.github.io/coroperf/data/investigations/npgsql-6731-batched-query-roundtrips.json"
+      ],
+      "reviewed_at": "2026-12-05T10:54:01.199334+00:00"
     }
   },
   "supplemental_records": [
@@ -60587,6 +60637,60 @@
       "summary_zh": "一条告警记录了 7 条丢弃的日志。在上游引用的版本中，终端日志队列有 10,240 个槽位，队列满时写入方等待。文件日志沿用 slog-async 2.3.0 的默认设置，128 个槽位用完后丢弃新记录，并报告丢弃数。上游没有测量持续丢弃率或请求延迟。",
       "path": "data/investigations/tikv-3695-file-logging-queue-policy.json",
       "checked_at": "2026-12-05T10:43:18.044923+00:00"
+    },
+    {
+      "id": "seredis-1665-latency-timeout-queues",
+      "title": "StackExchange.Redis #1665 · Six timeout snapshots show requests already sent and awaiting replies",
+      "title_zh": "StackExchange.Redis #1665 · 六条超时日志均显示命令已经发出，仍在等待响应",
+      "summary": "The client reported usual latency of 1–5 ms and occasional peaks near 2 s. All six timeout snapshots had zero commands waiting to write, 5–12 awaiting replies and all ten dedicated workers available. These counters locate the outstanding work after the write. They do not separate Redis execution, network transit and client read processing.",
+      "summary_zh": "客户端通常耗时 1–5 ms，偶尔接近 2 秒。六条超时日志中，等待写出的命令数均为 0，等待响应的有 5 至 12 条，专用线程池的 10 个线程全部可用。等待发生在命令发出之后，现有记录无法拆分服务端执行、网络传输和客户端读取的耗时。",
+      "path": "data/investigations/seredis-1665-latency-timeout-queues.json",
+      "checked_at": "2026-12-05T10:53:59.556896+00:00"
+    },
+    {
+      "id": "seredis-1035-dedicated-socket-workers",
+      "title": "StackExchange.Redis #1035 · The shared socket manager had ten workers and a custom manager defaulted to five",
+      "title_zh": "StackExchange.Redis #1035 · 共享 SocketManager 配置 10 个专用线程，自建实例默认 5 个",
+      "summary": "The v2 client uses a dedicated scheduler for much of its socket work. CLR thread-pool minimums do not set its worker count. At PR #1115’s revision, the shared instance requested ten workers and an ordinary custom instance defaulted to five. The merged overload let callers select the dedicated count. The discussion contains no throughput comparison between pool sizes.",
+      "summary_zh": "v2 客户端的大部分套接字调度使用专用线程池，CLR 线程池的最小线程数不会改变它的大小。PR #1115 对应的共享实例配置 10 个线程，普通自建实例默认 5 个。合并后的构造函数允许显式指定专用线程数。上游没有比较不同线程数的吞吐量。",
+      "path": "data/investigations/seredis-1035-dedicated-socket-workers.json",
+      "checked_at": "2026-12-05T10:53:59.899943+00:00"
+    },
+    {
+      "id": "dotnet-15963-sync-async-benchmark-context",
+      "title": ".NET #15963 · The plaintext request rate and the 12.6 Gbit/s reading came from different workloads",
+      "title_zh": ".NET #15963 · 明文请求吞吐量和 12.6 Gbit/s 的网卡读数来自不同测试",
+      "summary": "The 2015 Kestrel plaintext screenshot reports 1,065,840 requests/s and 4.48 ms mean latency with pipelining. A separate, non-pipelined run used 300 kB per request and 1,000 connections. Its Ethernet panel shows 12.6 Gbit/s sent and 260 Mbit/s received. In the sync/async comparison under discussion, requests queued at different points, so the reported difference cannot isolate the cost of async I/O.",
+      "summary_zh": "2015 年的 Kestrel 明文请求截图显示，使用流水线时每秒完成 1,065,840 个请求，平均延迟为 4.48 ms。另一组测试没有使用流水线，每请求 300 kB、使用 1000 条连接。网卡面板显示发送 12.6 Gbit/s、接收 260 Mbit/s。讨论中的同步和异步对比还用了不同的排队机制，因此无法用其差值衡量异步 I/O 本身的开销。",
+      "path": "data/investigations/dotnet-15963-sync-async-benchmark-context.json",
+      "checked_at": "2026-12-05T10:54:00.204264+00:00"
+    },
+    {
+      "id": "dotnet-32125-synchronous-httpclient-send",
+      "title": ".NET #32125 · HttpClient.Send uses synchronous transport I/O on the inspected HTTP connection path",
+      "title_zh": ".NET #32125 · HttpClient.Send 在所查 HTTP 连接路径上执行同步读写",
+      "summary": "In merged PR #34948, HttpClient.Send passes synchronous mode to the shared core. The HTTP connection then uses Stream.Write and Stream.Read. Send extracts the result after a debug assertion that its ValueTask is complete. The caller can block during transport I/O. The issue supplies no matched latency or thread-occupancy benchmark.",
+      "summary_zh": "在已合并的 PR #34948 中，HttpClient.Send 以同步模式调用共用逻辑，连接层使用 Stream.Write 和 Stream.Read。Send 在调试断言确认 ValueTask 已完成后取回结果。调用线程可能在传输读写期间阻塞。上游没有提供同条件的延迟或线程占用对照。",
+      "path": "data/investigations/dotnet-32125-synchronous-httpclient-send.json",
+      "checked_at": "2026-12-05T10:54:00.567819+00:00"
+    },
+    {
+      "id": "ballista-1321-cross-join-input-order",
+      "title": "Ballista #1321 · The cross-join optimizer overlooked right-side partitioning when considering a swap",
+      "title_zh": "Ballista #1321 · 交叉连接优化器原先决定是否交换输入时忽略了右侧分区数",
+      "summary": "The original rule compared the two input sizes and could swap the cross-join inputs while resolving a stage. PR #1322 added a guard that preserves their order when the right side has more than one output partition. The merged test compares plan rendering. No query elapsed time or shuffle-volume comparison was supplied.",
+      "summary_zh": "原规则在解析执行阶段时比较两侧输入大小，可能交换交叉连接的输入。PR #1322 增加了分区判断。右侧输出分区多于 1 个时保留原顺序。合并的测试核对了计划显示结果。上游未给出查询耗时或数据重分布量的对照。",
+      "path": "data/investigations/ballista-1321-cross-join-input-order.json",
+      "checked_at": "2026-12-05T10:54:00.896276+00:00"
+    },
+    {
+      "id": "npgsql-6731-batched-query-roundtrips",
+      "title": "Npgsql #6731 · Two statements can share one roundtrip when submitted in one batch",
+      "title_zh": "Npgsql #6731 · 两条语句合为一个批次后只需一次数据库往返",
+      "summary": "The linked Npgsql guide sends two statements with one batch and reads their results in order. Running the commands separately and awaiting each needs two roundtrips. The maintainer explained that separately executing concurrent queries required separate connections at the time of the discussion. The issue has no timing comparison between batching and independent connections.",
+      "summary_zh": "Npgsql 的文档示例将两条语句一次发出，再按顺序读取各自结果。逐条发送并等待需要两次数据库往返，合为一个批次只需一次。维护者说明，当时若要独立并发执行查询，每个查询需要独立连接。讨论未提供批处理与多连接之间的延迟对照。",
+      "path": "data/investigations/npgsql-6731-batched-query-roundtrips.json",
+      "checked_at": "2026-12-05T10:54:01.199334+00:00"
     }
   ],
   "deferred_registry": [
@@ -87943,25 +88047,30 @@
     "previous_observed_at": "2026-12-05T08:19:18+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T10:43:42+00:00",
+  "ledger_refreshed_at": "2026-12-05T10:54:38+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T10:43:42+00:00",
+    "assembled_at": "2026-12-05T10:54:38+00:00",
     "comparison_reported_at": "2026-12-05T10:13:37+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1120,
+    "review_decisions": 1125,
     "new_review_decision_ids": [
       "apache--datafusion--6518",
+      "apache--datafusion-ballista--1321",
       "apache--datafusion-ballista--2410",
+      "dotnet--runtime--15963",
+      "dotnet--runtime--32125",
       "duckdb--duckdb--22519",
       "golang--go--61405",
       "golang--go--61897",
       "kvcache-ai--mooncake--4856",
       "lmcache--lmcache--3430",
       "lmcache--lmcache--4667",
+      "npgsql--npgsql--6731",
       "pytorch--pytorch--49440",
       "sgl-project--sglang--11762",
+      "stackexchange--stackexchange.redis--1035",
       "tikv--tikv--3695",
       "vllm-project--vllm--40846"
     ],
