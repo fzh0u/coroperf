@@ -1,0 +1,232 @@
+{
+  "checked_at": "2026-12-05T07:05:05.536420+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--1387",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Shuffle writers performed synchronous file I/O on Tokio workers. In a separate responsiveness test, moving that work to the blocking pool cut the probe delay from 3–8 s to 2–8 ms. Shuffle timings on tmpfs changed much less. At five million rows and 100 output partitions, the reported time fell 4.4% at concurrency four and rose 0.9% at concurrency eight. The handoff was merged.",
+    "zh-CN": "shuffle 写入原先在 Tokio 工作线程上同步执行文件 I/O。上游单独测量运行时响应性时，把这部分工作转到阻塞线程池后，探针延迟从 3–8 秒降到 2–8 毫秒。tmpfs 上的 shuffle 耗时变化较小。500 万行、100 个输出分区时，并发 4 缩短 4.4%，并发 8 增加 0.9%。线程交接的改动已合并。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/1387",
+  "source_issue_body_sha256": "1c1dbf517242bb9a0fa553fa392e72bc8ea430f0797238c80c043fb0e3224dfe",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-05-09T18:39:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The probe comparison and the two changed writer paths identify synchronous work on Tokio workers as the cause of delayed co-located tasks in the reported test.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/977b5ba8ef8b0c0ae2d11628b342af1947744ecb/ballista/core/src/execution_plans/shuffle_writer.rs#L267-L288",
+      "file_sha256": "e8384148e72edf8720894be3daa1eea0ded59bf6b1db86c0a691092a438c3a70",
+      "scope": "Hash repartition passes work through a bounded channel to the blocking pool."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/977b5ba8ef8b0c0ae2d11628b342af1947744ecb/ballista/core/src/utils.rs#L182-L202",
+      "file_sha256": "e44870ea9ed7afe99574c6defa7d5dfd4bb35d9ceabf8d221ebc40ba2554fcbc",
+      "scope": "The no-repartition path hands off synchronous writes as well."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista shuffle writer, upstream runtime probe and tmpfs shuffle benchmark",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 1000000,
+          "input_partitions": 8,
+          "output_partitions": 100,
+          "concurrency": 4,
+          "table_before": 114,
+          "table_after": 97,
+          "reported_change_pct": -14.4,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 1000000,
+          "input_partitions": 8,
+          "output_partitions": 100,
+          "concurrency": 8,
+          "table_before": 98,
+          "table_after": 93,
+          "reported_change_pct": -4.7,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 5000000,
+          "input_partitions": 8,
+          "output_partitions": 100,
+          "concurrency": 1,
+          "table_before": 648,
+          "table_after": 650,
+          "reported_change_pct": 0.4,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 5000000,
+          "input_partitions": 8,
+          "output_partitions": 100,
+          "concurrency": 4,
+          "table_before": 284,
+          "table_after": 272,
+          "reported_change_pct": -4.4,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 5000000,
+          "input_partitions": 8,
+          "output_partitions": 100,
+          "concurrency": 8,
+          "table_before": 291,
+          "table_after": 293,
+          "reported_change_pct": 0.9,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 10000000,
+          "input_partitions": 8,
+          "output_partitions": 100,
+          "concurrency": 4,
+          "table_before": 498,
+          "table_after": 487,
+          "reported_change_pct": -2.4,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 5000000,
+          "input_partitions": 8,
+          "output_partitions": 50,
+          "concurrency": 4,
+          "table_before": 155,
+          "table_after": 164,
+          "reported_change_pct": 6.3,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 5000000,
+          "input_partitions": 8,
+          "output_partitions": 200,
+          "concurrency": 4,
+          "table_before": 486,
+          "table_after": 491,
+          "reported_change_pct": 1.0,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 5000000,
+          "input_partitions": 8,
+          "output_partitions": 200,
+          "concurrency": 8,
+          "table_before": 475,
+          "table_after": 473,
+          "reported_change_pct": -0.4,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Tmpfs shuffle benchmark, three runs averaged, rounded table values",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 5000000,
+          "input_partitions": 4,
+          "output_partitions": 100,
+          "concurrency": 4,
+          "table_before": 238,
+          "table_after": 241,
+          "reported_change_pct": 1.2,
+          "raw_table_unit": "unstated in upstream table"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/apache/datafusion-ballista/pull/1537",
+          "sample_kind": "Separate upstream runtime responsiveness probe, range in milliseconds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inline_sync_io_ms": [
+            3000,
+            8000
+          ],
+          "blocking_pool_io_ms": [
+            2,
+            8
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 11,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The runtime probe and shuffle timing table are separate experiments. The table omits a duration unit. Tmpfs results do not establish physical-disk performance.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/apache/datafusion-ballista/pull/1537",
+    "state": "merged",
+    "merged": true
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/1537",
+    "body_sha256": "45c9595f031dba327761cb461bfdc807b5bcefa2d531e242247745b7bd5d6275"
+  }
+}

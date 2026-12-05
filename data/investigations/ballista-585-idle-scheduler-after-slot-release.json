@@ -1,0 +1,93 @@
+{
+  "checked_at": "2026-12-05T07:05:06.908913+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--585",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A job queued on the second scheduler when all slots were taken. Completions went to the first scheduler, leaving the owner of the queued job without a new scheduling event. The merged change adds a configurable retry after an empty reservation. Its regression checks the retry event with a 1 ms timer. No two-scheduler trace follows a slot release through to the waiting job’s start.",
+    "zh-CN": "所有槽位占满时，第二个调度器收到一个作业。先前任务的完成事件只回到第一个调度器，等待作业的所有者没有新事件来重试。合并的改动允许在槽位申请落空后定时重试。回归测试用 1 毫秒定时器检查重试事件，但没有双调度器下从槽位释放一直跟到作业启动的记录。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/585",
+  "source_issue_body_sha256": "ae0c546a40138aa42595352e6649e871201c5e6bd97d073bc045c266f6c8ffaa",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-02-04T09:14:46Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Event ownership explains the reported missed scheduling opportunity. The test covers generation of the retry event.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/bdef3337cb8427aea8d47acd42da380d5b9c9648/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L164-L189",
+      "file_sha256": "299d8da553c5a2bd65bf80945a29b88029a22a31029860d1a5c164a61d5bc21c",
+      "scope": "With retry enabled an empty reservation schedules another submission event after the configured delay."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/bdef3337cb8427aea8d47acd42da380d5b9c9648/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L369-L380",
+      "file_sha256": "299d8da553c5a2bd65bf80945a29b88029a22a31029860d1a5c164a61d5bc21c",
+      "scope": "The merged unit-test fixture configures a 1 ms retry interval."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/bdef3337cb8427aea8d47acd42da380d5b9c9648/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L395-L409",
+      "file_sha256": "299d8da553c5a2bd65bf80945a29b88029a22a31029860d1a5c164a61d5bc21c",
+      "scope": "The test checks the event identity and retry flag."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista push scheduling, two schedulers and merged event-loop regression",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/issues/585",
+          "sample_kind": "Upstream two-scheduler account of task slot availability",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scheduler_count": 2,
+          "second_job_slot_availability_at_submission": 0,
+          "completion_events_at_second_scheduler_from_first_job": 0,
+          "observed_second_job_start": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/bdef3337cb8427aea8d47acd42da380d5b9c9648/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L369-L380",
+          "sample_kind": "Configuration in merged scheduler regression",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_retry_interval_ms": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/bdef3337cb8427aea8d47acd42da380d5b9c9648/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L395-L409",
+          "sample_kind": "Assertion in merged scheduler regression",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_next_event": "JobSubmitted",
+          "expected_resubmit_flag": true,
+          "job_identity_preserved": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The example reports job behavior without elapsed timings. The unit-test timer is a configured delay. The test does not time dispatch on a two-scheduler cluster.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/apache/datafusion-ballista/pull/586",
+    "state": "merged",
+    "merged": true
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/586",
+    "body_sha256": "678c90bf31afbd395aa8120ceb56cb86a440c04451d64f068b9de66e136f2769"
+  }
+}

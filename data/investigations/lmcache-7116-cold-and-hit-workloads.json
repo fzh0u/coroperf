@@ -1,0 +1,145 @@
+{
+  "checked_at": "2026-12-05T07:05:05.877527+00:00",
+  "discovery_issue_id": "lmcache--lmcache--7116",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The cold path computed all 498 prompt tokens, while each cache-hit path computed 114 after reusing 384. In the original 30-thread run even vLLM’s native cache changed the second output token. In a 14-thread matched test, the native and LMCache counters independently confirmed 384 hits and the two paths agreed on all 32 output tokens and the checked log probabilities. The original divergence did not repeat on the i9-12900 for the same prompt.",
+    "zh-CN": "冷请求计算全部 498 个提示 token，两条命中路径都复用了 384 个，只需计算 114 个。原始 30 线程运行中，即使用 vLLM 原生缓存，第二个输出 token 也发生变化。上游在 14 线程的同条件比较中用计数器分别确认两条路径都命中 384 个，32 个输出 token 及所检查的对数概率全部一致。相同提示在 i9-12900 上未重现原始差异。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/7116",
+  "source_issue_body_sha256": "643ca196ff092e13d47eb2808d39d4b348e07a5f0b537e48e96b712a47dbed57",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-03T17:12:45Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original cold-versus-hit comparison changed prefill work. The native cache control demonstrates that the original output difference did not require LMCache.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/62aa4d3ea7d5aab311b7d6015f6d80b51c49208d/.github/scripts/compare_cpu_cache_hits.py#L233-L250",
+      "file_sha256": "16fc93bb8d4ec63b0db3460fe5b3bf6c5c0cfaad4cc9ba5d51596e471750491e",
+      "scope": "The candidate checks native and external hit counters separately before comparing output tokens and candidate probabilities."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache CPU end-to-end hit accounting with vLLM split-KV attention",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/7116",
+          "sample_kind": "Buildkite prompt, cold and native cached greedy outcomes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "omp_threads": 30,
+          "reused_prefix_tokens": 384,
+          "cold_second_token_id": 50118,
+          "native_hit_second_token_id": 133,
+          "stored_loaded_lmcache_kv_byte_identical": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/pull/7142",
+          "sample_kind": "Counters verified across each of three CPU end-to-end test legs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "cold",
+          "omp_threads": 14,
+          "prompt_tokens": 498,
+          "native_hit_tokens": 0,
+          "lmcache_hit_tokens": 0,
+          "computed_prompt_tokens": 498
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/pull/7142",
+          "sample_kind": "Counters verified across each of three CPU end-to-end test legs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "native prefix hit",
+          "omp_threads": 14,
+          "prompt_tokens": 498,
+          "native_hit_tokens": 384,
+          "lmcache_hit_tokens": 0,
+          "computed_prompt_tokens": 114
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/pull/7142",
+          "sample_kind": "Counters verified across each of three CPU end-to-end test legs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "LMCache prefix hit",
+          "omp_threads": 14,
+          "prompt_tokens": 498,
+          "native_hit_tokens": 0,
+          "lmcache_hit_tokens": 384,
+          "computed_prompt_tokens": 114
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/pull/7142",
+          "sample_kind": "Candidate CI comparison, three local test legs on i9-12900",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_leg_seconds": [
+            70,
+            69,
+            71
+          ],
+          "matched_generated_tokens": 32,
+          "compared_top_k": 20,
+          "native_vs_lmcache_outputs_equal": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/pull/7142",
+          "sample_kind": "Earlier revision on i9-12900, longer-prompt control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens": 1310,
+          "omp_threads": 14,
+          "trials": 12,
+          "cold_diverged_at_position_1": 12,
+          "native_vs_lmcache_outputs_equal": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/LMCache/LMCache/pull/7142",
+          "sample_kind": "Earlier i9-12900 control for original 498-token prompt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens": 498,
+          "original_divergence_seen": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These comparisons establish a reference-test mismatch for this prompt and model. Hardware and thread count matter. No inference latency improvement or particular floating-point instruction was measured.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/LMCache/LMCache/pull/7142",
+    "state": "open",
+    "merged": false
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/7142",
+    "body_sha256": "f2f791bf3d42029f346bd862b7da645972eb3af02c23f63f1dc1c30ac62adc88"
+  }
+}

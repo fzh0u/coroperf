@@ -1,0 +1,137 @@
+{
+  "checked_at": "2026-12-05T07:05:06.224920+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--6067",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A native stack from initialization shows the buddy allocator passing 2,147,483,648 bytes through to RDMA registration. The pool refill size explains this request even when later transfers use smaller buffers. An upstream candidate verified 4 KiB, 2 MiB and 2 MiB plus one byte on two hosts with a 2 MiB refill. The affected NIC’s translation-table usage was not measured.",
+    "zh-CN": "初始化时的原生栈显示，伙伴分配器将 2,147,483,648 字节一路传到 RDMA 注册函数。这解释了为何一次内存池补充就会注册 2 GiB。候选改动以 2 MiB 补充内存池，在两台主机上验证了 4 KiB、2 MiB 和 2 MiB 加 1 字节的读写。原网卡的地址转换表占用量仍缺实测。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/6067",
+  "source_issue_body_sha256": "936d7ffe0989ad807b5b7818bbf97e269ad59af6081eb9f891f7b67d358626b4",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T11:11:31Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The trace establishes the origin and size of the host registration.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6407c2be5fb9fcccbdd9bcb10550d3441653d1d8/mooncake-integration/transfer_engine/transfer_engine_py.cpp#L534-L545",
+      "file_sha256": "c2d2f910bc395ff02b42c1db8abf03aefcb366f2d2e24e5398b5395d87cf214b",
+      "scope": "The allocation path passes the full raw buffer capacity to registration."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6407c2be5fb9fcccbdd9bcb10550d3441653d1d8/mooncake-integration/transfer_engine/transfer_engine_py.cpp#L557-L566",
+      "file_sha256": "c2d2f910bc395ff02b42c1db8abf03aefcb366f2d2e24e5398b5395d87cf214b",
+      "scope": "The old buddy refill allocates the entire default-sized region."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/73aae069581b2c7bec2138a9131d4ef621482616/mooncake-integration/transfer_engine/transfer_engine_py.cpp#L571-L579",
+      "file_sha256": "94d3446937d1ba52ff29ceb83e0a122083e3acd999df17766d1fba8e23d34c84",
+      "scope": "The candidate uses the selected capacity when refilling the buddy pool."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++/Python",
+      "runtime": "Mooncake Python TransferEngine, reporter debugger trace and separate RoCE test",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/user-attachments/assets/e3e317de-67ae-4c20-9bf9-1bdebc710fbc",
+          "sample_kind": "Native debugger trace, seven contiguous frames from screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "mooncake::RdmaContext::registerMemoryRegion",
+            "mooncake::RdmaTransport::registerLocalMemory",
+            "mooncake::TransferEngine::registerLocalMemory",
+            "TransferEnginePy::allocateRawBuffer",
+            "TransferEnginePy::doBuddyAllocate",
+            "TransferEnginePy::initializeExt",
+            "TransferEnginePy::initialize"
+          ],
+          "registration_bytes": 2147483648,
+          "raw_allocation_capacity_bytes": 2147483648
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/6107",
+          "sample_kind": "Upstream two-host RoCE functional check with smaller pool refill",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "refill_bytes": 2097152,
+          "payload_bytes": 4096,
+          "write_and_read_verified": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/6107",
+          "sample_kind": "Upstream two-host RoCE functional check with smaller pool refill",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "refill_bytes": 2097152,
+          "payload_bytes": 2097152,
+          "write_and_read_verified": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/6107",
+          "sample_kind": "Upstream two-host RoCE functional check with smaller pool refill",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "refill_bytes": 2097152,
+          "payload_bytes": 2097153,
+          "write_and_read_verified": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    },
+    "recorded_stack": {
+      "source": "https://github.com/user-attachments/assets/e3e317de-67ae-4c20-9bf9-1bdebc710fbc",
+      "observation_id": 1,
+      "frames_root_to_leaf": [
+        "TransferEnginePy::initialize",
+        "TransferEnginePy::initializeExt",
+        "TransferEnginePy::doBuddyAllocate",
+        "TransferEnginePy::allocateRawBuffer",
+        "mooncake::TransferEngine::registerLocalMemory",
+        "mooncake::RdmaTransport::registerLocalMemory",
+        "mooncake::RdmaContext::registerMemoryRegion"
+      ],
+      "transcribed_branch_count": 1,
+      "folded_sha256": "e8403b2ac9e02078edace28c8491c0d93cc1f935279cc53092b0f03ea6bb15a3"
+    }
+  },
+  "limits": "The screenshot records one stack, not a latency profile. The two-host check does not identify the failing NIC’s hardware limit or measure throughput.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/6067#issuecomment-7409378063": "184eabc7f5041d758b2820c62b816b92922746617ad21b8cbf2964479ea9447e",
+    "https://github.com/kvcache-ai/Mooncake/issues/6067#issuecomment-7407449973": "3da01db86d4a8643a47d69e7ed77e257b1b15a954c532fd53292f6c04103976d"
+  },
+  "image_sources": [
+    {
+      "url": "https://github.com/user-attachments/assets/e3e317de-67ae-4c20-9bf9-1bdebc710fbc",
+      "containing_comment": "https://github.com/kvcache-ai/Mooncake/issues/6067#issuecomment-7409378063",
+      "file_sha256": "f230f6ae85a5d075f54fa3106df67386ef48cd71bfa9fdc84f21a778cd393825"
+    }
+  ],
+  "fix_state": {
+    "html_url": "https://github.com/kvcache-ai/Mooncake/pull/6107",
+    "state": "open",
+    "merged": false
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/6107",
+    "body_sha256": "dcc24f45e69c15f097a0ee6b6b4ad4da27183ba26c762fd9496e1c9a0a6b7c6d"
+  }
+}
