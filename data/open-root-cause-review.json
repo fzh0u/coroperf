@@ -6103,8 +6103,8 @@
         "zh-CN": "单卡 GB10 上有两个请求长期处于 running，token 计数停了 75 分钟，健康检查和指标仍有应答。报告提供了镜像修订和引擎配置，缺少卡住时的 kernel 捕获与原始请求内容。"
       },
       "patch": {
-        "en": "FlashInfer 0.6.14 fixes another GDN prefill kernel covered in the same issue. #46342 concerns structured decoding, #37750 proposes multi-GPU event placement, and #37700 addresses SM12x FLA autotuning and shared-memory constraints. The September report lacks evidence that any of those changes or the sampler or GEMM workarounds resolve its stall.",
-        "zh-CN": "FlashInfer 0.6.14 修了同一讨论里的另一条 GDN prefill 路径。#46342 涉及结构化解码，#37750 提议调整多卡 event 的设备，#37700 处理 SM12x 的 FLA 调优和共享内存限制。9 月的 GB10 报告尚无证据表明这些改动或 sampler／GEMM 绕法解决了它的停滞。"
+        "en": "The Dec 4 upstream update describes the FlashInfer Blackwell GDN prefill fix for a different trace in the issue. The selected September GB10 startup log names Triton/FLA for GDN prefill and FlashInfer for attention. The available evidence does not verify that fix on the GB10 stall.",
+        "zh-CN": "上游 12 月 4 日更新提到 FlashInfer 对 Blackwell GDN 预填充的修复，引用的是同一 issue 中另一份轨迹。9 月 GB10 的启动记录显示 GDN 预填充使用 Triton/FLA，注意力后端使用 FlashInfer。尚无这项修复消除该 GB10 停滞的验证记录。"
       },
       "coroperf_addition": {
         "en": "Join frontend asyncio request lifetimes to EngineCore steps using the request ID. Add host-side engine dispatch and CUDA launch or wait observations to identify the last progressing step. A device trace is needed to identify a resident kernel.",
@@ -6123,12 +6123,12 @@
         "zh-CN": "匹配原单卡 GB10 环境及请求形态，包括共享前缀。在同等负载时长下对比请求完成和 token 进展。修复需要消除已观测到的同一种停滞，并记录正常吞吐。"
       },
       "limits": {
-        "en": "This entry covers the September GB10 report only. The exact affected input and device evidence remain missing. CoroPerf has not reproduced or diagnosed that incident locally.",
-        "zh-CN": "本条只覆盖 9 月的 GB10 报告。原失败输入和设备侧证据仍缺失，本地尚未复现或定位该事故。"
+        "en": "The throughput values are reporting-window averages. Neither the exact instant of the last token nor its request or kernel identity appears in the log. A 200 access line gives no evidence that a streamed response delivered tokens.",
+        "zh-CN": "吞吐值是采样窗口的平均数。日志缺少最后一个 token 的精确时刻、所属请求及设备内核标识。仅凭 HTTP 200 访问记录无法判断流式响应是否交付了 token。"
       },
       "first_step": {
-        "en": "Obtain a failing request trace on the reported GB10 build and capture backend selection and the stalled engine step.",
-        "zh-CN": "优先在报告对应的 GB10 构建上取得一次失败请求轨迹，同时记录后端选择和停住的引擎 step。"
+        "en": "Link one of the two running requests to its last emitted token and to the corresponding engine-step and device completion in an affected-run trace.",
+        "zh-CN": "按运行中请求的 ID，在故障记录中对齐最后交付的 token、对应引擎调度步和设备完成事件。"
       },
       "input_gap": {
         "en": "A matching GB10 image and model, failing request pattern and an on-stall device capture.",
@@ -6138,18 +6138,27 @@
       "upstream_state": "open",
       "root_cause_confirmed": false,
       "new_execution": false,
-      "last_source_check": "2026-12-01T16:45:52.288165+00:00",
-      "last_status_check": "2026-12-05T01:00:35+00:00",
-      "status_check_method": "Rendered issue state / API fallback",
-      "last_upstream_activity": "2026-10-19T14:07:14Z",
-      "upstream_comment_count": 37,
+      "last_source_check": "2026-12-05T02:45:54.279256+00:00",
+      "last_status_check": "2026-12-05T02:45:54.279256+00:00",
+      "status_check_method": "GitHub issues API",
+      "last_upstream_activity": "2026-12-04T16:41:09Z",
+      "upstream_comment_count": 38,
       "upstream_reaction_count": 1,
       "fix_screen": "no_matching_cause_or_fix_found_in_scope",
-      "source_review_path": "data/open-issues-popular-20261202.json",
+      "source_review_path": "data/investigations/vllm-37729-gb10-throughput-and-api-timing.json",
       "source_review_result": {
-        "en": "GitHub shows 1 issue reactions and 37 comments. The public discussion and related pull requests were reviewed for the scoped failure.",
-        "zh-CN": "GitHub 主帖有 1 个表态、37 条评论。已通读公开讨论，并按本条所述故障检查相关 PR。"
-      }
+        "en": "The pinned log records 16 HTTP 200 responses after the final zero-throughput sample, including ten generation endpoint access records, one health check, four metrics reads and one model-list query. The last metrics read was 74 min 23 s after that sample. The access lines give no generated-token count or request-completion marker.",
+        "zh-CN": "固定版本的日志在最后一次零吞吐采样之后记录了 16 条 HTTP 200，包括 10 条生成接口访问、1 次健康检查、4 次指标读取和 1 次模型列表查询。最后一次指标读取距零吞吐采样 74 分 23 秒。访问日志没有每个请求的生成 token 数或请求完成标记。"
+      },
+      "diagnosis_result": {
+        "en": "The final five throughput samples in the September GB10 log show generation falling from 27.0 to 20.0, 17.9, 2.2 and then 0.0 tokens/s. All five show two running requests and zero waiting. KV-cache use stayed at 11.2% over the last three samples. Token progress stopped while the API server continued to answer. The last executing operation in EngineCore remains unknown.",
+        "zh-CN": "9 月 GB10 日志最后 5 个采样中，生成吞吐从 27.0 依次降至 20.0、17.9、2.2、0.0 token/秒。每次都有 2 个运行中请求、0 个等待请求，最后 3 次的 KV 缓存占用率均为 11.2%。token 停止推进时，API 服务仍能应答。EngineCore 最后执行到哪一步仍未知。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf imported five timestamped throughput samples and the 16 subsequent access rows. The last sample with nonzero generation was at 07:54:37 UTC. The zero sample was at 07:54:47 UTC. The reporter separately observed unchanged cumulative prompt and generation token counts for about 75 min. The attached access log contains no time series for those counters.",
+        "zh-CN": "CoroPerf 离线读取了 5 个带时间戳的吞吐采样和随后 16 条访问记录。最后一次非零生成吞吐出现在 UTC 07:54:37，零吞吐采样出现在 07:54:47。报告者另行观察到输入和生成 token 累计数约 75 分钟未变，所附访问日志没有给出这两个计数器的逐次读数。"
+      },
+      "upstream_follow_up_url": "https://github.com/vllm-project/vllm/issues/37729#issuecomment-5845213785"
     },
     {
       "id": "oven-sh--bun--17723",
