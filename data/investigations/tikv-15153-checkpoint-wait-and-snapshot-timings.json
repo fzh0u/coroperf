@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-05T23:50:05.147074+00:00",
+  "discovery_issue_id": "tikv--tikv--15153",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Region 388 logged a completed snapshot of 6,201,390,796 bytes in 1,679.86 seconds. The first request for a replacement snapshot preceded peer destruction by 190 ms. During cleanup, TiKV paused the tablet’s RocksDB background work while the checkpoint needed a memtable flush. The flush scheduler returned while paused, leaving the async read worker waiting. Merged PR #15174 tests that a checkpoint returns an error while paused and succeeds after work resumes. The logs give no duration for the blocked checkpoint.",
+    "zh-CN": "Region 388 的上一份快照已发送完成，大小为 6,201,390,796 字节，耗时 1,679.86 秒。首次请求新快照后 190 毫秒，日志记录该 peer 已销毁。清理 tablet 时，TiKV 暂停了 RocksDB 后台任务，而检查点正等待 memtable 刷盘。暂停期间调度器不再安排刷盘，异步读取线程因此持续等待。已合并的 PR #15174 用回归测试检查了暂停时创建检查点会返回错误、恢复后可以成功。日志没有给出这次阻塞的持续时间。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/15153",
+  "source_issue_body_sha256": "d649905dab780c317308b8dbc891230c46f1e13ec9302794c48ba894d0828eda",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-07-31T05:08:40Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Region-specific logs, upstream diagnosis, the reported cleanup path and the merged regression test support the checkpoint wait during tablet cleanup.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tikv/tikv/blob/c27b43018ca83bd4103abf627c50293b841396bd/components/raftstore-v2/src/worker/tablet.rs#L329-L349",
+      "file_sha256": "16eb2c4e85fa2c693296926825a5468193ec5122bd98a09a093100f2f26fda20",
+      "scope": "On the reported TiKV revision, preparation for tablet destruction pauses its background work."
+    },
+    {
+      "url": "https://github.com/facebook/rocksdb/blob/86634885ebb59bd7a7950db9a540d80a3ac4ad7e/db/db_impl/db_impl_compaction_flush.cc#L2648-L2651",
+      "file_sha256": "b3135f2856b97e27179176b6f391e0824320de217b6ae2d763c2dce72d8c4b39",
+      "scope": "The RocksDB scheduling code cited in the discussion returns while background work is paused."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/7e8ae8d1f90a912ada4ca9b852e5617f515bb4db/components/engine_rocks/src/checkpoint.rs#L57-L69",
+      "file_sha256": "f863f820d2901c1dfede9493ca563516ffb03c4545c1611ddf7f68033ed0b464",
+      "scope": "The merged regression test expects checkpoint creation to return an error while paused and succeed after work resumes."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust / C++",
+      "runtime": "TiKV at c27b4301, discussion-linked RocksDB source, merged PR 15174",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/15153",
+          "sample_kind": "Earlier completed snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "snapshot_key": "388_793_10_81334",
+          "duration_s": 1679.861224686,
+          "size_bytes": 6201390796
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tikv/tikv/issues/15153",
+          "sample_kind": "New snapshot and peer destruction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "region_id": 388,
+          "interval_from_first_new_snapshot_request_to_peer_destroyed_ms": 190
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tikv/tikv/issues/15153#issuecomment-1643618971",
+          "sample_kind": "Upstream diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checkpoint_waits_for": "memtable flush",
+          "tablet_background_work": "paused"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tikv/tikv/blob/c27b43018ca83bd4103abf627c50293b841396bd/components/raftstore-v2/src/worker/tablet.rs#L329-L349",
+          "sample_kind": "Tablet cleanup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pauses_background_work": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/facebook/rocksdb/blob/86634885ebb59bd7a7950db9a540d80a3ac4ad7e/db/db_impl/db_impl_compaction_flush.cc#L2648-L2651",
+          "sample_kind": "RocksDB scheduler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schedules_flush_while_paused": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tikv/tikv/blob/7e8ae8d1f90a912ada4ca9b852e5617f515bb4db/components/engine_rocks/src/checkpoint.rs#L57-L69",
+          "sample_kind": "Merged regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checkpoint_while_paused": "error",
+          "checkpoint_after_resume": "success"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tikv/tikv/issues/15153#issuecomment-1657609060",
+          "sample_kind": "Upstream fix reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merged_pull_request": 15174
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 190 ms interval is between log events. The duration of the older, completed transfer and the one-minute CPU rate query window do not measure the later stall.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/15153#issuecomment-1643618971": "e3261c8dbbbe87f509f0b4216b9451ed41a9aac098c690b366f970c4fc348c12",
+    "https://github.com/tikv/tikv/issues/15153#issuecomment-1657609060": "5be5d297d8ddfd3ae86ec5659cc79485c6cad52fcd0de844f56a223f3d6dac1c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "reported TiKV revision": "c27b43018ca83bd4103abf627c50293b841396bd",
+    "merged PR 15174": "7e8ae8d1f90a912ada4ca9b852e5617f515bb4db",
+    "discussion-linked RocksDB revision": "86634885ebb59bd7a7950db9a540d80a3ac4ad7e"
+  }
+}

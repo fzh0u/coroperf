@@ -1,0 +1,137 @@
+{
+  "checked_at": "2026-12-05T23:50:05.145985+00:00",
+  "discovery_issue_id": "grpc--grpc-go--2355",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A participant reported short bursts of 30–60 messages/s, each containing 262,144 integers, or 7.86–15.73 million integers/s of input. gRPC-Go supports one sender per stream. Both send paths encode and optionally compress a message before handing it to the transport, so serializing the whole call also serializes this CPU work. The original reporter found compression took longer than sending after adding a mutex. No stage timings, throughput gain or stack for the original hang were supplied.",
+    "zh-CN": "一位参与者报告短时负载为每秒 30–60 条消息，每条包含 262,144 个整数，折合每秒输入约 786 万至 1,573 万个整数。gRPC-Go 每条流支持一个发送者。客户端和服务端都在交给传输层前完成编码和可选的压缩，因此把整个发送调用串行化也会串行执行这部分 CPU 工作。原报告者加锁后观察到压缩耗时超过发送。讨论没有给出分阶段耗时、吞吐增益或最初卡住时的调用栈。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/2355",
+  "source_issue_body_sha256": "024bdd2c5f2fdf84be986f8dc72d8e689a628520ad3e1da4c40ec346b00b8268",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-04-30T23:03:03Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The API contract and the cost included in a serialized send are established. The precise blocked operation in the original hang was not captured.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/491af2b0a46021e419be712e762e78290a333ba9/stream.go#L97-L109",
+      "file_sha256": "469e5e564249ab26a339e4e6a8f5f295163973bf099ea6444fc0538cf576a98e",
+      "scope": "Client stream documentation permits one active sender and describes transport flow control."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/491af2b0a46021e419be712e762e78290a333ba9/stream.go#L966-L980",
+      "file_sha256": "469e5e564249ab26a339e4e6a8f5f295163973bf099ea6444fc0538cf576a98e",
+      "scope": "Server SendMsg encodes and optionally compresses the message before the transport write."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/491af2b0a46021e419be712e762e78290a333ba9/stream.go#L623-L638",
+      "file_sha256": "469e5e564249ab26a339e4e6a8f5f295163973bf099ea6444fc0538cf576a98e",
+      "scope": "Client SendMsg prepares the encoded payload before invoking the transport send path."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "gRPC-Go revision 491af2b0 cited in the discussion, original reporter on Go 1.11",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/issues/2355#issuecomment-431472242",
+          "sample_kind": "Participant’s transient streaming workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "messages_per_s_range": [
+            30,
+            60
+          ],
+          "integers_per_message": 262144,
+          "derived_integers_per_s_range": [
+            7864320,
+            15728640
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/issues/2355",
+          "sample_kind": "Original reporter after serializing sends",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "compression_time_reported_greater_than_send_time": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/blob/491af2b0a46021e419be712e762e78290a333ba9/stream.go#L97-L109",
+          "sample_kind": "Per-stream concurrency contract",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrent_senders_supported": 1,
+          "simultaneous_receive_allowed": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/blob/491af2b0a46021e419be712e762e78290a333ba9/stream.go#L623-L638",
+          "sample_kind": "Client send path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "encode_before_compress": true,
+          "preparation_before_transport": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/blob/491af2b0a46021e419be712e762e78290a333ba9/stream.go#L966-L980",
+          "sample_kind": "Server send path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preparation_before_transport": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/grpc/grpc-go/issues/2355#issuecomment-431203142",
+          "sample_kind": "Maintainer decision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrent_SendMsg_enabled_by_issue": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/grpc/grpc-go/issues/2355#issuecomment-431474681",
+          "sample_kind": "Another participant’s large-message workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preparation_reported_slower_than_write": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The numerical rate is a different participant’s transient message workload. The derived integer count is not wire bandwidth or a benchmark of completed RPCs.",
+  "upstream_comment_sha256": {
+    "https://github.com/grpc/grpc-go/issues/2355#issuecomment-431472242": "65365a55d972b3ea7a6a7e5b17bca52c0b539960e64307b20b31d01ef662ad2d",
+    "https://github.com/grpc/grpc-go/issues/2355#issuecomment-431203142": "d5ee779cee756c5eb14273da8a86338362283b120847da9f50a28eb663e74043",
+    "https://github.com/grpc/grpc-go/issues/2355#issuecomment-431474681": "9d3c53b0695c25f9ca69116586d9680183782d04f389475c1b0cad0b210aefa2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "discussion-linked revision": "491af2b0a46021e419be712e762e78290a333ba9"
+  }
+}

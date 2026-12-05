@@ -1,0 +1,149 @@
+{
+  "checked_at": "2026-12-05T23:51:04.801916+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--368",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In pgJDBC 9.4-1202 the application’s statement close and a DBCP2 finalizer both reached the same connection’s statement cache. Unsynchronized cache mutations produced ConcurrentModificationException. Merged PR #392 protects borrowing and returning with the same monitor and guards duplicate returns. The reporter’s 20 minutes covered the full procedure that led to the exception. The regression test has separate thresholds of 2 seconds and 10,000 cleanups. No per-close latency was reported. The application’s unclosed statements remained a separate issue.",
+    "zh-CN": "在 pgJDBC 9.4-1202 中，应用关闭语句时，DBCP2 终结器也在归还语句，两者访问同一连接的缓存。缓存更新缺少同步，抛出了 ConcurrentModificationException。已合并的 PR #392 为缓存借出和归还加上同一把锁，并防止重复归还。报告者提到的 20 分钟是从开始操作到重现异常的流程用时。回归测试设置了 2 秒和 10,000 次清理两个门槛。上游没有报告单次关闭延迟，应用遗漏关闭语句的问题也仍需单独处理。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/368",
+  "source_issue_body_sha256": "df2867fddbb21740f0bec36bf263dd6242f2cacd0300b885f3adc7ec6e29387a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2015-10-31T08:47:55Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Both captured stacks, the upstream diagnosis and the matching release and fixed sources identify concurrent statement-cache mutations.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/8e3e868792a27625c65021f7733661614c02aaa0/org/postgresql/jdbc2/AbstractJdbc2Connection.java#L98-L106",
+      "file_sha256": "440b7da73dd329e8624376fdf0545c69c73a490c1c85b1947016fc503bcde41b",
+      "scope": "In the reported 9.4-1202 release, connection-local statement cache borrow and return have no common lock."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/e0ad43a735c96ed9719caced96c7750585341e5d/org/postgresql/jdbc2/AbstractJdbc2Connection.java#L102-L116",
+      "file_sha256": "b822e0f5036681d90a17d4b791f2dcb794402d75132d7484895ebce84b88eb17",
+      "scope": "PR 392 protects both operations with the same cache monitor."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/e0ad43a735c96ed9719caced96c7750585341e5d/org/postgresql/jdbc2/AbstractJdbc2Statement.java#L903-L914",
+      "file_sha256": "721158a62dd987190bc9a1d9ee1ff54fc363699f5251abfd5c0e1db69d83ac69",
+      "scope": "The statement close path guards returning a prepared query a second time."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/e0ad43a735c96ed9719caced96c7750585341e5d/org/postgresql/test/jdbc2/StatementTest.java#L608-L619",
+      "file_sha256": "8b4e265b07454d5b21b830c1569f540c26acbd27cdd86bc06e0813533a205775",
+      "scope": "The regression loop has both an elapsed-time threshold and a cleanup-count threshold."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC 9.4-1202, Tomcat DBCP2 and merged PR 392",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/368",
+          "sample_kind": "Original exception stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statement_close_entered_LruCache_put": true,
+          "reported_driver": "9.4-1202"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/368#issuecomment-146752731",
+          "sample_kind": "Reporter’s diagnostic workflow",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workflow_time_min": 20,
+          "dbcp_finalizer_on_second_stack": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/368#issuecomment-152715832",
+          "sample_kind": "Upstream diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrent_paths": [
+            "application",
+            "statement finalizer"
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/8e3e868792a27625c65021f7733661614c02aaa0/org/postgresql/jdbc2/AbstractJdbc2Connection.java#L98-L106",
+          "sample_kind": "Reported release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "common_lock_on_cache_borrow_and_return": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/e0ad43a735c96ed9719caced96c7750585341e5d/org/postgresql/jdbc2/AbstractJdbc2Connection.java#L102-L116",
+          "sample_kind": "Merged change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "common_lock_on_cache_borrow_and_return": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/e0ad43a735c96ed9719caced96c7750585341e5d/org/postgresql/jdbc2/AbstractJdbc2Statement.java#L903-L914",
+          "sample_kind": "Merged statement cleanup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checks_closed_state_under_prepared_query_monitor": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/e0ad43a735c96ed9719caced96c7750585341e5d/org/postgresql/test/jdbc2/StatementTest.java#L608-L619",
+          "sample_kind": "Regression loop thresholds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "time_threshold_s": 2,
+          "cleanup_count_threshold": 10000
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/368#issuecomment-146797007",
+          "sample_kind": "Scope of PR 392",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prevents_cache_exception": true,
+          "fixes_application_statement_leak": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The test thresholds describe its stopping condition. Neither they nor the diagnostic workflow are measurements of statement-close latency.",
+  "upstream_comment_sha256": {
+    "https://github.com/pgjdbc/pgjdbc/issues/368#issuecomment-146752731": "f654a15fbcc586f290c6764e2c081b2458135ace2f47763b7ae9a87142401580",
+    "https://github.com/pgjdbc/pgjdbc/issues/368#issuecomment-152715832": "130a00df270fb9168d88dadec071d5ab68b7ead4f194635ffd36641790f51cd6",
+    "https://github.com/pgjdbc/pgjdbc/issues/368#issuecomment-146797007": "dac0a8a2f56737259c1fc921c4d284993317435eb0f3942a75eabcc811468ed6"
+  },
+  "discussion_coverage": {
+    "captured_comments": 20,
+    "upstream_comment_count": 20
+  },
+  "source_versions": {
+    "reported tag REL9_4_1202": "8e3e868792a27625c65021f7733661614c02aaa0",
+    "merged commit of PR 392": "e0ad43a735c96ed9719caced96c7750585341e5d"
+  }
+}
