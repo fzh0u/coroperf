@@ -1,0 +1,130 @@
+{
+  "checked_at": "2026-12-05T22:28:03.857174+00:00",
+  "discovery_issue_id": "netty--netty--8513",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In 4.1.35.Final a channel receives its loop during registration. The registrar invokes the work inline on that loop or submits one task when called from elsewhere. In 5.0.0.Alpha5 the constructor records one final event-loop reference, and register and deregister take no loop argument. The issue proposed a threading contract and supplied no handoff timing or throughput benchmark.",
+    "zh-CN": "4.1.35.Final 在注册时为通道指定事件循环。调用者已在该循环时直接执行注册，否则向目标循环提交一个任务。5.0.0.Alpha5 在构造时就保存一个不可重新赋值的事件循环引用，注册和注销接口都不接受事件循环参数。这是线程模型的设计变更，报告没有线程交接耗时或吞吐对照。"
+  },
+  "issue": "https://github.com/netty/netty/issues/8513",
+  "source_issue_body_sha256": "2d6ee1715efcf7e45872fb3beb3266b24b6e8f626d537d9680123cf9a859e077",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-23T07:42:30Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Two upstream releases establish the ownership boundary. One task submission describes the off-loop branch of the older registration implementation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/dfe657e2d4807f144846273eee451cef4ac36b3a/transport/src/main/java/io/netty/channel/AbstractChannel.java#L464-L479",
+      "file_sha256": "0fe0789540362fd739881b97dc2ead532ad404c74dd6fa09198a4a522372060e",
+      "scope": "4.1.35.Final selects and assigns the loop while registering the channel."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/dfe657e2d4807f144846273eee451cef4ac36b3a/transport/src/main/java/io/netty/channel/AbstractChannel.java#L480-L488",
+      "file_sha256": "0fe0789540362fd739881b97dc2ead532ad404c74dd6fa09198a4a522372060e",
+      "scope": "On the selected loop the register operation is invoked inline. Otherwise the registration is submitted to that loop."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/AbstractChannel.java#L84-L89",
+      "file_sha256": "2b03790935caab422628d65cf5491c3c44292bcfd870d01be22cf58aef0e7235",
+      "scope": "5.0.0.Alpha5 stores its selected loop in a final field."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/AbstractChannel.java#L192-L199",
+      "file_sha256": "2b03790935caab422628d65cf5491c3c44292bcfd870d01be22cf58aef0e7235",
+      "scope": "The constructor takes and records the loop."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/Channel.java#L295-L302",
+      "file_sha256": "8d03ef4027f64e0cb12e9e5f16af10e8795def924eb987d8080aef6efe61f5e8",
+      "scope": "The channel operations to register and deregister use its pipeline and have no loop-selection parameter."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.1.35.Final and 5.0.0.Alpha5",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/8513",
+          "sample_kind": "Issue proposal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "assign_loop_at_construction": true,
+          "measured_handoff_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/blob/dfe657e2d4807f144846273eee451cef4ac36b3a/transport/src/main/java/io/netty/channel/AbstractChannel.java#L464-L479",
+          "sample_kind": "4.1.35.Final ownership assignment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": "registration"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/dfe657e2d4807f144846273eee451cef4ac36b3a/transport/src/main/java/io/netty/channel/AbstractChannel.java#L480-L488",
+          "sample_kind": "4.1.35.Final registration call from off-loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "explicit_event_loop_submissions": 1,
+          "on_loop_submissions_on_this_branch": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/AbstractChannel.java#L84-L89",
+          "sample_kind": "5.0.0.Alpha5 loop field",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "event_loop_fields_for_owner": 1,
+          "final_field": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/AbstractChannel.java#L192-L199",
+          "sample_kind": "5.0.0.Alpha5 ownership assignment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": "channel construction"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/Channel.java#L295-L302",
+          "sample_kind": "5.0.0.Alpha5 register and deregister entry points",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "event_loop_selection_arguments": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No application latency regression or speedup was claimed. The count covers only this registration branch.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/8513#issuecomment-440646849": "d2cd1668e67a15b73b43d0a8d94f4d258d1ef9086c394ab4501c71ca249d8f2c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "netty-4.1.35.Final": "dfe657e2d4807f144846273eee451cef4ac36b3a",
+    "netty-5.0.0.Alpha5": "9e08fdb5c220884c2509d9497d56815982888c06"
+  }
+}
