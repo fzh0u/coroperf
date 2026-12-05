@@ -1,0 +1,172 @@
+{
+  "checked_at": "2026-12-05T20:35:48.788187+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--53",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "asyncpg 0.7.0 prepares a named statement and then binds that name. The reporter saw a missing-statement error through PgBouncer. A direct connection and an explicit transaction both worked. The maintainer attributed the failure to proxy handling of prepared statements outside the transaction. Years later, PgBouncer 1.21.0 added optional tracking on each assigned server connection and reported 15–250% higher throughput in synthetic benchmarks. The original case has no timing or backend-session trace.",
+    "zh-CN": "asyncpg 0.7.0 先创建命名语句，再按名绑定。报告者经过 PgBouncer 时遇到语句不存在，直连或使用显式事务均成功。维护者将故障归因于代理在事务外对预处理语句的处理。多年后，PgBouncer 1.21.0 支持在分配到的后端连接上按需准备语句，发布说明报告合成基准吞吐量提高 15% 至 250%。原案例没有计时或后端会话轨迹。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/53",
+  "source_issue_body_sha256": "78fd1cd15eb01fd77dc1be2c64a0ae5f1a1f9c89c01fcb3e07aebf7a2e940f65",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2016-12-22T15:00:35Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The reporter comparison and maintainer response establish the scope of the proxy compatibility issue. The driver source confirms the use of a named statement.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/e2404e11becf507435203d4dcb5ac5789f5773cb/asyncpg/connection.py#L172-L187",
+      "file_sha256": "22a3fe04a794d15b1d1949aabb109708823bdb985fb07b74cff6945c6f35ecd1",
+      "scope": "On a cache hit asyncpg can reuse a live statement. The miss path prepares a statement before returning it."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/e2404e11becf507435203d4dcb5ac5789f5773cb/asyncpg/connection.py#L463-L470",
+      "file_sha256": "22a3fe04a794d15b1d1949aabb109708823bdb985fb07b74cff6945c6f35ecd1",
+      "scope": "The driver default is one hundred cached statements per connection."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/e2404e11becf507435203d4dcb5ac5789f5773cb/asyncpg/protocol/protocol.pyx#L128-L136",
+      "file_sha256": "1e07eefb790cc3b0d2948364bb342047b666e8efc5bc1f5cd976cb694826a433",
+      "scope": "Preparing without a supplied name generates a protocol-level name using the connection counter."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/e2404e11becf507435203d4dcb5ac5789f5773cb/asyncpg/connection.py#L241-L246",
+      "file_sha256": "22a3fe04a794d15b1d1949aabb109708823bdb985fb07b74cff6945c6f35ecd1",
+      "scope": "fetch binds the selected statement in a separate protocol operation."
+    },
+    {
+      "url": "https://github.com/pgbouncer/pgbouncer/blob/c120cde9cae348482bbf6bad3bd2cc4723229883/doc/config.md#L311-L326",
+      "file_sha256": "0d2f158d2e692acebc25ab6e03db5378925b311d0742db67b25d91b5f36df331",
+      "scope": "PgBouncer 1.21 tracks query names and prepares them on the assigned backend as needed when enabled."
+    },
+    {
+      "url": "https://github.com/pgbouncer/pgbouncer/blob/c120cde9cae348482bbf6bad3bd2cc4723229883/doc/config.md#L371-L380",
+      "file_sha256": "0d2f158d2e692acebc25ab6e03db5378925b311d0742db67b25d91b5f36df331",
+      "scope": "The documented example reuses one query across one hundred clients and twenty pooled server connections."
+    },
+    {
+      "url": "https://github.com/pgbouncer/pgbouncer/blob/c120cde9cae348482bbf6bad3bd2cc4723229883/NEWS.md#L7-L17",
+      "file_sha256": "25a6091d0728e0a6767e3ca1192266159eb0d38e9a696f0da816dfa6a3d47e23",
+      "scope": "Release notes report synthetic throughput changes for the new tracking feature, depending on workload."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.7.0 historical report, with a separate PgBouncer 1.21.0 reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/53",
+          "sample_kind": "Historical report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver": "asyncpg 0.7.0",
+          "database": "PostgreSQL 9.3.14",
+          "missing_named_statement": "stmt_2",
+          "explicit_transaction_reported_working": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/53#issuecomment-268806973",
+          "sample_kind": "Same reporter comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "error_via_proxy": true,
+          "reproduced_without_proxy": false,
+          "backend_session_ids": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/e2404e11becf507435203d4dcb5ac5789f5773cb/asyncpg/connection.py#L172-L187",
+          "sample_kind": "Historical statement cache",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_entries_per_connection": 100,
+          "live_cache_hit_reuses_statement": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/e2404e11becf507435203d4dcb5ac5789f5773cb/asyncpg/protocol/protocol.pyx#L128-L136",
+          "sample_kind": "Preparation and binding",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "generated_name_prefix": "stmt_",
+          "fetch_binds_selected_prepared_state": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/53#issuecomment-268816897",
+          "sample_kind": "Upstream interpretation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "implicated_layer": "proxy handling of prepared statements outside explicit transaction",
+          "observed_backend_switches": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/pgbouncer/pgbouncer/blob/c120cde9cae348482bbf6bad3bd2cc4723229883/doc/config.md#L311-L326",
+          "sample_kind": "Tracking in PgBouncer 1.21.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "protocol_named_statements_tracked_when_enabled": true,
+          "prepares_on_assigned_server_if_missing": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/pgbouncer/pgbouncer/blob/c120cde9cae348482bbf6bad3bd2cc4723229883/doc/config.md#L371-L380",
+          "sample_kind": "Illustrative server planning count in later docs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clients": 100,
+          "query_shapes": 1,
+          "server_pool_size": 20,
+          "server_prepares_in_example": 20
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/pgbouncer/pgbouncer/blob/c120cde9cae348482bbf6bad3bd2cc4723229883/NEWS.md#L7-L17",
+          "sample_kind": "Independent synthetic throughput results in 1.21.0 release notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_throughput_gain_percent_range": [
+            15,
+            250
+          ],
+          "historical_case_throughput": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report gives no PgBouncer version, pool mode, backend identifiers or timing. The later benchmarks vary by workload and do not measure the original case.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/53#issuecomment-268806973": "3673f1108bf7b0ce0677e6fc61d6b4f5570c839d1dd196d5098279f8fed82ec5",
+    "https://github.com/MagicStack/asyncpg/issues/53#issuecomment-268816897": "ac2e4e377741e5f536f1e7f9c4f87ad19510f15b294e840034c754caadc90465"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "v0.7.0": "e2404e11becf507435203d4dcb5ac5789f5773cb",
+    "pgbouncer_1_21_0": "c120cde9cae348482bbf6bad3bd2cc4723229883"
+  }
+}

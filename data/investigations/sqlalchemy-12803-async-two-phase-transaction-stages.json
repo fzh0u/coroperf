@@ -1,0 +1,193 @@
+{
+  "checked_at": "2026-12-05T20:35:48.466941+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--12803",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The synchronous connection could already begin a two-phase transaction. The async wrapper did not expose the operations. Gerrit change 7323, merged on main and documented for 2.1, adds four connection methods and AsyncTransaction.prepare. The recovery test prepares on one connection, resolves the transaction on another and checks the row on a third checkout, covering commit and rollback. The report has no transaction timing.",
+    "zh-CN": "同步连接原本就能启动两阶段事务，异步封装缺少相应入口。已合入主分支的 Gerrit 变更 7323 为 2.1 增加四个连接方法和 AsyncTransaction.prepare。恢复测试先准备事务，再借用连接找回事务并提交或回滚，第三次借用连接检查数据。上游没有给出各阶段的耗时。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/12803",
+  "source_issue_body_sha256": "3f5f4549f84259461d003927efe639234eda2ddb5f0595661c7fef5d462361db",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-04T20:45:32Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The parent and merged revisions establish the missing async proxy surface, the new delegates and their tested transaction outcomes.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/3aeaa68b50c695ea57644758df5c99f8ca027dd9/lib/sqlalchemy/engine/base.py#L999-L1006",
+      "file_sha256": "42ff14ba750dd783f85a848eaee14aa722fed2a45859abac9052394bdea530ab",
+      "scope": "The synchronous API already exposed two-phase transactions before this change."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/doc/build/changelog/unreleased_21/12803.rst#L5-L14",
+      "file_sha256": "bc64b2b4e233efdb0796875af9218b85a7d9b52b2630f638598e0148b9b6f9be",
+      "scope": "The merged changelog lists the four async connection methods and the prepare step on AsyncTransaction."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/lib/sqlalchemy/ext/asyncio/engine.py#L350-L370",
+      "file_sha256": "f89e633fc2ed16037290c99395ec99265fd04670beec9931d52233c4cdb1ff52",
+      "scope": "The new connection method returns a two-phase AsyncTransaction handle and is marked versionadded 2.1."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/lib/sqlalchemy/ext/asyncio/engine.py#L1560-L1577",
+      "file_sha256": "f89e633fc2ed16037290c99395ec99265fd04670beec9931d52233c4cdb1ff52",
+      "scope": "AsyncTransaction delegates prepare and two-phase start to their synchronous counterparts."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/lib/sqlalchemy/dialects/postgresql/base.py#L3925-L3930",
+      "file_sha256": "67bf30b35ffb48fb5de9b2ff3a918d92b3d474ba451e6c7270b94e23dfaa92a4",
+      "scope": "The PostgreSQL dialect prepares the identified transaction."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/lib/sqlalchemy/dialects/postgresql/base.py#L3952-L3964",
+      "file_sha256": "67bf30b35ffb48fb5de9b2ff3a918d92b3d474ba451e6c7270b94e23dfaa92a4",
+      "scope": "The PostgreSQL dialect implements a separate commit path for an already-prepared transaction."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/test/ext/asyncio/test_engine.py#L1024-L1036",
+      "file_sha256": "26a5abc717b054db783bb4d8f6deecf335e716fa997690c2834184dd43606ece",
+      "scope": "The test awaits prepare and commit separately and checks the committed row."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/test/ext/asyncio/test_engine.py#L1155-L1177",
+      "file_sha256": "26a5abc717b054db783bb4d8f6deecf335e716fa997690c2834184dd43606ece",
+      "scope": "The recovery test prepares a transaction and checks that its xid is visible on a later connection."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/test/ext/asyncio/test_engine.py#L1175-L1186",
+      "file_sha256": "26a5abc717b054db783bb4d8f6deecf335e716fa997690c2834184dd43606ece",
+      "scope": "The two variants resolve the prepared transaction by commit or rollback and check the row afterward."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy Gerrit change 7323 and its parent, PostgreSQL dialect and async integration test definitions",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/12803",
+          "sample_kind": "Reported async API gap",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_backend": "PostgreSQL",
+          "measured_transaction_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/12803#issuecomment-6992435057",
+          "sample_kind": "Maintainer explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "async_connection_proxies_sync_api": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/3aeaa68b50c695ea57644758df5c99f8ca027dd9/lib/sqlalchemy/engine/base.py#L999-L1006",
+          "sample_kind": "Existing sync transaction entry point",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sync_begin_twophase_available_before_change": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/doc/build/changelog/unreleased_21/12803.rst#L5-L14",
+          "sample_kind": "Merged connection methods",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "async_methods_added": [
+            "begin_twophase",
+            "recover_twophase",
+            "commit_prepared",
+            "rollback_prepared"
+          ],
+          "transaction_prepare_added": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/lib/sqlalchemy/ext/asyncio/engine.py#L1560-L1577",
+          "sample_kind": "Underlying database protocol",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prepare_delegates_to_proxied_transaction": true,
+          "begin_delegates_to_proxied_connection": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/test/ext/asyncio/test_engine.py#L1024-L1036",
+          "sample_kind": "Ordinary two-phase commit test assertions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "explicit_prepare_calls": 1,
+          "explicit_commit_calls": 1,
+          "committed_row_expected": true,
+          "measured_server_round_trips": null
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/ef2c99566775657fe6f0cd11b7f521b391a69e3f/test/ext/asyncio/test_engine.py#L1155-L1177",
+          "sample_kind": "Recovery test variants",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "resolution_variants": [
+            "commit",
+            "rollback"
+          ],
+          "async_connection_scopes_per_variant": 3,
+          "xid_rediscovered_after_invalidation": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/12803#issuecomment-7387998708",
+          "sample_kind": "Review system of record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "change_number": 7323,
+          "change_status": "MERGED",
+          "github_pr_13809_state": "CLOSED"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The tests describe expected behavior. No timing, wire round-trip count or release deployment was measured in this report.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/12803#issuecomment-6992435057": "c0ba23414831d7984cd6330ce010ef02a06818148a7c49cb871ef0f85bb11d3b",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/12803#issuecomment-7387998708": "8c611f6a9d96a73df36bedef3a4fb60ac9c04a8f5049fe5f6cdef7e543b7e10e"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "merged Gerrit change 7323": "ef2c99566775657fe6f0cd11b7f521b391a69e3f",
+    "parent of merged change": "3aeaa68b50c695ea57644758df5c99f8ca027dd9"
+  },
+  "upstream_gerrit_change": {
+    "url": "https://gerrit.sqlalchemy.org/c/sqlalchemy/sqlalchemy/+/7323",
+    "status": "MERGED",
+    "current_revision": "ef2c99566775657fe6f0cd11b7f521b391a69e3f",
+    "subject": "Expose Two Phase Transaction in async layer",
+    "branch": "main",
+    "change_id": "Ia8e8592e279832abfad4a791fe01f074378b728e",
+    "updated": "2026-12-04 21:02:18.000000000"
+  }
+}
