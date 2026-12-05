@@ -3241,11 +3241,11 @@
       "url": "https://github.com/PrefectHQ/prefect/issues/18121",
       "language": "Python / asyncio + threads",
       "stage": "follow_up",
-      "last_source_check": "2026-12-02T10:00:04.791170+00:00",
+      "last_source_check": "2026-12-05T02:36:34.125708+00:00",
       "upstream_state": "open",
       "new_execution": true,
       "root_cause_confirmed": false,
-      "source_review_path": "data/investigations/prefect-18121-audit.json",
+      "source_review_path": "data/investigations/prefect-18121-worker-state-intervals.json",
       "question": {
         "en": "Which task stops advancing between submission, worker completion and future.result()?",
         "zh-CN": "从提交、工作线程执行到 future.result() 返回，哪个任务最先停止推进？"
@@ -3275,23 +3275,31 @@
         "zh-CN": "Prefect 3.4.2 和 CPython 3.10.14 与报告一致。两份 SQLite 数据库各有 1 个已完成的 flow 和 10 个已完成的 task run。在修正后的采集中，单个任务函数耗时 1.001 至 1.022 秒。调用方按提交顺序读取 future，编号 0 和 5 的 result() 分别耗时 1.443 秒和 0.990 秒。实测记录保留了每个任务的时间戳。"
       },
       "limits": {
-        "en": "The reporter’s service configuration, database and dependency lock are unknown. An initial observer error on synchronous threads was corrected and its run excluded. The measured client trace does not cover the server.",
-        "zh-CN": "报告未给出服务配置、数据库和依赖锁。首次探针处理同步线程出错，已修正并排除该次运行。CoroPerf 的采集范围是客户端。"
+        "en": "The phase timings come from a successful local control. The screenshot’s displayed age and the client’s monotonic intervals use different clocks. Without a last worker event or backend state history for the reporter’s task, the function, state update and UI observation remain distinguishable possibilities.",
+        "zh-CN": "分段耗时来自成功的本地对照。截图显示的持续时间与客户端的单调时钟来自不同时间源。原任务缺少工作线程的最后事件和后端状态历史，仍无法区分任务函数停滞、终态更新延迟和界面状态滞后。"
       },
       "input_gap": {
         "en": "A stalled flow with the reporter’s backend or a trace from the affected environment.",
         "zh-CN": "需要在报告所用后端上挂起的 flow，或受影响环境中的失败轨迹。"
       },
       "first_step": {
-        "en": "Use a stalled task-run ID to align the worker, future and backend state.",
-        "zh-CN": "用一个挂起任务的 task-run ID 对齐工作线程、future 和后端状态。"
+        "en": "For the selected task-run ID, align the worker’s function return, its terminal-state event in the backend and the time the UI observed it.",
+        "zh-CN": "按所选任务的 task-run ID 对齐工作线程的函数返回、后端终态事件和界面观测时间。"
       },
       "diagnosis_result": {
-        "en": "Both local runs returned all ten results. In the successful CoroPerf capture the five workers ran two waves of five task bodies. From the first submit() return to the last result() return took 2.597 s. Seven tasks had already reached COMPLETED before the caller requested their results. The reported intermittent hang remains unconfirmed.",
-        "zh-CN": "两次本地运行均返回全部 10 个结果。CoroPerf 记录到 5 个工作线程分两批执行任务，每批 5 个。从第一次 submit() 返回到最后一次 result() 返回共 2.597 秒，7 个任务在调用方读取结果前就已进入 COMPLETED。原报告中的间歇性挂起仍待确认。"
+        "en": "In the successful control, the five workers handled two waves. From submit() returning to the observed RUNNING transition, items 0–4 took 0.200–0.213 s and items 5–9 took 1.447–1.482 s. Once RUNNING, all ten reached COMPLETED in 1.050–1.110 s. The reporter’s selected task already showed Running at 3 min 9 s. A delay before starting the second wave cannot by itself explain that displayed state.",
+        "zh-CN": "成功对照中，5 个工作线程分两批处理任务。从 submit() 返回到观测到 RUNNING，前 5 项耗时 0.200–0.213 秒，后 5 项耗时 1.447–1.482 秒。进入 RUNNING 后，全部 10 项均在 1.050–1.110 秒内进入 COMPLETED。原报告所选任务在 3 分 9 秒时已显示 Running，第二批任务启动前的等待不足以解释这一状态。"
       },
       "last_status_check": "2026-12-05T01:00:13+00:00",
-      "status_check_method": "Rendered issue state / API fallback"
+      "status_check_method": "Rendered issue state / API fallback",
+      "source_review_result": {
+        "en": "The example uses five workers and each task sleeps for one second. The observer timestamps set_state() returns and function entry and return on the worker. The reporter’s screenshot gives a start time for set_job_role-eed, but gives no function-return or terminal-state timestamp for that task.",
+        "zh-CN": "示例配置 5 个工作线程，每个任务休眠 1 秒。探针在工作线程记录 set_state() 返回、任务函数进入和返回的时刻。原截图给出了 set_job_role-eed 的启动时间，该任务的函数返回时间和终态时间仍未知。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf reanalysis of the archived client graph found 317 asyncio tasks and 37 attributed snapshots. The 70 separate worker and caller events matched ten task-run IDs. The function body accounted for 90.2–95.4% of each observed RUNNING interval. From function return to the observed COMPLETED transition took 6.0–45.4 ms.",
+        "zh-CN": "CoroPerf 离线分析客户端记录，识别出 317 个 asyncio 任务，37 个快照均能归属。另按 10 个 task-run ID 对齐工作线程和调用方的 70 个事件。任务函数占各自 RUNNING 区间的 90.2%–95.4%，函数返回后再过 6.0–45.4 毫秒即观测到 COMPLETED。"
+      }
     },
     {
       "id": "radius-project--radius--13985",
