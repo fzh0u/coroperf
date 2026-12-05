@@ -1,0 +1,139 @@
+{
+  "checked_at": "2026-12-05T22:59:43.567440+00:00",
+  "discovery_issue_id": "sgl-project--sglang--4547",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The Qwen2.5-1.5B worker requested 1.99 GiB while converting logits to FP32. The allocator reported 1.37 GiB free on GPU 1, a gap of 0.62 GiB, and 74.20 GiB already allocated by PyTorch. The static allocation budget includes weights and the KV cache. The MMLU reporter saw the issue clear after reducing the preallocation fraction to 0.85. Another participant traced a separate batch failure to host RAM. The log does not partition the 74.20 GiB by use.",
+    "zh-CN": "Qwen2.5-1.5B 的工作进程将 logits 转为 FP32 时申请 1.99 GiB，分配器报告 GPU 1 仅余 1.37 GiB，相差 0.62 GiB。当时 PyTorch 已分配 74.20 GiB；静态显存预算同时涵盖权重和 KV 缓存。MMLU 报告者将预分配比例降至 0.85 后运行成功。另一位参与者观察到的批处理故障发生在主机内存。日志没有列出这 74.20 GiB 的用途明细。"
+  },
+  "issue": "https://github.com/sgl-project/sglang/issues/4547",
+  "source_issue_body_sha256": "da1f78af1435d04edac18b76462c425297c0e17010db1279cb2142f0a985d20e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-05-26T00:20:04Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The allocator exception and the matching release line locate this particular failed allocation. The subtraction compares the request with device free memory as printed.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/ba80c102f9b48411ffb03ca9898f608e483ace48/python/sglang/srt/layers/logits_processor.py#L436-L442",
+      "file_sha256": "447bee3c40a8329754e05a6fd54ad0df2573f6a1ca7db6312d2ea4e9b351874b",
+      "scope": "The source line reported by the failing worker converts the vocabulary slice to FP32."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/ba80c102f9b48411ffb03ca9898f608e483ace48/python/sglang/srt/model_executor/model_runner.py#L632-L637",
+      "file_sha256": "cc4de758c04b234796da60d91c1bf18f56c75b756c031b5df913fab9d7723f90",
+      "scope": "The KV-token budget uses free memory, the static-memory fraction and bytes per cache cell."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/ba80c102f9b48411ffb03ca9898f608e483ace48/python/sglang/srt/server_args.py#L462-L467",
+      "file_sha256": "64a61bded2fa9bca55347fb79bdc91451324cf69a52e446157469c304edd9f44",
+      "scope": "The static allocation fraction covers model weights and KV-cache memory together."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SGLang 0.4.4.post1, upstream GPU allocator report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sgl-project/sglang/issues/4547",
+          "sample_kind": "Original allocator exception on GPU 1",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "device": 1,
+          "device_capacity_GiB": 79.35,
+          "free_GiB": 1.37,
+          "requested_GiB": 1.99,
+          "request_minus_reported_free_GiB": 0.62
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sgl-project/sglang/issues/4547",
+          "sample_kind": "Allocator accounting at the exception",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "process_memory_GiB": 77.97,
+          "pytorch_allocated_GiB": 74.2,
+          "pytorch_reserved_unallocated_GiB": 1.26,
+          "private_pool_allocated_MiB": 30.52
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sgl-project/sglang/blob/ba80c102f9b48411ffb03ca9898f608e483ace48/python/sglang/srt/layers/logits_processor.py#L436-L442",
+          "sample_kind": "Failing operation in v0.4.4.post1",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "convert sliced logits to FP32"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sgl-project/sglang/blob/ba80c102f9b48411ffb03ca9898f608e483ace48/python/sglang/srt/model_executor/model_runner.py#L632-L637",
+          "sample_kind": "Static memory budgeting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "budget_applies_to": "KV-cache token capacity"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sgl-project/sglang/blob/ba80c102f9b48411ffb03ca9898f608e483ace48/python/sglang/srt/server_args.py#L462-L467",
+          "sample_kind": "Release definition of static fraction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "covers": [
+            "model weights",
+            "KV-cache pool"
+          ]
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sgl-project/sglang/issues/4547#issuecomment-2732214989",
+          "sample_kind": "MMLU follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_ratio": 0.85,
+          "participant_reported_success": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sgl-project/sglang/issues/4547#issuecomment-2754333009",
+          "sample_kind": "Separate batch participant with host-memory observations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "memory_domain": "host RAM",
+          "approx_request_ordinal": 854,
+          "host_peak_bytes": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report does not establish the distribution of live tensors or that fragmentation or KV allocation alone caused the shortfall. The other participant’s host-memory observation is separate.",
+  "upstream_comment_sha256": {
+    "https://github.com/sgl-project/sglang/issues/4547#issuecomment-2732214989": "3b8de977a3f0f84ffdeaa8ce60b996a52161c95d0958081941d527f15d94cb9e",
+    "https://github.com/sgl-project/sglang/issues/4547#issuecomment-2754333009": "032eb02b260eebae9d41da183689944bbba4ab7841ad4269934d3eeabcdb5cbc"
+  },
+  "discussion_coverage": {
+    "captured_comments": 47,
+    "upstream_comment_count": 47
+  },
+  "source_versions": {
+    "v0.4.4.post1": "ba80c102f9b48411ffb03ca9898f608e483ace48"
+  }
+}

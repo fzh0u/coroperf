@@ -1,0 +1,165 @@
+{
+  "checked_at": "2026-12-05T22:59:43.886004+00:00",
+  "discovery_issue_id": "etcd-io--etcd--22958",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The watch client’s context wrapper made a goroutine wait on a channel created outside the synctest bubble. The virtual clock could not advance, so a one-second sleep remained pending. The author of open PR #22982 reports that the old test hit its 20-second runner timeout and the proposed context change let it pass. The three neighboring watch tests passed on both revisions. These observations concern the test clock.",
+    "zh-CN": "watch 客户端包装上下文后，一个 goroutine 等待在测试环境外创建的通道上。虚拟时钟无法前进，因此一秒的虚拟等待没有结束。尚未合并的 PR #22982 报告，旧版测试碰到 20 秒的运行器超时，修改上下文后测试通过；相邻的 3 项 watch 测试在改动前后都通过。这里测到的是测试环境中的行为。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/22958",
+  "source_issue_body_sha256": "25f1763e87039d3d59f59b3180fead0fe07698d01bf36358c817382bbe9107ba",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-26T10:32:55Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream test result and the code on both sides of the proposed change support the virtual-clock diagnosis. The nil Done channel removes this watch-specific cancellation waiter.",
+  "source_lines": [
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/4e090c033abc29636df2f844fbdd363adffcd90b/client/v3/watch.go#L269-L283",
+      "file_sha256": "db407293da0b26b366db648af09420f12e30379f2e1c7bb481e462a8d6515c59",
+      "scope": "The old wrapper exposes a non-nil package-level channel and feeds that wrapper to WithCancel."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/6e676ab2b809d46623acb5988248d95d1eb7939c/src/testing/synctest/synctest.go#L12-L18",
+      "file_sha256": "0b1dc3b38311c4534af73d8c8e4000e891e9a61f665b6c16b17eeb252e821274",
+      "scope": "Go documents the virtual clock condition in a synctest bubble."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/9a99773a5933ec0e4a899e56e0705571ab95d8ea/client/v3/watch.go#L266-L271",
+      "file_sha256": "0a39dbdceab320892797f98d5869641c24b7b6231978385881650efe875d2e87",
+      "scope": "The proposed change wraps the input with WithoutCancel before deriving the stream context."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/6e676ab2b809d46623acb5988248d95d1eb7939c/src/context/context.go#L597-L600",
+      "file_sha256": "ad9f8e2a4ecf9232682060f2063f17d63508c636eed71599e7e777ef1a539637",
+      "scope": "WithoutCancel’s Done method returns nil."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/6e676ab2b809d46623acb5988248d95d1eb7939c/src/context/context.go#L473-L480",
+      "file_sha256": "ad9f8e2a4ecf9232682060f2063f17d63508c636eed71599e7e777ef1a539637",
+      "scope": "Go skips propagation setup for a parent with a nil Done channel."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/9a99773a5933ec0e4a899e56e0705571ab95d8ea/client/v3/watch_test.go#L155-L168",
+      "file_sha256": "cf66bfe85815cfde27fd666ef4d47f8a2b6fe2dd962444ec1a94616f6f7ead31",
+      "scope": "The proposed test checks a context value, then sleeps for one virtual second while the watch is open."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd client/v3, proposed PR #22982 and Go 1.25.0 library reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/22958",
+          "sample_kind": "Reported virtual-clock example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_virtual_sleep_s": 1,
+          "test_runner_deadline_s": 20,
+          "production_watch_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/blob/4e090c033abc29636df2f844fbdd363adffcd90b/client/v3/watch.go#L269-L283",
+          "sample_kind": "Watch-stream context before PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "done_channel_scope": "package",
+          "nil_done": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/blob/6e676ab2b809d46623acb5988248d95d1eb7939c/src/testing/synctest/synctest.go#L12-L18",
+          "sample_kind": "Virtual-clock advancement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requires_all_goroutines_durably_blocked": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/blob/9a99773a5933ec0e4a899e56e0705571ab95d8ea/client/v3/watch.go#L266-L271",
+          "sample_kind": "Proposed watch-stream setup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parent": "context.WithoutCancel"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/golang/go/blob/6e676ab2b809d46623acb5988248d95d1eb7939c/src/context/context.go#L597-L600",
+          "sample_kind": "Standard-library parent behavior",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "done_channel_is_nil": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/golang/go/blob/6e676ab2b809d46623acb5988248d95d1eb7939c/src/context/context.go#L473-L480",
+          "sample_kind": "Parent propagation setup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns_early_for_nil_done": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/etcd-io/etcd/blob/9a99773a5933ec0e4a899e56e0705571ab95d8ea/client/v3/watch_test.go#L155-L168",
+          "sample_kind": "PR regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "virtual_sleep_s": 1,
+          "checks_context_value": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/etcd-io/etcd/pull/22982",
+          "sample_kind": "PR author test results",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before": "timed out",
+          "after": "pass",
+          "neighboring_tests_passing_per_revision": 3,
+          "merged": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The PR was open at verification. The timeout is a test limit and the requested sleep is virtual. Neither is a measurement of watch delivery latency.",
+  "upstream_comment_sha256": {
+    "https://github.com/etcd-io/etcd/issues/22958#issuecomment-7189511580": "a523696d83dc476ae0cccf3d0d335d95fb5311e04ef7389763e31a674dfeb134"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "parent of first PR commit": "4e090c033abc29636df2f844fbdd363adffcd90b",
+    "PR head": "9a99773a5933ec0e4a899e56e0705571ab95d8ea",
+    "go1.25.0 library reference": "6e676ab2b809d46623acb5988248d95d1eb7939c"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/etcd-io/etcd/pull/22982",
+    "body_sha256": "6005408d4da32260419603f87bf2704376c512f16a9f07980d0abd22e2a4f394",
+    "state": "open",
+    "merged": false,
+    "head": "9a99773a5933ec0e4a899e56e0705571ab95d8ea"
+  }
+}

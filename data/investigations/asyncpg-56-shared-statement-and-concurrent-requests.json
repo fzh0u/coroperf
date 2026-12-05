@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-05T22:59:44.529135+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--56",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "An aiohttp participant reported success at concurrency 1 and an InterfaceError at concurrency 2, with 200 requests specified in each run. Both handlers could use the same application-level prepared statement. It executes through its owning connection, whose protocol accepts only one pending operation. This explains that participant’s failure. The separate Sanic discussion concerned event-loop ownership. No request rate or latency was reported.",
+    "zh-CN": "一位 aiohttp 使用者在两组测试中都指定了 200 个请求，并发数为 1 时成功，为 2 时出现 InterfaceError。请求处理函数共用应用中的同一个预编译语句，它始终通过创建它的连接执行，而该连接的协议层一次只能有一个待完成操作。这解释了这位参与者的报错。较早的 Sanic 讨论涉及事件循环归属，讨论中没有请求吞吐或延迟数据。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/56",
+  "source_issue_body_sha256": "c6e8543e035c70e76ed2aaefcee74aa5b4f56c018683fe0710f409e0e6b39aed",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-08-25T10:49:18Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The participant’s shared statement, the maintainer’s diagnosis and the tagged connection guard establish the reason for this follow-up.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/prepared_stmt.py#L199-L204",
+      "file_sha256": "3bd6af33de14b8256cab92f2d29c07828c459f8a507228105482f9c1e4f5e550",
+      "scope": "The prepared statement delegates execution to the protocol of its owning connection."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/protocol.pyx#L629-L635",
+      "file_sha256": "5302c4925e1a5dc614ffa59cf148fe9522456594144fa44c6cea04bfc9bb9391",
+      "scope": "A second pending protocol operation is rejected on the same connection."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg, aiohttp participant report and v0.13.0 source reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/56#issuecomment-352012637",
+          "sample_kind": "aiohttp participant comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_http_requests_per_run": 200,
+          "concurrency_working": 1,
+          "concurrency_with_interface_error": 2,
+          "throughput_reported": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/56#issuecomment-352012637",
+          "sample_kind": "Shared application object in participant code",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shared_object": "prepared statement created on one connection"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/prepared_stmt.py#L199-L204",
+          "sample_kind": "v0.13.0 statement execution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "protocol_scope": "owning connection"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/572e4e973590f511a4e209490fa0b32926d491ec/asyncpg/protocol/protocol.pyx#L629-L635",
+          "sample_kind": "v0.13.0 pending-operation check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "simultaneous_pending_protocol_waiters_per_connection": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/56#issuecomment-352023512",
+          "sample_kind": "Maintainer diagnosis of this follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cause": "queries overlapping on a shared connection"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/issues/56#issuecomment-280532724",
+          "sample_kind": "Earlier Sanic discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sanic_version": "0.3.1",
+          "separate_event_loop_question": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The participant did not identify the exact asyncpg revision. The requested run length does not imply all 200 requests completed successfully. The earlier Sanic symptoms were not traced to this shared statement.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/56#issuecomment-352012637": "37c13ed376e7852c094e7c8fd67182a0d1da3e391a072d16a8e0e5cd75ee738b",
+    "https://github.com/MagicStack/asyncpg/issues/56#issuecomment-352023512": "6be004c4abfdbdceeab8c5194a20e234e47ea4b76962a6443a6fb775450f4964",
+    "https://github.com/MagicStack/asyncpg/issues/56#issuecomment-280532724": "f0975f108a411d11cccaf79cdad1e889cf95a121f9b6ec4ea19f0f74428de131"
+  },
+  "discussion_coverage": {
+    "captured_comments": 22,
+    "upstream_comment_count": 22
+  },
+  "source_versions": {
+    "v0.14.0": "45f0e2ab019feab70473bbb0797698dda87d09e7",
+    "v0.13.0": "572e4e973590f511a4e209490fa0b32926d491ec"
+  }
+}
