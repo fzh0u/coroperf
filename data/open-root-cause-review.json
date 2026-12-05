@@ -6198,8 +6198,8 @@
         "zh-CN": "多位 Blackwell 用户在持续生成时遇到 CUDA launch timeout 和驱动 Xid 8。贡献者关闭 PDL 和 CUDA Graph 后，仍在 FLASH_ATTN 和 MMQ 两条路径观测到超时。"
       },
       "patch": {
-        "en": "A collaborator initially pointed to the separate FLASH_ATTN issue #27678 and then reported recurrence. A longer watchdog interval helped one reporter. The checked sources do not confirm a cause or repair for the underlying stall.",
-        "zh-CN": "贡献者曾怀疑与 FLASH_ATTN #27678 有关，但随后报告仍能复现。延长 watchdog 时间缓解了一份报告，已查来源仍未确认原停滞的根因或修复。"
+        "en": "The reported crash-free intervals leave the effect of the watchdog setting unresolved. The contributor saw another timeout after the proposed FLASH_ATTN change. A matched failure and recovery with a device timeline is still missing.",
+        "zh-CN": "现有无崩溃时段仍不足以确认调整看门狗的效果。贡献者在所提 FLASH_ATTN 改动后再次观察到超时。尚缺能够对照故障和恢复的设备端时间线。"
       },
       "coroperf_addition": {
         "en": "Join the host request, decode step and CUDA launch or wait by sequence ID. Record device progress independently to determine where the last completed step diverges from the failing step.",
@@ -6218,12 +6218,12 @@
         "zh-CN": "固定构建和运行时长，对照同一 Blackwell 环境的成功与失败轨迹，分别核对设备进度和请求进度。"
       },
       "limits": {
-        "en": "The upstream failing ELF and on-stall GPU capture are unavailable here. The absence of debug data or CFI in the upstream executable is unverified.",
-        "zh-CN": "当前缺少上游失败 ELF 和停滞时的 GPU 捕获。原始可执行文件的调试信息与 CFI 状态待查。"
+        "en": "The host synchronization frame gives no GPU kernel identity. On the 93-completion host the reporter corrected the original time to failure to 20–30 minutes of active generation. The reports supply no matched device-side trace or timed stall spanning either watchdog threshold. No GPU workload was run locally.",
+        "zh-CN": "主机同步栈缺少正在执行的 GPU kernel 标识。完成 93 次生成的报告者后来将原始故障时间更正为持续生成约 20–30 分钟。各报告均缺少可对齐的设备端轨迹，也未测得跨过任一看门狗阈值的停顿。本轮未运行 GPU 工作负载。"
       },
       "first_step": {
-        "en": "Obtain a matching Blackwell run and align the final successful generation step with driver and CUDA events.",
-        "zh-CN": "先取得匹配 Blackwell 环境的失败轨迹，把最后一次成功生成与驱动及 CUDA 事件对齐。"
+        "en": "Look for an existing failing device timeline and align its last completed kernel or event with the reported process, CUDA stream, and Xid timestamp.",
+        "zh-CN": "查找已有的失败设备轨迹，将最后完成的 kernel 或事件与报告中的进程、CUDA 流和 Xid 时间对齐。"
       },
       "input_gap": {
         "en": "A matching Blackwell environment and a generation trace that reaches the watchdog event.",
@@ -6236,16 +6236,25 @@
       "upstream_comment_count": 30,
       "upstream_reaction_count": 5,
       "last_status_check": "2026-12-05T01:00:38+00:00",
-      "last_source_check": "2026-12-01T17:40:21.181178+00:00",
+      "last_source_check": "2026-12-05T02:07:42.973174+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "new_execution": false,
       "root_cause_confirmed": false,
       "source_review_result": {
-        "en": "GitHub shows 30 comments and 5 reactions. The discussion and repair search were reviewed for the specific case above.",
-        "zh-CN": "GitHub 有 30 条评论、5 个表态。已核对这条具体故障的讨论和修复线索。"
+        "en": "The original build is 9d57ce456. A contributor later reported timeouts in both FLASH_ATTN and MMQ with PDL and CUDA Graphs disabled. The recorded 7 s value is the watchdog's notification window. No per-kernel duration is present in these reports.",
+        "zh-CN": "原构建为 9d57ce456。一位贡献者在关闭 PDL 和 CUDA Graphs 时，仍分别在 FLASH_ATTN 和 MMQ 路径观察到超时。驱动记录的 7 秒是看门狗通知窗口。现有报告没有单个 kernel 的实测时长。"
       },
-      "source_review_path": "data/open-issues-domains-20261202.json",
-      "fix_screen": "no_matching_cause_or_fix_found_in_scope"
+      "source_review_path": "data/investigations/llama-27102-device-timeout-host-evidence.json",
+      "fix_screen": "no_matching_cause_or_fix_found_in_scope",
+      "diagnosis_result": {
+        "en": "The original kernel journal records Xid 8 for the same llama-server PID that then aborted. At the reported build, line 2530 checks stream completion and line 106 aborts after a CUDA error. A separate same-PID kernel event and host backtrace also place error handling in stream synchronization. The first stalled GPU operation remains unidentified.",
+        "zh-CN": "原报告的内核日志将 Xid 8 记在随后中止的同一个 llama-server 进程上。对应构建的第 2530 行检查 CUDA 流是否完成，第 106 行在记录 CUDA 错误后中止进程。另一台机器同一 PID 的内核事件和主机栈也把报错点定位到流同步。GPU 上最先停止推进的操作仍未定位。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf kept observations from distinct hosts separate. One RTX 5090 completed 93 × 3,072 tokens (285,696 total) in about 66 min at 68–75 tokens/s, with no observed stall. Another reporter recorded 15 crashes in about 36 h. On that host a later failure still logged a 7 s window despite a requested 60 s, followed by a separate report of about five crash-free days after a configuration change.",
+        "zh-CN": "CoroPerf 按机器整理了记录。一台 RTX 5090 在约 66 分钟内连续完成 93 次生成，每次 3,072 个 token，共 285,696 个；报告速度为 68–75 token/s，期间未观察到停顿。另一台机器约 36 小时出现 15 次崩溃，之后一次故障虽请求 60 秒窗口，日志仍显示 7 秒；再调整配置后，报告者观察到约 5 天无崩溃。"
+      },
+      "upstream_follow_up_url": "https://github.com/ggml-org/llama.cpp/issues/27102#issuecomment-5413310573"
     },
     {
       "id": "apache--spark--16087",
