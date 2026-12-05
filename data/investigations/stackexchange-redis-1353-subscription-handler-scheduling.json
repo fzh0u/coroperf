@@ -1,0 +1,113 @@
+{
+  "checked_at": "2026-12-05T12:45:58.487476+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1353",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In v1.2.6 SubscribeAsync returns the registration task. Messages arrive through a separate Action callback, whose signature exposes no handler task to await. In v2.1.58 the ChannelMessageQueue.OnMessage overload taking a Task-returning handler waits for each unfinished task before reading the next message on that queue.",
+    "zh-CN": "v1.2.6 的 SubscribeAsync 返回订阅注册任务。消息到达后，库另行调用 Action 回调，无法通过该签名等待每条消息的异步处理完成。v2.1.58 的 ChannelMessageQueue.OnMessage 支持返回 Task 的回调，单个队列循环会等当前处理任务完成后再读下一条。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1353",
+  "source_issue_body_sha256": "ebbea1bd475e57931c120fca6b63f45d6a9f6222703ac2da8226b2e305724300",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-03-16T01:32:28Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The issue, maintainer explanation and tagged source distinguish subscription registration from message processing and establish the sequential queue loop in v2.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisSubscriber.cs#L310-L315",
+      "file_sha256": "d34d922093486954066b7bb2b0dab396146b3da1d7a616b71ac9aafafc09b6bd",
+      "scope": "The v1.2.6 overload takes an Action and returns the task from adding the subscription."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisSubscriber.cs#L35-L51",
+      "file_sha256": "d34d922093486954066b7bb2b0dab396146b3da1d7a616b71ac9aafafc09b6bd",
+      "scope": "A new entry may return a server subscription task. An existing entry adds its handler and reaches the completed task."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisSubscriber.cs#L70-L82",
+      "file_sha256": "d34d922093486954066b7bb2b0dab396146b3da1d7a616b71ac9aafafc09b6bd",
+      "scope": "Message delivery dispatches separately from subscription registration."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/118698d486fed50fb0092e8d7274022812a4f737/src/StackExchange.Redis/RedisSubscriber.cs#L498-L503",
+      "file_sha256": "284a8e7504c75de5a799fc4b0766a172c293aa7203b100c54539efd43a772701",
+      "scope": "The 2.1.58 queue overload awaits registration and then returns the ChannelMessageQueue."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/118698d486fed50fb0092e8d7274022812a4f737/src/StackExchange.Redis/ChannelMessageQueue.cs#L185-L195",
+      "file_sha256": "189f85186f894577ed7ba14391014fa86c73dc1c2d5efc007e8d1715f26a4bd0",
+      "scope": "The Task-returning handler overload launches a sequential message loop."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/118698d486fed50fb0092e8d7274022812a4f737/src/StackExchange.Redis/ChannelMessageQueue.cs#L266-L286",
+      "file_sha256": "189f85186f894577ed7ba14391014fa86c73dc1c2d5efc007e8d1715f26a4bd0",
+      "scope": "The consumer reads one message and awaits an unfinished handler task before the next read."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis v1 API on .NET 4.5, source checks against 1.2.6 and 2.1.58",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisSubscriber.cs#L310-L315",
+          "sample_kind": "v1.2.6 registration overload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "task_returned_for": "adding the subscription",
+          "handler_result_type": "void",
+          "per_message_task_returned_by_handler_signature": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisSubscriber.cs#L70-L82",
+          "sample_kind": "v1.2.6 message arrival",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dispatch": "separate from registration task"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/118698d486fed50fb0092e8d7274022812a4f737/src/StackExchange.Redis/RedisSubscriber.cs#L498-L503",
+          "sample_kind": "v2.1.58 queue overload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "result_after_registration": "ChannelMessageQueue"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/118698d486fed50fb0092e8d7274022812a4f737/src/StackExchange.Redis/ChannelMessageQueue.cs#L266-L286",
+          "sample_kind": "One queue consumer using a Task-returning handler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_unfinished_returned_handler_tasks_in_this_loop": 1,
+          "next_read": "after handler task completes"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter named v1 without an exact patch release. The sequential bound applies to work represented by the returned task in one queue loop. No message latency, throughput or observed concurrency was measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/1353#issuecomment-587038292": "8ed32c3fa0e3c01fa72d55db152d607c3c4f54fe87b114e6efcf7c8f3e163d1a"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  }
+}

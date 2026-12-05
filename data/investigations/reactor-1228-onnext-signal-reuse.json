@@ -1,0 +1,115 @@
+{
+  "checked_at": "2026-12-05T12:45:58.182223+00:00",
+  "discovery_issue_id": "reactor--reactor-core--1228",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Reactor 3.1.6 passes the subscriber itself to doOnEach on every onNext, avoiding a fresh signal wrapper per item. The report feeds values 1 through 10, retains the signals, then reads nine entries. All nine contain 10 because get() reads the same mutable field. Completion is delivered separately.",
+    "zh-CN": "Reactor 3.1.6 每次触发 onNext 时，都把订阅者自身传给 doOnEach，省去了逐项创建信号包装对象的分配。报告依次输入 1 至 10，保留信号后再读取前九项，九次都得到 10，因为 get() 读取同一个已更新的字段。完成通知使用单独的信号。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/1228",
+  "source_issue_body_sha256": "c297ea95a9ab3e1bec9fef2cba3306e4c17ac44ccf32fa71502150326fff0131",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-07-11T13:15:25Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream output and the tagged implementation establish per-subscription signal reuse and explain the repeated final value.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e37535b8f949c4b3a39e3a39fee50b3be876596c/reactor-core/src/main/java/reactor/core/publisher/FluxDoOnEach.java#L44-L55",
+      "file_sha256": "ff45b2d5cffa19c0be014f8ccd5259dc90b5226be6e3aa5e0578847d34c7d046",
+      "scope": "Each subscription creates one subscriber which also implements Signal."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e37535b8f949c4b3a39e3a39fee50b3be876596c/reactor-core/src/main/java/reactor/core/publisher/FluxDoOnEach.java#L105-L120",
+      "file_sha256": "ff45b2d5cffa19c0be014f8ccd5259dc90b5226be6e3aa5e0578847d34c7d046",
+      "scope": "Every ordinary onNext updates the current field and passes that same subscriber to the observer."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e37535b8f949c4b3a39e3a39fee50b3be876596c/reactor-core/src/main/java/reactor/core/publisher/FluxDoOnEach.java#L185-L189",
+      "file_sha256": "ff45b2d5cffa19c0be014f8ccd5259dc90b5226be6e3aa5e0578847d34c7d046",
+      "scope": "A retained onNext signal reads the current field whenever get() is called."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e37535b8f949c4b3a39e3a39fee50b3be876596c/reactor-core/src/main/java/reactor/core/publisher/FluxDoOnEach.java#L151-L158",
+      "file_sha256": "ff45b2d5cffa19c0be014f8ccd5259dc90b5226be6e3aa5e0578847d34c7d046",
+      "scope": "Completion is passed to the observer as a separate completion signal."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core 3.1.6.RELEASE FluxDoOnEach",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/1228",
+          "sample_kind": "Reported input, collection assertions and failing slice output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_values": 10,
+          "expected_signals_including_completion": 11,
+          "slice_end_exclusive": 9,
+          "retained_values_in_printed_slice": [
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/blob/e37535b8f949c4b3a39e3a39fee50b3be876596c/reactor-core/src/main/java/reactor/core/publisher/FluxDoOnEach.java#L44-L55",
+          "sample_kind": "Subscriber creation scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "do_on_each_subscribers_created_per_subscription": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/blob/e37535b8f949c4b3a39e3a39fee50b3be876596c/reactor-core/src/main/java/reactor/core/publisher/FluxDoOnEach.java#L105-L120",
+          "sample_kind": "Ordinary onNext notification in this operator",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "additional_signal_wrappers_per_item": 0,
+          "passed_to_callback": "subscriber itself"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/blob/e37535b8f949c4b3a39e3a39fee50b3be876596c/reactor-core/src/main/java/reactor/core/publisher/FluxDoOnEach.java#L185-L189",
+          "sample_kind": "Later value access on a retained signal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returned_field": "latest onNext value"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Zero additional wrappers per ordinary onNext refers only to this operator path. The issue does not measure total heap allocation, garbage collection or elapsed time.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/1228#issuecomment-393265409": "99d7614c3a5d58c66adaa153341d602938145b2e81456f4a16f06382b8950222",
+    "https://github.com/reactor/reactor-core/issues/1228#issuecomment-393742722": "d781361469029c8ff21b27897140b449232b2dc0e5f0707a9e1c870cfd2d276f"
+  },
+  "discussion_coverage": {
+    "captured_comments": 15,
+    "upstream_comment_count": 15
+  }
+}

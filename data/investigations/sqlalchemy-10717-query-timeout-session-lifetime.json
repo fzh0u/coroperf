@@ -1,0 +1,105 @@
+{
+  "checked_at": "2026-12-05T12:45:57.880091+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--10717",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With a 2 s command timeout, 30.012 s elapsed between the PostgreSQL execute and disconnect log entries for one connection. The server recorded a 30.126 s session. SQLAlchemy 2.0.23 immediately terminated the asyncpg connection during invalidation, interrupting cancellation. In 2.0.24 the async path first awaits a graceful close with its own 2 s timeout.",
+    "zh-CN": "客户端查询超时设为 2 秒，PostgreSQL 对同一连接记录的执行和断开时间相隔 30.012 秒，会话总时长为 30.126 秒。SQLAlchemy 2.0.23 在连接失效时立即终止连接，驱动来不及完成查询取消。2.0.24 的异步路径先等待驱动正常关闭连接，这一步另设 2 秒超时。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/10717",
+  "source_issue_body_sha256": "f0644bd93b037f9cb357d4b0631e1cb446fc432666d179cdd14ed589a5c7fb23",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-12-06T15:54:49Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The same-process server logs establish the original session timing. The released dialect and release note establish why cancellation could be interrupted and how disposal changed.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/cc9edddba969f1bf4cdc8db932c80e1f15171b62/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L896-L898",
+      "file_sha256": "5cd6a8399e436b8fa35136844b5cc4393116dd61bc50ac950a8212dcbb058731",
+      "scope": "2.0.23 immediately terminates the driver connection when this invalidation path is used."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/aab08b711a98ebd3e731ca9c304bbf7e047e0e9a/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L885-L903",
+      "file_sha256": "713194eeca07b896d49b5f246adc480336d6f49cb9e8c7344b198a10f96dc787",
+      "scope": "2.0.24 attempts graceful close in the greenlet, with a two-second close timeout. It terminates on that timeout or outside the greenlet."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/aab08b711a98ebd3e731ca9c304bbf7e047e0e9a/doc/build/changelog/changelog_20.rst#L57-L67",
+      "file_sha256": "1e813a0afd00e812bbc20ae27d0dcef80b1f42dcd3aa59c3dedc2aa7e88af9ed",
+      "scope": "The release note explains how a graceful close lets asyncpg finish handling a timed-out command on the server."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 2.0.23 and 2.0.24 asyncpg dialect, PostgreSQL 14",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/10717",
+          "sample_kind": "Reporter configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver_command_timeout_s": 2,
+          "sqlalchemy_version": "2.0.23",
+          "postgresql_major": 14
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/10717",
+          "sample_kind": "Server log for a single connection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pid": 34,
+          "execute_log_utc": "2023-11-30T11:21:54.103000Z",
+          "disconnect_log_utc": "2023-11-30T11:22:24.115000Z",
+          "execute_log_to_disconnect_s": 30.012,
+          "server_reported_session_s": 30.126
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/cc9edddba969f1bf4cdc8db932c80e1f15171b62/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L896-L898",
+          "sample_kind": "Connection invalidation in 2.0.23",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "graceful_close_attempts_on_path": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/aab08b711a98ebd3e731ca9c304bbf7e047e0e9a/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L885-L903",
+          "sample_kind": "Connection invalidation inside the async greenlet in 2.0.24",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "graceful_close_attempts_on_path": 1,
+          "driver_close_timeout_s": 2,
+          "if_close_times_out": "terminate"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No comparable post-change server timing or client return timestamp is available in the cited evidence. The execute-to-disconnect interval is not a direct measurement of query runtime. 19 of 25 listed comments captured.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/10717#issuecomment-1833790407": "6724f778ba5318f1c640ea43cd4880f97782b8f6684f5e943084db0b4070f6db",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/10717#issuecomment-1834401847": "e25d4a52c55040c29bc0d831952c52fc9175936381bdd0709604e5e3151e461e"
+  },
+  "discussion_coverage": {
+    "captured_comments": 19,
+    "upstream_comment_count": 25
+  },
+  "discussion_scope": "19 of 25 listed comments captured. The interval is calculated from two timestamped log entries in the issue body for the same server process."
+}
