@@ -4434,22 +4434,22 @@
       "reference": "ScyllaDB #22935",
       "url": "https://github.com/scylladb/scylladb/issues/22935",
       "language": "C++20 / Seastar / commitlog",
-      "stage": "candidate",
+      "stage": "follow_up",
       "question": {
-        "en": "Which commitlog dependency kept a concrete group of suspended writes from acquiring a segment?",
-        "zh-CN": "一组已经挂起的写入拿不到 commitlog segment，究竟卡在了哪一个依赖上？"
+        "en": "Which work accounts for each reported queue buildup, and is there a recorded dependency on commitlog segment allocation?",
+        "zh-CN": "几次队列积压分别由哪些任务构成？现有记录能否把它们关联到 commitlog segment 分配等待？"
       },
       "known": {
-        "en": "The original RC0 report records 2,584 tasks under one commitlog promise type. A separate RC2 report pins revision 6ee17795783f, supplies two queue logs that contain the same type, and reports the same Build ID as the recovered stock executable.",
-        "zh-CN": "最初的 RC0 报告在一个 commitlog promise 类型下统计了 2,584 个任务。另一次 RC2 报告给出版本 6ee17795783f，两份队列日志都出现同一类型。报告中的 Build ID 和找回的官方可执行文件一致。"
+        "en": "RC0 shard 12 recorded 2,584 segment-promise tasks out of 2,711. In the separate RC2 follow-up the two attachments overlap, and neither contains that full task type name. RC2's stock executable matches the Build ID reported for that later incident.",
+        "zh-CN": "RC0 的分片 12 有 2,711 个排队任务，其中 2,584 个属于 segment promise。另一次 RC2 事件的两份日志部分重合，两份都没有这个完整任务类型名。找回的官方可执行文件与 RC2 事件的 Build ID 相符。"
       },
       "patch": {
         "en": "Reviewed all 22 comments and commitlog repair searches. #31403 proposed repeat flush requests for a stranded dirty segment and was closed unmerged. Merged #31356 handles late flushes for the raft persistence path. No reviewed source establishes that either mechanism explains the affected writes in #22935.",
         "zh-CN": "核对全部 22 条评论和 commitlog 相关 PR。#31403 提议给遗留的脏 segment 补发 flush 请求，关闭时未合并。已合并的 #31356 处理 Raft 持久化路径的晚到 flush。所查来源没有确认这两种机制能解释 #22935 中受影响的写入。"
       },
       "coroperf_addition": {
-        "en": "The static scan distinguishes three executable entry pairs inside a single task category in the RC2 logs. A capture of the stalled process would let CoroPerf use those pointers to identify concrete frames and track their future and reserve-queue dependencies on the affected shard.",
-        "zh-CN": "静态扫描已经在 RC2 日志的同一任务类别下区分出三对入口。故障进程快照可让 CoroPerf 用入口指针识别实际 frame，再追到受影响 shard 上的 future 和 reserve queue 依赖。"
+        "en": "CoroPerf can distinguish several code entries for a promise type in the RC2 binary. Linking a queue entry to one function and one pending future still requires a frame or object from that incident.",
+        "zh-CN": "CoroPerf 在 RC2 二进制中可区分同一 promise 类型的多个代码入口。要把队列中的任务归到具体函数及其等待的 future，仍需同一次事件的 frame 或对象记录。"
       },
       "required_evidence": {
         "en": "The stock RC2 ELF is available. Instance attribution needs a capture with module mappings, frame addresses and lifetimes, future registration and completion, reserve and recycle queue state, and segment IDs that can be joined to flush and I/O events.",
@@ -4464,12 +4464,12 @@
         "zh-CN": "要求至少从同一次故障找出一条写入及其实际 segment 依赖。用独立 shard 或磁盘时间线核验该等待关系，并对照任务类型计数和普通调用栈是否也能识别该实例。"
       },
       "limits": {
-        "en": "The ELF contains unwind sections and dynamic symbols. The scan used real instruction operands and state transitions. The RTTI name was checked afterward to associate the pairs with the logged type. The two RC2 attachments record only aggregate counts, so the actual queued frame, blocked future and cause are unknown. No candidate was run.",
-        "zh-CN": "ELF 保留展开段和动态符号。扫描读取实际的指令操作数和状态转换，事后用 RTTI 类型名把入口与日志对应。两份 RC2 日志只记录聚合计数，实际排队的 frame、阻塞的 future 与根因仍待确认。本轮未运行候选。"
+        "en": "Seastar counts dynamic types in one scheduler queue at the time of a warning. Other RC2 continuation names contain the word segment. Neither those names nor the queue lengths identify a blocked future, wait duration, or the state between warnings. Analysis used existing logs and the archived ELF review.",
+        "zh-CN": "Seastar 在告警时按动态类型统计单个调度队列。RC2 有其他 continuation 的类型名包含 segment。仅凭这些名字及队列长度，无法识别阻塞的 future、等待时长或告警间的状态。本轮使用已有日志和存档的 ELF 分析。"
       },
       "first_step": {
-        "en": "Look for a capture from the RC2 incident with queue object or frame memory on the affected shard.",
-        "zh-CN": "查找 RC2 同一次故障的快照，重点核对受影响 shard 的队列对象或 frame 内存。"
+        "en": "Match a write's frame and future to segment allocation, flush and disk events on the same shard and build as a slow write.",
+        "zh-CN": "在一次慢写的同一构建、同一分片上，对齐该写入的 frame、future 与 segment 分配、刷盘和磁盘事件。"
       },
       "input_gap": {
         "en": "The RC2 binary is available. The RC2 incident still lacks frame or future state in its public artifacts. The earlier RC0 observation has a different Build ID.",
@@ -4478,17 +4478,26 @@
       "upstream_state": "open",
       "new_execution": false,
       "root_cause_confirmed": false,
-      "last_source_check": "2026-12-01T19:28:43.395062+00:00",
+      "last_source_check": "2026-12-05T02:18:57.771848+00:00",
       "last_status_check": "2026-12-05T01:00:23+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-03-10T11:05:26Z",
       "upstream_comment_count": 22,
       "fix_screen": "no_matching_repair_found_in_reviewed_public_sources",
-      "source_review_path": "data/open-issues-cpp-vendor-elf-20261202.json",
+      "source_review_path": "data/investigations/scylla-22935-queue-type-histograms.json",
       "source_review_result": {
-        "en": "The stock RC2 Linux x86-64 ELF matches the Build ID in the follow-up. CoroPerf identified at least three distinct resume/destroy entry pairs for one commitlog promise type from numeric instructions. The queue log groups them by type. No DWARF, CFI or symbol names were used to identify the entry pairs.",
-        "zh-CN": "官方 RC2 的 Linux x86-64 ELF 与后续报告的 Build ID 一致。CoroPerf 从纯地址和机器指令中识别出同一个 commitlog promise 类型的至少三对 resume/destroy 入口。队列日志按类型合并计数。识别入口时未使用 DWARF、CFI 或符号名。"
-      }
+        "en": "CoroPerf found at least three resume/destroy entry pairs for one segment promise type in the stock RC2 ELF. The exact type appears in the RC0 queue report. All 21 distinct RC2 snapshots have zero entries of that type. The scan establishes possible code entries, with no matching queued instance in these snapshots.",
+        "zh-CN": "CoroPerf 在官方 RC2 ELF 中找到同一 segment promise 类型的至少三对 resume/destroy 入口。完整类型名出现在 RC0 队列报告中。RC2 的 21 份不同快照中，该类型计数均为零。这些入口来自静态代码，现有 RC2 快照缺少可与它们对应的排队实例。"
+      },
+      "diagnosis_result": {
+        "en": "RC0 has two different queue compositions. Segment promises account for 122/1,029 tasks (11.9%) on shard 6 and 2,584/2,711 (95.3%) on shard 12. None of the 21 distinct RC2 snapshots contains that exact type. In RC2's largest snapshot, 1,211 of 1,221 tasks have the db::rp_handle promise type. The dependency that delayed writes remains unknown.",
+        "zh-CN": "RC0 两个分片的队列构成不同。segment promise 在分片 6 占 122/1,029（11.9%），在分片 12 占 2,584/2,711（95.3%）。RC2 的 21 份不同快照里均未出现这个完整类型。RC2 最长的队列中，1,221 个任务里有 1,211 个属于 db::rp_handle promise。拖慢写入的具体依赖仍待确认。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf analyzed 23 per-shard queue snapshots. All 13 histograms in the shorter RC2 log recur in the 21-histogram attachment with the same timestamp, shard and full counts. For every snapshot the sum of type counts equals the logged queue length.",
+        "zh-CN": "CoroPerf 共分析 23 份分片队列快照。RC2 短附件的 13 份直方图全部出现在含 21 份的长附件中，时间、分片、各类型计数均相同。每份直方图的类型计数之和均等于日志给出的队列长度。"
+      },
+      "upstream_follow_up_url": "https://github.com/scylladb/scylladb/issues/22935#issuecomment-2674035812"
     },
     {
       "id": "vllm-project--vllm--54629",
@@ -7626,8 +7635,8 @@
         "reference": "ScyllaDB #22935",
         "url": "#scylladb--scylladb--22935",
         "summary": {
-          "en": "The stock RC2 Linux x86-64 ELF matches the Build ID in the follow-up. CoroPerf identified at least three distinct resume/destroy entry pairs for one commitlog promise type from numeric instructions. The queue log groups them by type. No DWARF, CFI or symbol names were used to identify the entry pairs.",
-          "zh-CN": "官方 RC2 的 Linux x86-64 ELF 与后续报告的 Build ID 一致。CoroPerf 从纯地址和机器指令中识别出同一个 commitlog promise 类型的至少三对 resume/destroy 入口。队列日志按类型合并计数。识别入口时未使用 DWARF、CFI 或符号名。"
+          "en": "CoroPerf found at least three resume/destroy entry pairs for one segment promise type in the stock RC2 ELF. The exact type appears in the RC0 queue report. All 21 distinct RC2 snapshots have zero entries of that type. The scan establishes possible code entries, with no matching queued instance in these snapshots.",
+          "zh-CN": "CoroPerf 在官方 RC2 ELF 中找到同一 segment promise 类型的至少三对 resume/destroy 入口。完整类型名出现在 RC0 队列报告中。RC2 的 21 份不同快照中，该类型计数均为零。这些入口来自静态代码，现有 RC2 快照缺少可与它们对应的排队实例。"
         },
         "evidence_path": "data/open-issues-cpp-vendor-elf-20261202.json"
       },
