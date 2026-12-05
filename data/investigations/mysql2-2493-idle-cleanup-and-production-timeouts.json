@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-05T14:31:16.618661+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--2493",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The source linked by the opener and v3.24.3 both start idle cleanup only when maxIdle is below connectionLimit. By default the two are equal. Released connections can still serve waiting borrowers or return to the free list. A separate deployment reported 248 timeouts in 8 days at the default and 13 in about 2.5 weeks with maxIdle set to 1. The first count works out to about 46.5 minutes per timeout over eight full days. The comment quotes 33 minutes. Request volumes and individual timeout traces were not supplied.",
+    "zh-CN": "报告人引用的源码和 v3.24.3 都仅在 maxIdle 小于 connectionLimit 时启动空闲清理，默认配置下两者相等。归还的连接仍可交给等待者或回到空闲队列。另一部署使用默认配置时 8 天发生 248 次超时，设为 1 时约 2.5 周发生 13 次。按整 8 天折算，前者平均每 46.5 分钟一次，与评论所写的 33 分钟有出入。报告未给出两个窗口的请求量或单次超时的调用记录。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/2493",
+  "source_issue_body_sha256": "fec7adf7ff3412681b26b716d7603babca5a1e43ee7f6637bfe034bdf8c88aaa",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-09-02T18:19:12Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Both source versions establish why default configuration leaves the idle cleanup timer off. Released connections have a separate path for reuse.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/b87ee4456556712cb8b0538f2f264d9a9fe5764a/lib/pool_config.js#L15-L23",
+      "file_sha256": "efb921efefa6ad78b99de76dfb295e5e3223b0012975c8f29e327a2f996664df",
+      "scope": "In the source linked by the opener, omitting maxIdle inherits the pool limit and the default idle timeout is 60,000 ms."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/b87ee4456556712cb8b0538f2f264d9a9fe5764a/lib/pool.js#L30-L33",
+      "file_sha256": "7f09c04c3219fa1ba6135c0533698c1ad017c7e98662a7e782dbd68fd142ff3d",
+      "scope": "The constructor only starts idle cleanup below the connection limit."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/b87ee4456556712cb8b0538f2f264d9a9fe5764a/lib/pool.js#L84-L98",
+      "file_sha256": "7f09c04c3219fa1ba6135c0533698c1ad017c7e98662a7e782dbd68fd142ff3d",
+      "scope": "A valid released connection can satisfy a queued callback or return to the free list."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/b87ee4456556712cb8b0538f2f264d9a9fe5764a/lib/pool.js#L45-L50",
+      "file_sha256": "7f09c04c3219fa1ba6135c0533698c1ad017c7e98662a7e782dbd68fd142ff3d",
+      "scope": "The next acquisition can take a released connection from the free list."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/83bda806907364114946f1fd215ad34b51a1e71c/lib/pool_config.js#L15-L23",
+      "file_sha256": "a2535b84cfa95fd93bbfd981cfd0141dae8437faa9965ad70db10c7ae2922f03",
+      "scope": "In v3.24.3 an unspecified maxIdle still inherits the connection limit."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/83bda806907364114946f1fd215ad34b51a1e71c/lib/base/pool.js#L50-L53",
+      "file_sha256": "839b6976430f366228a3864c13952aded8f7944d5d9b8363f0edb35213c8d060",
+      "scope": "The v3.24.3 constructor retains the same condition for starting the cleanup timer."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 historical source cited in #2493, v3.24.3 source and separate production counts",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/blob/b87ee4456556712cb8b0538f2f264d9a9fe5764a/lib/pool_config.js#L15-L23",
+          "sample_kind": "Default configuration and cleanup scheduling in both snapshots",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_idle_inherits_connection_limit": true,
+          "default_idle_timeout_ms": 60000,
+          "starts_cleanup_timer_at_default": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/blob/b87ee4456556712cb8b0538f2f264d9a9fe5764a/lib/pool.js#L84-L98",
+          "sample_kind": "Pool release path in the historical source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waiting_borrower_can_receive_released_connection": true,
+          "otherwise_returns_to_free_list": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/issues/2493#issuecomment-2863408963",
+          "sample_kind": "Deployment window with an explicit idle limit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_idle": 1,
+          "approximate_weeks": 2.5,
+          "reported_timeouts": 13,
+          "request_count": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/issues/2493#issuecomment-2863408963",
+          "sample_kind": "Deployment window with the default idle limit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_connection_limit": 10,
+          "max_idle_omitted": true,
+          "reported_days": 8,
+          "reported_timeouts": 248,
+          "request_count": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/issues/2493#issuecomment-2863408963",
+          "sample_kind": "Arithmetic check on the default window",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "quoted_minutes_per_timeout": 33,
+          "minutes_per_count_from_full_days": 46.5,
+          "calculation": "8 * 24 * 60 / 248"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The sources do not establish which operations timed out, why the original queries stopped progressing, or whether the cleanup condition caused the difference in the separate deployment.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/2493#issuecomment-1992203638": "e12f71feffcf0125a818b0fbefe91c3d0aa04c88f52d3ae5c406bc06e1e8b08b",
+    "https://github.com/sidorares/node-mysql2/issues/2493#issuecomment-2863408963": "504c48b6f1f1bca24e08f15180f272bb832434b8fd92fcd02f9c1233ac005b0f",
+    "https://github.com/sidorares/node-mysql2/issues/2493#issuecomment-5514257698": "1075e9ccb70c0fddd46edc2651e78614a3f2e4609b2dabbae3bb9dc0ebf43c84"
+  },
+  "discussion_coverage": {
+    "captured_comments": 20,
+    "upstream_comment_count": 20
+  }
+}
