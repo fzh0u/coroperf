@@ -1,0 +1,144 @@
+{
+  "checked_at": "2026-12-05T21:50:38.922645+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--217",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter estimated that a polling bug was generating about 1,400 SELECT requests/s. The parent INSERT statement log and the later child foreign-key error (23503) are 240.763 s apart and come from different database sessions. PostgreSQL writes that execute log before running the statement. The records provide no commit marker, event-loop delay measurement or evidence that cancellation caused the missing parent.",
+    "zh-CN": "报告者估算轮询代码每秒发起约 1,400 次 SELECT。父记录 INSERT 的语句日志与子记录的外键错误 23503 相隔 240.763 秒，两条记录来自不同数据库会话。PostgreSQL 在执行语句前就写下这类 execute 日志。现有记录没有提交标记或事件循环延迟读数，也无法确认取消操作导致父记录缺失。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/217",
+  "source_issue_body_sha256": "4d809daa9357501dac084b85453e14dbef1cf9476fb8ead2d27696892ad3b9a0",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2017-11-08T07:40:33Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The PostgreSQL timestamps put the two events on a common clock. The process and session fields distinguish them, and the source establishes where the execute marker is written.",
+  "source_lines": [
+    {
+      "url": "https://github.com/postgres/postgres/blob/254bb39b720426f7a4616cb6b40f810c44b24b20/doc/src/sgml/config.sgml#L5281-L5296",
+      "file_sha256": "5146652519608aa662cb3e427573bf2b77e0a6727b2aba55d9168d3cb629746c",
+      "scope": "The PostgreSQL CSV format identifies each entry’s time, process, session, severity and SQLSTATE."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/254bb39b720426f7a4616cb6b40f810c44b24b20/src/backend/tcop/postgres.c#L1931-L1945",
+      "file_sha256": "d0dd39a50af907f665b0633972dc0e8bbf70ee88a031e4fe71a3cfd428d089bf",
+      "scope": "The extended-query Execute handler emits the statement log before running the portal."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/254bb39b720426f7a4616cb6b40f810c44b24b20/src/backend/tcop/postgres.c#L1968-L1976",
+      "file_sha256": "d0dd39a50af907f665b0633972dc0e8bbf70ee88a031e4fe71a3cfd428d089bf",
+      "scope": "Portal execution follows the statement log."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/connection.py#L355-L361",
+      "file_sha256": "e42bb9d7597f838ef624fff6c5658d8ab9cdee78fd8336ec9ed24d84cd0cef70",
+      "scope": "asyncpg 0.12.0 fetchval asks for one row and returns its requested column if present."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.12.0 / PostgreSQL 9.6.5",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/217#issuecomment-339881998",
+          "sample_kind": "Reporter estimate of separate polling workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_select_requests_per_second": 1400,
+          "event_loop_lag_ms": null,
+          "committed_parent_record_observed": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/217",
+          "sample_kind": "Parent INSERT statement log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "utc_time": "2017-10-26 21:51:17.093 UTC",
+          "log_severity": "LOG",
+          "sqlstate": "00000",
+          "command_tag": "INSERT"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/217",
+          "sample_kind": "Child INSERT error log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "utc_time": "2017-10-26 21:55:17.856 UTC",
+          "log_severity": "ERROR",
+          "sqlstate": "23503",
+          "command_tag": "INSERT"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/217",
+          "sample_kind": "Interval between the two CSV events",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wall_interval_seconds": 240.763,
+          "distinct_backend_processes": 2,
+          "distinct_sessions": 2,
+          "one_query_elapsed_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/postgres/postgres/blob/254bb39b720426f7a4616cb6b40f810c44b24b20/doc/src/sgml/config.sgml#L5281-L5296",
+          "sample_kind": "PostgreSQL CSV log resolution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timestamp_resolution_ms": 1
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/postgres/postgres/blob/254bb39b720426f7a4616cb6b40f810c44b24b20/src/backend/tcop/postgres.c#L1931-L1945",
+          "sample_kind": "log_statement marker",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "written_before_portal_execution": true,
+          "proves_commit": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/blob/3381b9116800468cccde5908cf1af09e359aae5b/asyncpg/connection.py#L355-L361",
+          "sample_kind": "asyncpg fetchval",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_row_limit": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The polling rate is the reporter’s estimate. The 240.763 s is the gap between two events. There is no measured SQL latency, transaction duration, cancellation trace or causal link to polling.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/217#issuecomment-339881998": "ba69c8e493d14c044de78e17d5af128556108151299c0cdfb93e9dff7c83994b",
+    "https://github.com/MagicStack/asyncpg/issues/217#issuecomment-339995939": "452f66e83767cb474a41ff60c5ac588da4f112e216c663efe073fa0e4b183fae"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "asyncpg 0.12.0": "3381b9116800468cccde5908cf1af09e359aae5b",
+    "PostgreSQL 9.6.5": "254bb39b720426f7a4616cb6b40f810c44b24b20"
+  }
+}
