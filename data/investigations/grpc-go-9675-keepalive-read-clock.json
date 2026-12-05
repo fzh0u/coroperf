@@ -1,0 +1,128 @@
+{
+  "checked_at": "2026-12-05T15:39:24.781147+00:00",
+  "discovery_issue_id": "grpc--grpc-go--9675",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter saw a keepalive timeout after the wall clock moved backward by hours or days. In the reviewed client code, a read counts as activity only when its Unix timestamp exceeds the previous sample. Reads therefore can go unrecognized while the clock is behind that value. The open PR changes the comparison to elapsed time since transport creation. The report gives neither the installed gRPC revision nor timestamps for the ping and its acknowledgement.",
+    "zh-CN": "报告人在系统时钟回拨数小时或数天后观察到保活超时。所查客户端源码只有在新读数的 Unix 时间戳大于上次采样时才认定有读取活动，因此时钟落后于旧值期间，已发生的读取可能被漏记。尚未合并的 PR 改为比较连接创建以来的单调时间。报告未给出所装 gRPC 的确切版本，也缺少该次 ping 及其应答时间。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/9675",
+  "source_issue_body_sha256": "877b0aacf932d6246b827f4b0e5c17d7facba2f49caaa0146781850d5ecc40a3",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-03T12:02:31Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source comparison establishes the client-side timing defect in the reviewed revision. The affected deployment and individual ping were not independently traced.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/7c42533bea77c9ca6065e3486963cfc6e3794b06/internal/transport/http2_client.go#L1754-L1764",
+      "file_sha256": "6ce726380001c69cb0afb28b2576d51706a21315682d0dc714eb410b1c66abce",
+      "scope": "Reads update the client transport activity timestamp with wall-clock nanoseconds."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/7c42533bea77c9ca6065e3486963cfc6e3794b06/internal/transport/http2_client.go#L1828-L1846",
+      "file_sha256": "6ce726380001c69cb0afb28b2576d51706a21315682d0dc714eb410b1c66abce",
+      "scope": "The loop recognizes a read only when its timestamp is strictly newer than the saved one. Outstanding pings can then reach the timeout branch."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/6390cf2f16a1480ab338d7fa4846c7b87db20998/internal/transport/http2_client.go#L1821-L1826",
+      "file_sha256": "c946c80dd87ba97203a92d9d64105d114d8eed320beb89beec28ba89360eba8d",
+      "scope": "The proposed client change measures elapsed time from transport creation."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/6390cf2f16a1480ab338d7fa4846c7b87db20998/internal/transport/http2_client.go#L1848-L1857",
+      "file_sha256": "c946c80dd87ba97203a92d9d64105d114d8eed320beb89beec28ba89360eba8d",
+      "scope": "The proposed keepalive loop compares activity on that same monotonic scale."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/6390cf2f16a1480ab338d7fa4846c7b87db20998/internal/transport/keepalive_test.go#L454-L469",
+      "file_sha256": "6dd22b0ea852277a481ab55950a5f30c812d53645a0da7637491bcb4371bb7c8",
+      "scope": "The proposed unit test checks two activity samples and a one-hour sanity bound on the elapsed-time representation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Linux amd64, Go 1.25.6, grpc-go PR #9676 base and proposed head",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/issues/9675",
+          "sample_kind": "Reported backward clock adjustment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "adjustment_reported": "hours or days",
+          "client_emitted_keepalive_timeout": true,
+          "actual_ping_rtt_ms": null,
+          "exact_grpc_version": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/blob/7c42533bea77c9ca6065e3486963cfc6e3794b06/internal/transport/http2_client.go#L1754-L1764",
+          "sample_kind": "Activity timestamp in reviewed base revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timestamp_kind": "wall-clock Unix nanoseconds"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/blob/7c42533bea77c9ca6065e3486963cfc6e3794b06/internal/transport/http2_client.go#L1828-L1846",
+          "sample_kind": "Predicate that recognizes fresh activity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "old_wall_time_must_be_exceeded": true,
+          "outstanding_ping_can_expire": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/blob/6390cf2f16a1480ab338d7fa4846c7b87db20998/internal/transport/http2_client.go#L1821-L1826",
+          "sample_kind": "Proposed time base in open PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timestamp_kind": "monotonic elapsed time since client transport creation",
+          "merged": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/blob/6390cf2f16a1480ab338d7fa4846c7b87db20998/internal/transport/keepalive_test.go#L454-L469",
+          "sample_kind": "Bounds used by proposed representation test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sample_spacing_ms": 100,
+          "maximum_elapsed_age_hours": 1,
+          "clock_adjustment_replayed": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The proposed test checks timestamp order and representation. It does not exercise a backward clock step. No measured round-trip latency, reproduction rate or released fix is reported.",
+  "upstream_comment_sha256": {
+    "https://github.com/grpc/grpc-go/issues/9675#issuecomment-7377528302": "ca7e68512b3158df3999288110d82ef811c449d081d12ab4af43d2e5c12d17ab"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "proposed_change": {
+    "url": "https://github.com/grpc/grpc-go/pull/9676",
+    "state": "open",
+    "base": "7c42533bea77c9ca6065e3486963cfc6e3794b06",
+    "head": "6390cf2f16a1480ab338d7fa4846c7b87db20998",
+    "body_sha256": "a9974860d3dce0c03a6586a93c494f9a04d788aeb1c09d398b770145b08883da"
+  }
+}

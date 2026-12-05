@@ -1,0 +1,137 @@
+{
+  "checked_at": "2026-12-05T15:39:25.096640+00:00",
+  "discovery_issue_id": "dotnet--runtime--136685",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the high-CPU Linux runs, the event loop repeatedly returned on an already-ready timer while a socket notification went undelivered. With the listener change present in both comparison groups, the upstream probe counted one missed wakeup in each of six suite runs with the old polling behavior and none in seven with a fresh timer every 64 non-blocking polls. The original issue separately reported a hang at 0% CPU. The later probe measured about 98%.",
+    "zh-CN": "在 Linux 高 CPU 占用的运行中，已就绪的定时器让事件循环反复立即返回，套接字就绪通知未及时送达。上游对照的两组都保留相同的监听套接字修改：沿用旧轮询方式的 6 次测试每次各漏掉一次唤醒；每连续 64 次非阻塞轮询换用新定时器后，7 次测试均未观察到漏唤醒。原帖另有一次挂起时 CPU 为 0%，后续探针记录的约 98% 来自另一组运行。"
+  },
+  "issue": "https://github.com/dotnet/runtime/issues/136685",
+  "source_issue_body_sha256": "115477cce0981a970aa12ca37915966c63f9bae93af9fecb139226df53c5b226",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T14:52:47Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The controlled Linux comparison identifies the readiness starvation in the instrumented high-CPU runs. Both arms already included the listener change.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/runtime/blob/6b3b5554855cbc18c99e5628e30b46e2c7fb5c6b/src/libraries/System.Private.CoreLib/src/System/Threading/Wasi/WasiEventLoop.cs#L152-L163",
+      "file_sha256": "918962788b5401d6f35fb42385e16b65d6a3ad063029e2f94fdde50c59b05c91",
+      "scope": "The original loop can repeatedly add the same already-ready timer while managed work is pending."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/01128c8bb9dffd5744d562982782ee57a82aabf8/src/libraries/System.Private.CoreLib/src/System/Threading/Wasi/WasiEventLoop.cs#L20-L24",
+      "file_sha256": "611c4bac388fc12b2611709841ffc8f9a08e2eaaeb84511164b1bc7b300412a4",
+      "scope": "The merged loop has a 64-poll interval."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/01128c8bb9dffd5744d562982782ee57a82aabf8/src/libraries/System.Private.CoreLib/src/System/Threading/Wasi/WasiEventLoop.cs#L160-L176",
+      "file_sha256": "611c4bac388fc12b2611709841ffc8f9a08e2eaaeb84511164b1bc7b300412a4",
+      "scope": "At that interval the poll set includes a newly created timer, giving the host a chance to deliver other readiness events."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/01128c8bb9dffd5744d562982782ee57a82aabf8/src/libraries/System.Private.CoreLib/src/System/Threading/UnixHandleAsyncContext.Wasi.cs#L335-L345",
+      "file_sha256": "18749a597d767c93b60e5c985d43086120faac8d47b79b865c29b6f22f78386a",
+      "scope": "The listener subscription is added only while an accept is pending."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C# / WebAssembly",
+      "runtime": "CoreCLR WASI Release, wasmtime 49.0.1, upstream Linux x64 suite replays",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dotnet/runtime/issues/136685",
+          "sample_kind": "Issue reporter’s Linux runs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "traced_full_runs": 15,
+          "hangs_approx": 3,
+          "reported_process_cpu_percent": 0,
+          "work_item_timeout_seconds": 1800
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/runtime/pull/136733",
+          "sample_kind": "PR author’s separate Linux observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_process_cpu_percent_approx": 98,
+          "consecutive_polls_before_probe": 2000,
+          "bytes_read_by_probe_approx": 1960
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/dotnet/runtime/blob/6b3b5554855cbc18c99e5628e30b46e2c7fb5c6b/src/libraries/System.Private.CoreLib/src/System/Threading/Wasi/WasiEventLoop.cs#L152-L163",
+          "sample_kind": "Previous non-blocking poll path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reuse_already_ready_timer": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/dotnet/runtime/blob/01128c8bb9dffd5744d562982782ee57a82aabf8/src/libraries/System.Private.CoreLib/src/System/Threading/Wasi/WasiEventLoop.cs#L20-L24",
+          "sample_kind": "Merged non-blocking poll policy",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fresh_timer_every_n_consecutive_nonblocking_polls": 64
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/dotnet/runtime/pull/136733",
+          "sample_kind": "Linux A/B replays without the periodic fresh timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "full_replays": 6,
+          "replays_with_lost_wakeup": 6,
+          "observed_lost_wakeups": 6,
+          "listener_change_enabled": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/dotnet/runtime/pull/136733",
+          "sample_kind": "Linux A/B replays with the periodic fresh timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "full_replays": 7,
+          "replays_with_lost_wakeup": 0,
+          "observed_lost_wakeups": 0,
+          "listener_change_enabled": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original 0% CPU sample lacks equivalent instrumentation. The broad issue remains open. The 1,800-second timeout covers the work item and the replay counts measure wakeups, not latency or throughput.",
+  "upstream_comment_sha256": {
+    "https://github.com/dotnet/runtime/issues/136685#issuecomment-6532687814": "fdc0341ea08a1687db0eb1e7de60886bcbf0904b6aac685a0af48ba0ea8daffe"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "linked_changes": [
+    {
+      "url": "https://github.com/dotnet/runtime/pull/136733",
+      "merge_commit": "01128c8bb9dffd5744d562982782ee57a82aabf8",
+      "title": "[wasi] Keep the event loop from starving socket readiness",
+      "body_sha256": "66b117357344a37d3edc5d51d3c357cd144c04142844443609f7e7ff8a46e61c"
+    }
+  ]
+}
