@@ -1,0 +1,201 @@
+{
+  "checked_at": "2026-12-05T16:10:17.450749+00:00",
+  "discovery_issue_id": "lmcache--lmcache--4963",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In 0.5.5 the scheduler initialized its heartbeat map to an empty dictionary and treated any non-None map as already started. The first lookup therefore started zero heartbeats regardless of the configured 10-second default interval. PR #5233 introduced a distinct unstarted state, present in 0.5.6. Its two-server test expects one heartbeat per server and no extra instances on a second lookup. The issue later closed for inactivity, and the separately linked PR #4959 remained open at review time.",
+    "zh-CN": "0.5.5 的调度器将心跳表初始化为空字典，又把任何非 None 的表视为已启动，导致首次查询启动了 0 个心跳，默认的 10 秒间隔也就无法生效。PR #5233 引入了单独的未启动状态，0.5.6 已包含该修复。上游测试要求两个服务端各启动 1 个心跳，再次查询时不增加实例。issue 后来因无活动而关闭，原帖链接的另一个 PR #4959 在核查时仍开放。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/4963",
+  "source_issue_body_sha256": "330291041760c213f04e18924a88c144262187b797500bdc26a982667aac79a3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-05T02:04:59Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The historical source and tagged releases establish why the scheduler skipped heartbeat creation and which merged change corrected the initialization path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/ba8acd8408fc2df22db6714556b49cfa73ae5617/lmcache/integration/vllm/vllm_multi_process_adapter.py#L697-L701",
+      "file_sha256": "626f582039f7336896d5f6648ecbb2bcd9c4c12a4f37614a64120dca7add9016",
+      "scope": "The scheduler starts with an empty heartbeat dictionary in the development revision current when the report opened."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/ba8acd8408fc2df22db6714556b49cfa73ae5617/lmcache/integration/vllm/vllm_multi_process_adapter.py#L723-L731",
+      "file_sha256": "626f582039f7336896d5f6648ecbb2bcd9c4c12a4f37614a64120dca7add9016",
+      "scope": "An empty dictionary passes this guard and the method returns before starting a heartbeat."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/integration/vllm/vllm_multi_process_adapter.py#L728-L733",
+      "file_sha256": "ffab2722b5c64fd308709a87f7782d3415a5183fb58fdd56afef67e56f9ce22e",
+      "scope": "The 0.5.5 release uses an empty dictionary at construction."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/integration/vllm/vllm_multi_process_adapter.py#L754-L767",
+      "file_sha256": "ffab2722b5c64fd308709a87f7782d3415a5183fb58fdd56afef67e56f9ce22e",
+      "scope": "In 0.5.5 the first call exits before reaching any per-server start."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/integration/vllm/vllm_multi_process_adapter.py#L76-L80",
+      "file_sha256": "ffab2722b5c64fd308709a87f7782d3415a5183fb58fdd56afef67e56f9ce22e",
+      "scope": "Configured interval in seconds. This setting takes effect only for a running heartbeat."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/integration/vllm/vllm_multi_process_adapter.py#L800-L806",
+      "file_sha256": "83b8784fa8d9c684ed90147aeb30b66e8cb797d54ae05a3aa38879ef8c6c6693",
+      "scope": "In 0.5.6 None represents the unstarted state."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/integration/vllm/vllm_multi_process_adapter.py#L827-L843",
+      "file_sha256": "83b8784fa8d9c684ed90147aeb30b66e8cb797d54ae05a3aa38879ef8c6c6693",
+      "scope": "The first call starts a heartbeat for each configured client and then stores the resulting dictionary."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/15595e060958bd0dff077ff3d119ddc6a1532269/tests/v1/test_vllm_mp_adapter.py#L378-L383",
+      "file_sha256": "a25c813c6ff09bee2673961fc65565c1d09e921a0aa85879181d1e75babeeff0",
+      "scope": "The merged regression test configures two scheduler servers."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/15595e060958bd0dff077ff3d119ddc6a1532269/tests/v1/test_vllm_mp_adapter.py#L415-L430",
+      "file_sha256": "a25c813c6ff09bee2673961fc65565c1d09e921a0aa85879181d1e75babeeff0",
+      "scope": "The upstream test checks one start per server on the first lookup, no additional instances on the next lookup, and one stop on shutdown."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache multi-process vLLM scheduler adapter, report-date source, release tags v0.5.5 and v0.5.6",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/blob/ba8acd8408fc2df22db6714556b49cfa73ae5617/lmcache/integration/vllm/vllm_multi_process_adapter.py#L697-L701",
+          "sample_kind": "Scheduler state in the report-date source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "heartbeat_map_initially_empty": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/integration/vllm/vllm_multi_process_adapter.py#L754-L767",
+          "sample_kind": "Starts reachable from first scheduler lookup in release 0.5.5",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_servers_in_report": 2,
+          "worker_starts_on_first_lookup": 0,
+          "derived_from_control_flow": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/integration/vllm/vllm_multi_process_adapter.py#L76-L80",
+          "sample_kind": "Default scheduler heartbeat interval",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_interval_seconds": 10,
+          "measured_detection_latency_ms": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/integration/vllm/vllm_multi_process_adapter.py#L827-L843",
+          "sample_kind": "Successful initialization in release 0.5.6",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "starts_per_configured_server": 1,
+          "stored_only_after_initialization": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/blob/15595e060958bd0dff077ff3d119ddc6a1532269/tests/v1/test_vllm_mp_adapter.py#L415-L430",
+          "sample_kind": "Assertions in the merged two-server test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "servers": 2,
+          "expected_instances_after_first_lookup": 2,
+          "expected_instances_after_second_lookup": 2,
+          "expected_stops_per_worker_on_shutdown": 1
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/issues/4963#issuecomment-7429893682",
+          "sample_kind": "Upstream issue disposition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_due_to_inactivity": true,
+          "linked_proposal_merged": false,
+          "independently_merged_fix": 5233
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The counts for two servers follow the source and the upstream test assertions. No production ping intervals, failure-detection latencies or cache lookup throughput were recorded.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/4963#issuecomment-7429893682": "36de0ed28938cc325b4904bbd078a7e66f899d686ce469c49438ed157bae012b"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "merged_change": {
+    "number": 5233,
+    "title": "fix(mp): start scheduler heartbeats for all servers",
+    "state": "MERGED",
+    "mergeCommitSha": "15595e060958bd0dff077ff3d119ddc6a1532269",
+    "headSha": "d56d4699161b2cc52af7adae5377811284de485a",
+    "baseSha": "7dac8bcd5dbcfe510f9ebdeac118c4f2a6481554",
+    "url": "https://github.com/LMCache/LMCache/pull/5233"
+  },
+  "linked_open_proposal": {
+    "number": 4959,
+    "title": "fix(vllm): start scheduler heartbeats for every MP server",
+    "state": "OPEN",
+    "baseSha": "deb5dd978027ef52c042774b6fedcc1441613a5f",
+    "headSha": "84763b0092e49ea7c41ea6e0f12b2bb6dfb8cb7f",
+    "mergeCommitSha": null,
+    "url": "https://github.com/LMCache/LMCache/pull/4959"
+  },
+  "report_date": {
+    "created_at": "2026-09-05T05:10:10Z",
+    "url": "https://github.com/LMCache/LMCache/issues/4963"
+  },
+  "history": {
+    "day": "ba8acd8408fc2df22db6714556b49cfa73ae5617",
+    "fix": "15595e060958bd0dff077ff3d119ddc6a1532269",
+    "parent": "13c945c1917500a1b239a3fded520842b0e1879d",
+    "fix_subject": "fix(mp): start scheduler heartbeats for all servers (#5233)",
+    "fix_date": "2026-09-22T05:27:20+00:00",
+    "tags_near_change": [
+      {
+        "tag": "v0.5.4",
+        "rev": "3e11b8ed191631e6f098b8038235823f1a410b24",
+        "date": "2026-08-20",
+        "has_fix": false
+      },
+      {
+        "tag": "v0.5.5",
+        "rev": "05a013b29da78cf2321b9b46ec5039dde2fb0bb0",
+        "date": "2026-09-12",
+        "has_fix": false
+      },
+      {
+        "tag": "v0.5.6",
+        "rev": "3e11e10812b448142c6cdb177a3058652bd826fa",
+        "date": "2026-10-12",
+        "has_fix": true
+      }
+    ]
+  }
+}

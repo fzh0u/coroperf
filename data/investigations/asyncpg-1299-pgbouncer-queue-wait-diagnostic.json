@@ -1,0 +1,158 @@
+{
+  "checked_at": "2026-12-05T16:10:17.448936+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1299",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the reported single-slot pool, psycopg and psql displayed PgBouncer’s query_wait_timeout. asyncpg 0.31.0 returned a generic connection error because its disconnect handler ignored the server error already received for the pending operation. PR #1369 changed that path. In 0.32.0 the outer connection exception retains the server message and chains its specific cause. The report contains no elapsed queue time.",
+    "zh-CN": "在报告中的单槽连接池里，psycopg 和 psql 都显示了 PgBouncer 的 query_wait_timeout。asyncpg 0.31.0 的断开处理忽略了当前操作已收到的服务端错误，只返回通用连接异常。PR #1369 修改了该路径，0.32.0 会在外层连接异常中保留服务端消息，并将具体异常挂为原因。原报告没有记录实际排队时长。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1299",
+  "source_issue_body_sha256": "f259f8b4bee86665ec8888009b025af934fc8bc6ddd4791257d7cccb00ba40c7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-23T20:15:22Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The three client outputs and the two tagged disconnect handlers explain the missing performance diagnostic. The merged change is present in 0.32.0.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/protocol/protocol.pyx#L689-L697",
+      "file_sha256": "962e254213b73deba572f4b2ebf1a2e0f240529dc61c4f5efa7aa1eb1b50f905",
+      "scope": "The disconnect handler constructs a generic exception for the pending operation without consulting its saved server error."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/protocol/protocol.pyx#L845-L852",
+      "file_sha256": "962e254213b73deba572f4b2ebf1a2e0f240529dc61c4f5efa7aa1eb1b50f905",
+      "scope": "The normal result handler, unlike the disconnect handler in this release, uses saved error fields."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/6c8f1a7a09476f1fbc8f76989235aac681e2f119/asyncpg/protocol/protocol.pyx#L675-L692",
+      "file_sha256": "030ac00306887863b30904a31fcf0761e097d4b9850fcae4ec3c93e9212b6159",
+      "scope": "The merged change recovers a saved server error on disconnect and preserves it as the cause of the connection exception."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/protocol/protocol.pyx#L680-L697",
+      "file_sha256": "149098b1351d8d468b71843a33828a9118a37a8e10bba09bce09c40d39b78b5f",
+      "scope": "The tagged 0.32.0 handler adds the server message and chains the typed cause if an error was received."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/tests/test_execute.py#L118-L125",
+      "file_sha256": "d2bb52a7f15923caa804c80838c7a5c28911210b6336f62cbf96e41e890624e7",
+      "scope": "The release regression test checks both the outer exception text and the specific administrative-shutdown cause."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / PostgreSQL",
+      "runtime": "asyncpg v0.31.0 and v0.32.0, PgBouncer query wait diagnostics",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1299",
+          "sample_kind": "Reported pool queue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_size": 1,
+          "observed_queue_wait_seconds": null,
+          "configured_query_wait_timeout_seconds": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1299",
+          "sample_kind": "Upstream client diagnostic",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client": "asyncpg 0.31.0",
+          "server_wait_reason_visible": false,
+          "diagnostic": "generic connection closure"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1299",
+          "sample_kind": "Upstream client diagnostic",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client": "psycopg",
+          "server_wait_reason_visible": true,
+          "diagnostic": "ProtocolViolation: query_wait_timeout"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1299",
+          "sample_kind": "Upstream client diagnostic",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client": "psql",
+          "server_wait_reason_visible": true,
+          "diagnostic": "FATAL: query_wait_timeout"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/blob/71775a67277fc0aa5bd2b9f15e848826d7078c4d/asyncpg/protocol/protocol.pyx#L689-L697",
+          "sample_kind": "Released behavior when the server closes during a pending operation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release": "0.31.0",
+          "saved_server_error_consulted": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/asyncpg/protocol/protocol.pyx#L680-L697",
+          "sample_kind": "Released behavior when the server closes during a pending operation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release": "0.32.0",
+          "server_text_preserved_if_received": true,
+          "outer_exception": "ConnectionDoesNotExistError",
+          "server_error_chained": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d701e11a392b0e3b93b7af4a05c1cdadddf75f8f/tests/test_execute.py#L118-L125",
+          "sample_kind": "Coverage in the release regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "case": "server-initiated administrative shutdown",
+          "checks_outer_message": true,
+          "checks_typed_cause": true,
+          "tests_pgbouncer_wait_duration": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The regression test exercises an administrative shutdown with a final server error. No queue-wait durations, pool throughput or latency improvement were measured.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "merged_change": {
+    "number": 1369,
+    "title": "Keep the server error when the connection closes mid-operation",
+    "state": "MERGED",
+    "baseSha": "4b0a401d011c6297722d0551c90c909c8e776ddf",
+    "headSha": "3275b6338737e01c3401080a271535c14ff6140b",
+    "mergeCommitSha": "6c8f1a7a09476f1fbc8f76989235aac681e2f119",
+    "url": "https://github.com/MagicStack/asyncpg/pull/1369"
+  },
+  "release_tags": {
+    "v0.31.0": "71775a67277fc0aa5bd2b9f15e848826d7078c4d",
+    "v0.32.0": "d701e11a392b0e3b93b7af4a05c1cdadddf75f8f"
+  }
+}
