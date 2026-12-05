@@ -1,0 +1,104 @@
+{
+  "checked_at": "2026-12-05T05:29:17.765007+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--1186",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The production profile pointed to the text-row wrapper. With a custom typeCast, the wrapper reads schema and table names for each row, and the old getters decoded those names on every access. Merged PR #1400 caches the first decoded value on each column definition. The PR author’s Sequelize benchmark fell from 2.572 s to 1.230 s. The original production report contained no before-and-after timings.",
+    "zh-CN": "生产剖析指向文本行的字段包装函数。使用自定义 typeCast 时，该函数逐行读取库名和表名，旧版每次读取都重新解码。已合并的 #1400 改为在列定义上保存首次解码的值。提交者的 Sequelize 基准从 2.572 秒降至 1.230 秒，原生产环境缺少修复前后的耗时对照。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/1186",
+  "source_issue_body_sha256": "22f4fcd41ea2cebfe8b894d0b0390e5c218c4d042e617703c35693d1587b2d58",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-10-15T13:53:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Repeated lazy metadata decoding in the typeCast path and the speedup of caching it are source- and benchmark-supported.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/0dd8e16e323752754d1d06aca39edcc65b361885/lib/parsers/text_parser.js#L75-L85",
+      "file_sha256": "1cb3892ee1fb0ffe199ca6ab5f71d871c88601b07e6156a4cdda44927d061573",
+      "scope": "Wrapping a field for type conversion accesses column metadata including schema and table."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/0dd8e16e323752754d1d06aca39edcc65b361885/lib/parsers/text_parser.js#L155-L164",
+      "file_sha256": "1cb3892ee1fb0ffe199ca6ab5f71d871c88601b07e6156a4cdda44927d061573",
+      "scope": "The generated text-row parser wraps fields when invoking a custom typeCast."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/0dd8e16e323752754d1d06aca39edcc65b361885/lib/packets/column_definition.js#L110-L126",
+      "file_sha256": "93834d28fd0cb34bd2b022e99ff0ab44a99497867afae17171eaf9d85f5664ab",
+      "scope": "The old column metadata getter decodes the same byte range on each access."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/21ad545448080a89b6bb908bbd892673321725d5/lib/packets/column_definition.js#L110-L128",
+      "file_sha256": "767d7675e8d563633cb140eccdd9e8e2b4118e2d37c70c9a04cc8607af41f754",
+      "scope": "The merged getter replaces itself on that instance with the first decoded value."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/f0812c4b34df2e9939592a6e1ee95345696a17c9/lib/parsers/string.js#L5-L13",
+      "file_sha256": "d7f3c50d97a5abd566c2037a69d1cc01fd2af6b8228af790402ccb75c31f4ee4",
+      "scope": "A separate change avoids creating an intermediate slice for Node-supported encodings. The external-decoder path still slices."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 text row parser, production profile summary and upstream Sequelize comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1186",
+          "sample_kind": "reported production profile path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "wrap",
+            "TextRow",
+            "handlePacket"
+          ],
+          "profile_weight": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/pull/1400",
+          "sample_kind": "author Sequelize before-and-after benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_ms": 2571.7481999993324,
+          "patched_ms": 1230.2330999970436
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/pull/1401",
+          "sample_kind": "separate large-buffer short-string microbenchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_improvement_pct_range": [
+            10,
+            15
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original report did not provide configuration or production timings sufficient to quantify the contribution there. The short-string microbenchmark measures a separate optimization and cannot be added to the Sequelize result.",
+  "upstream_fix": {
+    "url": "https://github.com/sidorares/node-mysql2/pull/1400",
+    "merge_revision": "21ad545448080a89b6bb908bbd892673321725d5"
+  },
+  "related_buffer_optimization": {
+    "url": "https://github.com/sidorares/node-mysql2/pull/1401",
+    "merge_revision": "f0812c4b34df2e9939592a6e1ee95345696a17c9"
+  }
+}

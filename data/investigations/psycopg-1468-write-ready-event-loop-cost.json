@@ -1,0 +1,156 @@
+{
+  "checked_at": "2026-12-05T05:25:57.930359+00:00",
+  "discovery_issue_id": "psycopg--psycopg--1468",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The pipeline saw an immediately writable socket on all 10,003 checks, yet wait_async() registered a callback and waited for the event loop each time. The author’s localhost comparison for 50,000 executemany rows fell from 1.61 s to 0.37 s with a readiness check. Merged PR #1469 also yields periodically. In a separate Linux CI comparison, the median maximum loop stall during COPY fell from 207 ms to 5 ms.",
+    "zh-CN": "流水线的 10,003 次检查中，套接字每次都已可写，旧版 wait_async() 仍要注册回调并等待一轮事件循环。作者在本机加入即时就绪检查后，executemany 写入 5 万行从 1.61 秒降至 0.37 秒。合并的 #1469 还会定期让出执行权。在另一组 Linux CI 对照中，COPY 期间最长事件循环停顿的中位数从 207 毫秒降至 5 毫秒。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/1468",
+  "source_issue_body_sha256": "dba6232d59e1587ed5d276788f8f412296c1aa800d9c81a448f404a29f82ac9e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-07T17:36:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Repeated event-loop registration for already-writable sockets explains the observed overhead in pipelined writes.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/5d1eda4350239c0a3ef049cc66e5ed64928d0d72/psycopg/psycopg/waiting.py#L207-L231",
+      "file_sha256": "fba2719003f3871bf9587e8ad68b2cef2ecdc77e93323b0853507e081f385cbd",
+      "scope": "In the baseline each write-wait yield registers a writer, awaits the callback and then removes it."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/4603fb98c85ceadf0645b8ef54cef4a5e41c6ad3/psycopg/psycopg/waiting.py#L246-L259",
+      "file_sha256": "f48b6db0026da8488c96dc2763be8fcc3f87e66319ae1c1f1d2308caf70eb805",
+      "scope": "The merged path checks readiness first. Ready writes continue immediately and a time check periodically yields to the loop."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/4603fb98c85ceadf0645b8ef54cef4a5e41c6ad3/psycopg/psycopg/waiting.py#L261-L271",
+      "file_sha256": "f48b6db0026da8488c96dc2763be8fcc3f87e66319ae1c1f1d2308caf70eb805",
+      "scope": "If immediate readiness is absent the event-loop wait still applies."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/4603fb98c85ceadf0645b8ef54cef4a5e41c6ad3/psycopg/psycopg/waiting.py#L39-L42",
+      "file_sha256": "f48b6db0026da8488c96dc2763be8fcc3f87e66319ae1c1f1d2308caf70eb805",
+      "scope": "The fairness check uses five milliseconds of elapsed busy time."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Psycopg client wait-loop measurements from the original issue and merged PR",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/1468",
+          "sample_kind": "reported pipeline write-ready observations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ready_immediately": 10003,
+          "total": 10003
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/pull/1469",
+          "sample_kind": "author localhost comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_source": "https://github.com/psycopg/psycopg/issues/1468",
+          "operation": "executemany",
+          "rows": 50000,
+          "unit": "s for batch",
+          "sync": 0.39,
+          "async_before": 1.61,
+          "async_after": 0.37
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/pull/1469",
+          "sample_kind": "author localhost comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_source": "https://github.com/psycopg/psycopg/issues/1468",
+          "operation": "pipeline execute",
+          "rows": null,
+          "unit": "us per query",
+          "sync": 8.8,
+          "async_before": 34,
+          "async_after": 9.5
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/pull/1469",
+          "sample_kind": "author localhost comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_source": "https://github.com/psycopg/psycopg/issues/1468",
+          "operation": "COPY one write per row",
+          "rows": 50000,
+          "unit": "s for batch",
+          "sync": 0.26,
+          "async_before": 0.6,
+          "async_after": 0.27
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/psycopg/psycopg/pull/1469#issuecomment-6708870084",
+          "sample_kind": "maintainer comparison on CI runners, reported medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "os": "Linux",
+          "async_pipeline_elapsed_change_pct": -64,
+          "async_executemany_elapsed_change_pct": -65,
+          "copy_max_loop_stall_before_ms": 207,
+          "copy_max_loop_stall_after_ms": 5
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/psycopg/psycopg/pull/1469#issuecomment-6708870084",
+          "sample_kind": "maintainer comparison on CI runners, reported medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "os": "macOS",
+          "async_pipeline_elapsed_change_pct": -67,
+          "async_executemany_elapsed_change_pct": -72,
+          "copy_max_loop_stall_before_ms": 4,
+          "copy_max_loop_stall_after_ms": 5
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/psycopg/psycopg/pull/1469#issuecomment-6708870084",
+          "sample_kind": "maintainer comparison on CI runners, reported medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "os": "Windows",
+          "async_pipeline_elapsed_change_pct": -62,
+          "async_executemany_elapsed_change_pct": -62,
+          "copy_max_loop_stall_before_ms": 194,
+          "copy_max_loop_stall_after_ms": 5
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The author’s localhost measurements and the maintainer’s cross-platform CI medians are separate comparisons. No original async task trace was provided.",
+  "upstream_fix": {
+    "url": "https://github.com/psycopg/psycopg/pull/1469",
+    "merge_revision": "4603fb98c85ceadf0645b8ef54cef4a5e41c6ad3",
+    "maintainer_summary": "https://github.com/psycopg/psycopg/pull/1469#issuecomment-6708870084",
+    "ci_run": "https://github.com/dvarrazzo/psycopg/actions/runs/42335242456"
+  }
+}

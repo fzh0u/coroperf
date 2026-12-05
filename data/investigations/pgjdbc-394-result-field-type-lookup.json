@@ -1,0 +1,135 @@
+{
+  "checked_at": "2026-12-05T05:28:11.020504+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--394",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The 9.4-1202 driver looked up a result field’s SQL type repeatedly. Three branches in the reported getObject profile together accounted for 6.4% in that lookup. Release 9.4-1205 caches the type on each field. In a separate five-column, 1,000-row BigDecimal benchmark, getObject fell from 3.400 ms/op to 2.451 ms/op. The original fivefold slowdown with 64 connections has no measured lock-wait breakdown.",
+    "zh-CN": "9.4-1202 驱动读取各行时会反复查询同一列的 SQL 类型。上游 getObject 剖析中的三条调用路径在此处合计占 6.4%。9.4-1205 已按列缓存类型。在一组独立的 5 列、1,000 行 BigDecimal 基准中，getObject 从每轮 3.400 毫秒降至 2.451 毫秒。原报告在 64 个连接下观察到五倍性能回退，缺少锁等待分项数据，无法把全部回退归因于锁竞争。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/394",
+  "source_issue_body_sha256": "d0fc66bfa74b56717613004ad3ba1155f2476f5094b8583d0dc1a7fde4c60cfc",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2015-10-20T17:14:43Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Repeated metadata lookup and its measurable benchmark cost are confirmed. The mechanism and full magnitude of the 64-connection regression remain unverified.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/8e3e868792a27625c65021f7733661614c02aaa0/org/postgresql/jdbc2/AbstractJdbc2ResultSet.java#L2870-L2878",
+      "file_sha256": "49ae0ffd690bd0af224df83731cbdf6d84c79408cfcd5b3fca3f7112b3d604ee",
+      "scope": "In 9.4-1202 a result-set SQL type lookup goes back to the connection’s type cache."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/8e3e868792a27625c65021f7733661614c02aaa0/org/postgresql/jdbc2/TypeInfoCache.java#L181-L193",
+      "file_sha256": "021ea785a123b6eb4e867361410266356a4220e871ed2e5413db617c37e81cf2",
+      "scope": "The OID overload calls the synchronized name-based lookup, including cache hits."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/fe777e75aa1a8098edc5de44d97895049f4f6518/org/postgresql/jdbc2/AbstractJdbc2ResultSet.java#L2907-L2924",
+      "file_sha256": "ae00be8fcd17c18a8514d0f591c2473ed89d66185c7f72b9e9f011edc54f1505",
+      "scope": "The released 9.4-1205 driver initializes a field’s SQL type once and reuses it."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Upstream pgJDBC getObject stack profile and result-set JMH comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/394",
+          "sample_kind": "reported driver version comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrent_connections": 64,
+          "reported_slowdown_factor": 5,
+          "old_version": "9.4-1201",
+          "new_version": "9.4-1202"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/394",
+          "sample_kind": "reported profile branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "org.postgresql.jdbc2.TypeInfoCache.getSQLType(String)",
+            "org.postgresql.jdbc2.TypeInfoCache.getSQLType(int)",
+            "org.postgresql.jdbc2.AbstractJdbc2ResultSet.getSQLType(int)",
+            "org.postgresql.jdbc2.AbstractJdbc2ResultSet.internalGetObject(int, Field)",
+            "org.postgresql.jdbc3.AbstractJdbc3ResultSet.internalGetObject(int, Field)",
+            "org.postgresql.jdbc4.AbstractJdbc4ResultSet.internalGetObject(int, Field)",
+            "org.postgresql.jdbc2.AbstractJdbc2ResultSet.getObject(int)",
+            "com.zaxxer.hikari.proxy.HikariResultSetProxy.getObject(int)"
+          ],
+          "original_profile_percent": 3.0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/394",
+          "sample_kind": "reported profile branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "org.postgresql.jdbc2.TypeInfoCache.getSQLType(String)",
+            "org.postgresql.jdbc2.TypeInfoCache.getSQLType(int)",
+            "org.postgresql.jdbc2.AbstractJdbc2ResultSet.getSQLType(int)",
+            "org.postgresql.jdbc4.AbstractJdbc4ResultSet.internalGetObject(int, Field)",
+            "org.postgresql.jdbc2.AbstractJdbc2ResultSet.getObject(int)",
+            "com.zaxxer.hikari.proxy.HikariResultSetProxy.getObject(int)"
+          ],
+          "original_profile_percent": 2.0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/394",
+          "sample_kind": "reported profile branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "org.postgresql.jdbc2.TypeInfoCache.getSQLType(String)",
+            "org.postgresql.jdbc2.TypeInfoCache.getSQLType(int)",
+            "org.postgresql.jdbc2.AbstractJdbc2ResultSet.getSQLType(int)",
+            "org.postgresql.jdbc3.AbstractJdbc3ResultSet.internalGetObject(int, Field)",
+            "org.postgresql.jdbc4.AbstractJdbc4ResultSet.internalGetObject(int, Field)",
+            "org.postgresql.jdbc2.AbstractJdbc2ResultSet.getObject(int)",
+            "com.zaxxer.hikari.proxy.HikariResultSetProxy.getObject(int)"
+          ],
+          "original_profile_percent": 1.4
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/pgjdbc/pgjdbc/pull/411",
+          "sample_kind": "author JMH result-set benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "getter": "OBJECT",
+          "sql_type": "BIGDECIMAL",
+          "columns": 5,
+          "rows": 1000,
+          "baseline_us_per_op": 3400.252,
+          "modified_us_per_op": 2450.741
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The tree is represented by three reported branches. Their supplied weights sum to 6.4% and are not counts of local samples. The PR benchmark is separate from the original concurrency comparison.",
+  "reported_profile_total_pct": 6.4,
+  "upstream_refactor": {
+    "url": "https://github.com/pgjdbc/pgjdbc/pull/411",
+    "checked_release": "9.4-1205",
+    "release_revision": "fe777e75aa1a8098edc5de44d97895049f4f6518"
+  },
+  "upstream_review": "https://github.com/pgjdbc/pgjdbc/pull/393"
+}
