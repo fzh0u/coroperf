@@ -1,0 +1,166 @@
+{
+  "checked_at": "2026-12-05T15:26:53.742857+00:00",
+  "discovery_issue_id": "grpc--grpc-go--6070",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The server logged a resource response at 5.73 ms. The watcher timed out, the stream logged cancellation near 5 s, and teardown found the test management server still accepting connections. The report-day source matches the failing line and sets a 5 s test deadline followed by up to 10 s for goroutine cleanup. These two waits explain the 15.05 s subtest. A later change buffered watcher updates. The CI log does not show whether the original callback was dropped.",
+    "zh-CN": "服务器在 5.73 毫秒时记录了资源响应。等待更新回调的测试随后超时，约 5 秒时日志记录了流取消；清理阶段仍检测到管理服务器在等待连接。报告当日源码的失败行与日志一致，测试期限为 5 秒，随后清理 goroutine 最多再等 10 秒，两段等待解释了子测试的 15.05 秒。后续修改为更新回调增加了缓冲；原日志没有记录回调是否曾被丢弃。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/6070",
+  "source_issue_body_sha256": "9ae25ce2eade8400d31260f8f65acfeec5d7f342bdcbd9945d31a98ba6c76d53",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-10-16T01:40:15Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The failure line, listener stack and harness deadlines locate the two waits. The original callback ordering was not recorded.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/xds/internal/xdsclient/authority_test.go#L213-L219",
+      "file_sha256": "d49d1df2f274cd21021d6ccbbf53c3c9d3f088a958299d3722177875d6825dd7",
+      "scope": "This checkout was current on main when the issue opened. The test uses the common deadline."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/xds/internal/xdsclient/client_test.go#L36-L40",
+      "file_sha256": "b531f2b2c748942807afbcdc0ccf116ae4867fbafa51278cf55b3a05cbd58d43",
+      "scope": "The test timeout is five seconds."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/xds/internal/xdsclient/authority_test.go#L225-L237",
+      "file_sha256": "d49d1df2f274cd21021d6ccbbf53c3c9d3f088a958299d3722177875d6825dd7",
+      "scope": "The fatal branch at line 233 matches the upstream CI log."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/xds/internal/xdsclient/authority_test.go#L245-L251",
+      "file_sha256": "d49d1df2f274cd21021d6ccbbf53c3c9d3f088a958299d3722177875d6825dd7",
+      "scope": "The explicit server stop appears after the failing branch."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/internal/grpctest/grpctest.go#L53-L61",
+      "file_sha256": "2f8cd331bb33c937f4340539da8b075b06e3a06f5d14ac45424e2a260c0e9476",
+      "scope": "Test teardown invokes the goroutine check."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/internal/leakcheck/leakcheck.go#L103-L123",
+      "file_sha256": "f30d430a8f07d9495e1279ef2a346ab6a6f3439336ab1445d73d85275f4f723f",
+      "scope": "The harness polls for shutdown and reports surviving goroutines after the ten-second deadline."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/xds/internal/xdsclient/authority_test.go#L47-L66",
+      "file_sha256": "d49d1df2f274cd21021d6ccbbf53c3c9d3f088a958299d3722177875d6825dd7",
+      "scope": "The then-current test watcher used an unbuffered update channel and a non-blocking send."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/ebeda756bcdb3fca4053a7947c4e2f248f1225c0/xds/internal/testutils/resource_watcher.go#L38-L46",
+      "file_sha256": "a54dcc5b208188abd1a1a316d6b3d2e024b8635dbbfd7d10aef3e00f6ceea382",
+      "scope": "PR #6206 stores the latest update."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/ebeda756bcdb3fca4053a7947c4e2f248f1225c0/xds/internal/testutils/resource_watcher.go#L67-L74",
+      "file_sha256": "a54dcc5b208188abd1a1a316d6b3d2e024b8635dbbfd7d10aef3e00f6ceea382",
+      "scope": "After #6206 the test watcher retains one update."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "grpc-go xDS client test, CI log from March 2023 and report-day main at 8ba23be9",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/issues/6070",
+          "sample_kind": "Original CI subtest",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "whole_subtest_seconds": 15.05,
+          "server_watch_response_logged_at_ms": 5.730696,
+          "stream_cancellation_logged_at_seconds": 5.005488947
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/issues/6070",
+          "sample_kind": "Original CI failure sites",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "watcher_update_wait_expired": true,
+          "management_server_accept_in_teardown_dump": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/xds/internal/xdsclient/client_test.go#L36-L40",
+          "sample_kind": "Test context deadline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "seconds": 5
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/blob/8ba23be9613c672d40ae261d2a1335d639bdd59b/internal/leakcheck/leakcheck.go#L103-L123",
+          "sample_kind": "Goroutine shutdown check limit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "seconds": 10
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/issues/6070#issuecomment-1461009310",
+          "sample_kind": "Triage comment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "management_server_cleanup_missed_on_fatal": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/grpc/grpc-go/blob/ebeda756bcdb3fca4053a7947c4e2f248f1225c0/xds/internal/testutils/resource_watcher.go#L67-L74",
+          "sample_kind": "Test watcher after second merged change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "latest_updates_buffered": 1,
+          "confirmed_elimination_of_original_flake": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The historical Actions job endpoint is unavailable. The elapsed times come from the CI excerpt preserved in the issue. Source at the report date matches the stack lines but the failing binary revision is unknown. PR #6206 describes the connection to this issue as tentative.",
+  "upstream_comment_sha256": {
+    "https://github.com/grpc/grpc-go/issues/6070#issuecomment-1461009310": "4af2e7090db99888310b7e12be587524f3887afcdb69e929b1f074f10a1e588c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 32,
+    "upstream_comment_count": 32
+  },
+  "linked_changes": [
+    {
+      "url": "https://github.com/grpc/grpc-go/pull/6159",
+      "merge_commit": "3489bb7d51741618f1b1e0c723ca6dc905118e3b",
+      "title": "xdsclient/test: deflake TestWatchResourceTimerCanRestartOnIgnoredADSRecvError",
+      "body_sha256": "2322597de64df4dcfba95c8663c946321f027ae6cba4fa4ebbcee455327acca4"
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/pull/6206",
+      "merge_commit": "ebeda756bcdb3fca4053a7947c4e2f248f1225c0",
+      "title": "tests: defalke TestTimerAndWatchStateOnSendCallback",
+      "body_sha256": "e3121368f300daaa9ffe221ac91c7567a52d79ef3c9071365671d0f7b1cfae89"
+    }
+  ],
+  "report_date_source": {
+    "issue_created_at": "2023-03-01T23:47:24Z",
+    "commit": "8ba23be9613c672d40ae261d2a1335d639bdd59b",
+    "committed_at": "2023-03-01T17:58:20Z"
+  }
+}
