@@ -84109,6 +84109,16 @@
         "https://fzh0u.github.io/coroperf/data/investigations/sqlalchemy-6044-async-driver-selection-before-benchmark.json"
       ],
       "reviewed_at": "2026-12-05T19:41:43.942159+00:00"
+    },
+    "apache--datafusion--16193": {
+      "status": "excluded_after_review",
+      "reason": "Ready input let the aggregate loop run without returning control to Tokio. PR #16196 adds cooperative yield points with a default period of 64 batches. The upstream benchmark reports preserve both faster and slower queries.",
+      "reason_zh": "输入已就绪时，聚合循环可一直运行，Tokio 无法执行取消。PR #16196 加入了默认每 64 个批次让出执行权的机制。上游基准同时记录了变快和变慢的查询。",
+      "sources": [
+        "https://github.com/apache/datafusion/issues/16193",
+        "https://fzh0u.github.io/coroperf/data/investigations/datafusion-16193-aggregate-yields-and-query-timings.json"
+      ],
+      "reviewed_at": "2026-12-05T19:50:12.743712+00:00"
     }
   },
   "supplemental_records": [
@@ -91644,6 +91654,33 @@
       "summary_zh": "基准同时安装了两个 PostgreSQL 驱动，连接地址省略驱动名，因而按默认规则选中了同步的 psycopg2。SQLAlchemy 1.4.0b1 接受该引擎，beta3 则在 aiohttp 启动时检查并拒绝了同步驱动。基准代码随后显式选择 asyncpg。该调用栈没有请求延迟或吞吐测量。",
       "path": "data/investigations/sqlalchemy-6044-async-driver-selection-before-benchmark.json",
       "checked_at": "2026-12-05T19:41:43.942159+00:00"
+    },
+    {
+      "id": "lmcache-5893-store-latency-and-registrar-heartbeat",
+      "title": "LMCache #5893 · A heartbeat sleep delayed re-registration by five seconds",
+      "title_zh": "LMCache #5893 · 心跳循环为何让重新注册多等 5 秒",
+      "summary": "The MP registrar waited one more heartbeat after the coordinator reported an unknown instance. With two CPU-only MP servers, the author measured 5.00–5.01 s from that response to re-registration on the baseline and under 0.01 s on the open patch. From coordinator health to both servers appearing, the ranges were 6.4–8.7 s and 2.3–2.5 s. The RFC separately reports STORE latency of 5–12 ms. Its cold-standby recovery time remains an estimate.",
+      "summary_zh": "协调器报告实例未注册后，MP 服务的注册循环会再等一个心跳周期。上游在两台纯 CPU 的 MP 服务器上测得，从收到响应到重新注册，基线耗时 5.00–5.01 秒，待合并补丁耗时不足 0.01 秒。从协调器恢复健康到两台服务器都重新列出，分别耗时 6.4–8.7 秒和 2.3–2.5 秒。RFC 另行报告的 STORE 延迟为 5–12 毫秒，冷备接管时间仍是估算值。",
+      "path": "data/investigations/lmcache-5893-store-latency-and-registrar-heartbeat.json",
+      "checked_at": "2026-12-05T19:50:12.422050+00:00"
+    },
+    {
+      "id": "datafusion-16193-aggregate-yields-and-query-timings",
+      "title": "DataFusion #16193 · Aggregate cancellation and the cost of yielding",
+      "title_zh": "DataFusion #16193 · 聚合查询为何迟迟不响应取消，让出执行权的开销有多大",
+      "summary": "When input batches were already ready, the aggregate loop could keep running without yielding to Tokio to process cancellation. The merged change adds yield points to plan leaves, with a default period of 64 batches. A single-partition aggregate took 22.567 s on main and 22.315 s on an early patch. A later four-suite benchmark classified 2 of 75 queries as faster, 4 as slower and 69 as unchanged.",
+      "summary_zh": "输入批次已经就绪时，聚合循环会继续处理数据，Tokio 没有机会执行取消。已合并的修复在执行计划的叶节点加入让出执行权的机制，默认周期为 64 个批次。一次单分区聚合在主线耗时 22.567 秒，早期补丁耗时 22.315 秒。后续四组基准共比较 75 个查询，上游将 2 个判为更快、4 个判为更慢、69 个判为无变化。",
+      "path": "data/investigations/datafusion-16193-aggregate-yields-and-query-timings.json",
+      "checked_at": "2026-12-05T19:50:12.743712+00:00"
+    },
+    {
+      "id": "reactor-2667-demand-and-sink-retry-timing",
+      "title": "Reactor #2667 · Demand propagation in a 5,000-item comparison",
+      "title_zh": "Reactor #2667 · 5,000 项对照中的上游需求与重试",
+      "summary": "The reporter’s EmitterProcessor path finished 5,000 items within two seconds. The sink path had no recorded finish time. The processor replenishes demand as items drain. The callback bridge requests unbounded demand and retries a failed emission immediately, so its producer can spend time retrying while the sink is full. PR #3042 later added an adapter that subscribes to one upstream. The report gives no retry count or CPU profile.",
+      "summary_zh": "上游报告 EmitterProcessor 在两秒内处理了 5,000 项，sink 路径没有记录到完成时间。处理器会按已消费的项数向上游请求更多数据。回调桥接则请求无限量数据，并在发送失败时立即重试，缓冲区满时生产者可能持续重试。PR #3042 后来加入了可订阅单个上游的适配器。报告缺少重试次数和 CPU 采样。",
+      "path": "data/investigations/reactor-2667-demand-and-sink-retry-timing.json",
+      "checked_at": "2026-12-05T19:50:13.065705+00:00"
     }
   ],
   "deferred_registry": [
@@ -119048,17 +119085,18 @@
     "previous_observed_at": "2026-12-05T16:23:47+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T19:41:55+00:00",
+  "ledger_refreshed_at": "2026-12-05T19:51:20+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T19:41:55+00:00",
+    "assembled_at": "2026-12-05T19:51:20+00:00",
     "comparison_reported_at": "2026-12-05T18:13:53+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1268,
+    "review_decisions": 1269,
     "new_review_decision_ids": [
       "ai-dynamo--dynamo--4755",
       "ai-dynamo--dynamo--587",
+      "apache--datafusion--16193",
       "apache--datafusion--26393",
       "chriskohlhoff--asio--1405",
       "chriskohlhoff--asio--1575",

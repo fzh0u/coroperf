@@ -1,0 +1,196 @@
+{
+  "checked_at": "2026-12-05T19:50:12.743712+00:00",
+  "discovery_issue_id": "apache--datafusion--16193",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "When input batches were already ready, the aggregate loop could keep running without yielding to Tokio to process cancellation. The merged change adds yield points to plan leaves, with a default period of 64 batches. A single-partition aggregate took 22.567 s on main and 22.315 s on an early patch. A later four-suite benchmark classified 2 of 75 queries as faster, 4 as slower and 69 as unchanged.",
+    "zh-CN": "输入批次已经就绪时，聚合循环会继续处理数据，Tokio 没有机会执行取消。已合并的修复在执行计划的叶节点加入让出执行权的机制，默认周期为 64 个批次。一次单分区聚合在主线耗时 22.567 秒，早期补丁耗时 22.315 秒。后续四组基准共比较 75 个查询，上游将 2 个判为更快、4 个判为更慢、69 个判为无变化。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/16193",
+  "source_issue_body_sha256": "176492e7b5edbe72e37d1efb63f1e669b9cc2ec62083a49fe7a18a9e2bbb46be",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-06-09T13:45:52Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The aggregate loop, the upstream report and the merged cooperative scheduling implementation establish why cancellation could be delayed.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/1daa5ed5cc51546904d45e23cc148601d973942a/datafusion/physical-plan/src/aggregates/no_grouping.rs#L110-L125",
+      "file_sha256": "ed4b99438bc2951348aa55ec0cc57301763b81a91a024fc5ef0495be2d0871db",
+      "scope": "The ungrouped aggregate consumes input in a loop. An already-ready batch can complete the await immediately."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/78e420298c411861a3a7a8fe6ee60750fda5afb7/datafusion/common/src/config.rs#L726-L733",
+      "file_sha256": "fb59011f428b9a8e4d992a1aaa6a158516c22941bb2c6eb4044bfe8c4c123ec5",
+      "scope": "The cooperative scheduling period is counted in batches and defaults to 64."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/78e420298c411861a3a7a8fe6ee60750fda5afb7/datafusion/physical-optimizer/src/insert_yield_exec.rs#L69-L81",
+      "file_sha256": "3e30808535a3b7c23db516cdcc821b4571f921d2b424dc8cd28799f86194429d",
+      "scope": "The optimizer gives leaf plans cooperative yielding or inserts a yielding wrapper."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/78e420298c411861a3a7a8fe6ee60750fda5afb7/datafusion/physical-plan/src/yield_stream.rs#L65-L81",
+      "file_sha256": "9f9ed9402c3d0547dfa3bf0aa1edf1c26f1bf7789748e1d45da33dd4eb1040dd",
+      "scope": "The wrapper requests a wake-up at the threshold and resets the counter on natural Pending."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion AggregateExec, merged PR #16196 and upstream review benchmarks",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/blob/1daa5ed5cc51546904d45e23cc148601d973942a/datafusion/physical-plan/src/aggregates/no_grouping.rs#L110-L125",
+          "sample_kind": "Original aggregate scheduling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_ready_can_complete_await_immediately": true,
+          "loop_has_explicit_periodic_yield": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/blob/78e420298c411861a3a7a8fe6ee60750fda5afb7/datafusion/common/src/config.rs#L726-L733",
+          "sample_kind": "Merged cooperative scheduling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_yield_period_batches": 64,
+          "natural_pending_resets_counter": true,
+          "unit": "ready batches at explicit yield point"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/pull/16196#issuecomment-2916000852",
+          "sample_kind": "Single-partition aggregate comparison on May 28",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "target_partitions": 1,
+          "patch_elapsed_s": 22.315,
+          "main_elapsed_s": 22.567,
+          "reported_executions_per_branch": 1,
+          "tested_commit_unspecified": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/pull/16196#issuecomment-2954399882",
+          "sample_kind": "June 9 benchmark suite total",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suite": "clickbench_extended",
+          "main_ms": 26594.57,
+          "patch_branch_ms": 27405.98,
+          "queries_faster": 0,
+          "queries_slower": 2,
+          "queries_unchanged": 7,
+          "queries_failed": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/pull/16196#issuecomment-2954399882",
+          "sample_kind": "June 9 benchmark suite total",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suite": "clickbench_partitioned",
+          "main_ms": 57175.29,
+          "patch_branch_ms": 56064.2,
+          "queries_faster": 2,
+          "queries_slower": 2,
+          "queries_unchanged": 39,
+          "queries_failed": 0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion/pull/16196#issuecomment-2954399882",
+          "sample_kind": "June 9 benchmark suite total",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suite": "tpch_mem_sf1",
+          "main_ms": 1164.25,
+          "patch_branch_ms": 1161.06,
+          "queries_faster": 0,
+          "queries_slower": 0,
+          "queries_unchanged": 22,
+          "queries_failed": 0
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/apache/datafusion/pull/16196#issuecomment-2954400147",
+          "sample_kind": "June 9 benchmark suite total",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suite": "cancellation",
+          "main_ms": 27.2,
+          "patch_branch_ms": 27.81,
+          "queries_faster": 0,
+          "queries_slower": 0,
+          "queries_unchanged": 1,
+          "queries_failed": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The timing reports compare branches before merge. They do not identify the exact tested commits or establish an end-user cancellation latency or a uniform speedup.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/16193#issuecomment-2916014231": "cbe57c41963b9834de9f738663d1a784a86754fcd37a699808076012bffb0671"
+  },
+  "discussion_coverage": {
+    "captured_comments": 22,
+    "upstream_comment_count": 22
+  },
+  "source_versions": {
+    "PR 16196 merge": "78e420298c411861a3a7a8fe6ee60750fda5afb7",
+    "PR 16196 parent": "1daa5ed5cc51546904d45e23cc148601d973942a"
+  },
+  "upstream_change": {
+    "html_url": "https://github.com/apache/datafusion/pull/16196",
+    "number": 16196,
+    "state": "closed",
+    "merged": true,
+    "base_sha": "1daa5ed5cc51546904d45e23cc148601d973942a",
+    "head_sha": "ee9bb89dad34550437e8c3e997e1d3995fba2587",
+    "merged_at": "2025-06-09T13:45:51Z",
+    "merge_commit_sha": "78e420298c411861a3a7a8fe6ee60750fda5afb7",
+    "body_sha256": "6ecb8f7c1e1bcf669b03cf84b85a07ba66f1d5aa25e1c36a0ba33fa1ca781532"
+  },
+  "upstream_benchmark_reports": [
+    {
+      "html_url": "https://github.com/apache/datafusion/pull/16196#issuecomment-2916000852",
+      "created_at": "2025-05-28T11:44:28Z",
+      "updated_at": "2025-05-28T11:44:51Z",
+      "id": 2916000852,
+      "body_sha256": "fe89a0cde379bffe719d1875a98196eaedccdc13858911e5ed2e726e05dc7db9"
+    },
+    {
+      "html_url": "https://github.com/apache/datafusion/pull/16196#issuecomment-2954399882",
+      "created_at": "2025-06-09T01:11:55Z",
+      "updated_at": "2025-06-09T01:11:55Z",
+      "id": 2954399882,
+      "body_sha256": "a8b7ea8906221e69df356fac639076301c581e19a4b4c623be5f295401069605"
+    },
+    {
+      "html_url": "https://github.com/apache/datafusion/pull/16196#issuecomment-2954400147",
+      "created_at": "2025-06-09T01:12:15Z",
+      "updated_at": "2025-06-09T01:12:15Z",
+      "id": 2954400147,
+      "body_sha256": "9d100b609f6a6102a85fb745feb6b8a42071f8f4b3fb422c0b30dfd62a450810"
+    }
+  ]
+}

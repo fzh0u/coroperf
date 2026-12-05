@@ -1,0 +1,171 @@
+{
+  "checked_at": "2026-12-05T19:50:12.422050+00:00",
+  "discovery_issue_id": "lmcache--lmcache--5893",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The MP registrar waited one more heartbeat after the coordinator reported an unknown instance. With two CPU-only MP servers, the author measured 5.00–5.01 s from that response to re-registration on the baseline and under 0.01 s on the open patch. From coordinator health to both servers appearing, the ranges were 6.4–8.7 s and 2.3–2.5 s. The RFC separately reports STORE latency of 5–12 ms. Its cold-standby recovery time remains an estimate.",
+    "zh-CN": "协调器报告实例未注册后，MP 服务的注册循环会再等一个心跳周期。上游在两台纯 CPU 的 MP 服务器上测得，从收到响应到重新注册，基线耗时 5.00–5.01 秒，待合并补丁耗时不足 0.01 秒。从协调器恢复健康到两台服务器都重新列出，分别耗时 6.4–8.7 秒和 2.3–2.5 秒。RFC 另行报告的 STORE 延迟为 5–12 毫秒，冷备接管时间仍是估算值。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/5893",
+  "source_issue_body_sha256": "e063352a35a5ef45ee0a11fdd01612d17e927367c1b829f2859f9eeb719af96c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-20T13:28:47Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The confirmed cause is the extra heartbeat interval in re-registration. The timing endpoints and CPU-only environment are reported in PR #5811.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/1ed386c4988b9190161daed9ec54ac690a41119e/lmcache/v1/mp_coordinator/registrar.py#L34-L39",
+      "file_sha256": "c160a0bca8d9ea01ec92728a0bfa3e290ab425c38bfd329add03a4cd5e6f03b5",
+      "scope": "Default interval between heartbeats at the revision named in the RFC."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/1ed386c4988b9190161daed9ec54ac690a41119e/lmcache/v1/mp_coordinator/registrar.py#L174-L188",
+      "file_sha256": "c160a0bca8d9ea01ec92728a0bfa3e290ab425c38bfd329add03a4cd5e6f03b5",
+      "scope": "The registrar clears the unknown instance ID and reaches the ordinary heartbeat sleep."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/46e33e85a56d3a65f4839887734ffaf044c34d2a/lmcache/v1/mp_coordinator/registrar.py#L174-L188",
+      "file_sha256": "c160a0bca8d9ea01ec92728a0bfa3e290ab425c38bfd329add03a4cd5e6f03b5",
+      "scope": "The PR base contains the same wait after the heartbeat response."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/bb645697c2a4ded828d55d4c3574dce150b28da1/lmcache/v1/mp_coordinator/registrar.py#L176-L193",
+      "file_sha256": "2189f48a1fea194f939831e16fde3f9d15baeffb6cf0208723ad953971415e39",
+      "scope": "The proposed registrar immediately re-enters its registration branch, and still sleeps after it registers."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/bb645697c2a4ded828d55d4c3574dce150b28da1/tests/v1/mp_coordinator/test_registrar.py#L218-L229",
+      "file_sha256": "724336e2d1bbd357d4a7347d24f63eb0893ef68be539b3ee376c3200dbe5a6f5",
+      "scope": "The proposed test checks re-registration timing relative to the heartbeat interval."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/bb645697c2a4ded828d55d4c3574dce150b28da1/tests/v1/mp_coordinator/test_registrar.py#L260-L270",
+      "file_sha256": "724336e2d1bbd357d4a7347d24f63eb0893ef68be539b3ee376c3200dbe5a6f5",
+      "scope": "A separate test bounds registrations across repeated heartbeats."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache MP coordinator RFC #5893 and open registrar PR #5811",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/5893",
+          "sample_kind": "CPU-only STORE latency reported in RFC",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "store_latency_ms_range": [
+            5,
+            12
+          ],
+          "statistic": "reported range across coordinator experiments",
+          "report_revision": "1ed386c",
+          "sample_count": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/1ed386c4988b9190161daed9ec54ac690a41119e/lmcache/v1/mp_coordinator/registrar.py#L174-L188",
+          "sample_kind": "Registrar schedule at reported revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_heartbeat_interval_s": 5,
+          "full_extra_heartbeat_after_unknown_instance": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/pull/5811",
+          "sample_kind": "Heartbeat response to re-registration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cpu_only_mp_servers": 2,
+          "heartbeat_s": 5,
+          "event_flush_s": 1,
+          "original_s_range": [
+            5.0,
+            5.01
+          ],
+          "proposed_s_exclusive_upper_bound": 0.01
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/pull/5811",
+          "sample_kind": "Coordinator healthy to both MP servers listed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_s_range": [
+            6.4,
+            8.7
+          ],
+          "proposed_s_range": [
+            2.3,
+            2.5
+          ],
+          "mp_servers": 2
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/blob/bb645697c2a4ded828d55d4c3574dce150b28da1/lmcache/v1/mp_coordinator/registrar.py#L176-L193",
+          "sample_kind": "Proposed registrar schedule",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "extra_heartbeat_wait_before_registration": false,
+          "registration_followed_by_normal_interval": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/issues/5893",
+          "sample_kind": "Cold-standby timing budget in open RFC",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lease_s": 8,
+          "acquisition_s": 1,
+          "estimated_routing_s": 2,
+          "heartbeat_s": 5,
+          "estimated_time_to_serve_s_excluding_state_load": 11,
+          "estimated_time_to_reregister_s_excluding_state_load": 16,
+          "state_load_s": null,
+          "measured_failover_s": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The RFC remains open. State-load time, completed cold-standby recovery measurements, STORE sample count and latency percentiles are unavailable.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "experiment report": "1ed386c4988b9190161daed9ec54ac690a41119e",
+    "heartbeat change parent": "46e33e85a56d3a65f4839887734ffaf044c34d2a",
+    "heartbeat change head": "bb645697c2a4ded828d55d4c3574dce150b28da1"
+  },
+  "upstream_change": {
+    "html_url": "https://github.com/LMCache/LMCache/pull/5811",
+    "number": 5811,
+    "state": "open",
+    "merged": false,
+    "base_sha": "46e33e85a56d3a65f4839887734ffaf044c34d2a",
+    "head_sha": "bb645697c2a4ded828d55d4c3574dce150b28da1",
+    "merged_at": null,
+    "body_sha256": "7895e51e924ee20d0d926b7a052cb744879fd3df2a3074b6d64655fa91850701"
+  }
+}
