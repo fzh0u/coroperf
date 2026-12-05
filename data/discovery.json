@@ -83997,6 +83997,36 @@
         "https://fzh0u.github.io/coroperf/data/investigations/etcd-10886-watch-test-writer-lifetime.json"
       ],
       "reviewed_at": "2026-12-05T19:07:51.730728+00:00"
+    },
+    "reactor--reactor-core--689": {
+      "status": "excluded_after_review",
+      "reason": "The old filterWhen counted consumed inputs against downstream demand. The finite upstream test stopped at 448 of 1,000 inputs. The fix counts emitted values separately.",
+      "reason_zh": "旧版 filterWhen 用已消费输入数计算下游需求，上游的有限输入测试在 1,000 项中只读到 448 项。修复后单独统计已发出的值。",
+      "sources": [
+        "https://github.com/reactor/reactor-core/issues/689",
+        "https://fzh0u.github.io/coroperf/data/investigations/reactor-689-filterwhen-demand-accounting.json"
+      ],
+      "reviewed_at": "2026-12-05T19:16:31.013449+00:00"
+    },
+    "chriskohlhoff--asio--1405": {
+      "status": "excluded_after_review",
+      "reason": "The versioned implementation and the reporter’s attachment explain all four resumes. The guide lists incorrect outputs on the second and third calls.",
+      "reason_zh": "版本源码和报告者附件解释了四次恢复的结果。文档把第二、三次调用的返回值写错了。",
+      "sources": [
+        "https://github.com/chriskohlhoff/asio/issues/1405",
+        "https://fzh0u.github.io/coroperf/data/investigations/asio-1405-sum-coroutine-resume-values.json"
+      ],
+      "reviewed_at": "2026-12-05T19:16:31.331181+00:00"
+    },
+    "mysql-net--mysqlconnector--184": {
+      "status": "excluded_after_review",
+      "reason": "The connector reads the generated ID from the INSERT response. The reporter confirmed that changing the procedure-managed identifier to an auto-increment column resolved the zero ID.",
+      "reason_zh": "连接器从 INSERT 响应中读取生成的 ID。报告者确认，将存储过程维护的 ID 改为自增列后，返回 0 的问题消失。",
+      "sources": [
+        "https://github.com/mysql-net/MySqlConnector/issues/184",
+        "https://fzh0u.github.io/coroperf/data/investigations/mysqlconnector-184-server-generated-insert-id.json"
+      ],
+      "reviewed_at": "2026-12-05T19:16:31.649053+00:00"
     }
   },
   "supplemental_records": [
@@ -91406,6 +91436,42 @@
       "summary_zh": "三节点集成测试启动了 31 个 Put 任务，可能在某个任务仍能向测试框架报错时就返回。已合并的 PR #10900 在正常返回前等待整组任务。源码中的 30 秒是 Watch 流的超时设置。原报告描述了潜在的测试错误，未提供实际 panic 日志或 Put 延迟。",
       "path": "data/investigations/etcd-10886-watch-test-writer-lifetime.json",
       "checked_at": "2026-12-05T19:07:51.730728+00:00"
+    },
+    {
+      "id": "reactor-689-filterwhen-demand-accounting",
+      "title": "Reactor #689 · Why the source counter stopped at 448 of 1,000 items",
+      "title_zh": "Reactor #689 · 为什么 1,000 项输入只读到第 448 项",
+      "summary": "The finite upstream test recorded requests for 256 and 192 items, then stopped after observing 448 of 1,000 inputs. Every predicate returned false. The old filterWhen compared the number of consumed inputs with downstream demand, so discarded inputs used up demand and replenishment stopped. The fix tracks emitted items separately. Its two regression tests each require all 1,000 inputs to be inspected and zero outputs.",
+      "summary_zh": "上游的有限输入测试依次请求了 256 项和 192 项，1,000 项输入只观察到 448 项。谓词始终返回 false。旧版 filterWhen 用已消费的输入数和下游需求比较，丢弃的项也占用了需求，后续补充请求因此停止。修复后单独统计已发出的项。两项回归测试都要求检查完 1,000 项输入，输出为零。",
+      "path": "data/investigations/reactor-689-filterwhen-demand-accounting.json",
+      "checked_at": "2026-12-05T19:16:31.013449+00:00"
+    },
+    {
+      "id": "asio-1405-sum-coroutine-resume-values",
+      "title": "Asio #1405 · The sum changes on the second and third resumes",
+      "title_zh": "Asio #1405 · 累加协程在第二和第三次恢复时分别返回什么",
+      "summary": "For inputs −1, 10, 15 and 0, the reporter observed sums of 0, 10, 25 and 25. The first resume reaches the initial yield. Each later resume supplies the value read by the suspended yield, which the coroutine adds before yielding again. The Boost 1.83 guide gives 0 and 10 for resumes two and three. The reporter’s attached assertions and the versioned implementation both support 10 and 25.",
+      "summary_zh": "依次传入 −1、10、15、0，报告者观察到的累计值为 0、10、25、25。首次恢复只运行到第一个 yield。此后每次恢复，挂起的 yield 读到这次传入的数，协程累加后才再次产出结果。Boost 1.83 文档把第二、三次结果写成了 0、10；报告者附件中的断言和该版本源码都支持 10、25。",
+      "path": "data/investigations/asio-1405-sum-coroutine-resume-values.json",
+      "checked_at": "2026-12-05T19:16:31.331181+00:00"
+    },
+    {
+      "id": "mysqlconnector-184-server-generated-insert-id",
+      "title": "MySqlConnector #184 · Why the INSERT returned an ID of zero",
+      "title_zh": "MySqlConnector #184 · 为什么插入后读到的 ID 为 0",
+      "summary": "The maintainer traced the zero identifier to a stored procedure that incremented the application ID. The connector reads the server’s generated-ID field from the INSERT response. The reporter confirmed that switching the column to AUTO_INCREMENT resolved the issue. The merged test checks ID 1 after a single insert, with no follow-up SELECT. The reporter suggested an extra query but supplied no timing for it.",
+      "summary_zh": "维护者核查后发现，应用 ID 是由存储过程递增的。连接器从 INSERT 的服务器响应中读取生成的 ID。报告者确认，列改用 AUTO_INCREMENT 后问题消失。合并的测试用一条 INSERT 后的响应检查首个 ID 为 1，没有额外 SELECT。报告者提到过补查一次，但没有提供补查耗时。",
+      "path": "data/investigations/mysqlconnector-184-server-generated-insert-id.json",
+      "checked_at": "2026-12-05T19:16:31.649053+00:00"
+    },
+    {
+      "id": "duckdb-5305-arrow-scan-thread-and-file-counts",
+      "title": "DuckDB #5305 · What changing the scan thread and file counts established",
+      "title_zh": "DuckDB #5305 · 一个扫描线程和不同文件数的对照说明了什么",
+      "summary": "With DuckDB 0.5.1 the reporter could materialize the same Azure dataset in Arrow and obtain a DuckDB plan, but the partitioned scan still stalled with one DuckDB thread. A second user reported up to three files completed on 0.6.0 with a non-partitioned dataset, and even one stalled after upgrading to 0.6.1. Neither report times an Arrow batch fetch or identifies the blocked call. The issue closed after inactivity.",
+      "summary_zh": "在 DuckDB 0.5.1 上，报告者能用 Arrow 直接读完同一 Azure 数据集，也能取得 DuckDB 查询计划，但分区扫描设为一个 DuckDB 线程后仍然停滞。另一位用户在非分区数据集上报告，0.6.0 最多读完三个文件，升级到 0.6.1 后一个文件也会停滞。两份报告均未记录 Arrow 批次读取耗时或阻塞调用。该 issue 因长期无更新而关闭。",
+      "path": "data/investigations/duckdb-5305-arrow-scan-thread-and-file-counts.json",
+      "checked_at": "2026-12-05T19:16:31.966251+00:00"
     }
   ],
   "deferred_registry": [
@@ -118810,16 +118876,17 @@
     "previous_observed_at": "2026-12-05T16:23:47+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T19:09:48+00:00",
+  "ledger_refreshed_at": "2026-12-05T19:17:29+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T19:09:48+00:00",
+    "assembled_at": "2026-12-05T19:17:29+00:00",
     "comparison_reported_at": "2026-12-05T18:13:53+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1256,
+    "review_decisions": 1259,
     "new_review_decision_ids": [
       "ai-dynamo--dynamo--4755",
+      "chriskohlhoff--asio--1405",
       "chriskohlhoff--asio--1575",
       "duckdb--duckdb--5605",
       "etcd-io--etcd--10886",
@@ -118828,6 +118895,7 @@
       "kvcache-ai--mooncake--3377",
       "lmcache--lmcache--757",
       "magicstack--asyncpg--345",
+      "mysql-net--mysqlconnector--184",
       "npgsql--npgsql--3508",
       "npgsql--npgsql--4615",
       "npgsql--npgsql--6733",
@@ -118836,6 +118904,7 @@
       "ray-project--ray--16743",
       "reactor--reactor-core--2184",
       "reactor--reactor-core--4415",
+      "reactor--reactor-core--689",
       "reactor--reactor-core--79",
       "sqlalchemy--sqlalchemy--5811",
       "stackexchange--stackexchange.redis--1302"
