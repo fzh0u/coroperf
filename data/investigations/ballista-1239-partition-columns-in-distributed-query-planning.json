@@ -1,0 +1,147 @@
+{
+  "checked_at": "2026-12-05T17:43:34.448395+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--1239",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The partitioned query worked in local DataFusion. In Ballista, planning stopped on a duplicate year field. The old plan format shipped year and month in the table schema and again in the partition list. Rebuilding the table appended the fields a second time. DataFusion 48.0.0 carries partition names and types separately from the file schema. Its regression test checks equality after a plan round trip with one partition column. The report contains no scan duration or rows per second.",
+    "zh-CN": "同一查询在本地 DataFusion 正常，Ballista 却在规划阶段报 year 字段重名。旧版编码把 year 和 month 同时写进表结构和分区列清单，接收端重建表时又追加了一次。DataFusion 48.0.0 将分区列名和类型单独传递，文件结构中不再重复携带。上游测试用一个分区列验证计划编码、解码后相等。原报告没有扫描耗时或行吞吐量。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/1239",
+  "source_issue_body_sha256": "0172dc117396a64185846c2f698ef845d4afacee78ae9e2f8a991130dd641be7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-04-17T21:33:14Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original planning error, linked DataFusion issue, merged change and versioned round-trip assertion locate the duplicate columns at the plan serialization boundary.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/ac7156f2d6f1e40ae4635995dd55a43825cb9ec2/datafusion/proto/src/logical_plan/mod.rs#L1112-L1128",
+      "file_sha256": "1ee2193b4588c37e023ac5772014bb45e371fba8780f2680ea01ca66e08df913",
+      "scope": "The old listing-scan encoder records the schema and also writes the partition column names."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/ac7156f2d6f1e40ae4635995dd55a43825cb9ec2/datafusion/proto/src/logical_plan/mod.rs#L1032-L1037",
+      "file_sha256": "1ee2193b4588c37e023ac5772014bb45e371fba8780f2680ea01ca66e08df913",
+      "scope": "The old encoder starts with the provider schema, which includes partition fields."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/ac7156f2d6f1e40ae4635995dd55a43825cb9ec2/datafusion/proto/src/logical_plan/mod.rs#L480-L488",
+      "file_sha256": "1ee2193b4588c37e023ac5772014bb45e371fba8780f2680ea01ca66e08df913",
+      "scope": "The decoder treats the received schema as the schema for the reconstructed listing table."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/33a32d4382bee7e3c705d0f55d05c24a115a2f98/datafusion/core/src/datasource/listing/table.rs#L781-L790",
+      "file_sha256": "2b95ec789c54ceda7a995d193ccd153dd91dbb883ce21f095075f57ee660cf37",
+      "scope": "A ListingTable builds its full schema by appending the configured partition columns to the file schema."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/33a32d4382bee7e3c705d0f55d05c24a115a2f98/datafusion/proto/src/logical_plan/mod.rs#L1098-L1113",
+      "file_sha256": "777cc82719ff2d8dcaedf91a49f40a0ff9b4edab01a2acc9f229c9393d271a38",
+      "scope": "DataFusion 48.0.0 excludes directory partition fields from the serialized file schema."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/33a32d4382bee7e3c705d0f55d05c24a115a2f98/datafusion/proto/src/logical_plan/mod.rs#L1123-L1138",
+      "file_sha256": "777cc82719ff2d8dcaedf91a49f40a0ff9b4edab01a2acc9f229c9393d271a38",
+      "scope": "Partition metadata carries the name and Arrow type separately."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/33a32d4382bee7e3c705d0f55d05c24a115a2f98/datafusion/proto/tests/cases/roundtrip_logical_plan.rs#L2646-L2656",
+      "file_sha256": "5cd9155deaf3d657ebb277751ae7c791e01e097bc0294c1cd89252d2d6dbaeda",
+      "scope": "The regression test encodes and decodes a logical plan and checks equality."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/33a32d4382bee7e3c705d0f55d05c24a115a2f98/datafusion/proto/tests/cases/roundtrip_logical_plan.rs#L2631-L2644",
+      "file_sha256": "5cd9155deaf3d657ebb277751ae7c791e01e097bc0294c1cd89252d2d6dbaeda",
+      "scope": "The upstream regression fixture declares one integer partition field."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista distributed ListingTable query, DataFusion #15737 and release 48.0.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/issues/1239",
+          "sample_kind": "Partitioned group-by query in the original report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "directory_partition_fields": [
+            "year",
+            "month"
+          ],
+          "partition_field_count": 2,
+          "reported_duplicate_field": "year",
+          "failed_stage": "distributed job planning",
+          "reported_scan_time_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/blob/ac7156f2d6f1e40ae4635995dd55a43825cb9ec2/datafusion/proto/src/logical_plan/mod.rs#L1112-L1128",
+          "sample_kind": "Encoding of the upstream listing scan at the fixing PR base",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schema_contains_partition_fields": true,
+          "separate_partition_list": true,
+          "partition_list_includes_arrow_types": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/blob/33a32d4382bee7e3c705d0f55d05c24a115a2f98/datafusion/proto/src/logical_plan/mod.rs#L1098-L1113",
+          "sample_kind": "How DataFusion 48.0.0 encodes those same two partition fields",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "partition_fields_in_file_schema": 0,
+          "typed_partition_metadata_fields_for_reported_table": 2
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/blob/33a32d4382bee7e3c705d0f55d05c24a115a2f98/datafusion/proto/tests/cases/roundtrip_logical_plan.rs#L2646-L2656",
+          "sample_kind": "Versioned upstream regression fixture",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "partition_fields": 1,
+          "logical_plan_encodes": 1,
+          "logical_plan_decodes": 1,
+          "compares_plan_equality": true,
+          "measured_row_throughput": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original Hive layout had two directory partition columns. The fix test used one. The report gives no worker-level measurements or end-to-end timing after the fix.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion-ballista/issues/1239#issuecomment-2806944099": "cb6820df83909da1587f147fcf28cbf061d03f1b5f1544a15da2ed35c7537bad",
+    "https://github.com/apache/datafusion-ballista/issues/1239#issuecomment-2814065630": "591649150645602f3dcb01a4363387996cae0c4bde0cede122112def30ba49b8"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "PR 15737 base": "ac7156f2d6f1e40ae4635995dd55a43825cb9ec2",
+    "48.0.0": "33a32d4382bee7e3c705d0f55d05c24a115a2f98"
+  },
+  "datafusion_fix": {
+    "number": 15737,
+    "html_url": "https://github.com/apache/datafusion/pull/15737",
+    "merged": true,
+    "merge_commit_sha": "a4d494c54f2c69e87ec14ed4a123839d8733c0d9",
+    "merged_at": "2025-04-17T19:05:34Z"
+  },
+  "linked_datafusion_issue": "https://github.com/apache/datafusion/issues/15718"
+}
