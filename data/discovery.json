@@ -58799,6 +58799,26 @@
         "https://fzh0u.github.io/coroperf/data/investigations/stackexchange-redis-1353-subscription-handler-scheduling.json"
       ],
       "reviewed_at": "2026-12-05T12:45:58.487476+00:00"
+    },
+    "mysql-net--mysqlconnector--1622": {
+      "status": "excluded_after_review",
+      "reason": "The reporter found high lock metrics with both drivers on the smaller main table and production-like behavior after increasing its row count. The original QPS figures used different Aurora instances.",
+      "reason_zh": "报告者在较小的主表上使用两款驱动都观察到高锁等待，增加行数后指标接近生产环境。最初的 QPS 测量来自不同规格的 Aurora 实例。",
+      "sources": [
+        "https://github.com/mysql-net/MySqlConnector/issues/1622",
+        "https://fzh0u.github.io/coroperf/data/investigations/mysqlconnector-1622-table-size-lock-waits.json"
+      ],
+      "reviewed_at": "2026-12-05T12:50:01.240088+00:00"
+    },
+    "reactor--reactor-core--570": {
+      "status": "excluded_after_review",
+      "reason": "In the maintainer’s example one synchronous source supplied 5,000 items before merge subscribed to the other source. With separate schedulers both contributed, with 22 prefetched items beyond the downstream count.",
+      "reason_zh": "维护者的示例中，merge 持续读取同线程上的第一个同步源，尚未订阅第二个源就已收到 5,000 项。分开调度后，两个源都产生了数据，上游预取比下游计数多 22 项。",
+      "sources": [
+        "https://github.com/reactor/reactor-core/issues/570",
+        "https://fzh0u.github.io/coroperf/data/investigations/reactor-570-merge-subscription-order.json"
+      ],
+      "reviewed_at": "2026-12-05T12:50:01.540514+00:00"
     }
   },
   "supplemental_records": [
@@ -65002,6 +65022,33 @@
       "summary_zh": "v1.2.6 的 SubscribeAsync 返回订阅注册任务。消息到达后，库另行调用 Action 回调，无法通过该签名等待每条消息的异步处理完成。v2.1.58 的 ChannelMessageQueue.OnMessage 支持返回 Task 的回调，单个队列循环会等当前处理任务完成后再读下一条。",
       "path": "data/investigations/stackexchange-redis-1353-subscription-handler-scheduling.json",
       "checked_at": "2026-12-05T12:45:58.487476+00:00"
+    },
+    {
+      "id": "mysqlconnector-1622-table-size-lock-waits",
+      "title": "MySqlConnector #1622 · Lock waits tracked the row count in the main table",
+      "title_zh": "MySqlConnector #1622 · 锁等待随主表行数变化",
+      "summary": "The initial 8,600 versus 2,200 QPS reports used different Aurora instance sizes and different tables. QA had about 2,500 rows and production 7,500. The reporter later saw high lock metrics with MySql.Data on the smaller table too. Increasing the row count made MySqlConnector behave like the production driver.",
+      "summary_zh": "最初的 8,600 与 2,200 QPS 来自不同规格的 Aurora 实例，主表数据量也不同。QA 约有 2,500 行，生产约有 7,500 行。报告者随后发现，MySql.Data 在较小的表上也出现高锁等待。增加行数后，MySqlConnector 的表现与生产环境中的 MySql.Data 接近。",
+      "path": "data/investigations/mysqlconnector-1622-table-size-lock-waits.json",
+      "checked_at": "2026-12-05T12:50:01.240088+00:00"
+    },
+    {
+      "id": "reactor-570-merge-subscription-order",
+      "title": "Reactor #570 · The first source supplied all 5,000 items before the second subscribed",
+      "title_zh": "Reactor #570 · 第一个源发出全部 5,000 项时，第二个源还未订阅",
+      "summary": "In the maintainer’s example without groupBy, merge drained the first synchronous source on the shared thread. The counts were 5,000 and 0. On separate schedulers one run produced 2,578 and 2,444 upstream items. Downstream still received 5,000. The maintainer attributed the 22 extra upstream items to prefetch.",
+      "summary_zh": "维护者去掉 groupBy 后，共用线程的 merge 仍持续读取第一个同步源，两源计数为 5,000 和 0。改用独立调度器后，一次上游计数为 2,578 和 2,444，下游仍收到 5,000 项。维护者将上游多出的 22 项归因于预取。",
+      "path": "data/investigations/reactor-570-merge-subscription-order.json",
+      "checked_at": "2026-12-05T12:50:01.540514+00:00"
+    },
+    {
+      "id": "mysql2-2090-process-exit-cpu-observations",
+      "title": "mysql2 #2090 · CPU stayed at 100% near exit and the profile missed the hot path",
+      "title_zh": "mysql2 #2090 · 退出前 CPU 占用达 100%，采样未定位热点",
+      "summary": "The maintainer saw 100% CPU just before exit, with the relevant profiler ticks unaccounted for. A dependency-free example finished in about five minutes. The reporter separately observed an almost immediate exit with optimization disabled. These reports implicate the optimizer, but the profile does not identify the costly operation.",
+      "summary_zh": "维护者观察到进程退出前 CPU 占用达 100%，分析器未能归属这段时间的采样。一个去掉 mysql2 依赖的示例约五分钟后结束。报告者另一次关闭优化时，进程几乎立即结束；现有采样仍无法指出优化器中的具体耗时操作。",
+      "path": "data/investigations/mysql2-2090-process-exit-cpu-observations.json",
+      "checked_at": "2026-12-05T12:50:01.841973+00:00"
     }
   ],
   "deferred_registry": [
@@ -92382,23 +92429,25 @@
     "previous_observed_at": "2026-12-05T10:13:36+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T12:46:49+00:00",
+  "ledger_refreshed_at": "2026-12-05T12:50:24+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T12:46:49+00:00",
+    "assembled_at": "2026-12-05T12:50:24+00:00",
     "comparison_reported_at": "2026-12-05T12:15:00+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1168,
+    "review_decisions": 1170,
     "new_review_decision_ids": [
       "apache--datafusion--27824",
       "dotnet--runtime--137980",
       "kvcache-ai--mooncake--936",
       "lmcache--lmcache--6517",
+      "mysql-net--mysqlconnector--1622",
       "mysql-net--mysqlconnector--46",
       "netty--netty--7833",
       "ray-project--ray--15495",
       "reactor--reactor-core--1228",
+      "reactor--reactor-core--570",
       "sqlalchemy--sqlalchemy--10717",
       "sqlalchemy--sqlalchemy--13685",
       "sqlalchemy--sqlalchemy--6467",
