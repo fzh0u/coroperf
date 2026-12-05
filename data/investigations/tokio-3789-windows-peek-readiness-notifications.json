@@ -1,0 +1,128 @@
+{
+  "checked_at": "2026-12-05T22:11:41.532647+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--3789",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the Windows diagnostic, the task woke once for read readiness and peek returned WouldBlock (10035). The pre-fix Mio peek bypassed the I/O wrapper that re-registers an interest after WouldBlock. Merged Mio change #1895 puts peek through that wrapper. The one-byte figure is the example’s buffer capacity. The report supplies no elapsed wait or post-fix latency.",
+    "zh-CN": "Windows 诊断记录显示，任务收到一次可读通知并被唤醒，随后 peek 返回 WouldBlock（10035）。修复前，Mio 的 peek 绕过了负责在 WouldBlock 后重新登记通知的代码。已合并的 Mio #1895 将它接入这条路径。示例中的 1 字节是缓冲区容量，报告没有给出等待时长或修复后的延迟。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/3789",
+  "source_issue_body_sha256": "48e7ccc1f906c05c4718900b53708f0622e0b5923a4051227eb37aeb426dbfb5",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-09-09T08:33:03Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The diagnostic identifies the wake and WouldBlock, and the upstream-linked merged change restores notification registration on that path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/mio/blob/cd972977e7a8234e62c7ba8bd4d4ec1da208e576/src/net/tcp/stream.rs#L214-L217",
+      "file_sha256": "1bd6244db8cd1dd1faaa10a7f78c16c2888e8b8152dbf1e614dcc069bf701668",
+      "scope": "Before the fix, peek called the underlying socket directly."
+    },
+    {
+      "url": "https://github.com/tokio-rs/mio/blob/8e5a4b5e656ebae1f1e434953e4488c4b4ba66b9/src/net/tcp/stream.rs#L214-L218",
+      "file_sha256": "6673a5fe862c4d8077d5f54c40881f7fafc8dfd494ea8527f0518a8032485aa7",
+      "scope": "The merged method uses the same I/O state wrapper as other reads."
+    },
+    {
+      "url": "https://github.com/tokio-rs/mio/blob/8e5a4b5e656ebae1f1e434953e4488c4b4ba66b9/src/sys/windows/mod.rs#L84-L98",
+      "file_sha256": "efd3be8b902128fc22003c70c8e6e3237f518469a67d857d958f1e76fbf8b340",
+      "scope": "The Windows wrapper re-registers a registered socket when the operation returns WouldBlock."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 1.6.0 report on Windows; Mio PR #1895",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/3789",
+          "sample_kind": "Reporter example, buffer capacity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "capacity_bytes": 1,
+          "observed_wait_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/3789#issuecomment-842488408",
+          "sample_kind": "Diagnostic follow-up, read notification followed by peek",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_initial_wakeups": 1,
+          "windows_error_code": 10035,
+          "error_kind": "WouldBlock"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/mio/blob/cd972977e7a8234e62c7ba8bd4d4ec1da208e576/src/net/tcp/stream.rs#L214-L217",
+          "sample_kind": "Pre-change peek path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_io_state_wrapper": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/mio/blob/8e5a4b5e656ebae1f1e434953e4488c4b4ba66b9/src/net/tcp/stream.rs#L214-L218",
+          "sample_kind": "Merged peek path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_io_state_wrapper": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/mio/blob/8e5a4b5e656ebae1f1e434953e4488c4b4ba66b9/src/sys/windows/mod.rs#L84-L98",
+          "sample_kind": "Windows I/O wrapper",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reregisters_existing_interest_on_would_block": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/3789#issuecomment-3269521460",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "linked_mio_pr": 1895,
+          "merged": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Notification counts are from one diagnostic. There is no measured speedup or precisely timed application retest.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/3789#issuecomment-842488408": "cded6e12188d853a7f038c538f05f3f71bf96c4d2ec894ee7c89557ff890a943",
+    "https://github.com/tokio-rs/tokio/issues/3789#issuecomment-3269521460": "c5856229477724dca63829c6c86887899de9e3c3c46670f57264a0e95337c4b8"
+  },
+  "discussion_coverage": {
+    "captured_comments": 21,
+    "upstream_comment_count": 21
+  },
+  "source_versions": {
+    "before #1895": "cd972977e7a8234e62c7ba8bd4d4ec1da208e576",
+    "merged #1895": "8e5a4b5e656ebae1f1e434953e4488c4b4ba66b9"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/tokio-rs/mio/pull/1895",
+    "body_sha256": "6d31d5a5e29a5bcd1a2cd663e595986a2d760bc801df9ca09d3796972345f1db",
+    "merged": true,
+    "head_sha": "1f63f210406b72a2076980d57f2146767455ccc8"
+  }
+}
