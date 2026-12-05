@@ -1,0 +1,142 @@
+{
+  "checked_at": "2026-12-05T11:43:07.254764+00:00",
+  "discovery_issue_id": "npgsql--npgsql--4499",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the base revision of PR #4812, async disposal calls the synchronous pool clear. A ready idle connector writes the PostgreSQL Terminate message and flushes it synchronously. The open change would await that flush and still process idle connectors one at a time. The issue gives no measured disposal delay.",
+    "zh-CN": "在 PR #4812 的基线版本中，异步释放数据源会同步清理连接池。处于就绪状态的空闲连接发送 PostgreSQL 终止消息时会同步刷新。待审改动将刷新改为可异步等待，清理循环仍逐个处理连接。上游没有记录实际释放耗时。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/4499",
+  "source_issue_body_sha256": "5dbb79fcbf9f205b2a622ac3fbbc9642f3bbf18a0a0ef6a1d157450f05f4e916",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-20T14:24:57Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The synchronous portion of this async API is confirmed for ready idle connectors at the reviewed base. The proposed patch propagates asynchronous I/O through the same path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/0e8e36933a020a7966afbae9c01861eea8c3b8e1/src/Npgsql/NpgsqlDataSource.cs#L512-L516",
+      "file_sha256": "c23e694a2f3c7e28ce11f2ac511cd76b6a58b99d8729a9582f96665041cb72d7",
+      "scope": "The async disposal path still clears the pool synchronously at the base revision."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/0e8e36933a020a7966afbae9c01861eea8c3b8e1/src/Npgsql/PoolingDataSource.cs#L343-L362",
+      "file_sha256": "c0b8dea1a49efd2c919a187ac6b793b15b60f1f42e4324462183fb1dc78b36e0",
+      "scope": "The clear loop drains available idle connectors and closes them one at a time."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/0e8e36933a020a7966afbae9c01861eea8c3b8e1/src/Npgsql/Internal/NpgsqlConnector.cs#L1978-L1995",
+      "file_sha256": "d20588c2632fb2400df7aa19f9ebd2e16a655ccd5e27fa42c1736d1bb06b397a",
+      "scope": "A ready connector sends a Terminate message and flushes synchronously."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/4338dbd1b1ec21de8cb7cd54241a6ff2c160d5cd/src/Npgsql/NpgsqlDataSource.cs#L486-L493",
+      "file_sha256": "a9b9c37fde02024a354d913ef5ee3bef5b779282c286dd5566e1d1953f016b16",
+      "scope": "The proposal awaits the asynchronous clear operation during disposal."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/4338dbd1b1ec21de8cb7cd54241a6ff2c160d5cd/src/Npgsql/NpgsqlDataSource.cs#L350-L354",
+      "file_sha256": "a9b9c37fde02024a354d913ef5ee3bef5b779282c286dd5566e1d1953f016b16",
+      "scope": "The async wrapper selects asynchronous I/O."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/4338dbd1b1ec21de8cb7cd54241a6ff2c160d5cd/src/Npgsql/PoolingDataSource.cs#L349-L365",
+      "file_sha256": "27008472583d232be128dbe519bd0108789d5a5115c307cd8f868bc4a0638186",
+      "scope": "Each idle connector’s close is awaited inside the loop."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/4338dbd1b1ec21de8cb7cd54241a6ff2c160d5cd/src/Npgsql/PoolingDataSource.cs#L378-L384",
+      "file_sha256": "27008472583d232be128dbe519bd0108789d5a5115c307cd8f868bc4a0638186",
+      "scope": "The pool forwards the async flag to the physical connector."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/4338dbd1b1ec21de8cb7cd54241a6ff2c160d5cd/src/Npgsql/Internal/NpgsqlConnector.cs#L2035-L2044",
+      "file_sha256": "da8470f038070a081fd265bb9fd0e39db27ef193eba2b838cadb5e4d91a71377",
+      "scope": "In a ready connector, the termination flush uses the chosen I/O mode."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql pooled data-source disposal, base and head of open PR #4812",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/blob/0e8e36933a020a7966afbae9c01861eea8c3b8e1/src/Npgsql/NpgsqlDataSource.cs#L512-L516",
+          "sample_kind": "Before the proposal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "caller": "DisposeAsyncBase",
+          "pool_clear": "synchronous"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/blob/0e8e36933a020a7966afbae9c01861eea8c3b8e1/src/Npgsql/Internal/NpgsqlConnector.cs#L1978-L1995",
+          "sample_kind": "Ready physical connector shutdown in the base revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "message": "Terminate",
+          "flush": "synchronous"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/blob/4338dbd1b1ec21de8cb7cd54241a6ff2c160d5cd/src/Npgsql/NpgsqlDataSource.cs#L486-L493",
+          "sample_kind": "Change proposed in the open PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "caller": "DisposeAsyncBase",
+          "pool_clear": "asynchronous"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/blob/4338dbd1b1ec21de8cb7cd54241a6ff2c160d5cd/src/Npgsql/PoolingDataSource.cs#L349-L365",
+          "sample_kind": "Idle connector close order in the proposal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrent_closes_started_by_one_clear_loop": 1,
+          "mode": "await each connector before advancing"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The number of idle connections and duration of a connector flush depend on the workload. There is no timing sample or proof that the caller blocked in practice.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "proposal": {
+    "url": "https://github.com/npgsql/npgsql/pull/4812",
+    "title": "Implement ClearAsync in data sources",
+    "state": "open",
+    "merged": false,
+    "base": "0e8e36933a020a7966afbae9c01861eea8c3b8e1",
+    "head": "4338dbd1b1ec21de8cb7cd54241a6ff2c160d5cd",
+    "files": [
+      "src/Npgsql/Internal/NpgsqlConnector.cs",
+      "src/Npgsql/MultiHostDataSourceWrapper.cs",
+      "src/Npgsql/NpgsqlConnection.cs",
+      "src/Npgsql/NpgsqlDataSource.cs",
+      "src/Npgsql/NpgsqlMultiHostDataSource.cs",
+      "src/Npgsql/PoolManager.cs",
+      "src/Npgsql/PoolingDataSource.cs",
+      "src/Npgsql/PublicAPI.Unshipped.txt",
+      "src/Npgsql/UnpooledDataSource.cs"
+    ],
+    "body_sha256": "d9cac69af7838e90064a80f037d7f870dce571e79aaaa20593ae2d0ac3bd65a2"
+  }
+}

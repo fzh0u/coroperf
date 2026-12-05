@@ -1,0 +1,181 @@
+{
+  "checked_at": "2026-12-05T11:43:06.644704+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--3431",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A Java 21 virtual-thread stack places the wait in getStandardConformingStrings while preparing a statement. The old getter acquired the executor lock for a boolean read. pgJDBC 42.7.9 reads the volatile flag directly, removing that acquisition. The report describes a 12-hour-plus stall and supplies one waiter stack. Its lock owner and hold time are unknown.",
+    "zh-CN": "Java 21 的虚拟线程栈显示，准备语句时，getStandardConformingStrings 为读取一个布尔值等待查询执行器的锁。pgJDBC 42.7.9 改为直接读取 volatile 字段，消除了这次加锁。报告称进程已停滞超过 12 小时，留下的一份等待线程栈无法确定持锁者或持锁时长。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/3431",
+  "source_issue_body_sha256": "96b1697d7f01deeef856cc34e271a73dff10c31094a0b18c3c5ed6696c0699ff",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-06-22T07:47:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source, reported stack and release confirm the precise getter acquisition and its removal. The reason another thread retained the lock is unknown.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/ae7b607bad69f869979952618b4de701839dd668/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L293-L305",
+      "file_sha256": "989cb329457336471166007a106ba427b396d7a42573bed08e0f4c41a38fdf56",
+      "scope": "The getter and setter each take the executor lock in the parent of the fix."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/ae7b607bad69f869979952618b4de701839dd668/pgjdbc/src/main/java/org/postgresql/core/CachedQueryCreateAction.java#L41-L49",
+      "file_sha256": "963fbb5055ba657f0ac27d7b1b51843d65638b7eacc7dfa3918c1a57ad94daa7",
+      "scope": "SQL escape processing reads the flag while the cache creates a prepared query."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/4fee4f86e0c53d0621413c55567f9697299f83a8/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L58-L65",
+      "file_sha256": "06055d07e55b36059bf16102f0d2a0af1129db2d616914e384780d3540cc64e1",
+      "scope": "The fix makes the flag volatile."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/4fee4f86e0c53d0621413c55567f9697299f83a8/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L293-L303",
+      "file_sha256": "06055d07e55b36059bf16102f0d2a0af1129db2d616914e384780d3540cc64e1",
+      "scope": "The updated accessor reads the flag directly."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/79b784e3a63def9d12088471334399a53016d880/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L293-L303",
+      "file_sha256": "ae342161886fa88aeb37334c782c9cdbc1344c8f7f0e2ef75f3f9a32ab1f40aa",
+      "scope": "The tagged 42.7.9 release contains the direct accessor."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC query executor and one reported Java 21.0.4 virtual thread",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/3431",
+          "sample_kind": "Reporter’s Java virtual-thread stack during the prolonged wait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "java.base/java.lang.VirtualThread.park(VirtualThread.java:596)",
+            "java.base/java.lang.System$2.parkVirtualThread(System.java:2643)",
+            "java.base/jdk.internal.misc.VirtualThreads.park(VirtualThreads.java:54)",
+            "java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:219)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:990)",
+            "java.base/java.util.concurrent.locks.ReentrantLock$Sync.lock(ReentrantLock.java:153)",
+            "java.base/java.util.concurrent.locks.ReentrantLock.lock(ReentrantLock.java:322)",
+            "org.postgresql.jdbc.ResourceLock.obtain(ResourceLock.java:28)",
+            "org.postgresql.core.QueryExecutorBase.getStandardConformingStrings(QueryExecutorBase.java:293)",
+            "org.postgresql.core.CachedQueryCreateAction.create(CachedQueryCreateAction.java:43)",
+            "org.postgresql.core.CachedQueryCreateAction.create(CachedQueryCreateAction.java:19)",
+            "org.postgresql.util.LruCache.borrow(LruCache.java:130)",
+            "org.postgresql.core.QueryExecutorBase.borrowQuery(QueryExecutorBase.java:326)",
+            "org.postgresql.jdbc.PgConnection.borrowQuery(PgConnection.java:222)",
+            "org.postgresql.jdbc.PgPreparedStatement.<init>(PgPreparedStatement.java:91)",
+            "org.postgresql.jdbc.PgConnection.prepareStatement(PgConnection.java:1411)",
+            "org.postgresql.jdbc.PgConnection.prepareStatement(PgConnection.java:1858)",
+            "org.postgresql.jdbc.PgConnection.prepareStatement(PgConnection.java:534)"
+          ],
+          "jdk": "21.0.4",
+          "reported_elapsed_hours_lower_bound": 12,
+          "unit": "one reported stack",
+          "observed_lock_owner": false,
+          "weight": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/ae7b607bad69f869979952618b4de701839dd668/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L293-L305",
+          "sample_kind": "Pre-change getter path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "resource_lock_acquisitions_per_getter_call": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/4fee4f86e0c53d0621413c55567f9697299f83a8/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L58-L65",
+          "sample_kind": "Patched getter and tagged release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "resource_lock_acquisitions_per_getter_call": 0,
+          "volatile": true,
+          "verified_release": "42.7.9"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/1951#issuecomment-1253521413",
+          "sample_kind": "Separate JDK 17 platform-thread lock microbenchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "threads": 10,
+          "mode": "throughput",
+          "unit": "operations/second",
+          "jmh_count": 2,
+          "ops_per_second": {
+            "testReentrantLock": 36507451.067,
+            "testSynchronized": 35702723.212,
+            "testWithoutLock": 1033173637.382
+          }
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/1951#issuecomment-1253521413",
+          "sample_kind": "Separate JDK 17 platform-thread lock microbenchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "threads": 1,
+          "mode": "throughput",
+          "unit": "operations/second",
+          "jmh_count": 2,
+          "ops_per_second": {
+            "testReentrantLock": 55356944.591,
+            "testSynchronized": 52709745.992,
+            "testWithoutLock": 685474252.525
+          }
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "One stack gives the waiting location, without a duration weight. The linked JDK 17 platform-thread benchmark measures lock operations independently of pgJDBC and contains no Java 21 virtual-thread comparison.",
+  "upstream_comment_sha256": {
+    "https://github.com/pgjdbc/pgjdbc/issues/3431#issuecomment-4766038387": "5bf7923ad9eccecb4066f9212ae66546b774c2f34f159c48efee729ec1ba3bc9",
+    "https://github.com/pgjdbc/pgjdbc/issues/3431#issuecomment-2460701759": "cf93d3b7ee49de28bc5130e39f7f1b5b2ebacf332035dcfab9390a1b7b228208",
+    "https://github.com/pgjdbc/pgjdbc/issues/3431#issuecomment-2460736314": "91d8b3bd4bae003444795e116bbb701dfeacf03873203ecc06760c3c19139700"
+  },
+  "discussion_coverage": {
+    "captured_comments": 13,
+    "upstream_comment_count": 13
+  },
+  "fix": {
+    "url": "https://github.com/pgjdbc/pgjdbc/commit/4fee4f86e0c53d0621413c55567f9697299f83a8",
+    "sha": "4fee4f86e0c53d0621413c55567f9697299f83a8",
+    "parent": "ae7b607bad69f869979952618b4de701839dd668",
+    "message": "Simplify concurrency guards on QueryExecutorBase#standardConformingStrings",
+    "release_tag": "REL42.7.9",
+    "release_sha": "79b784e3a63def9d12088471334399a53016d880",
+    "linked_from": "https://github.com/pgjdbc/pgjdbc/issues/3431#issuecomment-4766038387"
+  },
+  "comparison_benchmark": {
+    "url": "https://github.com/pgjdbc/pgjdbc/issues/1951#issuecomment-1253521413",
+    "body_sha256": "723513b91c2d32b110a7e551b16f8eac7b800b33326c5ca70930c4f75b7cb470",
+    "linked_from": "https://github.com/pgjdbc/pgjdbc/issues/3431#issuecomment-2460736314"
+  },
+  "reported_stack": {
+    "source": "https://github.com/pgjdbc/pgjdbc/issues/3431",
+    "frame_count": 19,
+    "sample_count": 1,
+    "weight_unit": "one published stack",
+    "current_folded": [
+      "org.postgresql.jdbc.PgConnection.prepareStatement(PgConnection.java:534);org.postgresql.jdbc.PgConnection.prepareStatement(PgConnection.java:1858);org.postgresql.jdbc.PgConnection.prepareStatement(PgConnection.java:1411);org.postgresql.jdbc.PgPreparedStatement.<init>(PgPreparedStatement.java:91);org.postgresql.jdbc.PgConnection.borrowQuery(PgConnection.java:222);org.postgresql.core.QueryExecutorBase.borrowQuery(QueryExecutorBase.java:326);org.postgresql.util.LruCache.borrow(LruCache.java:130);org.postgresql.core.CachedQueryCreateAction.create(CachedQueryCreateAction.java:19);org.postgresql.core.CachedQueryCreateAction.create(CachedQueryCreateAction.java:43);org.postgresql.core.QueryExecutorBase.getStandardConformingStrings(QueryExecutorBase.java:293);org.postgresql.jdbc.ResourceLock.obtain(ResourceLock.java:28);java.base/java.util.concurrent.locks.ReentrantLock.lock(ReentrantLock.java:322);java.base/java.util.concurrent.locks.ReentrantLock$Sync.lock(ReentrantLock.java:153);java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:990);java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754);java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:219);java.base/jdk.internal.misc.VirtualThreads.park(VirtualThreads.java:54);java.base/java.lang.System$2.parkVirtualThread(System.java:2643);java.base/java.lang.VirtualThread.park(VirtualThread.java:596) 1"
+    ]
+  }
+}
