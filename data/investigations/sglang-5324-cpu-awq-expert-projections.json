@@ -1,0 +1,109 @@
+{
+  "checked_at": "2026-12-05T07:52:29.313985+00:00",
+  "discovery_issue_id": "sgl-project--sglang--5324",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The CPU prototype repacks AWQ weights and calls two PyTorch matrix multiplications per active expert. Contributors reported about 3.5 and 5 tokens/s in separate runs. A DDR5 INT8 result of 13.7 tokens/s came from a different setup. The available measurements do not isolate the time spent in the expert projections.",
+    "zh-CN": "CPU 原型先转换 AWQ 权重格式，再为每个活跃专家调用两次 PyTorch 矩阵乘法。两次独立运行分别报告了约 3.5 和 5 token/s。另一个 DDR5 环境的 INT8 结果为 13.7 token/s。现有测量无法单独确定专家矩阵乘法占用了多少时间。"
+  },
+  "issue": "https://github.com/sgl-project/sglang/issues/5324",
+  "source_issue_body_sha256": "3be8efd466a1e144fed54bbd09d1a4ffd6eaa9db26a0ba1b0023a0e1f3b7ac3b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-06-30T00:21:17Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source identifies the actual prototype expert path. Contributors report functioning AWQ inference and individual throughput readings.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mingfeima/sglang/blob/83e2c4a9ff8f717d0c7f2b03fa9feb3f0157a650/python/sglang/srt/layers/quantization/int4_cpu.py#L100-L105",
+      "file_sha256": "ce2491a551df613df4881f68d8f89266d79370f83d9a45318b089a72a4ddcca6",
+      "scope": "The fork selects the CPU INT4 quantization method for a fused MoE layer."
+    },
+    {
+      "url": "https://github.com/mingfeima/sglang/blob/83e2c4a9ff8f717d0c7f2b03fa9feb3f0157a650/python/sglang/srt/layers/quantization/int4_cpu.py#L346-L363",
+      "file_sha256": "ce2491a551df613df4881f68d8f89266d79370f83d9a45318b089a72a4ddcca6",
+      "scope": "The prototype repacks expert weights after loading and disables the Intel AMX backend for this layer."
+    },
+    {
+      "url": "https://github.com/mingfeima/sglang/blob/83e2c4a9ff8f717d0c7f2b03fa9feb3f0157a650/python/sglang/srt/layers/quantization/int4_cpu.py#L412-L432",
+      "file_sha256": "ce2491a551df613df4881f68d8f89266d79370f83d9a45318b089a72a4ddcca6",
+      "scope": "The prototype loops over active experts and calls packed matmul for the two projections, with activation between them."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/C++",
+      "runtime": "SGLang CPU DeepSeek AWQ prototype and separate INT8 throughput report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sgl-project/sglang/issues/5324#issuecomment-2799966721",
+          "sample_kind": "Contributor’s DeepSeek-R1-AWQ CPU run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_tokens_per_s": 3.5,
+          "reported_ram_gb": 512,
+          "ddr5_channels": 6
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sgl-project/sglang/issues/5324#issuecomment-2826209929",
+          "sample_kind": "Issue author’s separate run after a follow-up change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_tokens_per_s": 5
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sgl-project/sglang/issues/5324#issuecomment-2800295188",
+          "sample_kind": "Contributor’s separate DDR5 INT8 results",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "quantization": "INT8",
+          "input_as_reported": "1K",
+          "ttft_ms": 2069,
+          "tpot_ms": 73,
+          "reported_tokens_per_s": 13.7
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mingfeima/sglang/blob/83e2c4a9ff8f717d0c7f2b03fa9feb3f0157a650/python/sglang/srt/layers/quantization/int4_cpu.py#L412-L432",
+          "sample_kind": "Implementation count in the prototype expert loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "packed_matmuls_per_nonempty_expert": 2
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The review captured 29 of 39 discussion comments. The exact measured commits, a matched fused-kernel comparison and a per-operator profile for these runs were unavailable in the reviewed evidence. No speedup is inferred across the AWQ and INT8 deployments.",
+  "upstream_comment_sha256": {
+    "https://github.com/sgl-project/sglang/issues/5324#issuecomment-2799966721": "3286959f1634ce5ba1e34bbb166207b9d5cdec9322f673b5f18493b08d2ab117",
+    "https://github.com/sgl-project/sglang/issues/5324#issuecomment-2826209929": "d3a0d0d9fea422e97c5052ac3cfb15691c72257e5c1499a25dea5c7a8724284b",
+    "https://github.com/sgl-project/sglang/issues/5324#issuecomment-2800295188": "e3d57e7a4a4a3f9c38c00d79c4bc4f54a73b57c03162d25604a77ee33997f62b",
+    "https://github.com/sgl-project/sglang/issues/5324#issuecomment-2826230038": "b72bf52fea51868a684390ff76a6636ebe8aaa09e059f0d7924f10816236cf4c",
+    "https://github.com/sgl-project/sglang/issues/5324#issuecomment-2826428092": "03cce99b76fe5eaf789ed3a8804e6a917854a76f3bc5108cd48b38f73eaa3b99"
+  },
+  "reviewed_pull_head": "83e2c4a9ff8f717d0c7f2b03fa9feb3f0157a650",
+  "discussion_coverage": {
+    "captured_comments": 29,
+    "upstream_comment_count": 39
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/mingfeima/sglang/pull/43",
+    "body_sha256": "409cbddc30a2b54bfe466b1c18ee4a8324f34cc480f7533b8ea9db9f1ab00860"
+  }
+}

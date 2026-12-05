@@ -1,0 +1,87 @@
+{
+  "checked_at": "2026-12-05T07:52:28.592574+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--1639",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The request handler constructed an object whose constructor called createPool. In the example in the reply, 100 calls create 100 pool objects, each with its own free-connection queue. Constructing the wrapper once at module scope lets requests share that queue. The issue gives no measured connection count or query latency.",
+    "zh-CN": "请求处理函数每次都新建一个对象，其构造函数又调用 createPool。按讨论中的示例，100 次调用会创建 100 个池对象，各自维护空闲连接队列。把对象放到模块中只构造一次，同一模块实例的请求就能复用这个队列。上游没有测量实际连接数或查询延迟。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/1639",
+  "source_issue_body_sha256": "1eef83dbc8b2fce1630bb60dac84e9b288ac19c28bb2f614e34da424f0d5ca28",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-11-06T13:51:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The request-handler and constructor shown in the issue, discussion reply and factory implementation establish the lifetime and reuse scope.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/3e52aff9aad5959c2810825065cbee7029611328/index.js#L16-L22",
+      "file_sha256": "0c943526566b6768ff990d6c5a128d0004fe06675b333561c348a71139b176df",
+      "scope": "The v2.3.3 factory allocates a new Pool on every call."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/3e52aff9aad5959c2810825065cbee7029611328/lib/pool.js#L21-L35",
+      "file_sha256": "2753b4b1b257c541e39021261bcfdea8f412833945a810f43b7b05d457ac9163",
+      "scope": "Each Pool constructs independent queues. Its promise wrapper takes the existing pool."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/3e52aff9aad5959c2810825065cbee7029611328/lib/pool.js#L37-L55",
+      "file_sha256": "2753b4b1b257c541e39021261bcfdea8f412833945a810f43b7b05d457ac9163",
+      "scope": "getConnection first checks this pool’s free queue and opens a connection on demand."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 CommonJS pool lifecycle, v2.3.3 reference source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1639#issuecomment-1304805787",
+          "sample_kind": "Discussion example of per-request construction, derived object count",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "route_calls": 100,
+          "pool_objects_constructed": 100
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1639#issuecomment-1304805787",
+          "sample_kind": "Suggested module-scoped construction in one module instance",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_objects_per_module_instance": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/3e52aff9aad5959c2810825065cbee7029611328/lib/pool.js#L37-L55",
+          "sample_kind": "Pool acquisition behavior in mysql2 v2.3.3",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reuse_scope": "current pool free queue",
+          "opens_physical_connections_on_demand": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue does not specify the installed library version. Pool-object counts are derived from the example. No concurrent connection count, throughput, resource peak or latency was measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/1639#issuecomment-1304805787": "dd2ffba8800cdd1ddae72156fbdd76f9ce88fe6dd041e02b8477d7fd7df079b0"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}
