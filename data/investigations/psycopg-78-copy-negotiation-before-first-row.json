@@ -1,0 +1,112 @@
+{
+  "checked_at": "2026-12-05T18:00:37.665626+00:00",
+  "discovery_issue_id": "psycopg--psycopg--78",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "CockroachDB rejected the extended-protocol COPY FROM during entry to Psycopg’s async COPY context. The application’s ten-column write loop therefore made zero write_row calls. Contemporary server code and the driver’s statement path match the reported error. A later Psycopg commit selected the simple query protocol for this unparameterized statement. The report contains no retry measurement or batch throughput after that change.",
+    "zh-CN": "进入 Psycopg 的异步 COPY 上下文时，当时的 CockroachDB 就拒绝了扩展协议的 COPY FROM。应用要写入十列，但尚未进入循环，write_row 调用次数为零。后续 Psycopg 改动让这条无绑定参数的语句采用简单查询协议。报告中没有改动后的重试结果或批量写入吞吐量。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/78",
+  "source_issue_body_sha256": "5e0cddf1a59613f0654aa480b4966b8a73cfadd7472d674228dcfa8e32e6e662",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-09-03T00:05:18Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The error occurs in context entry and matches the historical server rejection and client protocol selection.",
+  "source_lines": [
+    {
+      "url": "https://github.com/cockroachdb/cockroach/blob/1fac61a6cd5bc3385e9378963622559e65667085/pkg/sql/pgwire/conn.go#L870-L878",
+      "file_sha256": "26a722514ed46a133efa1cb88e5ed47433c2b6d98367d60d84c320b8ea777631",
+      "scope": "This historical CockroachDB tag rejects COPY FROM while parsing an extended-protocol statement."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/488d51c72902036e4a8369956c4d22333a93a467/psycopg/psycopg/cursor.py#L314-L325",
+      "file_sha256": "f077e747d5e06910ef8dcc1c69fc54febf20df56ee2923ceb36f47f23c737b68",
+      "scope": "In the driver before the later change, COPY startup forced extended protocol before checking the server result."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/488d51c72902036e4a8369956c4d22333a93a467/psycopg/psycopg/cursor.py#L343-L356",
+      "file_sha256": "f077e747d5e06910ef8dcc1c69fc54febf20df56ee2923ceb36f47f23c737b68",
+      "scope": "The extended branch is selected even without statement parameters when no_pqexec is set."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/54de5084515db285092a2d303075f000ba5ab4b0/psycopg/psycopg/cursor.py#L314-L328",
+      "file_sha256": "c5f0016a33e70cf45d9789c847b6307667ba3d0fef1e7f8948ee800756de6687",
+      "scope": "The later driver change stops forcing extended mode for the COPY start and checks that there is one result."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/54de5084515db285092a2d303075f000ba5ab4b0/psycopg/psycopg/cursor.py#L348-L360",
+      "file_sha256": "c5f0016a33e70cf45d9789c847b6307667ba3d0fef1e7f8948ee800756de6687",
+      "scope": "For the unparameterized text statement in the report this selects the simple query protocol."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / Go",
+      "runtime": "2021 Psycopg async COPY report, historical CockroachDB 21.1.7 source and later Psycopg change",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/78",
+          "sample_kind": "Original client operation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "copy_columns": 10,
+          "application_write_row_calls_before_error": 0,
+          "failed_stage": "asynchronous COPY context entry"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/cockroachdb/cockroach/blob/1fac61a6cd5bc3385e9378963622559e65667085/pkg/sql/pgwire/conn.go#L870-L878",
+          "sample_kind": "Historical server-side COPY capability",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "extended_protocol_copy_from_accepted": false,
+          "measured_server_latency_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/blob/54de5084515db285092a2d303075f000ba5ab4b0/psycopg/psycopg/cursor.py#L314-L328",
+          "sample_kind": "Later change applied to the unparameterized COPY statement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_copy_start_results": 1,
+          "selected_protocol": "simple query",
+          "reporter_post_change_row_count": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report does not identify the deployed server patch version. The later driver change cites this issue. There is no recorded retry on the reporter’s deployment.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/78#issuecomment-909868452": "9a965d60eccb6209f5317d645857ea2f37999087c5c0623eefc1bf50cfea533d",
+    "https://github.com/psycopg/psycopg/issues/78#issuecomment-910119015": "1a601368938a1501ce7b52756924d0d103567d832681c6778b5be453e5427601",
+    "https://github.com/psycopg/psycopg/issues/78#issuecomment-912142441": "90ca9175d37b0b9872f16e2c92960c6b07e9451f8727dd5e96669d1e7abad1f8"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "parent": "488d51c72902036e4a8369956c4d22333a93a467",
+    "change": "54de5084515db285092a2d303075f000ba5ab4b0",
+    "CockroachDB v21.1.7": "1fac61a6cd5bc3385e9378963622559e65667085"
+  },
+  "later_driver_commit": {
+    "url": "https://github.com/psycopg/psycopg/commit/54de5084515db285092a2d303075f000ba5ab4b0",
+    "sha": "54de5084515db285092a2d303075f000ba5ab4b0"
+  }
+}

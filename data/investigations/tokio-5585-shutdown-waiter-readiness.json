@@ -1,0 +1,109 @@
+{
+  "checked_at": "2026-12-05T18:00:38.311000+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--5585",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "This request led to TaskTracker in tokio-util. Its waiter completes once the tracker is closed and no tracked tasks remain. The merged tests place close at six different positions around five token drops. Another test expects all ten waiters on an empty tracker to be pending before close and ready after it. These are readiness assertions. The issue supplies no shutdown duration, heap measurement or production regression.",
+    "zh-CN": "这项功能请求促成了 tokio-util 的 TaskTracker。跟踪器已关闭且被跟踪任务全部退出时，等待者就绪。合入的测试对五个令牌检查了六个关闭位置。另一个测试检查空跟踪器的十个等待者，关闭前全部等待，关闭后全部就绪。上游给出的是状态断言，没有生产故障、停机耗时或堆内存测量。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/5585",
+  "source_issue_body_sha256": "40ce333785422b92d54d2d9e9e0ec6557116ab4a597bb1ee0c7f57d5c56cfaa0",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-10-22T14:35:21Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The upstream feature and its test expectations are verified. The issue requests an API for waiting on task exits.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/70410836ae51b955fe86e42dd5824e873a73944e/tokio-util/src/task/task_tracker.rs#L23-L34",
+      "file_sha256": "0d7b0dbbb2944345a7a0a15ea85e13b451958094126b420b09404990a393b543",
+      "scope": "The original TaskTracker contract waits for both closure and the exit of every tracked task."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/70410836ae51b955fe86e42dd5824e873a73944e/tokio-util/src/task/task_tracker.rs#L211-L217",
+      "file_sha256": "0d7b0dbbb2944345a7a0a15ea85e13b451958094126b420b09404990a393b543",
+      "scope": "The internal condition represents closed with zero outstanding tokens."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/70410836ae51b955fe86e42dd5824e873a73944e/tokio-util/src/task/task_tracker.rs#L49-L54",
+      "file_sha256": "0d7b0dbbb2944345a7a0a15ea85e13b451958094126b420b09404990a393b543",
+      "scope": "The implementation is documented to release tracking when tasks exit."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/70410836ae51b955fe86e42dd5824e873a73944e/tokio-util/tests/task_tracker.rs#L135-L159",
+      "file_sha256": "41c7d272fb1d96d11b98ecbeb0c101cb3c60c321c01f7172360444cb9c6fa5ec",
+      "scope": "The test moves close across the six boundaries for five token drops and checks poll readiness."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/70410836ae51b955fe86e42dd5824e873a73944e/tokio-util/tests/task_tracker.rs#L163-L177",
+      "file_sha256": "41c7d272fb1d96d11b98ecbeb0c101cb3c60c321c01f7172360444cb9c6fa5ec",
+      "scope": "A second test checks ten waiters before and after closing an empty tracker."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "tokio-util TaskTracker as introduced by PR #6033",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/blob/70410836ae51b955fe86e42dd5824e873a73944e/tokio-util/src/task/task_tracker.rs#L23-L34",
+          "sample_kind": "Completion conditions in the merged API",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tracker_closed": true,
+          "required_outstanding_tasks": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/blob/70410836ae51b955fe86e42dd5824e873a73944e/tokio-util/tests/task_tracker.rs#L135-L159",
+          "sample_kind": "Close-position test for five tokens",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_tokens": 5,
+          "close_positions_tested": 6,
+          "ready_after_all_tokens_dropped_and_tracker_closed": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/blob/70410836ae51b955fe86e42dd5824e873a73944e/tokio-util/tests/task_tracker.rs#L163-L177",
+          "sample_kind": "Fan-out test on an empty tracker",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waiting_futures": 10,
+          "expected_pending_before_close": 10,
+          "expected_ready_after_close": 10
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The token and waiter counts are from the upstream tests. There is no reported runtime incident to diagnose or measured shutdown performance difference.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 24,
+    "upstream_comment_count": 24
+  },
+  "source_versions": {
+    "PR 6033 merge": "70410836ae51b955fe86e42dd5824e873a73944e"
+  },
+  "merged_change": {
+    "number": 6033,
+    "html_url": "https://github.com/tokio-rs/tokio/pull/6033",
+    "merged": true,
+    "merge_commit_sha": "70410836ae51b955fe86e42dd5824e873a73944e"
+  },
+  "investigation_kind": "feature request with upstream shutdown tests"
+}

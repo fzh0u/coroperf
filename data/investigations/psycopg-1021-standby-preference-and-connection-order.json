@@ -1,0 +1,147 @@
+{
+  "checked_at": "2026-12-05T18:00:37.029493+00:00",
+  "discovery_issue_id": "psycopg--psycopg--1021",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Psycopg split the host list before libpq applied prefer-standby. A per-host fallback could therefore accept a primary before another candidate was checked for a standby. Merged PR #1022 tries all standby candidates first, then allows fallback in the same order. Both the sync and async tests prepare four entries for two addresses. The list gives the search order. The issue contains no measured socket count or failover duration.",
+    "zh-CN": "Psycopg 先拆分主机列表，再让 libpq 对单个主机执行优先选备用库的策略，因此可能在检查下一个备用库之前就回退到主库。PR #1022 改为先遍历所有候选寻找备用库，再按相同顺序允许回退。同步和异步测试都为两个地址准备了四个候选。报告没有记录实际建连次数或切换耗时。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/1021",
+  "source_issue_body_sha256": "a01c0add83c1c5b5c9912c0fb25330c25e164ee0c3c5783f45b34bd6ac22502c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-03-12T17:49:24Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The old per-host attempts, libpq fallback policy and fixing driver tests establish the ordering defect. The tests assert the contents of the candidate list.",
+  "source_lines": [
+    {
+      "url": "https://github.com/postgres/postgres/blob/9f87e2593febf0ff024c11b9a97703bce0eee7be/src/interfaces/libpq/fe-connect.c#L2944-L2950",
+      "file_sha256": "6e0dff861bb418e447bd819e924256a570b61b4b7b1b4c1b5c97ccd22fa8c1a9",
+      "scope": "libpq starts another pass through its own host list after exhausting the preferred pass."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/7dd94eaa0d7b57f11d0bbc98cfe0819f2a036ca2/psycopg/psycopg/_conninfo_attempts.py#L36-L43",
+      "file_sha256": "1753b3ca2d21a8f7451eade82f182e1215d10ce5516d41a0efdee5c614264644",
+      "scope": "Before the change Psycopg split the original host list into individual attempts."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/7dd94eaa0d7b57f11d0bbc98cfe0819f2a036ca2/psycopg/psycopg/_conninfo_attempts.py#L50-L53",
+      "file_sha256": "1753b3ca2d21a8f7451eade82f182e1215d10ce5516d41a0efdee5c614264644",
+      "scope": "There was no driver-wide standby-first pass over those candidates."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/psycopg/psycopg/_conninfo_attempts.py#L38-L44",
+      "file_sha256": "f793231d0af5727eb3ac6822c86b0513237168cca0e7fc879bde598a288e0f09",
+      "scope": "The fix removes the per-host prefer-standby setting while constructing the candidate list."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/psycopg/psycopg/_conninfo_attempts.py#L58-L65",
+      "file_sha256": "f793231d0af5727eb3ac6822c86b0513237168cca0e7fc879bde598a288e0f09",
+      "scope": "The full ordered list of standby candidates is prepended to the fallback list."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/psycopg/psycopg/_conninfo_attempts_async.py#L56-L63",
+      "file_sha256": "464d3560fc8d944a7121324cf8f17f0158b820ed029d28f9f27ada2611169ae0",
+      "scope": "Asynchronous connection preparation uses the same two-pass ordering."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/tests/test_conninfo_attempts.py#L52-L60",
+      "file_sha256": "96062aa1d87a381e044ea6584051166152a7afcaf3ad23a7d98f1261cd4f44f6",
+      "scope": "For two explicit addresses, the expected candidate list has two standby entries then two fallback entries."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/tests/test_conninfo_attempts.py#L134-L142",
+      "file_sha256": "96062aa1d87a381e044ea6584051166152a7afcaf3ad23a7d98f1261cd4f44f6",
+      "scope": "A single hostname resolving to two addresses gives the same four-entry shape."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/tests/test_conninfo_attempts_async.py#L49-L58",
+      "file_sha256": "bb45b367852c8e33baa8849093e5ab7279c8e675bdca153ebe7b22f01f03af0b",
+      "scope": "The asynchronous test expects the same ordered entries for two hosts."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Psycopg multi-host sync and async connection preparation, before and after PR #1022",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/blob/7dd94eaa0d7b57f11d0bbc98cfe0819f2a036ca2/psycopg/psycopg/_conninfo_attempts.py#L36-L43",
+          "sample_kind": "Old host preparation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "role_preference_applied_to_whole_candidate_list": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/psycopg/psycopg/_conninfo_attempts.py#L58-L65",
+          "sample_kind": "Merged driver-wide connection policy",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "passes": 2,
+          "first_pass": "standby only",
+          "second_pass": "without explicit standby restriction",
+          "actual_successful_attempt_index": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/tests/test_conninfo_attempts.py#L52-L60",
+          "sample_kind": "Two-address regression fixture",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_hosts": 2,
+          "resolved_addresses": 2,
+          "prepared_standby_entries": 2,
+          "prepared_fallback_entries": 2,
+          "observed_socket_connects": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/blob/9ba676ab8a5aed0ce86cfedcc148a5a0baea4902/tests/test_conninfo_attempts.py#L134-L142",
+          "sample_kind": "One-hostname regression fixture",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_hosts": 1,
+          "resolved_addresses": 2,
+          "prepared_standby_entries": 2,
+          "prepared_fallback_entries": 2,
+          "connect_elapsed_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Connection count and duration depend on the first acceptable host. The issue provides no cluster timing or observed count of network attempts.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/1021#issuecomment-2712033061": "c84df05bbf8e4f5ac24eaf862f741197a36e9bd30c88e5c7c530462540811b94"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "PR base": "7dd94eaa0d7b57f11d0bbc98cfe0819f2a036ca2",
+    "merged fix": "9ba676ab8a5aed0ce86cfedcc148a5a0baea4902",
+    "libpq source cited by reporter": "9f87e2593febf0ff024c11b9a97703bce0eee7be"
+  },
+  "merged_change": {
+    "number": 1022,
+    "html_url": "https://github.com/psycopg/psycopg/pull/1022",
+    "merged": true,
+    "merge_commit_sha": "9ba676ab8a5aed0ce86cfedcc148a5a0baea4902"
+  }
+}

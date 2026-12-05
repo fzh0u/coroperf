@@ -83182,6 +83182,56 @@
         "https://fzh0u.github.io/coroperf/data/investigations/datafusion-27206-window-counts-after-plan-serialization.json"
       ],
       "reviewed_at": "2026-12-05T17:52:10.626658+00:00"
+    },
+    "psycopg--psycopg--1021": {
+      "status": "excluded_after_review",
+      "reason": "Splitting the hosts before applying prefer-standby allowed fallback to a primary too early. PR #1022 checks every standby candidate before fallback.",
+      "reason_zh": "驱动先拆分主机，再对每台主机应用 prefer-standby，可能提前回退到主库。PR #1022 让驱动在回退前先检查所有候选备用库。",
+      "sources": [
+        "https://github.com/psycopg/psycopg/issues/1021",
+        "https://fzh0u.github.io/coroperf/data/investigations/psycopg-1021-standby-preference-and-connection-order.json"
+      ],
+      "reviewed_at": "2026-12-05T18:00:37.029493+00:00"
+    },
+    "magicstack--asyncpg--153": {
+      "status": "excluded_after_review",
+      "reason": "The second input row contained NULL. The old binary COPY path passed it to an integer encoder. The closing change encodes the NULL marker directly.",
+      "reason_zh": "第二行输入含有空值。旧版二进制 COPY 将它交给整数编码器而失败，修复后直接写入 NULL 长度标记。",
+      "sources": [
+        "https://github.com/MagicStack/asyncpg/issues/153",
+        "https://fzh0u.github.io/coroperf/data/investigations/asyncpg-153-null-fields-in-binary-copy.json"
+      ],
+      "reviewed_at": "2026-12-05T18:00:37.349091+00:00"
+    },
+    "psycopg--psycopg--78": {
+      "status": "excluded_after_review",
+      "reason": "CockroachDB rejected the extended-protocol COPY FROM as the async context opened, before the first write_row. A later driver change uses the simple query protocol for this statement.",
+      "reason_zh": "进入异步上下文时，CockroachDB 拒绝了扩展协议的 COPY FROM，应用尚未调用 write_row。后续驱动改动让这条语句使用简单查询协议。",
+      "sources": [
+        "https://github.com/psycopg/psycopg/issues/78",
+        "https://fzh0u.github.io/coroperf/data/investigations/psycopg-78-copy-negotiation-before-first-row.json"
+      ],
+      "reviewed_at": "2026-12-05T18:00:37.665626+00:00"
+    },
+    "sqlalchemy--sqlalchemy--5626": {
+      "status": "excluded_after_review",
+      "reason": "The test failed during database setup when the task awaited a Future owned by another event loop. The reporter confirmed that correcting the initialization resolved the error.",
+      "reason_zh": "测试提交准备数据时等待了属于另一个事件循环的 Future。报告者确认，调整数据库的初始化方式后错误消失。",
+      "sources": [
+        "https://github.com/sqlalchemy/sqlalchemy/issues/5626",
+        "https://fzh0u.github.io/coroperf/data/investigations/sqlalchemy-5626-event-loop-mismatch-before-http-request.json"
+      ],
+      "reviewed_at": "2026-12-05T18:00:37.988023+00:00"
+    },
+    "tokio-rs--tokio--5585": {
+      "status": "excluded_after_review",
+      "reason": "Feature request implemented by PR #6033. The tests establish when a shutdown waiter becomes ready. The issue reports no shutdown performance incident.",
+      "reason_zh": "PR #6033 实现了这项功能请求。上游测试明确了等待任务退出的 Future 何时就绪。原报告没有停机性能故障。",
+      "sources": [
+        "https://github.com/tokio-rs/tokio/issues/5585",
+        "https://fzh0u.github.io/coroperf/data/investigations/tokio-5585-shutdown-waiter-readiness.json"
+      ],
+      "reviewed_at": "2026-12-05T18:00:38.311000+00:00"
     }
   },
   "supplemental_records": [
@@ -90330,6 +90380,51 @@
       "summary_zh": "同样五行输入，计划编码、解码前后都返回五行，但每行的过滤计数从 4 变成了 5。跳过空值的 lag 有两行结果改变，受逆序执行影响的 lag 则五行都变了。旧版物理计划遗漏了窗口过滤条件和逆序标志，窗口函数分支还将跳过空值写成了 false。已合入的 PR #27207 保留了这些状态。上游给出了逐行结果，未记录查询耗时。",
       "path": "data/investigations/datafusion-27206-window-counts-after-plan-serialization.json",
       "checked_at": "2026-12-05T17:52:10.626658+00:00"
+    },
+    {
+      "id": "psycopg-1021-standby-preference-and-connection-order",
+      "title": "Psycopg #1021 · How two hosts produce four standby-preference candidates",
+      "title_zh": "Psycopg #1021 · 两个主机为何要准备四个连接候选？",
+      "summary": "Psycopg split the host list before libpq applied prefer-standby. A per-host fallback could therefore accept a primary before another candidate was checked for a standby. Merged PR #1022 tries all standby candidates first, then allows fallback in the same order. Both the sync and async tests prepare four entries for two addresses. The list gives the search order. The issue contains no measured socket count or failover duration.",
+      "summary_zh": "Psycopg 先拆分主机列表，再让 libpq 对单个主机执行优先选备用库的策略，因此可能在检查下一个备用库之前就回退到主库。PR #1022 改为先遍历所有候选寻找备用库，再按相同顺序允许回退。同步和异步测试都为两个地址准备了四个候选。报告没有记录实际建连次数或切换耗时。",
+      "path": "data/investigations/psycopg-1021-standby-preference-and-connection-order.json",
+      "checked_at": "2026-12-05T18:00:37.029493+00:00"
+    },
+    {
+      "id": "asyncpg-153-null-fields-in-binary-copy",
+      "title": "asyncpg #153 · One NULL stopped a two-row binary COPY",
+      "title_zh": "asyncpg #153 · 两行批量写入为何在一个空值处失败？",
+      "summary": "A two-row binary COPY in asyncpg 0.11 reached a None in the second row. The client passed it to the integer encoder and raised TypeError. The fix writes the binary NULL length marker and skips the column codec for that field. Its regression test expects COPY 101 for 100 ordinary rows and one additional row containing two NULLs. The issue gives no measured row throughput or committed row count for the failed call.",
+      "summary_zh": "asyncpg 0.11 编码两行数据时，将第二行的 None 交给了整数编码器，触发 TypeError。修复后，空字段直接写入二进制 NULL 长度标记，跳过该列的编码器。上游测试用 100 行普通数据加一行含两个空值的数据，期望结果为 COPY 101。原报告未记录失败调用实际提交的行数或写入吞吐量。",
+      "path": "data/investigations/asyncpg-153-null-fields-in-binary-copy.json",
+      "checked_at": "2026-12-05T18:00:37.349091+00:00"
+    },
+    {
+      "id": "psycopg-78-copy-negotiation-before-first-row",
+      "title": "Psycopg #78 · The COPY operation failed before its first row",
+      "title_zh": "Psycopg #78 · 为什么一次写行调用都没有执行？",
+      "summary": "CockroachDB rejected the extended-protocol COPY FROM during entry to Psycopg’s async COPY context. The application’s ten-column write loop therefore made zero write_row calls. Contemporary server code and the driver’s statement path match the reported error. A later Psycopg commit selected the simple query protocol for this unparameterized statement. The report contains no retry measurement or batch throughput after that change.",
+      "summary_zh": "进入 Psycopg 的异步 COPY 上下文时，当时的 CockroachDB 就拒绝了扩展协议的 COPY FROM。应用要写入十列，但尚未进入循环，write_row 调用次数为零。后续 Psycopg 改动让这条无绑定参数的语句采用简单查询协议。报告中没有改动后的重试结果或批量写入吞吐量。",
+      "path": "data/investigations/psycopg-78-copy-negotiation-before-first-row.json",
+      "checked_at": "2026-12-05T18:00:37.665626+00:00"
+    },
+    {
+      "id": "sqlalchemy-5626-event-loop-mismatch-before-http-request",
+      "title": "SQLAlchemy #5626 · The endpoint test failed before sending its HTTP request",
+      "title_zh": "SQLAlchemy #5626 · 接口测试为何在发出 HTTP 请求前失败？",
+      "summary": "Pytest collected one test. While committing the setup row, its Task awaited an asyncpg Future attached to another event loop. The HTTP GET was never reached. The reporter confirmed that database initialization had been run directly on a separate loop outside the pytest fixture and that correcting the setup resolved the error. The 100% shown by pytest is test progress. The report gives no request latency.",
+      "summary_zh": "pytest 收集了一个测试。测试提交准备数据时，当前任务等待的 asyncpg Future 属于另一个事件循环，HTTP GET 尚未发出。报告者确认，数据库初始化绕过 pytest 夹具，在另一个循环中直接运行。调整初始化方式后问题消失。输出中的 100% 是测试进度，报告未记录请求延迟。",
+      "path": "data/investigations/sqlalchemy-5626-event-loop-mismatch-before-http-request.json",
+      "checked_at": "2026-12-05T18:00:37.988023+00:00"
+    },
+    {
+      "id": "tokio-5585-shutdown-waiter-readiness",
+      "title": "Tokio #5585 · When can a shutdown waiter finish?",
+      "title_zh": "Tokio #5585 · 等待任务退出的 Future 何时就绪？",
+      "summary": "This request led to TaskTracker in tokio-util. Its waiter completes once the tracker is closed and no tracked tasks remain. The merged tests place close at six different positions around five token drops. Another test expects all ten waiters on an empty tracker to be pending before close and ready after it. These are readiness assertions. The issue supplies no shutdown duration, heap measurement or production regression.",
+      "summary_zh": "这项功能请求促成了 tokio-util 的 TaskTracker。跟踪器已关闭且被跟踪任务全部退出时，等待者就绪。合入的测试对五个令牌检查了六个关闭位置。另一个测试检查空跟踪器的十个等待者，关闭前全部等待，关闭后全部就绪。上游给出的是状态断言，没有生产故障、停机耗时或堆内存测量。",
+      "path": "data/investigations/tokio-5585-shutdown-waiter-readiness.json",
+      "checked_at": "2026-12-05T18:00:38.311000+00:00"
     }
   ],
   "deferred_registry": [
@@ -117710,14 +117805,14 @@
     "previous_observed_at": "2026-12-05T14:21:59+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T17:53:15+00:00",
+  "ledger_refreshed_at": "2026-12-05T18:03:57+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T17:53:15+00:00",
+    "assembled_at": "2026-12-05T18:03:57+00:00",
     "comparison_reported_at": "2026-12-05T16:23:47+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1230,
+    "review_decisions": 1235,
     "new_review_decision_ids": [
       "apache--datafusion--27206",
       "apache--datafusion--27543",
@@ -117729,16 +117824,21 @@
       "lmcache--lmcache--5522",
       "magicstack--asyncpg--121",
       "magicstack--asyncpg--1335",
+      "magicstack--asyncpg--153",
       "magicstack--asyncpg--189",
       "magicstack--asyncpg--87",
       "pgjdbc--pgjdbc--3731",
+      "psycopg--psycopg--1021",
       "psycopg--psycopg--122",
       "psycopg--psycopg--703",
+      "psycopg--psycopg--78",
       "ray-project--ray--68814",
       "reactor--reactor-core--2640",
       "sidorares--node-mysql2--1097",
+      "sqlalchemy--sqlalchemy--5626",
       "stackexchange--stackexchange.redis--1926",
-      "tikv--tikv--16543"
+      "tikv--tikv--16543",
+      "tokio-rs--tokio--5585"
     ],
     "manual_holds": 93,
     "automatic_signal_holds": 2195,

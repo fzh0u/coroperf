@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T18:00:37.349091+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--153",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A two-row binary COPY in asyncpg 0.11 reached a None in the second row. The client passed it to the integer encoder and raised TypeError. The fix writes the binary NULL length marker and skips the column codec for that field. Its regression test expects COPY 101 for 100 ordinary rows and one additional row containing two NULLs. The issue gives no measured row throughput or committed row count for the failed call.",
+    "zh-CN": "asyncpg 0.11 编码两行数据时，将第二行的 None 交给了整数编码器，触发 TypeError。修复后，空字段直接写入二进制 NULL 长度标记，跳过该列的编码器。上游测试用 100 行普通数据加一行含两个空值的数据，期望结果为 COPY 101。原报告未记录失败调用实际提交的行数或写入吞吐量。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/153",
+  "source_issue_body_sha256": "98015ab0f8bea8a32f148b9e2a3e84c88fff32296818dfc971d7500609f37223",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2017-11-14T17:36:53Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The posted pair of rows, traceback, changed encoding branch and regression assertion identify the erroneous handling of None.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/7ff5bff26a4952d7a2d8f65c44bfcc9cb1ad6b2b/asyncpg/protocol/protocol.pyx#L384-L391",
+      "file_sha256": "388c07a8478caf476781d34ecc096671bd31cea47fe1f09f020816b27b6433e6",
+      "scope": "The old binary copy loop sends each field directly to its column codec."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/991b1ae86850c8c35a6fdd2e36b14a1fe855ddb0/asyncpg/protocol/protocol.pyx#L384-L394",
+      "file_sha256": "5c08bcd84e5f0be8cf0f8b3ef24397862ef7f1fbbcb3fe2ebad81d60c9ae608d",
+      "scope": "The changed loop emits the binary NULL length marker and skips the column codec for that field."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/991b1ae86850c8c35a6fdd2e36b14a1fe855ddb0/tests/test_copy.py#L586-L596",
+      "file_sha256": "92a76f95e10063b5b9f5c6831919d24d96d33c7d4bb564667a66139018dbc867",
+      "scope": "The regression test appends one row with two NULL fields to 100 ordinary rows and checks the COPY command tag."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / Cython",
+      "runtime": "asyncpg 0.11 binary COPY against PostgreSQL 9.6 and the issue-closing change",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/153",
+          "sample_kind": "Reported copy input",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows_submitted": 2,
+          "fields_per_row": 2,
+          "null_fields": 1,
+          "null_field_row_one_based": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/7ff5bff26a4952d7a2d8f65c44bfcc9cb1ad6b2b/asyncpg/protocol/protocol.pyx#L384-L391",
+          "sample_kind": "Old client-side encoding path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attempts_codec_for_null": true,
+          "server_committed_row_count": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/blob/991b1ae86850c8c35a6fdd2e36b14a1fe855ddb0/asyncpg/protocol/protocol.pyx#L384-L394",
+          "sample_kind": "Fixed path for one NULL value",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "null_field_length_marker": -1,
+          "value_payload_bytes": 0,
+          "calls_to_column_codec_for_null": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/991b1ae86850c8c35a6fdd2e36b14a1fe855ddb0/tests/test_copy.py#L586-L596",
+          "sample_kind": "Upstream regression expectation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ordinary_rows": 100,
+          "added_rows_with_nulls": 1,
+          "null_fields_in_added_row": 2,
+          "expected_copy_count": 101,
+          "measured_rows_per_second": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The test command tag is an upstream assertion. The original TypeError contains no transfer timings or successful partial-commit count.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/153#issuecomment-311050623": "af60219ea00dfbc4d05859b30df797827057d3f1a897aea1e50254bea365ca37",
+    "https://github.com/MagicStack/asyncpg/issues/153#issuecomment-344336988": "83efe026a2acd6bf0e2cc66c8c2f067347689991efc68cdd9850b61497ce1909"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "parent": "7ff5bff26a4952d7a2d8f65c44bfcc9cb1ad6b2b",
+    "change": "991b1ae86850c8c35a6fdd2e36b14a1fe855ddb0"
+  },
+  "fix_commit": {
+    "url": "https://github.com/MagicStack/asyncpg/commit/991b1ae86850c8c35a6fdd2e36b14a1fe855ddb0",
+    "sha": "991b1ae86850c8c35a6fdd2e36b14a1fe855ddb0"
+  }
+}
