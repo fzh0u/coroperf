@@ -1,0 +1,124 @@
+{
+  "checked_at": "2026-12-05T19:07:51.730728+00:00",
+  "discovery_issue_id": "etcd-io--etcd--10886",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A three-member integration test launched 31 Put workers and could return while a worker was still able to report a test error. Merged PR #10900 waits for the group on normal return. The 30-second deadline belongs to the Watch stream. The issue describes a possible late test failure and supplies no observed panic or Put latency.",
+    "zh-CN": "三节点集成测试启动了 31 个 Put 任务，可能在某个任务仍能向测试框架报错时就返回。已合并的 PR #10900 在正常返回前等待整组任务。源码中的 30 秒是 Watch 流的超时设置。原报告描述了潜在的测试错误，未提供实际 panic 日志或 Put 延迟。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/10886",
+  "source_issue_body_sha256": "3265c6d33f49057f27bdf12a3b2ddc936e8856deec57eb09122e1b0664785582",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-07-17T23:46:26Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The old and merged test sources establish a missing writer join and the scope of the change.",
+  "source_lines": [
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/9fba06ba3b832a6cb6d3342eb719132ad2da4fd6/integration/v3_watch_test.go#L467-L476",
+      "file_sha256": "dc762d15c5ef6091c500ead197820f951ec2170027cb2eb55b2e6e2ac39c2977",
+      "scope": "The 30-second context is passed to the Watch stream on a three-member test cluster."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/9fba06ba3b832a6cb6d3342eb719132ad2da4fd6/integration/v3_watch_test.go#L479-L490",
+      "file_sha256": "dc762d15c5ef6091c500ead197820f951ec2170027cb2eb55b2e6e2ac39c2977",
+      "scope": "The loop starts one asynchronous Put per revision after the initially allocated revision and uses no Watch deadline for the Put."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/9fba06ba3b832a6cb6d3342eb719132ad2da4fd6/integration/v3_watch_test.go#L540-L543",
+      "file_sha256": "dc762d15c5ef6091c500ead197820f951ec2170027cb2eb55b2e6e2ac39c2977",
+      "scope": "The pre-change normal return follows a final watch-response check with no writer join."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/7d2e57216ab520da29eff114048d04f9deeab8b1/integration/v3_watch_test.go#L479-L493",
+      "file_sha256": "fb858467b36dad97d87a85ae8d833565156a5ecaaf129d5c1d68a3dfc7fd722b",
+      "scope": "Each worker is counted before it starts and signals completion on return."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/7d2e57216ab520da29eff114048d04f9deeab8b1/integration/v3_watch_test.go#L543-L548",
+      "file_sha256": "fb858467b36dad97d87a85ae8d833565156a5ecaaf129d5c1d68a3dfc7fd722b",
+      "scope": "The merged test waits for the counted writers on its normal return path."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd TestV3WatchCurrentPutOverlap integration test, PR #10900 base and merged revision",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/blob/9fba06ba3b832a6cb6d3342eb719132ad2da4fd6/integration/v3_watch_test.go#L467-L476",
+          "sample_kind": "Watch context in integration test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cluster_members": 3,
+          "watch_deadline_seconds": 30,
+          "measured_watch_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/blob/9fba06ba3b832a6cb6d3342eb719132ad2da4fd6/integration/v3_watch_test.go#L479-L490",
+          "sample_kind": "Concurrent writers in the test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "target_revision": 32,
+          "initial_revision": 1,
+          "put_workers_started": 31,
+          "put_context": "context.TODO()",
+          "measured_put_latency_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/blob/7d2e57216ab520da29eff114048d04f9deeab8b1/integration/v3_watch_test.go#L479-L493",
+          "sample_kind": "Merged test worker accounting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "adds_per_worker": 1,
+          "done_calls_deferred_per_worker": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/blob/7d2e57216ab520da29eff114048d04f9deeab8b1/integration/v3_watch_test.go#L543-L548",
+          "sample_kind": "Normal return of the merged test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wait_group_joins_at_end": 1,
+          "observed_panic_count": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue reports a possible late test failure. It does not document a specific panic, production Watch stall, RPC timing or failure frequency.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "base": "9fba06ba3b832a6cb6d3342eb719132ad2da4fd6",
+    "merged": "7d2e57216ab520da29eff114048d04f9deeab8b1"
+  },
+  "upstream_change": {
+    "html_url": "https://github.com/etcd-io/etcd/pull/10900",
+    "state": "closed",
+    "merged": true,
+    "base_sha": "9fba06ba3b832a6cb6d3342eb719132ad2da4fd6",
+    "head_sha": "3737979532b7d54df3f945fa7d9cf724c1c4f4de",
+    "merge_commit_sha": "7d2e57216ab520da29eff114048d04f9deeab8b1",
+    "body_sha256": "a6cb66ff4cf5a5e71e7ffdcc3488e617358aa844d911c67558189f770e64f1c2"
+  }
+}

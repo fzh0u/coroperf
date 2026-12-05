@@ -1,0 +1,115 @@
+{
+  "checked_at": "2026-12-05T19:07:51.093508+00:00",
+  "discovery_issue_id": "npgsql--npgsql--4615",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The WinForms stack shows two overlapping commands on one STA UI thread. The first reader was still waiting for its writer during cleanup when a paint handler requested data on the same connection. Npgsql 5.0.11 releases the connector after that wait, so its busy check rejected the second command. The report gives no wait or SQL duration.",
+    "zh-CN": "WinForms 调用栈显示，一个 STA 界面线程上的两条命令发生了重叠。第一条命令的读取器在清理时仍在等待发送任务，绘制回调又用同一连接查询数据。Npgsql 5.0.11 在等待结束后才释放连接，因此拒绝了第二条命令。报告未记录等待或 SQL 执行耗时。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/4615",
+  "source_issue_body_sha256": "a69b5c25a7c45b2e57663676e4766eadf41d605d58dbc71f28f936b6785ed5e2",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-08-23T15:36:25Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported nested stack and versioned source establish the immediate cause of the busy-connection exception.",
+  "source_lines": [
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/86ef9ea05b483817d24c8beeb091d01c818b79e2/src/Npgsql/NpgsqlDataReader.cs#L935-L948",
+      "file_sha256": "6cb76f94d68f68f63bd28889455cc8e686c2dc8fe4ca11878f625c96b0984c0d",
+      "scope": "Reader cleanup on the synchronous path waits for the current command writer to finish."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/86ef9ea05b483817d24c8beeb091d01c818b79e2/src/Npgsql/NpgsqlDataReader.cs#L956-L965",
+      "file_sha256": "6cb76f94d68f68f63bd28889455cc8e686c2dc8fe4ca11878f625c96b0984c0d",
+      "scope": "Cleanup releases the connector after waiting on the writer."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/86ef9ea05b483817d24c8beeb091d01c818b79e2/src/Npgsql/NpgsqlConnector.cs#L2066-L2085",
+      "file_sha256": "4fa7aa4ef0606421d6412b1dc86935ee20cf1b17b72fbb2174783b20df8c9001",
+      "scope": "A new user action on a busy connector reports the ongoing command or connector state."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql 5.0.11, PostgreSQL 10.12, Windows 11 WinForms on .NET Framework 4.6.2",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/4615",
+          "sample_kind": "Reported WinForms call stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "overlapping_commands": 2,
+          "shared_connections": 1,
+          "outer_operation": "reader cleanup",
+          "nested_operation": "database command during paint",
+          "sql_elapsed_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/issues/4615#issuecomment-1223409371",
+          "sample_kind": "Reporter description of connection ownership",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ui_threads_involved": 1,
+          "apartment": "STA",
+          "workaround": "obtain a different connection if the current one is executing"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/blob/86ef9ea05b483817d24c8beeb091d01c818b79e2/src/Npgsql/NpgsqlDataReader.cs#L935-L948",
+          "sample_kind": "Synchronous cleanup order in v5.0.11",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waited_task": "active command writer",
+          "wait_elapsed_ms": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/blob/86ef9ea05b483817d24c8beeb091d01c818b79e2/src/Npgsql/NpgsqlDataReader.cs#L956-L965",
+          "sample_kind": "Connector release in cleanup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release_after_wait": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/npgsql/npgsql/blob/86ef9ea05b483817d24c8beeb091d01c818b79e2/src/Npgsql/NpgsqlConnector.cs#L2066-L2085",
+          "sample_kind": "Reason the nested operation is rejected",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "exception": "NpgsqlOperationInProgressException"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "There is no standalone application sample or timing trace to identify which Windows message initiated reentry or how long cleanup waited.",
+  "upstream_comment_sha256": {
+    "https://github.com/npgsql/npgsql/issues/4615#issuecomment-1223409371": "e06921da0517b9aa39995b8d686f3ca54909f22d5caec022b53c8a0c17a7508b",
+    "https://github.com/npgsql/npgsql/issues/4615#issuecomment-1224245266": "8af22772ed462a365821caec4acbba2a6098e0841591095764fa70d7832dd01c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "v5.0.11": "86ef9ea05b483817d24c8beeb091d01c818b79e2"
+  }
+}
