@@ -119,14 +119,21 @@ class PendingSourceReviewTests(unittest.TestCase):
     def test_daily_page_includes_changes_without_reopening_skipped_cases(self):
         data = json.loads((Path(__file__).resolve().parents[1] /
                            'data/open-root-cause-review.json').read_text(encoding='utf-8'))
-        row = next(r for r in data['candidates'] if r['id'] == 'dask--distributed--8534')
-        row['last_upstream_activity'] = '2026-12-03T00:00:00Z'
-        data['tracker_refresh'] = dict(checked_at='2026-12-03T01:00:00Z', success=38, attempted=38)
-        for language, label in [('en', 'Upstream changes awaiting source review'),
-                                ('zh-CN', '待复核的上游更新')]:
+        row = dict(id='example-1', reference='Example #1', url='https://example.com/issues/1',
+                   stage='follow_up', language='Python', last_source_check='2026-12-02T00:00:00Z',
+                   last_upstream_activity='2026-12-03T00:00:00Z')
+        for field in ('question', 'first_step', 'known', 'patch', 'required_evidence',
+                      'validation', 'limits', 'coroperf_addition'):
+            row[field] = {'en': field, 'zh-CN': field}
+        data.update(candidates=[row], closed_investigations={}, collection_snapshot={},
+                    tracker_refresh=dict(checked_at='2026-12-03T01:00:00Z', success=1, attempted=1))
+        labels = [('en', 'Upstream changes awaiting source review'), ('zh-CN', '待复核的上游更新')]
+        for language, label in labels:
             self.assertIn(label, review.render(data, language))
         row['skip_reason'] = 'user_request'
-        self.assertNotIn(row['id'], [item['id'] for item in review.pending_upstream_reviews(data)])
+        self.assertEqual([], review.pending_upstream_reviews(data))
+        for language, label in labels:
+            self.assertNotIn(label, review.render(data, language))
 
 
 if __name__ == '__main__':
