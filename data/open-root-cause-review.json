@@ -5013,8 +5013,8 @@
         "zh-CN": "相关报告显示 shard 0 进入系统表 flush，另一个 shard 已完成。核对的 2025 年源码中，database::drain 等待各系统表 flush future 的汇合。上游发现问题集中在特定 CI 机器，并讨论了机器慢和请求处理中途关机两种线索。"
       },
       "patch": {
-        "en": "The linked #24802 raises the CI timeout to 180 seconds as a mitigation. #24867 concerns startup and was closed after the slow CI machines were removed. The reviewed shutdown discussion and PR search do not identify the original non-completing table or establish its cause.",
-        "zh-CN": "关联的 #24802 将 CI 等待超时调到 180 秒作为缓解。#24867 是启动阶段的相似问题，在慢 CI 机器下线后关闭。核对的关机讨论和 PR 搜索没有指出原事件中未完成的系统表或具体原因。"
+        "en": "Upstream commit 8d925b5a, which closes PR #24802, changes the test client's default graceful-stop timeout from 60 s to 180 s. Its only modified file is the test client. The commit describes a temporary CI workaround.",
+        "zh-CN": "上游提交 8d925b5a 关闭了 PR #24802，将测试客户端的优雅关机默认超时从 60 秒调至 180 秒。该提交只修改了测试客户端，上游将它列为 CI 的临时缓解。"
       },
       "coroperf_addition": {
         "en": "Connect the suspended drain frame to the per-table future that holds the fan-out and follow it to submission, completion or the relevant runtime wait.",
@@ -5033,12 +5033,12 @@
         "zh-CN": "用同一次事件的逐表观测或存储侧记录核验被拖延的 shard、系统表和操作。"
       },
       "limits": {
-        "en": "Evidence centers on historical CI reports. The 2025 source reference is contextual and is not a verified failure binary. The fan-out uses Seastar continuations, so frame recognition alone cannot expose each table. This review ran no workload.",
-        "zh-CN": "证据主要来自历史 CI 报告。2025 年源码是路径参考，原故障二进制未核验。逐表汇合使用 Seastar continuation，只识别 drain frame 还不能找出具体表。本轮仅查来源。"
+        "en": "The excerpts contain wall-clock phase markers from separate runs. They omit table names, per-table completions and storage timing. Shard 0's missing final marker gives no exact duration or permanent-hang proof. The 2025 source is a reference for reading older logs. No database was run locally.",
+        "zh-CN": "这些间隔来自不同运行的日志时钟。摘录缺少表名、逐表完成记录和存储耗时。分片 0 的末条标记缺失，无法据此量出它的完整耗时，也无法确认永久挂起。2025 年源码仅作历史日志的路径参考。本轮未运行数据库。"
       },
       "first_step": {
-        "en": "Check whether an archived failure has per-table or storage telemetry together with its exact build.",
-        "zh-CN": "查找同时有准确构建和逐表或存储观测的故障存档。"
+        "en": "Match per-table flush completions and storage I/O to the first unfinished phase in the same shutdown. Preserve both the shard ID and the test's shutdown-start time.",
+        "zh-CN": "在同一次关机里，将逐表刷盘完成记录和存储 I/O 对齐到首个未完成阶段，同时保留分片编号与测试开始关机的时刻。"
       },
       "input_gap": {
         "en": "The latest matching failure build and per-table trace have not been established. Some historical CI workers have been retired.",
@@ -5047,13 +5047,26 @@
       "upstream_state": "open",
       "new_execution": false,
       "root_cause_confirmed": false,
-      "last_source_check": "2026-12-01T18:43:43.048295+00:00",
+      "last_source_check": "2026-12-05T02:10:39.921307+00:00",
       "last_status_check": "2026-12-05T01:00:27+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2025-07-07T09:38:44Z",
       "upstream_comment_count": 8,
-      "source_review_path": "data/open-issues-abi-candidates-20261202.json",
-      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources"
+      "source_review_path": "data/investigations/scylla-12028-shard-flush-intervals.json",
+      "fix_screen": "no_matching_repair_found_in_reviewed_public_sources",
+      "diagnosis_result": {
+        "en": "Shard 0 logged the start of its system-table flush in all three excerpts. None includes its end marker. Shard 1's system-table markers span 125 ms in the 2022 incident, 50.849 s in the 2024 recovery test and 422 ms in the 2024 schema-change test. In that last case shard 1 had already spent 48.653 s in the non-system phase.",
+        "zh-CN": "三份日志中，分片 0 均记录了系统表刷盘开始，摘录到结束都没有对应的完成标记。分片 1 的系统表刷盘起止间隔在 2022 年原事件中为 125 毫秒，在 2024 年恢复测试中为 50.849 秒，在同年的 schema 变更测试中为 422 毫秒。最后一例的分片 1 此前已在非系统表阶段花了 48.653 秒。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf processed 21 shard markers and two harness timestamps. In the original log the harness warned 10.012 s after requesting shutdown and 7.342 s after shard 0 entered the system-table phase. The test's 10 s budget covered the whole shutdown.",
+        "zh-CN": "CoroPerf 整理了 21 条分片刷盘标记和 2 条测试框架时间记录。原报告中，框架在发出关机请求后 10.012 秒告警，此时距离分片 0 进入系统表阶段为 7.342 秒。测试的 10 秒预算覆盖整个关机过程。"
+      },
+      "source_review_result": {
+        "en": "In the inspected 2025 database::drain source, shard barriers separate the two flush phases. Each shard waits on its tables in parallel and logs the end marker in finally. The marker describes the end of a phase and carries no table identity or write result.",
+        "zh-CN": "核对的 2025 年 database::drain 源码在两段刷盘之间等待各分片到齐。每个分片并行等待各表，结束标记由 finally 写出。该标记只记录阶段结束，未携带具体表名或写入结果。"
+      },
+      "upstream_follow_up_url": "https://github.com/scylladb/scylladb/commit/8d925b5ab4ccfb8fb2d4f3e3cd907507913796c4"
     },
     {
       "id": "openrlhf--openrlhf--876",
