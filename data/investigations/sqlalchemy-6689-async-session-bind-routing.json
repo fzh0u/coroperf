@@ -1,0 +1,149 @@
+{
+  "checked_at": "2026-12-05T21:21:59.020701+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--6689",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reported SELECT called get_bind() on the inner ORM Session. The override was on the outer AsyncSession, so bind resolution failed before this statement acquired a connection or sent SQL. The asyncio bridge creates one greenlet and executes it on the calling thread. SQLAlchemy 1.4.24 lets the caller install a routing Session via sync_session_class. The report contains no query latency.",
+    "zh-CN": "原帖中的 SELECT 由内部 ORM Session 调用 get_bind()，而自定义路由写在外层 AsyncSession 上，导致这条语句在取连接、发送 SQL 之前就失败。异步适配层创建一个 greenlet，在调用线程上执行。SQLAlchemy 1.4.24 起可通过 sync_session_class 安装自定义路由 Session。原帖没有查询耗时。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/6689",
+  "source_issue_body_sha256": "7d8492bb358fbef6f6b36f6a5a667d580404074dd7500170aaa98b8f1e274b72",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-09-28T19:22:44Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream stack and the linked revision identify the receiver of get_bind(), the dispatch order, and where the SELECT stopped.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/52effe545fafe80570663d9c462166302efae082/lib/sqlalchemy/ext/asyncio/session.py#L79-L81",
+      "file_sha256": "6b517c045a91c4f2edee437cb8800da4a2d6eaf3a5b97b471c36a38ff223fb32",
+      "scope": "The issue-linked revision instantiates the ordinary ORM Session inside the async wrapper."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/52effe545fafe80570663d9c462166302efae082/lib/sqlalchemy/ext/asyncio/session.py#L138-L150",
+      "file_sha256": "6b517c045a91c4f2edee437cb8800da4a2d6eaf3a5b97b471c36a38ff223fb32",
+      "scope": "AsyncSession passes the underlying session method to greenlet_spawn."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/52effe545fafe80570663d9c462166302efae082/lib/sqlalchemy/orm/session.py#L1671-L1677",
+      "file_sha256": "1b4aa5a173d7c5f4c655b7819ee2caab68e93f9bc1e801994f4abcfdc8651dd0",
+      "scope": "The inner Session selects a bind before obtaining the statement connection and dispatching SQL."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/52effe545fafe80570663d9c462166302efae082/lib/sqlalchemy/util/_concurrency_py3k.py#L101-L122",
+      "file_sha256": "a406419a1025661c73c571fa9b94133274ac400b0799937cadc2df0d61dc1403",
+      "scope": "The bridge constructs one child greenlet and directly switches into it. When the child yields an awaitable, the caller awaits it before resuming."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/288280829a8391985674e23ed1981d904268780c/lib/sqlalchemy/ext/asyncio/session.py#L101-L108",
+      "file_sha256": "8c631e0c945963ced59892c13f776f93c17718c8220ea4a4c9a1c44d0a6310aa",
+      "scope": "The 1.4.24 async session builds the configured inner class, defaulting to Session."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/288280829a8391985674e23ed1981d904268780c/test/ext/asyncio/test_session_py3k.py#L822-L863",
+      "file_sha256": "63522568225eeacc99b15878ccc898c502fc4e897b996bad32558b04ce6a627a",
+      "scope": "The release test suite inspects the inner session type with five different class-selection configurations."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy asyncio ORM session and greenlet bridge",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/6689",
+          "sample_kind": "Reported stack for the failing SELECT",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "exception": "UnboundExecutionError",
+          "custom_async_hook_called": false,
+          "reported_query_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/52effe545fafe80570663d9c462166302efae082/lib/sqlalchemy/ext/asyncio/session.py#L79-L81",
+          "sample_kind": "Issue-linked session construction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "underlying_session_type": "Session"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/52effe545fafe80570663d9c462166302efae082/lib/sqlalchemy/ext/asyncio/session.py#L138-L150",
+          "sample_kind": "Async execute delegation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "greenlet_spawn_calls_at_execute_entry": 1,
+          "delegate": "self.sync_session.execute"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/52effe545fafe80570663d9c462166302efae082/lib/sqlalchemy/orm/session.py#L1671-L1677",
+          "sample_kind": "Bind failure on the cited SELECT path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statement_connection_acquisitions_after_failed_lookup": 0,
+          "statement_dispatches_after_failed_lookup": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/52effe545fafe80570663d9c462166302efae082/lib/sqlalchemy/util/_concurrency_py3k.py#L101-L122",
+          "sample_kind": "Bridge implementation for one invocation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "child_greenlets_created": 1,
+          "thread_pool_submissions_by_bridge": 0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/288280829a8391985674e23ed1981d904268780c/lib/sqlalchemy/ext/asyncio/session.py#L101-L108",
+          "sample_kind": "SQLAlchemy 1.4.24 class selection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sync_session_class_option": true,
+          "default_inner_class": "Session"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/288280829a8391985674e23ed1981d904268780c/test/ext/asyncio/test_session_py3k.py#L822-L863",
+          "sample_kind": "Existing class-selection tests",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configurations": 5,
+          "tests_with_query_latency_assertions": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The trace covers one failed statement. The source-level greenlet count does not quantify scheduler time. The report spells the installed version 1.14.20, so the historical code is identified by the commit linked in the report.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/6689#issuecomment-870567130": "a99ac9ecd31c1da764012f6c550c0eacbf21e0f679a766107ef7be40d207747d",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/6689#issuecomment-907467041": "1de86ac6808058a2a9062aaa7518f7a482c725a81685ada9c9efbb46c4624c64"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "Issue-linked revision": "52effe545fafe80570663d9c462166302efae082",
+    "SQLAlchemy 1.4.24": "288280829a8391985674e23ed1981d904268780c"
+  }
+}
