@@ -1,0 +1,115 @@
+{
+  "checked_at": "2026-12-05T14:14:06.954642+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--965",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The original H20 demo logged CUDA error 800. A separate SGLang 0.5.4 H20-3e follow-up reached K-buffer allocation in the custom NVLink pool. The error reported a 376 MiB request and 79.85 GiB free on GPU 2. Three posts repeat the same snapshot. It locates the failing allocation but does not establish why that pool could not satisfy it.",
+    "zh-CN": "原帖的 H20 示例报 CUDA 错误 800。另一位使用 H20-3e 和 SGLang 0.5.4 的参与者在自定义 NVLink 池中分配 K 缓存时失败。GPU 2 上这次申请为 376 MiB，设备报告尚余 79.85 GiB。三处帖子引用的是同一条日志。已能定位失败位置，自定义池无法满足该请求的原因仍待确认。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/965",
+  "source_issue_body_sha256": "2d150221e480acc5fbda6788b3853567e7820f56282990dd2f35a1b3256c4b28",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-06-28T04:34:15Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The follow-up stack maps the allocation to the per-layer K buffer in the custom pool. Its capacity counters describe one device snapshot.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/1053e1be17ac1220acce874f80435d765c15aab9/python/sglang/srt/mem_cache/memory_pool.py#L430-L441",
+      "file_sha256": "eb3a45e3dd9cb86e2c1174c2e359621e2e7048dfdd4270eddec2ee9510ce3d00",
+      "scope": "The custom-pool setting selects the NVLink allocator and wraps it in a CUDA memory pool."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/1053e1be17ac1220acce874f80435d765c15aab9/python/sglang/srt/mem_cache/memory_pool.py#L582-L598",
+      "file_sha256": "eb3a45e3dd9cb86e2c1174c2e359621e2e7048dfdd4270eddec2ee9510ce3d00",
+      "scope": "The referenced failing line in v0.5.4 allocates a per-layer K tensor in the selected pool."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / CUDA",
+      "runtime": "H20 demo and a separate SGLang v0.5.4 H20-3e startup report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/965",
+          "sample_kind": "Original H20 Python demo",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_allocator_error_code": 800,
+          "transfer_bandwidth": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/965#issuecomment-3475717739",
+          "sample_kind": "One SGLang 0.5.4 H20-3e follow-up, repeated in the thread",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu_index": 2,
+          "allocation_request_mib": 376,
+          "device_capacity_gib": 139.8,
+          "device_free_gib": 79.85,
+          "process_memory_in_use_gib": 59.94,
+          "pytorch_allocated_gib": 58.2,
+          "pytorch_reserved_unallocated_mib": 278.98,
+          "distinct_oom_snapshots_in_three_quotations": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sgl-project/sglang/blob/1053e1be17ac1220acce874f80435d765c15aab9/python/sglang/srt/mem_cache/memory_pool.py#L582-L598",
+          "sample_kind": "Source location in the startup stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocation": "per-layer K buffer",
+          "cache_dtype": "bfloat16",
+          "pool": "custom NVLink allocator"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/965#issuecomment-3475717739",
+          "sample_kind": "Participant’s earlier shared-library symptom",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "missing_cuda_symbol_reported_resolved": true,
+          "subsequent_allocation_failure_resolved_in_this_report": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/965#issuecomment-3579666993",
+          "sample_kind": "Maintainer’s hardware-scope clarification in another participant’s reply chain",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stated_feature_target": "GB200 MNNVL",
+          "cause_of_h20_allocation_failure_confirmed": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Device-wide free memory does not measure capacity available to this allocator. No matching allocator-internal counters, controlled retry or transfer bandwidth were supplied for that H20-3e failure.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/965#issuecomment-3471690390": "bea8016666ff4879cba4f82c3400df80b25a94a20eb19f0d3dca733f2cfe7edd",
+    "https://github.com/kvcache-ai/Mooncake/issues/965#issuecomment-3475715432": "8224d3f6e89294e102f807623c46b44463a6db9d5bdab5d114eb6abe761ff368",
+    "https://github.com/kvcache-ai/Mooncake/issues/965#issuecomment-3475717739": "ec13f641acf95708d7563b95891a3839b9adafb48f6a759a3b21102fc4bbe18d",
+    "https://github.com/kvcache-ai/Mooncake/issues/965#issuecomment-3579666993": "c61e82868ef0492738ddf55abb6ce7bca96668f229d6bdfbe96c08c96b78b992",
+    "https://github.com/kvcache-ai/Mooncake/issues/965#issuecomment-4824815138": "470530812910fc85c1dad0053cf80f78c2c4a4ba81b4b2dd70c2c3ebb72dc03f"
+  },
+  "discussion_coverage": {
+    "captured_comments": 29,
+    "upstream_comment_count": 29
+  }
+}
