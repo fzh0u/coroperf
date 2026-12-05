@@ -1,0 +1,80 @@
+{
+  "checked_at": "2026-12-05T04:45:34.800919+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The failing cache scrape showed 2 hits and 4 misses but only 1 of the 2 evictions. The cache had already removed the entry when it woke the caller; the eviction counter was incremented afterward. PR #4227 moved the increment before the wake-up. Upstream reproduced the original byte-limit failure and reports 30,000 passing repetitions of the full eviction test with the fix.",
+    "zh-CN": "失败时缓存命中 2 次、未命中 4 次，立即读取的淘汰数为 1，预期为 2。缓存已移除条目，但先唤醒调用者，再更新计数。已合并的 PR #4227 把计数更新移到唤醒之前。上游重现了原字节上限用例的失败，并报告修复后完整淘汰测试连续 30,000 轮通过。"
+  },
+  "issue": "https://github.com/The-Vibe-Company/quivr/issues/4226",
+  "upstream_state": "OPEN",
+  "upstream_updated_at": "2026-12-01T10:25:24Z",
+  "root_cause_confirmed": true,
+  "confirmation_basis": "Observed counter mismatch, completion ordering in the prior revision, upstream reproduction, merged ordering change and reported post-fix control.",
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Quivr vector-cache counter at flight completion",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/The-Vibe-Company/quivr/issues/4226",
+          "sample_kind": "original CI vector-cache counters",
+          "observed_evictions": 1,
+          "expected_evictions": 2,
+          "hits": 2,
+          "misses": 4,
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": []
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/The-Vibe-Company/quivr/pull/4227",
+          "sample_kind": "upstream patched full eviction test results",
+          "repetitions_passed": 30000,
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": []
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "source_lines": [
+    {
+      "url": "https://github.com/The-Vibe-Company/quivr/blob/eb79e084aa9c196f43a5140a60cbfa8e81348d43/internal/retrieval/query_vectors.go#L413-L420",
+      "file_sha256": "89ec3afe3105283b57228840a6408c008033e0f5ec48f05c71310a3056d774f9",
+      "scope": "The caller resumes on the completion channel."
+    },
+    {
+      "url": "https://github.com/The-Vibe-Company/quivr/blob/eb79e084aa9c196f43a5140a60cbfa8e81348d43/internal/retrieval/query_vectors.go#L445-L465",
+      "file_sha256": "89ec3afe3105283b57228840a6408c008033e0f5ec48f05c71310a3056d774f9",
+      "scope": "The entry changes under the cache lock. The old code signalled completion before incrementing the metric."
+    },
+    {
+      "url": "https://github.com/The-Vibe-Company/quivr/blob/a67f8bb323f72ad4f5a2b988a4fae0379bd408a5/internal/retrieval/query_vectors.go#L445-L466",
+      "file_sha256": "28572443f30a4838ea0635f493c65e8669212ebc2fe4f3ad404bd36415170efc",
+      "scope": "The merged code publishes the metric before releasing waiters."
+    },
+    {
+      "url": "https://github.com/The-Vibe-Company/quivr/blob/5eda4329e81990bfdaaec34009032cece0f17775/internal/retrieval/query_vectors_test.go#L103-L119",
+      "file_sha256": "45b7593e15cf714442d39d9b95eae7bd80660cd2e12e0ed76e89b6fc4237a45b",
+      "scope": "The test checks each lookup and immediately scrapes the counters."
+    }
+  ],
+  "ci_job": "https://github.com/The-Vibe-Company/quivr/actions/runs/46624622525/job/142563221250",
+  "upstream_fix": "https://github.com/The-Vibe-Company/quivr/pull/4227",
+  "upstream_fix_state": "MERGED",
+  "merge_revision": "a67f8bb323f72ad4f5a2b988a4fae0379bd408a5",
+  "source_issue_body_sha256": "7e4ec6a1d8c432149920e123d2065b53b2cad3c3dfaaa4bdf841b79f328d67c7",
+  "limits": "The comparison is from upstream. The duration between notification and counter publication was not sampled."
+}

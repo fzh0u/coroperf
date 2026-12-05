@@ -1,0 +1,83 @@
+{
+  "checked_at": "2026-12-05T04:43:09.934346+00:00",
+  "issue": "https://github.com/leiysky/GooseDB/issues/74",
+  "upstream_state": "OPEN",
+  "upstream_updated_at": "2026-12-04T23:52:02Z",
+  "source_issue_body_sha256": "3efbcaf916ba7d75cbdbf7e2c5a19ef973051f25e12ac63738e0aa84851c177d",
+  "root_cause_confirmed": false,
+  "local_application_execution": false,
+  "summary": {
+    "en": "After the scan was dropped, the Ubuntu CI snapshot showed 0 in-flight physical I/Os and 10 cumulative GETs against a limit of fewer than 8. The counter starts before planning and increments for each physical GET before the simulated first-byte wait. There was no counter sample at drop, so the record cannot tell how many requests started afterward.",
+    "zh-CN": "Ubuntu CI 在丢弃扫描后记录到在途物理 I/O 为 0、累计 GET 为 10，测试要求少于 8。计数器在扫描规划前清零，每次物理 GET 在等待首字节前就计入总数。丢弃扫描的瞬间没有读数，因此无法确定随后又发起了多少次请求。"
+  },
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "GooseDB simulated object store, original CI counter assertion",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/leiysky/GooseDB/issues/74",
+          "ci_job": "https://github.com/leiysky/GooseDB/actions/runs/47446802080/job/145438222752",
+          "sample_kind": "CI store metrics after early scan drop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "outstanding_physical_io": 0,
+          "cumulative_get_requests": 10,
+          "expected_get_requests_exclusive_upper_bound": 8
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 1,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "source_lines": [
+    {
+      "url": "https://github.com/leiysky/GooseDB/blob/58390753bfd68b0e3b5a8e784f9833722f517d17/crates/goose-io/tests/it/object_store_io.rs#L490-L500",
+      "file_sha256": "c1a13163c685e695d5b5a0809a857c7cb96e794cfc29304009c23e9ae2ff7503",
+      "scope": "The store counters reset before planning. A single morsel is read before dropping the tickets, without a counter sample at drop."
+    },
+    {
+      "url": "https://github.com/leiysky/GooseDB/blob/58390753bfd68b0e3b5a8e784f9833722f517d17/crates/goose-io/tests/it/object_store_io.rs#L503-L518",
+      "file_sha256": "c1a13163c685e695d5b5a0809a857c7cb96e794cfc29304009c23e9ae2ff7503",
+      "scope": "Both assertions inspect the final snapshot."
+    },
+    {
+      "url": "https://github.com/leiysky/GooseDB/blob/58390753bfd68b0e3b5a8e784f9833722f517d17/crates/goose-io/src/object_store/sim.rs#L311-L319",
+      "file_sha256": "470ba4322a1ef058def54e8b0c3560dd59dfcdccf6bf7718ac8bf8ec6b077636",
+      "scope": "The physical GET counter advances before the simulated first-byte wait."
+    },
+    {
+      "url": "https://github.com/leiysky/GooseDB/blob/58390753bfd68b0e3b5a8e784f9833722f517d17/crates/goose-io/src/object_store/sim.rs#L433-L453",
+      "file_sha256": "470ba4322a1ef058def54e8b0c3560dd59dfcdccf6bf7718ac8bf8ec6b077636",
+      "scope": "Each physical request in a coalesced read plan reaches the same counter, including multi-request plans."
+    },
+    {
+      "url": "https://github.com/leiysky/GooseDB/blob/58390753bfd68b0e3b5a8e784f9833722f517d17/crates/goose-io/src/object_store.rs#L358-L385",
+      "file_sha256": "72d789005d40c8bddf2ab4751b3731170d8b22ca7bb32252b9b8eae1cf21dfd7",
+      "scope": "The inflight gauge follows the lifetime of the I/O guard."
+    },
+    {
+      "url": "https://github.com/leiysky/GooseDB/blob/58390753bfd68b0e3b5a8e784f9833722f517d17/crates/goose-io/src/prefetch.rs#L519-L535",
+      "file_sha256": "79a5dbc3aba02d87c5a7782e01add610f78e6e96fe04eca191cb47d63c07e6b7",
+      "scope": "The driver checks cancellation for each slot after its permits are acquired."
+    },
+    {
+      "url": "https://github.com/leiysky/GooseDB/blob/58390753bfd68b0e3b5a8e784f9833722f517d17/crates/goose-io/src/prefetch.rs#L572-L581",
+      "file_sha256": "79a5dbc3aba02d87c5a7782e01add610f78e6e96fe04eca191cb47d63c07e6b7",
+      "scope": "Dropping the hub signals cancellation, aborts the driver and retires the slots."
+    }
+  ],
+  "ci_job": "https://github.com/leiysky/GooseDB/actions/runs/47446802080/job/145438222752",
+  "job_check_revision": "58390753bfd68b0e3b5a8e784f9833722f517d17",
+  "limits": "The check is associated with the pinned revision. The issue gives the failed value. Neither a per-slot trace nor the checkout of a CI merge tree is available from the report."
+}
