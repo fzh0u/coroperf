@@ -1,0 +1,234 @@
+{
+  "checked_at": "2026-12-05T20:22:06.356086+00:00",
+  "discovery_issue_id": "dotnet--runtime--134018",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The CI stack stops at the platform check for a synchronous task wait. The original test called GetResult on a helper with two yield points. A later test revision awaits it and still checks for a result of one. The original optimization PR also timed a separate loop of ten million awaits. Its five runs per version averaged 409.74 ms before and 376.28 ms after, an 8.17% reduction. The failing CI test has no verified elapsed time.",
+    "zh-CN": "CI 调用栈停在同步等待任务的平台检查。原测试同步获取一个含两处让出点的任务结果，尚未执行结果断言就退出。后续版本改为异步等待，仍检查返回值是否为 1。原优化提案另测了一千万次 await 的循环，每个版本各五次，平均耗时由 409.74 降至 376.28 毫秒，降幅 8.17%。失败的 CI 测试本身没有可核实的耗时。"
+  },
+  "issue": "https://github.com/dotnet/runtime/issues/134018",
+  "source_issue_body_sha256": "e7f47b7d2649d4aa25bacb6e25370b30d6f5ec7f7f42d1eb8cd4b7fe77b6605b",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T19:49:46Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The stack and test source establish the synchronous wait as the immediate cause of the CI failure. The benchmark values belong to the optimization PR.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/runtime/blob/a49acb42329a1a80ea71ecb48c1658df2ea7d5a8/src/tests/async/regression/125615.cs#L7-L21",
+      "file_sha256": "c16dc74e95c112c43a3020885d6ff5927c640db9fa84ef2a0420cd141028ec89",
+      "scope": "The original entry point synchronously retrieves a Task result and checks the value after the call returns."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/6a48f796d5110849e860bfb3cc67af254c242557/src/tests/async/regression/125615.cs#L7-L21",
+      "file_sha256": "663f11aa7fb9b4ac0e1f9c8407feb8d42d848ff6c1d28898f2423037e8982618",
+      "scope": "Immediately before the async entry-point change, the synchronous test already had a multithreading guard."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/6a48f796d5110849e860bfb3cc67af254c242557/src/libraries/System.Private.CoreLib/src/System/Runtime/CompilerServices/TaskAwaiter.cs#L100-L107",
+      "file_sha256": "e8aef7e8d3bdeeb655135d20bc2bb1090713027f4a9a10dfca9531429613aedb",
+      "scope": "Getting the result of an incomplete task enters the synchronous wait."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/6a48f796d5110849e860bfb3cc67af254c242557/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L3153-L3164",
+      "file_sha256": "342d6d28c6253316031df91dbd1d796bccd7a724263b1deb048afa1675498a99",
+      "scope": "The wait path checks platform support before spinning or blocking."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/6a48f796d5110849e860bfb3cc67af254c242557/src/libraries/System.Private.CoreLib/src/System/Runtime/CompilerServices/RuntimeFeature.cs#L91-L105",
+      "file_sha256": "ccafbc136c17c1ef6a243a9ccecc43e5388e61bcd4c70004e1d5f19d0349c4b1",
+      "scope": "The capability guard includes a build configuration which throws this exception directly."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/ef29ede303c21bfa2f4deb4d6cf363f666376c1d/src/tests/async/regression/125615.cs#L7-L21",
+      "file_sha256": "19d4d26b1352a8ca96560f6014344397c683e555bd9ed2479bd8f11e836faceb",
+      "scope": "The revised entry point awaits asynchronously. The two yields, mutation and expected result of one remain."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "dotnet/runtime build 1597898 issue stack, test history and the optimization PR’s published microbenchmark",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dotnet/runtime/issues/134018",
+          "sample_kind": "Reported CI stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build_id": 1597898,
+          "failure_point": "platform check during synchronous task wait",
+          "expected_value_assertion_reached": false,
+          "actual_test_duration_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/runtime/blob/a49acb42329a1a80ea71ecb48c1658df2ea7d5a8/src/tests/async/regression/125615.cs#L7-L21",
+          "sample_kind": "Original regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "yield_points_in_helper": 2,
+          "expected_result": 1,
+          "synchronous_result_retrieval": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/dotnet/runtime/blob/6a48f796d5110849e860bfb3cc67af254c242557/src/libraries/System.Private.CoreLib/src/System/Runtime/CompilerServices/TaskAwaiter.cs#L100-L107",
+          "sample_kind": "Incomplete task wait path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "synchronous_infinite_wait_requested": true,
+          "platform_support_checked_before_blocking": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/dotnet/runtime/blob/6a48f796d5110849e860bfb3cc67af254c242557/src/tests/async/regression/125615.cs#L7-L21",
+          "sample_kind": "Intermediate test guard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requires_multithreading": true,
+          "synchronous_entry_point": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/dotnet/runtime/blob/ef29ede303c21bfa2f4deb4d6cf363f666376c1d/src/tests/async/regression/125615.cs#L7-L21",
+          "sample_kind": "Revised test entry point",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "awaits_helper": true,
+          "expected_result": 1,
+          "yield_points_in_helper": 2
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/dotnet/runtime/issues/134018",
+          "sample_kind": "Error-signature validation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "validated_build_id": 1597898,
+          "signature_matched_build": false,
+          "matched_errors_in_24h_7d_1mo": [
+            0,
+            0,
+            0
+          ],
+          "total_test_executions": null
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/dotnet/runtime/pull/125615",
+          "sample_kind": "Upstream optimization microbenchmark readings by reported position",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "position_within_each_series": 1,
+          "await_iterations_per_timing": 10000000,
+          "before_ms": 409.6,
+          "after_ms": 375.8
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/dotnet/runtime/pull/125615",
+          "sample_kind": "Upstream optimization microbenchmark readings by reported position",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "position_within_each_series": 2,
+          "await_iterations_per_timing": 10000000,
+          "before_ms": 407.4,
+          "after_ms": 376.3
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/dotnet/runtime/pull/125615",
+          "sample_kind": "Upstream optimization microbenchmark readings by reported position",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "position_within_each_series": 3,
+          "await_iterations_per_timing": 10000000,
+          "before_ms": 411.7,
+          "after_ms": 376.5
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/dotnet/runtime/pull/125615",
+          "sample_kind": "Upstream optimization microbenchmark readings by reported position",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "position_within_each_series": 4,
+          "await_iterations_per_timing": 10000000,
+          "before_ms": 412.4,
+          "after_ms": 374.9
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/dotnet/runtime/pull/125615",
+          "sample_kind": "Upstream optimization microbenchmark readings by reported position",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "position_within_each_series": 5,
+          "await_iterations_per_timing": 10000000,
+          "before_ms": 407.6,
+          "after_ms": 377.9
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/dotnet/runtime/pull/125615",
+          "sample_kind": "Arithmetic means of upstream measurements",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runs_per_series": 5,
+          "before_mean_ms": 409.74,
+          "after_mean_ms": 376.28,
+          "reduction_in_mean_elapsed_percent": 8.17,
+          "ci_test_timing": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 12,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Public build and timeline lookups returned 404, so the exact build revision, platform leg, test duration and a passing rerun of that build remain unverified. Signature hit counts have no execution denominator.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "reviewed optimization PR head": "a49acb42329a1a80ea71ecb48c1658df2ea7d5a8",
+    "parent of the async test entry-point change": "6a48f796d5110849e860bfb3cc67af254c242557",
+    "async test entry-point change": "ef29ede303c21bfa2f4deb4d6cf363f666376c1d"
+  },
+  "upstream_build_lookups": [
+    {
+      "url": "https://dev.azure.com/dnceng-public/public/_apis/build/builds/1597898?api-version=7.1",
+      "status": 404
+    },
+    {
+      "url": "https://dev.azure.com/dnceng-public/public/_apis/build/builds/1597898/timeline?api-version=7.1",
+      "status": 404
+    }
+  ],
+  "upstream_pull_request": {
+    "url": "https://github.com/dotnet/runtime/pull/125615",
+    "body_sha256": "d357abee62b8cb324bc24891a785fc9aca6a0f1a60ac2c822bc192491cdf00a7"
+  }
+}
