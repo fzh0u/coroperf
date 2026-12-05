@@ -2100,85 +2100,6 @@
       "status_check_method": "GitHub issue API"
     },
     {
-      "id": "3xdevops--cloudfield--1996",
-      "reference": "3xDevOps/cloudfield #1996",
-      "url": "https://github.com/3xDevOps/cloudfield/issues/1996",
-      "language": "Go / SQLite",
-      "stage": "follow_up",
-      "upstream_cause_identified": true,
-      "root_cause_confirmed": false,
-      "new_execution": false,
-      "upstream_state": "open",
-      "upstream_comment_count": 0,
-      "last_upstream_activity": "2026-12-05T00:27:56Z",
-      "last_source_check": "2026-12-04T22:42:20.985813+00:00",
-      "source_review_path": "data/investigations/cloudfield-1996-update-snapshot.json",
-      "upstream_pull_request": "https://github.com/3xDevOps/cloudfield/pull/2020",
-      "upstream_pr_status": {
-        "url": "https://github.com/3xDevOps/cloudfield/pull/2020",
-        "checked_at": "2026-12-05T01:00:09+00:00",
-        "method": "GitHub pull request API",
-        "status": "open",
-        "merged": false,
-        "merged_at": null,
-        "head_sha": "16346e5fb7f42d58f208e59ae73c76b2ed911ad9",
-        "merge_commit_sha": "ea6d7f4b5629859c11e21e049b6b74c8b569d8a1",
-        "updated_at": "2026-12-05T00:27:56Z",
-        "draft": false
-      },
-      "question": {
-        "en": "Why did some automatic updates leave the server down for minutes after shutdown?",
-        "zh-CN": "为什么有些自动更新在服务关闭后还要停机数分钟？"
-      },
-      "known": {
-        "en": "Twelve production updates were timed from binary replacement to process exit. The five updates labeled as migrations took 94.4–193.3 s (median 125.6 s). The other seven took 2.3–16.3 s (median 9.6 s).",
-        "zh-CN": "上游记录了 12 次生产更新从替换程序到进程退出的耗时。标为迁移的五次耗时 94.4–193.3 秒，中位数 125.6 秒。其余七次耗时 2.3–16.3 秒，中位数 9.6 秒。"
-      },
-      "diagnosis_result": {
-        "en": "The server had finished shutting down when the updater copied the SQLite database for rollback. On the 121.7 s update to nightly.25, the snapshot journal appeared 112.33 s before exit. The source database was 13.7 GB and the snapshot reached 10.2 GB.",
-        "zh-CN": "主要耗时在服务关闭之后。更新程序为回滚复制 SQLite 数据库。更新至 nightly.25 共用时 121.7 秒，其中快照日志文件创建到进程退出占 112.33 秒。源库为 13.7 GB，快照文件达到 10.2 GB。"
-      },
-      "source_review_result": {
-        "en": "When the release schema exceeds the current schema, the updater records a snapshot destination. After the server returns, it calls SQLite VACUUM INTO and then probes the new binary. The roughly 9 s spent detaching halted VMs in one stop occurred earlier.",
-        "zh-CN": "目标版本的数据库 schema 高于当前版本时，更新程序会记录快照路径。服务退出运行循环后，更新程序调用 SQLite VACUUM INTO，随后检查新程序。一次停机中约 9 秒的虚拟机分离等待发生在这之前。"
-      },
-      "offline_review_result": {
-        "en": "CoroPerf aligned the reported update times with five file and process observations on nightly.25. The last snapshot write was 15.86 s after the snapshot journal appeared. Another 96.47 s elapsed before exit. No syscall or goroutine sample identifies the work during that interval.",
-        "zh-CN": "CoroPerf 对齐了更新耗时与 nightly.25 的五个文件及进程时间点。创建快照日志文件后 15.86 秒出现最后一次快照写入，距进程退出又过了 96.47 秒。现场缺少系统调用耗时和 goroutine 样本，无法确定这段时间花在哪一步。"
-      },
-      "patch": {
-        "en": "Draft PR #2020 proposes cloning the file on filesystems with reflink support after checkpointing the write-ahead log. It retains the full SQLite copy as a fallback. The production host has yet to supply a post-fix result.",
-        "zh-CN": "草案 PR #2020 提议先将预写日志并入数据库，再在支持 reflink 的文件系统上克隆快照。克隆失败时仍执行 SQLite 全量复制。原生产主机尚无修复后的测量结果。"
-      },
-      "validation": {
-        "en": "On the upstream XFS/NVMe test host, a 4 GB snapshot fell from 15.8 s to 22 ms. A 64 MB snapshot fell from 369 ms to 14 ms. Both comparisons time only the snapshot.",
-        "zh-CN": "上游在 XFS/NVMe 测试机上测得，4 GB 快照从 15.8 秒降至 22 毫秒，64 MB 快照从 369 毫秒降至 14 毫秒。这两组数字只计快照步骤。"
-      },
-      "limits": {
-        "en": "The 2.3 s update to nightly.17 was labeled as having no migration. Published schemas are 129 for nightly.12 and 130 for both .16 and .17. The host’s schema immediately before .17 is unrecorded, so that label cannot be verified from the release sequence alone.",
-        "zh-CN": "上游将耗时 2.3 秒的 nightly.17 标为无迁移。发布清单显示 nightly.12 的 schema 为 129，.16 和 .17 均为 130。由于缺少更新至 .17 前的现场 schema，仅凭这些版本无法独立确认该次分组。"
-      },
-      "coroperf_addition": {
-        "en": "Correlate a production snapshot’s start and end with SQLite calls, file syncs and the subsequent binary check.",
-        "zh-CN": "将生产快照的起止时间与 SQLite 调用、文件同步和随后对新程序的检查对应起来。"
-      },
-      "diagnosis_plan": {
-        "en": "Time the snapshot and the following binary check separately on the first production update that uses the proposed change.",
-        "zh-CN": "在生产环境首次使用改动时，分别记录快照和后续新程序检查的耗时。"
-      },
-      "required_evidence": {
-        "en": "A production migration with the patch, the snapshot method actually used, its duration, and the total update downtime.",
-        "zh-CN": "一次采用该修复的生产迁移、实际使用的快照方式、快照耗时和更新总停机时间。"
-      },
-      "first_step": {
-        "en": "Check the production snapshot duration on the next schema-changing update after the fix ships.",
-        "zh-CN": "在修复发布后的首次生产迁移中核对快照耗时。"
-      },
-      "last_pr_status_attempt": "2026-12-05T01:00:09+00:00",
-      "last_status_check": "2026-12-05T01:00:08+00:00",
-      "status_check_method": "GitHub issue API"
-    },
-    {
       "id": "logabell--dewarr--115",
       "reference": "logabell/dewarr #115",
       "url": "https://github.com/logabell/dewarr/issues/115",
@@ -6974,6 +6895,17 @@
         "en": "Upstream issue is closed; original investigation and local evidence are retained in closed_investigations. Repair effectiveness is not inferred from closure.",
         "zh-CN": "上游 issue 已关闭；原调查与本地证据保留于 closed_investigations，不从关闭状态推断修复有效。"
       }
+    },
+    {
+      "id": "3xdevops--cloudfield--1996",
+      "reference": "3xDevOps/cloudfield #1996",
+      "url": "https://github.com/3xDevOps/cloudfield/issues/1996",
+      "last_status_check": "2026-12-05T01:30:58.222049+00:00",
+      "exclusion_source": "daily_tracker_refresh",
+      "reason": {
+        "en": "PR #2020 merged into main. On a filesystem supporting reflinks, the upstream 4 GB snapshot benchmark fell from 15.8 s to 22 ms; at 64 MB it fell from 369 ms to 14 ms. The PR has no post-fix downtime measurement on the original 13.7 GB production database.",
+        "zh-CN": "PR #2020 已合并到 main。在支持 reflink 的文件系统上，上游基准中 4 GB 数据库的快照由 15.8 秒降至 22 毫秒，64 MB 快照由 369 毫秒降至 14 毫秒。PR 未提供原生产主机 13.7 GB 数据库修复后的停机耗时。"
+      }
     }
   ],
   "publication": {
@@ -7379,6 +7311,89 @@
       "last_upstream_state_change_detected": "2026-12-05T01:00:10+00:00",
       "last_status_check": "2026-12-05T01:00:10+00:00",
       "status_check_method": "GitHub issue API"
+    },
+    "3xdevops--cloudfield--1996": {
+      "id": "3xdevops--cloudfield--1996",
+      "reference": "3xDevOps/cloudfield #1996",
+      "url": "https://github.com/3xDevOps/cloudfield/issues/1996",
+      "language": "Go / SQLite",
+      "stage": "follow_up",
+      "upstream_cause_identified": true,
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "closed",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-05T01:00:29Z",
+      "last_source_check": "2026-12-05T01:30:58.222049+00:00",
+      "source_review_path": "data/investigations/cloudfield-1996-merged-snapshot.json",
+      "upstream_pull_request": "https://github.com/3xDevOps/cloudfield/pull/2020",
+      "upstream_pr_status": {
+        "url": "https://github.com/3xDevOps/cloudfield/pull/2020",
+        "checked_at": "2026-12-05T01:30:58.222049+00:00",
+        "method": "Rendered GitHub PR merge and issue closure events",
+        "status": "merged",
+        "merged": true,
+        "merged_at": "2026-12-05T01:00:22Z",
+        "head_sha": "16346e5fb7f42d58f208e59ae73c76b2ed911ad9",
+        "merge_commit_sha": "fbd084598e57dffe8b2ba4d09010ae3a9f00a8b8",
+        "draft": false
+      },
+      "question": {
+        "en": "Why did some automatic updates leave the server down for minutes after shutdown?",
+        "zh-CN": "为什么有些自动更新在服务关闭后还要停机数分钟？"
+      },
+      "known": {
+        "en": "Twelve production updates were timed from binary replacement to process exit. The five updates labeled as migrations took 94.4–193.3 s (median 125.6 s). The other seven took 2.3–16.3 s (median 9.6 s).",
+        "zh-CN": "上游记录了 12 次生产更新从替换程序到进程退出的耗时。标为迁移的五次耗时 94.4–193.3 秒，中位数 125.6 秒。其余七次耗时 2.3–16.3 秒，中位数 9.6 秒。"
+      },
+      "diagnosis_result": {
+        "en": "The server had finished shutting down when the updater copied the SQLite database for rollback. On the 121.7 s update to nightly.25, the snapshot journal appeared 112.33 s before exit. The source database was 13.7 GB and the snapshot reached 10.2 GB.",
+        "zh-CN": "主要耗时在服务关闭之后。更新程序为回滚复制 SQLite 数据库。更新至 nightly.25 共用时 121.7 秒，其中快照日志文件创建到进程退出占 112.33 秒。源库为 13.7 GB，快照文件达到 10.2 GB。"
+      },
+      "source_review_result": {
+        "en": "When the release schema exceeds the current schema, the updater records a snapshot destination. After the server returns, it calls SQLite VACUUM INTO and then probes the new binary. The roughly 9 s spent detaching halted VMs in one stop occurred earlier.",
+        "zh-CN": "目标版本的数据库 schema 高于当前版本时，更新程序会记录快照路径。服务退出运行循环后，更新程序调用 SQLite VACUUM INTO，随后检查新程序。一次停机中约 9 秒的虚拟机分离等待发生在这之前。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf aligned the reported update times with five file and process observations on nightly.25. The last snapshot write was 15.86 s after the snapshot journal appeared. Another 96.47 s elapsed before exit. No syscall or goroutine sample identifies the work during that interval.",
+        "zh-CN": "CoroPerf 对齐了更新耗时与 nightly.25 的五个文件及进程时间点。创建快照日志文件后 15.86 秒出现最后一次快照写入，距进程退出又过了 96.47 秒。现场缺少系统调用耗时和 goroutine 样本，无法确定这段时间花在哪一步。"
+      },
+      "patch": {
+        "en": "PR #2020 merged into main. On a filesystem supporting reflinks, the upstream 4 GB snapshot benchmark fell from 15.8 s to 22 ms; at 64 MB it fell from 369 ms to 14 ms. The PR has no post-fix downtime measurement on the original 13.7 GB production database.",
+        "zh-CN": "PR #2020 已合并到 main。在支持 reflink 的文件系统上，上游基准中 4 GB 数据库的快照由 15.8 秒降至 22 毫秒，64 MB 快照由 369 毫秒降至 14 毫秒。PR 未提供原生产主机 13.7 GB 数据库修复后的停机耗时。"
+      },
+      "validation": {
+        "en": "On the upstream XFS/NVMe test host, a 4 GB snapshot fell from 15.8 s to 22 ms. A 64 MB snapshot fell from 369 ms to 14 ms. Both comparisons time only the snapshot.",
+        "zh-CN": "上游在 XFS/NVMe 测试机上测得，4 GB 快照从 15.8 秒降至 22 毫秒，64 MB 快照从 369 毫秒降至 14 毫秒。这两组数字只计快照步骤。"
+      },
+      "limits": {
+        "en": "The 2.3 s update to nightly.17 was labeled as having no migration. Published schemas are 129 for nightly.12 and 130 for both .16 and .17. The host’s schema immediately before .17 is unrecorded, so that label cannot be verified from the release sequence alone.",
+        "zh-CN": "上游将耗时 2.3 秒的 nightly.17 标为无迁移。发布清单显示 nightly.12 的 schema 为 129，.16 和 .17 均为 130。由于缺少更新至 .17 前的现场 schema，仅凭这些版本无法独立确认该次分组。"
+      },
+      "coroperf_addition": {
+        "en": "Correlate a production snapshot’s start and end with SQLite calls, file syncs and the subsequent binary check.",
+        "zh-CN": "将生产快照的起止时间与 SQLite 调用、文件同步和随后对新程序的检查对应起来。"
+      },
+      "diagnosis_plan": {
+        "en": "Time the snapshot and the following binary check separately on the first production update that uses the proposed change.",
+        "zh-CN": "在生产环境首次使用改动时，分别记录快照和后续新程序检查的耗时。"
+      },
+      "required_evidence": {
+        "en": "A production migration with the patch, the snapshot method actually used, its duration, and the total update downtime.",
+        "zh-CN": "一次采用该修复的生产迁移、实际使用的快照方式、快照耗时和更新总停机时间。"
+      },
+      "first_step": {
+        "en": "Check the production snapshot duration on the next schema-changing update after the fix ships.",
+        "zh-CN": "在修复发布后的首次生产迁移中核对快照耗时。"
+      },
+      "last_pr_status_attempt": "2026-12-05T01:00:09+00:00",
+      "last_status_check": "2026-12-05T01:30:58.222049+00:00",
+      "status_check_method": "Rendered issue and closing PR",
+      "last_upstream_state_change_detected": "2026-12-05T01:30:58.222049+00:00",
+      "closure_summary": {
+        "en": "PR #2020 merged into main. On a filesystem supporting reflinks, the upstream 4 GB snapshot benchmark fell from 15.8 s to 22 ms; at 64 MB it fell from 369 ms to 14 ms. The PR has no post-fix downtime measurement on the original 13.7 GB production database.",
+        "zh-CN": "PR #2020 已合并到 main。在支持 reflink 的文件系统上，上游基准中 4 GB 数据库的快照由 15.8 秒降至 22 毫秒，64 MB 快照由 369 毫秒降至 14 毫秒。PR 未提供原生产主机 13.7 GB 数据库修复后的停机耗时。"
+      }
     }
   },
   "tracker_refresh": {

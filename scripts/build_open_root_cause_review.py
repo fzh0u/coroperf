@@ -230,6 +230,27 @@ def render(data, language):
     diagnosed = sum(row['stage'] == 'diagnosed' for row in data['candidates'])
     description = tr(f'{diagnosed} locally verified causes; {len(rows) - pending - diagnosed - skipped - input_gaps} diagnosis candidates; {input_gaps} need failing inputs/environments; {pending} awaiting status checks; {skipped} skipped at user request.', f'{diagnosed} 个本地已验证根因，{len(rows) - pending - diagnosed - skipped - input_gaps} 个可继续定位候选，{input_gaps} 个需要失败输入／对应环境，{pending} 个先核验状态，{skipped} 个按用户要求跳过。')
     prefix = '../' if zh else ''
+    archived_results = []
+    for row in data.get('closed_investigations', {}).values():
+        result = row.get('diagnosis_result')
+        if not result or row.get('skip_reason'):
+            continue
+        links = []
+        if path := row.get('source_review_path'):
+            links.append(f'<a href="{e(prefix + path)}">{tr("Evidence", "证据")}</a>')
+        if pr := row.get('upstream_pull_request'):
+            links.append(f'<a href="{e(pr)}">{tr("Upstream PR", "上游 PR")}</a>')
+        summary = row.get('closure_summary', {}).get(language)
+        archived_results.append(
+            f'<li id="{e(row["id"])}"><a href="{e(row["url"])}">{e(row["reference"])}</a>'
+            f'<p>{e(result[language])}</p>'
+            + (f'<p>{e(summary)}</p>' if summary else '')
+            + ' · '.join(links) + '</li>')
+    archive_html = ''
+    if archived_results:
+        archive_html = (f'<section class="diagnosis-protocol" id="closed-investigations">'
+                        f'<h2>{tr("Closed upstream", "上游已关闭的案例")}</h2>'
+                        f'<ul>{"".join(archived_results)}</ul></section>')
     refresh_html = ''
     if refresh := data.get('tracker_refresh'):
         pending_reviews = pending_upstream_reviews(data)
@@ -306,6 +327,7 @@ def render(data, language):
         <thead><tr><th>Issue</th><th>{tr('Language / execution', '语言／执行机制')}</th><th>{tr('Question, CoroPerf contribution and evidence', '问题、coroperf 价值与证据')}</th><th>{tr('Status / next step', '状态／下一步')}</th></tr></thead>
         <tbody>{''.join(rows)}</tbody>
       </table></div>
+      {archive_html}
       {abi_html}
       <section class="diagnosis-protocol"><h2>{tr('How to demonstrate faster diagnosis', '怎样证明能更快定位')}</h2>
         <p>{e(protocol['claim'][language])}</p><ol>{steps}</ol>

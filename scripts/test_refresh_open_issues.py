@@ -73,6 +73,22 @@ class PullRequestStatusTests(unittest.TestCase):
             self.assertIn(action, rendered)
 
 
+class ArchivedInvestigationTests(unittest.TestCase):
+    def test_published_diagnosis_keeps_its_anchor_and_evidence_after_closure(self):
+        data = json.loads((review.ROOT / 'data/open-root-cause-review.json').read_text())
+        row = dict(id='archive-example', reference='Example #1', url='https://example.com/1',
+                   diagnosis_result={'en': 'Measured delay', 'zh-CN': '实测耗时'},
+                   source_review_path='data/investigations/example.json')
+        data['closed_investigations'][row['id']] = row
+        for language, prefix in [('en', ''), ('zh-CN', '../')]:
+            with self.subTest(language=language):
+                page = review.render(data, language)
+                self.assertEqual(1, page.count('id="archive-example"'))
+                entry = page.split('id="archive-example"', 1)[1].split('</li>', 1)[0]
+                self.assertIn(row['diagnosis_result'][language], entry)
+                self.assertIn(f'href="{prefix}{row["source_review_path"]}"', entry)
+
+
 class PendingSourceReviewTests(unittest.TestCase):
     def test_review_acknowledges_activity_across_tracker_timezones(self):
         row = dict(id='case', reference='Example #1', url='https://github.com/foo/bar/issues/1',
