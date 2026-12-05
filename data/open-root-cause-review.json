@@ -4874,12 +4874,12 @@
         "zh-CN": "stdexec d82c1708、Boost.Asio 1.90.0、Clang19.1.7、C++20、O0、Linux x86-64。481个实际使用的 Boost 头文件匹配已核验官方 SHA-256 的归档。上游未修改的 impulse_scheduler 替代 MainThreadScheduler，std::thread 替代 MyThread；启动边界替代五秒 sleep，timer 仍为十秒。spawn_future 环境使用当前 get_start_scheduler 名称。这些是重建的配置，不能代替历史工作负载。"
       },
       "limits": {
-        "en": "The original scheduler, compiler, revisions and ELF are missing. The historical failure may stop at a different layer. Reported metrics cover 18 protocol executions; one earlier unfiltered diagnostic capture is excluded, for 19 total program executions. The original issue stays in follow-up with its root cause unconfirmed. General stripped-binary coverage, diagnosis speedup and production overhead are untested.",
-        "zh-CN": "原 scheduler、编译器、依赖版本与 ELF 均缺失，历史故障的首个阻塞点可能不同。所列指标覆盖18次协议执行，另有一份较早的未筛选诊断采集未计入，共19次程序执行。原 issue 保留 follow-up，原始根因未确认。尚未验证通用 stripped binary 覆盖、定位提速或生产开销。"
+        "en": "This identifies the wait dependency in the pinned reconstruction. Timings include tracing and the deliberate observation window. The reporter’s MainThreadScheduler implementation and historical library versions are unavailable, so the historical latency and cause remain unverified.",
+        "zh-CN": "上述等待依赖已在固定版本的重建中验证。耗时包含采集开销和人为设置的观测窗口。原报告的 MainThreadScheduler 实现及当时的库版本未知，原现场的耗时和根因仍待核对。"
       },
       "first_step": {
-        "en": "Match the reconstruction against the original scheduler/build if available; do not count the current-source mechanism as a new stdexec repair.",
-        "zh-CN": "取得原 scheduler／构建后与重建对齐；当前源码的机制核验不计为新的 stdexec 修复。"
+        "en": "In a trace from the original build, match the queued cancellation completion to its scheduler dispatch and identify the release that allows scope.join() to return.",
+        "zh-CN": "在原构建的记录中，把取消完成事件与实际执行它的调度任务配对，再确认哪次关联释放使 scope.join() 得以返回。"
       },
       "input_gap": {
         "en": "The two reported controls are known. The matching executables and original scheduler implementation are missing from the public issue.",
@@ -4888,20 +4888,28 @@
       "upstream_state": "open",
       "new_execution": true,
       "root_cause_confirmed": false,
-      "last_source_check": "2026-12-02T01:41:41.371554+00:00",
+      "last_source_check": "2026-12-05T02:50:12.975859+00:00",
       "last_status_check": "2026-12-05T01:00:25+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-11-30T01:48:47Z",
       "upstream_comment_count": 5,
-      "source_review_path": "data/investigations/stdexec-1909-evidence/verification.json",
+      "source_review_path": "data/investigations/stdexec-1909-queue-and-scope-shutdown.json",
       "fix_screen": "current_source_reconstruction_verified_original_build_pending",
       "original_workload_reproduced": false,
       "execution_scope": "current_source_reconstruction",
       "diagnosis_result": {
-        "en": "A reconstruction on pinned current sources reproduces the reported contrast between inline starts_on, task rescheduling and spawn_future. It explains one concrete shutdown dependency, with twelve ordinary runs and six CoroPerf captures. The unpublished original scheduler and historical versions remain unavailable; the original failure is still unconfirmed.",
-        "zh-CN": "固定当前源码的重建呈现了报告中 inline starts_on、task reschedule 与 spawn_future 的关停差异。12次普通执行和6份 CoroPerf 采集解释了一条具体等待依赖。原 scheduler 未公开，历史版本也未给出，原故障仍待核对。"
+        "en": "Before cleanup, all six captures had exactly one queued main-scheduler job and an unfinished outer task. In all three starts_on captures the queued job resumed the cancelled timer. The next job released the scope association, allowing join to return, and a third completed the outer task. With explicit reschedule, the scope had already joined in all three captures. The two cleanup jobs restored the scheduler and completed the outer task.",
+        "zh-CN": "清理前，6 份采集都显示主调度器队列中有 1 个任务，外层任务尚未结束。3 份 starts_on 采集中，依次执行 3 个任务才完成关停：第一个恢复已取消的定时器协程，第二个释放 scope 关联，使 join 得以返回，第三个完成外层任务。显式 reschedule 的 3 份采集中，清理前 join 均已返回，余下两个任务负责恢复调度器和完成外层任务。"
       },
-      "investigation_path": "investigations/stdexec-1909.html"
+      "investigation_path": "investigations/stdexec-1909.html",
+      "source_review_result": {
+        "en": "The reconstruction stops advancing the main scheduler after startup. Once the I/O thread exits it observes scope.join() for up to one second, records queue depth and outer-task status, then drains the scheduler. This observation window is set by the harness.",
+        "zh-CN": "重建程序在启动后暂停推进主调度器。I/O 线程退出后，程序最多等一秒观察 scope.join()，记录队列长度和外层任务状态，再开始清理队列。这一秒是重建程序设置的观测窗口。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf reanalysis of the six native graphs recovered 435 attributed observations. Matching job 2 to its dispatch and first resumed frame showed 1,003.09–1,003.88 ms in the queue with starts_on and 3.50–3.54 ms with reschedule. The long interval includes the harness waiting for join before it resumes the scheduler.",
+        "zh-CN": "CoroPerf 重读 6 份原生轨迹，435 个观测均能归属。按第 2 号任务的入队、派发和首个恢复的协程帧对齐，starts_on 的排队时间为 1,003.09–1,003.88 毫秒，reschedule 为 3.50–3.54 毫秒。前一组耗时包含重建程序等待 join 后才恢复调度的时间。"
+      }
     },
     {
       "id": "verl-project--verl--7180",
