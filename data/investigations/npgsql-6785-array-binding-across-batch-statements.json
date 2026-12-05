@@ -1,0 +1,164 @@
+{
+  "checked_at": "2026-12-05T22:16:11.696553+00:00",
+  "discovery_issue_id": "npgsql--npgsql--6785",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter compared three driver versions. Only 11.0.0 failed when two statements shared an object[] of integers. One statement worked, as did typed int[] and int?[] in both shapes. The second bind needed provider write state consumed by the first use. The backport recorded for 11.0.1 rebuilds that state after a write. Its regression test checks both results with and without preparation. The issue contains no execution-time comparison.",
+    "zh-CN": "报告者对比了三个驱动版本。同一个整数 object[] 用于两条语句时，仅 11.0.0 失败。单条语句，以及使用强类型 int[] 或 int?[] 的对照均通过。首次使用已消耗绑定所需的写入状态，第二次绑定仍依赖它。维护者回移到 11.0.1 的改动会在写入后重建状态，回归测试覆盖预处理和未预处理两种情况下的两个结果集。报告没有执行耗时对照。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/6785",
+  "source_issue_body_sha256": "7b46e590d28f3237ec1ce3abba2f7291e955656046f2864d6990b9e2e3e75a2a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-05T15:02:32Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The version and type controls isolate reuse of the late-bound array across two batch statements. The linked backport changes the repeat-binding path and adds a regression test for this issue.",
+  "source_lines": [
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/2ddea556ea82c3aa03987d2c0449cdceb10d45bf/test/Npgsql.Tests/CommandTests.cs#L81-L94",
+      "file_sha256": "0922c4a96690c23c933138b56b47338017f3b91fbf338db65e73faebe51ae47e",
+      "scope": "The regression test reuses one three-element array in two statements, with prepared and unprepared cases and two middle-element values."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/2ddea556ea82c3aa03987d2c0449cdceb10d45bf/test/Npgsql.Tests/CommandTests.cs#L94-L101",
+      "file_sha256": "0922c4a96690c23c933138b56b47338017f3b91fbf338db65e73faebe51ae47e",
+      "scope": "The test reads and checks one array result for each of the two statements per execution."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/2ddea556ea82c3aa03987d2c0449cdceb10d45bf/src/Npgsql/NpgsqlParameter.cs#L762-L775",
+      "file_sha256": "49dc6f71312301a89e8a78652f538b4c63886e64a479e7ca4f5da55ff4689173",
+      "scope": "The corrected binder resolves the concrete provider and its write state again after an earlier write."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/2ddea556ea82c3aa03987d2c0449cdceb10d45bf/src/Npgsql/NpgsqlParameter.cs#L953-L959",
+      "file_sha256": "49dc6f71312301a89e8a78652f538b4c63886e64a479e7ca4f5da55ff4689173",
+      "scope": "The writer records that a value has been written after disposing its previous binding state."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql 9.0.5, 10.0.4 and 11.0.0; 11.0.1 branch backport",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/6785",
+          "sample_kind": "Reporter version matrix, one statement with object array",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statements": 1,
+          "passing_versions": [
+            "9.0.5",
+            "10.0.4",
+            "11.0.0"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/issues/6785",
+          "sample_kind": "Reporter version matrix, two statements sharing all-int object array",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statements": 2,
+          "passing_versions": [
+            "9.0.5",
+            "10.0.4"
+          ],
+          "failing_versions": [
+            "11.0.0"
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/issues/6785",
+          "sample_kind": "Typed array control in issue matrix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "typed_arrays": [
+            "int[]",
+            "int?[]"
+          ],
+          "statement_counts": [
+            1,
+            2
+          ],
+          "regression_observed": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/blob/2ddea556ea82c3aa03987d2c0449cdceb10d45bf/src/Npgsql/NpgsqlParameter.cs#L953-L959",
+          "sample_kind": "Backported write completion path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "records_written_state": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/npgsql/npgsql/blob/2ddea556ea82c3aa03987d2c0449cdceb10d45bf/src/Npgsql/NpgsqlParameter.cs#L762-L775",
+          "sample_kind": "Repeated binding after write",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "regenerates_provider_write_state": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/npgsql/npgsql/blob/2ddea556ea82c3aa03987d2c0449cdceb10d45bf/test/Npgsql.Tests/CommandTests.cs#L81-L94",
+          "sample_kind": "Upstream regression test dimensions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "array_length": 3,
+          "prepared_configurations": 2,
+          "middle_value_choices": 2
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/npgsql/npgsql/blob/2ddea556ea82c3aa03987d2c0449cdceb10d45bf/test/Npgsql.Tests/CommandTests.cs#L94-L101",
+          "sample_kind": "Result checks in test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "result_sets_checked_per_execution": 2
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/npgsql/npgsql/issues/6785#issuecomment-7440075996",
+          "sample_kind": "Maintainer backport confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "target_version": "11.0.1",
+          "commit": "2ddea556ea82c3aa03987d2c0449cdceb10d45bf"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Observations are the upstream version matrix, maintainer backport confirmation, and checks in the test source. No timed rerun or released 11.0.1 application measurement was supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/npgsql/npgsql/issues/6785#issuecomment-7440075996": "eb94d98ed8127c548abdb40f50037da2be326de2d32fd933286fda2b981877df",
+    "https://github.com/npgsql/npgsql/issues/6785#issuecomment-7358869112": "c80de7bc53e11c1a1e2d57333835b33e4a276249ad9b4da71e268faedf75d6ad"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "v11.0.0": "4d174200ed48e3e3ab16419dbf84dd655da59de6",
+    "backport mentioned by maintainer": "2ddea556ea82c3aa03987d2c0449cdceb10d45bf"
+  }
+}
