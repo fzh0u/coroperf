@@ -174,9 +174,9 @@ def render(report, language):
     records = []
     for record in report.get('supplemental_records', []):
         title = record['title_zh'] if zh else record['title']
-        summary = record['summary_zh'] if zh else record['summary']
+        record_summary = record['summary_zh'] if zh else record['summary']
         url = ('../' if zh else '') + record['path']
-        records.append(f'<li><a href="{e(url)}">{e(title)}</a> · <time>{e(record["checked_at"])}</time><p>{e(summary)}</p></li>')
+        records.append(f'<li><a href="{e(url)}">{e(title)}</a> · <time>{e(record["checked_at"])}</time><p>{e(record_summary)}</p></li>')
     supplemental = (f'<section class="block"><h2>{tr("Additional review records", "补充审阅记录")}</h2><ul>{"".join(records)}</ul></section>' if records else '')
     progress = ''
     if facts := report.get('progress_summary'):
