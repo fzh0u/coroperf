@@ -1,0 +1,113 @@
+{
+  "checked_at": "2026-12-05T08:43:46.951680+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--388",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The historical pull executor slept for 1 ms whenever all local task slots were occupied. A slot released during that sleep was noticed on a later check. Ballista 0.9.0 waits for a semaphore permit and returns each task’s permit on completion. The separate 100 ms backoff applies when a poll finds no active job. Upstream supplied no measured latency gain.",
+    "zh-CN": "旧版拉取式执行器在本地任务槽全部占用时休眠 1 毫秒，期间释放的槽要等下一次检查才能被发现。Ballista 0.9.0 改为等待信号量许可，任务结束时归还许可。轮询未取得任务时另有 100 毫秒退避。上游未提供这次变更的实测延迟收益。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/388",
+  "source_issue_body_sha256": "3d2812e7110c04d96b334f4ac794d79d8bdba4e79076750482eb512d4f83dfd3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-10-20T15:29:39Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The old branch and the released permit lifecycle establish why the executor could be asleep despite a newly free slot.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/33e0eb597a2be2410127157426f074720050378e/ballista/executor/src/execution_loop.rs#L65-L72",
+      "file_sha256": "05e575d6ab73b7e6f8e9bb4212eca332ab4ffffa3f3b5865b08244f1dd0f758a",
+      "scope": "PR 378 shows the full-capacity branch sleeping for one millisecond before checking slots again."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/CHANGELOG.md#L30-L35",
+      "file_sha256": "94461e6ca6af93da008e781e21a73b502431a7a1f38caf6e7b9c8c90cbb8cd3a",
+      "scope": "Ballista 0.9.0 lists issue 388 among its implemented enhancements."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/executor/src/execution_loop.rs#L70-L75",
+      "file_sha256": "d04b93a676d7ace7bef438c4493edb66e5b0c199f535d82278cfcd2574e6f424",
+      "scope": "The released executor waits for a slot permit before requesting more work."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/executor/src/execution_loop.rs#L99-L105",
+      "file_sha256": "d04b93a676d7ace7bef438c4493edb66e5b0c199f535d82278cfcd2574e6f424",
+      "scope": "Each assigned task acquires its own slot permit."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/executor/src/execution_loop.rs#L267-L273",
+      "file_sha256": "d04b93a676d7ace7bef438c4493edb66e5b0c199f535d82278cfcd2574e6f424",
+      "scope": "Completion drops the task’s owned permit."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/executor/src/execution_loop.rs#L125-L131",
+      "file_sha256": "d04b93a676d7ace7bef438c4493edb66e5b0c199f535d82278cfcd2574e6f424",
+      "scope": "The separate branch for an iteration without an active job still sleeps before the next poll."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista pull executor, local task-slot availability before and in 0.9.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/blob/33e0eb597a2be2410127157426f074720050378e/ballista/executor/src/execution_loop.rs#L65-L72",
+          "sample_kind": "Preceding implementation, local capacity exhausted",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_retry_sleep_ms": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/executor/src/execution_loop.rs#L70-L75",
+          "sample_kind": "Released 0.9.0 full-capacity wakeup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wake_condition": "slot permit available"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/executor/src/execution_loop.rs#L125-L131",
+          "sample_kind": "Released 0.9.0 no-job backoff",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_sleep_ms": 100
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "One millisecond is the configured sleep interval and does not bound actual scheduling delay. The no-job sleep belongs to another branch.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion-ballista/issues/388#issuecomment-1283540987": "f82570c58ea9ce6852ff8eae668e7262fe704a4a0019a9c056c636e7b5a40126"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "33e0eb597a2be2410127157426f074720050378e",
+  "pull_provenance": {
+    "head": "33e0eb597a2be2410127157426f074720050378e",
+    "base": "cc3130ed9ceadd852d09ff71671e6a798c999dce",
+    "merge": "f2d6dfe7888f75a52e3237a7a4958781339d797f",
+    "merged": true,
+    "url": "https://github.com/apache/datafusion-ballista/pull/378"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/378",
+    "body_sha256": "eb455dbf7bcab87d24ddbc2156ceb54405276e3f596f7b28c68af9a2f9340e74"
+  }
+}
