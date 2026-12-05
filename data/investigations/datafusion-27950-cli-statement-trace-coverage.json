@@ -1,0 +1,104 @@
+{
+  "checked_at": "2026-12-05T09:47:15.683638+00:00",
+  "discovery_issue_id": "apache--datafusion--27950",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In datafusion-cli 56.0.0, execute_logical_plan returns a DataFrame. The CLI builds the physical plan afterward and starts the result stream outside the hook in both result paths. A span scoped to that hook misses those phases and cannot provide end-to-end statement time. The issue requests a hook around the full statement.",
+    "zh-CN": "在 datafusion-cli 56.0.0 中，execute_logical_plan 先返回 DataFrame，随后 CLI 才创建物理计划。流式和有界结果两条路径都在钩子返回后启动结果流。只对该钩子计时会漏掉这些阶段，无法得到整条 SQL 的耗时。上游提议增加覆盖整条语句的钩子。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/27950",
+  "source_issue_body_sha256": "939ec7252ccdccdc4fec57671fab0a1f69f89542b20a9d9e6cb58839a4571f29",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T06:18:48Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter’s version and its execution order confirm the cause of the trace coverage gap.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/cli_context.rs#L37-L42",
+      "file_sha256": "9a8ba04f4d87399b4c703979648e91b323cf5d14e9c708796e938bd57bb338eb",
+      "scope": "The extension hook returns a DataFrame after handling the logical plan."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/exec.rs#L319-L325",
+      "file_sha256": "bd1fd947532d9423bdd78db2738e2b1b9c5c67d324d67680bcbc5e2ee09b9889",
+      "scope": "The internal logical-plan helper awaits the context hook."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/exec.rs#L244-L254",
+      "file_sha256": "bd1fd947532d9423bdd78db2738e2b1b9c5c67d324d67680bcbc5e2ee09b9889",
+      "scope": "The executor first awaits the helper, then builds the physical plan."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/exec.rs#L270-L274",
+      "file_sha256": "bd1fd947532d9423bdd78db2738e2b1b9c5c67d324d67680bcbc5e2ee09b9889",
+      "scope": "The streaming path starts execution and prints after physical planning."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/exec.rs#L275-L281",
+      "file_sha256": "bd1fd947532d9423bdd78db2738e2b1b9c5c67d324d67680bcbc5e2ee09b9889",
+      "scope": "The bounded path also starts its result stream after physical planning."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion CLI 56.0.0 per-statement trace coverage",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/cli_context.rs#L37-L42",
+          "sample_kind": "External hook return type",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "return_type": "DataFrame"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/exec.rs#L244-L254",
+          "sample_kind": "Order in StatementExecutor::execute",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "physical_planning_after_hook": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/exec.rs#L270-L274",
+          "sample_kind": "Physical stream starts after the hook returns",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "result_path": "streaming"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/blob/7e7ae72a820e2bf87da1205b96639fba334ed2f7/datafusion-cli/src/exec.rs#L275-L281",
+          "sample_kind": "Physical stream starts after the hook returns",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "result_path": "bounded"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report includes no elapsed time per phase. This identifies the measurement boundary only.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/27950#issuecomment-7378529796": "5919715bbe815e48020a1020c126641a2b0088e8855549fc658ce5ad6e511c4c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  }
+}

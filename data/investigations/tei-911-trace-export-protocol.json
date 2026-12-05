@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-05T09:47:16.358376+00:00",
+  "discovery_issue_id": "huggingface--text-embeddings-inference--911",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The Rust router and the Python backend both exported spans over gRPC, so a collector accepting only OTLP/HTTP needed a protocol bridge. Merged PR #940 adds HTTP/protobuf export in both components and keeps gRPC as the default. The issue measures neither export overhead nor inference latency.",
+    "zh-CN": "Rust 路由器和 Python 后端原先都使用 gRPC 导出追踪数据。如果接收端只支持 OTLP/HTTP，中间就需要协议转换。已合并的 PR #940 为两处增加 HTTP/protobuf 导出，默认仍使用 gRPC。上游未测量导出开销或推理延迟。"
+  },
+  "issue": "https://github.com/huggingface/text-embeddings-inference/issues/911",
+  "source_issue_body_sha256": "c33d7d2e2067ec6e63844648e6839f8dbbb0b613105543181c36e43ec29b8fb6",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-06T08:54:47Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The protocol selections at the PR base and head establish the compatibility limitation for trace collection.",
+  "source_lines": [
+    {
+      "url": "https://github.com/huggingface/text-embeddings-inference/blob/ba0b012777661ee970ad9849fb9e438d153ac7b9/router/src/logging.rs#L101-L107",
+      "file_sha256": "da1d2b86cc4244a6b7b969d6fe7efa85e8069458e9c3f20ea885dee8c6288b21",
+      "scope": "The pre-change router constructs the tonic gRPC exporter."
+    },
+    {
+      "url": "https://github.com/huggingface/text-embeddings-inference/blob/ba0b012777661ee970ad9849fb9e438d153ac7b9/backends/python/server/text_embeddings_server/utils/tracing.py#L1-L7",
+      "file_sha256": "d274b863481d6eda22b9b55c9a9936fa4094fa27114b350709a47b82648b824c",
+      "scope": "The pre-change Python backend imports the gRPC exporter."
+    },
+    {
+      "url": "https://github.com/huggingface/text-embeddings-inference/blob/0e97fe8663303071a305562b6983a02e133e5097/router/src/logging.rs#L15-L21",
+      "file_sha256": "2200f0f6bb68e4d60dbe751bfa9b9900c280e604bf6d3e3b274f682b39119d50",
+      "scope": "The new router chooses an exporter by protocol."
+    },
+    {
+      "url": "https://github.com/huggingface/text-embeddings-inference/blob/0e97fe8663303071a305562b6983a02e133e5097/router/src/logging.rs#L44-L51",
+      "file_sha256": "2200f0f6bb68e4d60dbe751bfa9b9900c280e604bf6d3e3b274f682b39119d50",
+      "scope": "The HTTP path selects binary protobuf."
+    },
+    {
+      "url": "https://github.com/huggingface/text-embeddings-inference/blob/0e97fe8663303071a305562b6983a02e133e5097/backends/python/server/text_embeddings_server/utils/tracing.py#L92-L102",
+      "file_sha256": "968b600519274f23bd4e6cc70f0a574a6f8068f4161573c80f64639123ddbbd4",
+      "scope": "The Python backend also selects an exporter by protocol."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust / Python",
+      "runtime": "OpenTelemetry trace exporters in Text Embeddings Inference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/huggingface/text-embeddings-inference/blob/ba0b012777661ee970ad9849fb9e438d153ac7b9/router/src/logging.rs#L101-L107",
+          "sample_kind": "Available trace export protocols",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "component": "router",
+          "revision": "before",
+          "protocols": [
+            "grpc"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/huggingface/text-embeddings-inference/blob/ba0b012777661ee970ad9849fb9e438d153ac7b9/backends/python/server/text_embeddings_server/utils/tracing.py#L1-L7",
+          "sample_kind": "Available trace export protocols",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "component": "python backend",
+          "revision": "before",
+          "protocols": [
+            "grpc"
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/huggingface/text-embeddings-inference/blob/0e97fe8663303071a305562b6983a02e133e5097/router/src/logging.rs#L15-L21",
+          "sample_kind": "Available trace export protocols",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "component": "router",
+          "revision": "after",
+          "protocols": [
+            "grpc",
+            "http-proto"
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/huggingface/text-embeddings-inference/blob/0e97fe8663303071a305562b6983a02e133e5097/backends/python/server/text_embeddings_server/utils/tracing.py#L92-L102",
+          "sample_kind": "Available trace export protocols",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "component": "python backend",
+          "revision": "after",
+          "protocols": [
+            "grpc",
+            "http-proto"
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This identifies why direct trace export was unavailable for HTTP-only collectors. No before/after inference benchmark or trace-loss rate is supplied.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "0e97fe8663303071a305562b6983a02e133e5097",
+  "pull_provenance": {
+    "base": "ba0b012777661ee970ad9849fb9e438d153ac7b9",
+    "head": "0e97fe8663303071a305562b6983a02e133e5097",
+    "merge": "5fe88b015775afc14f48156e75774c1beb235560",
+    "merged": true,
+    "url": "https://github.com/huggingface/text-embeddings-inference/pull/940"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/huggingface/text-embeddings-inference/pull/940",
+    "body_sha256": "8cc047d51c54d3ae164022e04e94c96c2a1b2430f9972c5ef897fb4c88369a2f"
+  }
+}
