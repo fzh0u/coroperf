@@ -1,0 +1,159 @@
+{
+  "checked_at": "2026-12-05T17:18:21.836521+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--121",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A service repeatedly ran one query through an asyncpg pool of one to four connections. After several hours it began reporting a missing prepared statement. In a later test, the reporter saw the error after roughly 3–5 minutes on 0.13 and 5–10 seconds on other tested builds. The 2017 deployment used PgBouncer transaction pooling. The driver reused a statement name from its connection cache, while the backend holding that name could change at a transaction boundary. The reporter switched to session pooling and the errors stopped. These intervals measure time to failure. PgBouncer added support for named prepared statements in 1.21.0.",
+    "zh-CN": "该服务通过 1 至 4 个连接重复执行同一条查询，运行数小时后报预备语句不存在。在后续单独测试中，0.13 约 3–5 分钟出现错误，其他受测版本约 5–10 秒。2017 年的部署使用 PgBouncer 事务池，事务结束后可能换用后端连接，而驱动仍沿用客户端连接中缓存的语句名。报告者切换到会话池后错误消失。这些时间衡量的是故障出现前的间隔。PgBouncer 在 1.21.0 增加了对命名预备语句的支持。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/121",
+  "source_issue_body_sha256": "9931c07f196948100c1b2010e918da506555b1f2db7317201d30c165fae1f545",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2017-10-24T16:04:39Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The affected pooling mode, the historical prepared-state lifetime, and the reporter’s switch to a backend pinned for the session explain the missing cached statement name in this deployment.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/66ceb8a70f3e5f91f03afd9aebd48d7b51d27961/asyncpg/connection.py#L265-L269",
+      "file_sha256": "954b8ed135bef358303b1f9d469a14563c342ae4bb4ca347f82c9f69e6fb6a80",
+      "scope": "The v0.10.1 connection returns the prepared state on a statement-cache hit."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/66ceb8a70f3e5f91f03afd9aebd48d7b51d27961/asyncpg/connection.py#L273-L285",
+      "file_sha256": "954b8ed135bef358303b1f9d469a14563c342ae4bb4ca347f82c9f69e6fb6a80",
+      "scope": "Cacheable new statements are given a connection-generated name and prepared under that name."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/66ceb8a70f3e5f91f03afd9aebd48d7b51d27961/asyncpg/protocol/protocol.pyx#L156-L165",
+      "file_sha256": "a31b1fa3d193240e5a8b8888994b2a983a157956b6866852da2846ed8a263b52",
+      "scope": "The bind/execute message references the name in the retained prepared state."
+    },
+    {
+      "url": "https://github.com/pgbouncer/pgbouncer/blob/fe131277f5dc339bbbb8397b2b08d3a7487efbb6/doc/config.rst#L144-L154",
+      "file_sha256": "7591433949655a7c1d035d927a57a4fa314e52e08400253fa9a504b1b2865229",
+      "scope": "The period reference distinguishes the point at which PgBouncer releases the backend in transaction and session modes."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Historical asyncpg 0.9.0/0.10.1 deployment, later 0.13 follow-up, PostgreSQL 9.6; PgBouncer 1.7.2 used as a period documentation reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/121",
+          "sample_kind": "Original service workload and elapsed time to first reported error",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "static_application_queries": 1,
+          "application_pool_min": 1,
+          "application_pool_max": 4,
+          "reported_time_to_symptoms": "a few hours of service uptime",
+          "query_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338717152",
+          "sample_kind": "Contributor’s later standalone timing before the error appeared",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "0.13",
+          "approx_elapsed_range": [
+            3,
+            5
+          ],
+          "unit": "minutes",
+          "quantity": "time to first observed failure"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338717152",
+          "sample_kind": "Other versions in that contributor’s comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "other builds in the same report",
+          "approx_elapsed_range": [
+            5,
+            10
+          ],
+          "unit": "seconds",
+          "quantity": "time to first observed failure"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/66ceb8a70f3e5f91f03afd9aebd48d7b51d27961/asyncpg/protocol/protocol.pyx#L156-L165",
+          "sample_kind": "Historical client path on a cached prepared statement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bind_uses_saved_statement_name": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338751982",
+          "sample_kind": "Backend pooling mode confirmed in the affected deployment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "transaction"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338992149",
+          "sample_kind": "Reporter’s retest after the pooling-mode change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "session",
+          "reported_problem_resolved": true,
+          "follow_up_duration_s": null
+        },
+        {
+          "id": 7,
+          "source": "https://www.pgbouncer.org/2023/10/pgbouncer-1-21-0",
+          "sample_kind": "Later PgBouncer support boundary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release": "1.21.0",
+          "named_prepared_statement_support_added": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The specific PgBouncer patch and identities of the backends at individual failures were not captured. The standalone environment and workload differ from the service; the intervals cannot be used as statement latency, throughput, or a version speedup. The report predates the later named-statement support.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338717152": "baa0bcfc0c932589bfd9533db6d17f63316ffd3dc814e44016dc9e57cd193b20",
+    "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338751982": "a34a4ca3e097de90d34b9fb3ead2ad139987f579786183fe972049a52d2e079a",
+    "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338992149": "00f7f260c9be6f851a28cb9c8a72bb8d91349932d7aa24f35e20509e38d9c12b",
+    "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338439870": "0b5ed615ad9fac5d2583204c81626fd1d83ee4c0e8330e31c3132f7354152ce1",
+    "https://github.com/MagicStack/asyncpg/issues/121#issuecomment-338712138": "ab4ea77affd27520a754276b4bcf302f8a2c22725bcceccd6453fc60974215e8"
+  },
+  "discussion_coverage": {
+    "captured_comments": 33,
+    "upstream_comment_count": 33
+  },
+  "source_versions": {
+    "v0.10.1": "66ceb8a70f3e5f91f03afd9aebd48d7b51d27961",
+    "pgbouncer_1_7_2": "fe131277f5dc339bbbb8397b2b08d3a7487efbb6"
+  },
+  "later_release": {
+    "url": "https://www.pgbouncer.org/2023/10/pgbouncer-1-21-0",
+    "version": "1.21.0",
+    "relevant_paragraph_sha256": "a60c2c867c775bb772f24a8abf65efd7aa0fd9424b49e73ab7014fb2994a4193"
+  }
+}
