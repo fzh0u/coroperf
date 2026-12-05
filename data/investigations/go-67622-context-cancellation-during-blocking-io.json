@@ -1,0 +1,138 @@
+{
+  "checked_at": "2026-12-05T20:18:19.341358+00:00",
+  "discovery_issue_id": "golang--go--67622",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A context check between copy steps cannot wake a generic Read or Write already in progress. For example, io.Pipe has no internal data buffer and a write waits for the corresponding reads or for the pipe to close. The proposal’s first sketch declares a 1,024-byte buffer. Its two-worker alternative declares two such buffers and can return before the workers finish. The issue supplies no measured cancellation latency.",
+    "zh-CN": "复制循环在两步之间检查上下文，无法借此唤醒已经进入的普通 Read 或 Write。例如 io.Pipe 没有内部数据缓冲，写入会等待读端接收数据或管道关闭。提案的第一个示例声明一个 1,024 字节缓冲区，另一个示例用了两个同样大小的缓冲区，调用方可能在两个工作协程结束前返回。报告没有测量取消耗时。"
+  },
+  "issue": "https://github.com/golang/go/issues/67622",
+  "source_issue_body_sha256": "109676730b37bdfede54025807cf6884ef72ec0bf0f6d1375ca46c1ed83cae03",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-05T01:00:19Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The standard interfaces and the io.Pipe implementation confirm the cancellation boundary in the examples. The referenced release is a source snapshot for comparison.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/io/io.go#L86-L88",
+      "file_sha256": "2c4401f57a3cf71077dd3cdd4d714612bf892e25011d4ff7965140c01dd1feb8",
+      "scope": "The ordinary Reader interface accepts a byte slice."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/io/io.go#L99-L101",
+      "file_sha256": "2c4401f57a3cf71077dd3cdd4d714612bf892e25011d4ff7965140c01dd1feb8",
+      "scope": "The ordinary Writer interface accepts a byte slice."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/io/pipe.go#L180-L190",
+      "file_sha256": "75ef56f505592fcffb188bf7660c6ea6abede3f2701b500d6946fa519c37e233",
+      "scope": "io.Pipe transfers data directly between writes and matching reads."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/io/pipe.go#L50-L64",
+      "file_sha256": "75ef56f505592fcffb188bf7660c6ea6abede3f2701b500d6946fa519c37e233",
+      "scope": "A waiting pipe reader selects the pipe writer channel or the pipe’s own close signal."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/io/pipe.go#L85-L93",
+      "file_sha256": "75ef56f505592fcffb188bf7660c6ea6abede3f2701b500d6946fa519c37e233",
+      "scope": "A waiting pipe writer selects the reader rendezvous or pipe closure."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/context/context.go#L297-L311",
+      "file_sha256": "1f130bea835bec065d4867feb55374ac828bc3e78407e07aea3c11f80c6100b5",
+      "scope": "AfterFunc invokes its callback in a goroutine. Its stop function does not join the callback."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Proposal examples compared with Go 1.22.4 standard library source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/golang/go/issues/67622",
+          "sample_kind": "First copy sketch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "declared_data_buffers": 1,
+          "declared_buffer_bytes": 1024
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/issues/67622",
+          "sample_kind": "Two-worker copy sketch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "declared_data_buffers": 2,
+          "declared_bytes_per_buffer": 1024,
+          "total_declared_buffer_bytes": 2048,
+          "errgroup_workers": 2,
+          "measured_heap_bytes": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/io/io.go#L86-L88",
+          "sample_kind": "Reference I/O interface",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "read_accepts_context": false,
+          "write_accepts_context": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/io/pipe.go#L180-L190",
+          "sample_kind": "io.Pipe rendezvous",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pipe_internal_data_buffer_bytes": 0,
+          "write_waits_for_consuming_reads": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/golang/go/blob/ace5bb40d027b718b67556afcd31bf54cff050ab/src/context/context.go#L297-L311",
+          "sample_kind": "AfterFunc callback completion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "callback_uses_own_goroutine": true,
+          "stop_waits_for_callback_completion": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/golang/go/issues/67622",
+          "sample_kind": "Proposed fallback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "generic_fallback_checks_context_before_io": true,
+          "report_contains_cancellation_latency": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Declared buffer sizes are not heap profiles. The report gives no clock readings, worker lifetimes or application-level regression.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "go1.22.4": "ace5bb40d027b718b67556afcd31bf54cff050ab"
+  }
+}
