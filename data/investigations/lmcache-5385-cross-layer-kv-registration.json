@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-05T14:23:55.211825+00:00",
+  "discovery_issue_id": "lmcache--lmcache--5385",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "LMCache 0.5.4 and 0.5.5 wrap part of a cross-layer KV tensor in a list when reading its block count. This layout reads the tensor’s first dimension, so registration fails and the worker reports a 300 s timeout. After changing the server and trimming blocks on the client, the reporter stored 2,304 tokens in 0.262 s and retrieved them on another L40S in 0.008 s. That engine took 0.18 s for the repeated prompt and 0.40 s for a different prompt of equal length.",
+    "zh-CN": "LMCache 0.5.4 和 0.5.5 在读取跨层 KV 缓存的块数时，把张量的一部分包装成了列表。该布局需要读取张量的第一个维度。注册失败，工作进程报 300 秒超时。报告人修改服务端并在客户端裁齐块数后，存入 2,304 个 token 用了 0.262 秒，在另一张 L40S 上读回用了 0.008 秒。该引擎处理重复提示词耗时 0.18 秒，处理另一条等长提示词耗时 0.40 秒。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/5385",
+  "source_issue_body_sha256": "460614998545a97ac71319b19d05b35fa995d63d5a8cd6ba60e3fa77cf4b0da9",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-28T01:39:58Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The registration traceback and both release versions identify the list/tensor mismatch in the cross-layer block count.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11b8ed191631e6f098b8038235823f1a410b24/lmcache/v1/kv_layer_groups.py#L373-L380",
+      "file_sha256": "355ca458aa52d11efb731052b09ad693ab1ca02defb1ad3742a870268757a795",
+      "scope": "In 0.5.4 the grouping code wraps the indexed element in a list."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/kv_layer_groups.py#L403-L412",
+      "file_sha256": "c388167128930fcd0ff6512935859a1de94ffa6fd0a9d1cfd9ab5d833c8f374f",
+      "scope": "The 0.5.5 registration path passes a list while looking up the number of blocks."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/gpu_connector/kv_format/specs/nb_nl_two_nh_bs_hs.py#L22-L35",
+      "file_sha256": "fa7af679e45d1bb66414c78fb05201b46346eac3218a20e72afbbe1c4ffd76b5",
+      "scope": "The TensorRT-LLM cross-layer layout uses axis zero of the tensor for its block count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / CUDA",
+      "runtime": "LMCache 0.5.4 and 0.5.5, TensorRT-LLM 1.3.0rc28, upstream L40S test",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/5385",
+          "sample_kind": "Registration timeout in the worker log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timeout_message_s": 300.0,
+          "engine": "TensorRT-LLM 1.3.0rc28",
+          "server_releases": [
+            "0.5.4",
+            "0.5.5"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/kv_layer_groups.py#L403-L412",
+          "sample_kind": "Argument passed at registration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "argument_type": "list",
+          "reported_pool_tensor_rank": 6
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/gpu_connector/kv_format/specs/nb_nl_two_nh_bs_hs.py#L22-L35",
+          "sample_kind": "Block count in the fused layout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_argument_type": "tensor",
+          "block_axis": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/5385",
+          "sample_kind": "Reporter test after server and client changes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpus": 2,
+          "gpu_model": "L40S",
+          "prompt_tokens": 2401,
+          "stored_tokens": 2304,
+          "store_s": 0.262,
+          "retrieved_tokens": 2304,
+          "retrieve_s": 0.008
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/5385",
+          "sample_kind": "End-to-end times from engine B",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "same_prompt_s": 0.18,
+          "different_same_length_prompt_s": 0.4,
+          "reported_cached_tokens": 2304,
+          "registration_change_only_benchmark": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The successful two-engine test includes a client-side block trim as well as the server change. The different equal-length prompt is a comparator. The report gives no timing for the server change alone.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}
