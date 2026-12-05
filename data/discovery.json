@@ -58897,6 +58897,26 @@
         "https://fzh0u.github.io/coroperf/data/investigations/asyncpg-1155-multihost-connection-time-budget.json"
       ],
       "reviewed_at": "2026-12-05T13:19:28.782638+00:00"
+    },
+    "lmcache--lmcache--5123": {
+      "status": "excluded_after_review",
+      "reason": "LMCache 0.5.5 groups by model and KV rank, while the native Redis batch expects objects of equal size. Including object group changed BF16 persisted keys from 5/0 to 5/5.",
+      "reason_zh": "LMCache 0.5.5 按模型和 KV rank 分批，原生 Redis 批次要求对象等长。按对象组进一步分批后，BF16 两组写入的键数从 5/0 变为 5/5。",
+      "sources": [
+        "https://github.com/LMCache/LMCache/issues/5123",
+        "https://fzh0u.github.io/coroperf/data/investigations/lmcache-5123-redis-hybrid-group-batch-sizes.json"
+      ],
+      "reviewed_at": "2026-12-05T13:28:03.470128+00:00"
+    },
+    "reactor--reactor-core--1186": {
+      "status": "excluded_after_review",
+      "reason": "switchIfEmpty follows flatMapMany, so a successful lookup with an empty mapped result subscribes to the deferred alternate once. Release source confirms the extra subscription.",
+      "reason_zh": "switchIfEmpty 位于 flatMapMany 下游，命中查询后若映射结果为空，也会订阅备用分支一次。发布版源码解释了这次额外订阅。",
+      "sources": [
+        "https://github.com/reactor/reactor-core/issues/1186",
+        "https://fzh0u.github.io/coroperf/data/investigations/reactor-1186-empty-result-fallback-subscription.json"
+      ],
+      "reviewed_at": "2026-12-05T13:29:29.082799+00:00"
     }
   },
   "supplemental_records": [
@@ -65235,6 +65255,33 @@
       "summary_zh": "asyncpg 0.32.0 按顺序尝试地址，整个连接调用共用一个超时预算。后续报告中，预算设为 5 秒和 80 秒时，调用分别历时 5.0 秒和 80.1 秒。原报告的环境里，首个地址耗时约 75 秒，80 秒预算还剩约 5 秒可用于后续地址。",
       "path": "data/investigations/asyncpg-1155-multihost-connection-time-budget.json",
       "checked_at": "2026-12-05T13:19:28.782638+00:00"
+    },
+    {
+      "id": "lmcache-5123-redis-hybrid-group-batch-sizes",
+      "title": "LMCache #5123 · Redis writes mixed two KV groups with different object sizes",
+      "title_zh": "LMCache #5123 · 两个 KV 组的对象大小不同，却被放进同一个 Redis 写入批次",
+      "summary": "LMCache 0.5.5 groups stores by model and KV rank. Redis expects every buffer in a batch to match the first buffer’s size. In a BF16 follow-up run, five warnings accompanied five stored keys from group 0 and none from group 1. Adding the object group to the batching key yielded five keys from each group without warnings. The same change took FP8 from two failed stores to zero.",
+      "summary_zh": "LMCache 0.5.5 按模型和 KV rank 分批，Redis 要求每个对象的大小与批内首个对象相同。上游 BF16 测试出现 5 条写入失败警告，第 0、1 组各写入 5、0 个键。按对象组进一步分批后，两组各写入 5 个键，警告消失。FP8 测试的写入失败数也从 2 降至 0。",
+      "path": "data/investigations/lmcache-5123-redis-hybrid-group-batch-sizes.json",
+      "checked_at": "2026-12-05T13:28:03.470128+00:00"
+    },
+    {
+      "id": "sglang-12228-deepgemm-startup-phase-timings",
+      "title": "SGLang #12228 · Rank logs separate weight loading from DeepGEMM startup",
+      "title_zh": "SGLang #12228 · 从各 rank 的日志区分权重加载与 DeepGEMM 启动",
+      "summary": "Ranks 8–15 logged 4–5 seconds for distributed initialization and 15–16 seconds for weight loading at one-second timestamp resolution. Each logged a 56.43 GB decrease in available device memory across weight loading. Both phases completed on all eight ranks shown. Later reports disagree on whether disabling precompilation resolved the DeepGEMM symptom.",
+      "summary_zh": "日志覆盖 rank 8 至 15。按同一 rank 的秒级时间戳配对，分布式初始化历时 4 至 5 秒，权重加载历时 15 至 16 秒。8 个 rank 都完成了这两个阶段，各自记录的权重加载前后可用显存差均为 56.43 GB。后续报告对关闭预编译能否消除 DeepGEMM 异常给出了不同结果。",
+      "path": "data/investigations/sglang-12228-deepgemm-startup-phase-timings.json",
+      "checked_at": "2026-12-05T13:28:09.061179+00:00"
+    },
+    {
+      "id": "reactor-1186-empty-result-fallback-subscription",
+      "title": "Reactor #1186 · An empty mapped result also subscribes to the fallback",
+      "title_zh": "Reactor #1186 · 查询命中后，映射结果为空仍会订阅备用分支",
+      "summary": "The example places switchIfEmpty after flatMapMany. A successful lookup invokes the mapper once. If its result emits no items, the deferred alternate is also subscribed once. If it emits an item, there is no alternate subscription. This explains the extra branch work without requiring a second lookup. The discussion gives no latency or database-call measurements.",
+      "summary_zh": "示例把 switchIfEmpty 放在 flatMapMany 之后。查询命中会调用一次映射函数。映射结果为空时，备用分支也会被订阅一次；映射结果至少发出一项时，备用分支订阅数为零。这解释了同一次查询为何可能执行两个分支。讨论没有给出耗时或数据库调用计数。",
+      "path": "data/investigations/reactor-1186-empty-result-fallback-subscription.json",
+      "checked_at": "2026-12-05T13:29:29.082799+00:00"
     }
   ],
   "deferred_registry": [
@@ -92615,14 +92662,14 @@
     "previous_observed_at": "2026-12-05T10:13:36+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T13:19:44+00:00",
+  "ledger_refreshed_at": "2026-12-05T13:29:53+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T13:19:44+00:00",
+    "assembled_at": "2026-12-05T13:29:53+00:00",
     "comparison_reported_at": "2026-12-05T12:15:00+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1179,
+    "review_decisions": 1181,
     "new_review_decision_ids": [
       "ai-dynamo--dynamo--20098",
       "apache--datafusion--25804",
@@ -92630,6 +92677,7 @@
       "apache--datafusion-ballista--2881",
       "dotnet--runtime--137980",
       "kvcache-ai--mooncake--936",
+      "lmcache--lmcache--5123",
       "lmcache--lmcache--5164",
       "lmcache--lmcache--627",
       "lmcache--lmcache--6517",
@@ -92639,6 +92687,7 @@
       "netty--netty--7833",
       "pgjdbc--pgjdbc--4338",
       "ray-project--ray--15495",
+      "reactor--reactor-core--1186",
       "reactor--reactor-core--1228",
       "reactor--reactor-core--570",
       "sgl-project--sglang--20865",

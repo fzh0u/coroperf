@@ -1,0 +1,131 @@
+{
+  "checked_at": "2026-12-05T13:28:03.470128+00:00",
+  "discovery_issue_id": "lmcache--lmcache--5123",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "LMCache 0.5.5 groups stores by model and KV rank. Redis expects every buffer in a batch to match the first buffer’s size. In a BF16 follow-up run, five warnings accompanied five stored keys from group 0 and none from group 1. Adding the object group to the batching key yielded five keys from each group without warnings. The same change took FP8 from two failed stores to zero.",
+    "zh-CN": "LMCache 0.5.5 按模型和 KV rank 分批，Redis 要求每个对象的大小与批内首个对象相同。上游 BF16 测试出现 5 条写入失败警告，第 0、1 组各写入 5、0 个键。按对象组进一步分批后，两组各写入 5 个键，警告消失。FP8 测试的写入失败数也从 2 降至 0。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/5123",
+  "source_issue_body_sha256": "13cb87861d44a6fd341c002d6c13096946f53c5c7c9be21afde57b2b6477d0aa",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-16T06:19:12Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The pinned versions of the controller and connector explain the follow-up group-level persistence counts. The grouping change succeeded on both KV data types in that report.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/distributed/storage_controllers/store_controller.py#L49-L64",
+      "file_sha256": "efcd066b400d7122ee0af24f405a1b4f0e16b490fb1a44500cb92bc66c3f1d7a",
+      "scope": "The grouping key contains model name and KV rank; objects in different KV groups may share those fields."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/distributed/storage_controllers/store_controller.py#L569-L574",
+      "file_sha256": "efcd066b400d7122ee0af24f405a1b4f0e16b490fb1a44500cb92bc66c3f1d7a",
+      "scope": "Each bucket is treated as a single shape for submission."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/distributed/l2_adapters/native_connector_l2_adapter.py#L189-L204",
+      "file_sha256": "8a32431d7046f3a3ed252925913eebdab536f6658bb9f4e05c8e75f44872fd11",
+      "scope": "The adapter submits the list of buffers as one batch."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/distributed/l2_adapters/resp_l2_adapter.py#L125-L138",
+      "file_sha256": "2d39068619ef9370b800e163221b8c1ee7f277af991428cdf6b7675a6f319a75",
+      "scope": "The RESP adapter selects the native Redis client."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/csrc/storage_backends/connector_pybind_utils.h#L98-L109",
+      "file_sha256": "bad63fd76b81e1cfcb660b22a6900896fdcaf71d9e9d46c3e6db9e88d22ee2d5",
+      "scope": "The binding takes the expected size from the first buffer in the batch."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/csrc/storage_backends/redis/connector.cpp#L282-L290",
+      "file_sha256": "d21dc3a0efd9e06be440ed9b9b2a630c317d57f4079b5acaabfdf05fa594af64",
+      "scope": "The native Redis write checks each buffer against that expected size."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / C++",
+      "runtime": "LMCache 0.5.5 MP store controller with native Redis, BF16 and FP8 KV follow-up",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/lmcache/v1/distributed/storage_controllers/store_controller.py#L49-L64",
+          "sample_kind": "LMCache 0.5.5 store controller grouping",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "grouping_fields": [
+            "model_name",
+            "kv_rank"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/05a013b29da78cf2321b9b46ec5039dde2fb0bb0/csrc/storage_backends/connector_pybind_utils.h#L98-L109",
+          "sample_kind": "Native Redis batch size convention",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reference_buffer_index": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/5123#issuecomment-5689065058",
+          "sample_kind": "BF16 KV, before and after grouping by object group",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_failed_store_warnings": 5,
+          "baseline_persisted_keys_by_group": [
+            5,
+            0
+          ],
+          "regrouped_failed_store_warnings": 0,
+          "regrouped_persisted_keys_by_group": [
+            5,
+            5
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/5123#issuecomment-5689065058",
+          "sample_kind": "FP8 KV, before and after the same change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_failed_stores": 2,
+          "baseline_groups_with_keys": [
+            0
+          ],
+          "regrouped_failed_stores": 0,
+          "regrouped_groups_with_keys": [
+            0,
+            1
+          ],
+          "exact_key_counts": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The before/after counts belong to a follow-up on Qwen3.5-0.8B. The opening post gives a warning, and no per-group counts. No cache-hit rate or serving latency was measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/5123#issuecomment-5689065058": "5c652c708eaa012c4c6d7c4764c997f5f44e2ca64fdeb34874e4f736f300e2dc"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}

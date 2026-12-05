@@ -1,0 +1,106 @@
+{
+  "checked_at": "2026-12-05T13:29:29.082799+00:00",
+  "discovery_issue_id": "reactor--reactor-core--1186",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The example places switchIfEmpty after flatMapMany. A successful lookup invokes the mapper once. If its result emits no items, the deferred alternate is also subscribed once. If it emits an item, there is no alternate subscription. This explains the extra branch work without requiring a second lookup. The discussion gives no latency or database-call measurements.",
+    "zh-CN": "示例把 switchIfEmpty 放在 flatMapMany 之后。查询命中会调用一次映射函数。映射结果为空时，备用分支也会被订阅一次；映射结果至少发出一项时，备用分支订阅数为零。这解释了同一次查询为何可能执行两个分支。讨论没有给出耗时或数据库调用计数。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/1186",
+  "source_issue_body_sha256": "05d4599f6738788f29bffac33d202bf969548fffe601555e4225b6f1d0097d24",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-07-13T18:55:28Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The operator order accounts for the extra deferred fallback subscription when a successful lookup maps to an empty publisher.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8e863ef66b662086bc8fbcd24b05ffb33fd6d952/reactor-core/src/main/java/reactor/core/publisher/MonoFlatMapMany.java#L146-L155",
+      "file_sha256": "9245c64c554b8bf34fca18663fdfa45a9e4ced07bb767e18f6174a3f350d747a",
+      "scope": "flatMapMany runs the mapper when the source produces a value."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8e863ef66b662086bc8fbcd24b05ffb33fd6d952/reactor-core/src/main/java/reactor/core/publisher/MonoFlatMapMany.java#L170-L178",
+      "file_sha256": "9245c64c554b8bf34fca18663fdfa45a9e4ced07bb767e18f6174a3f350d747a",
+      "scope": "An empty scalar result is propagated as completion without an item."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8e863ef66b662086bc8fbcd24b05ffb33fd6d952/reactor-core/src/main/java/reactor/core/publisher/FluxSwitchIfEmpty.java#L61-L79",
+      "file_sha256": "5f7bddfe37755b8dbae6137d1e2c71284ef74ac6b4390b73db308246798c62e0",
+      "scope": "switchIfEmpty records an upstream item in onNext; on empty completion, it subscribes to its alternate once."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8e863ef66b662086bc8fbcd24b05ffb33fd6d952/reactor-core/src/test/java/reactor/core/publisher/FluxSwitchIfEmptyTest.java#L73-L82",
+      "file_sha256": "f2d13647f6230088361bdc08b07531703d34f84df7f70c195ce855428ed9d115",
+      "scope": "An existing unit test expects the alternate value 10 when the upstream completes empty."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core 3.2.9.RELEASE and the deferred-fallback example in the issue discussion",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/1186#issuecomment-505575896",
+          "sample_kind": "Issue example, lookup emits and mapped result completes empty",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mapper_calls": 1,
+          "deferred_alternate_subscriptions": 1,
+          "count_basis": "operator semantics per subscription"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/blob/8e863ef66b662086bc8fbcd24b05ffb33fd6d952/reactor-core/src/main/java/reactor/core/publisher/FluxSwitchIfEmpty.java#L61-L79",
+          "sample_kind": "Lookup emits and mapped result emits at least one item",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mapper_calls": 1,
+          "deferred_alternate_subscriptions": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/blob/8e863ef66b662086bc8fbcd24b05ffb33fd6d952/reactor-core/src/main/java/reactor/core/publisher/FluxSwitchIfEmpty.java#L61-L79",
+          "sample_kind": "Lookup completes empty",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mapper_calls": 0,
+          "deferred_alternate_subscriptions": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/blob/8e863ef66b662086bc8fbcd24b05ffb33fd6d952/reactor-core/src/test/java/reactor/core/publisher/FluxSwitchIfEmptyTest.java#L73-L82",
+          "sample_kind": "Published operator unit test expectation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_alternate_value": 10,
+          "wall_time_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Counts are per subscription, derived from the issue example and release source. The example does not report end-to-end latency or observed database calls.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/1186#issuecomment-505575896": "e634837ed415984b5ccd84ee5d171e6e82b243075820febdfa241713b5e35f9f",
+    "https://github.com/reactor/reactor-core/issues/1186#issuecomment-1072269344": "6ec3629bee0a4a3ed71cd1e87e32c083b8a9fc37f4fc6741222e4a7a2d0e6636"
+  },
+  "discussion_coverage": {
+    "captured_comments": 19,
+    "upstream_comment_count": 19
+  }
+}
