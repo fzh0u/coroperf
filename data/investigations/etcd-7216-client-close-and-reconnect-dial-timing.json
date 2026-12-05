@@ -1,0 +1,127 @@
+{
+  "checked_at": "2026-12-05T20:00:51.466584+00:00",
+  "discovery_issue_id": "etcd-io--etcd--7216",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The recorded goroutine was inside a gRPC reconnect. In etcd 3.0.16 the dialer checks cancellation before entering a network call that accepts only a duration. Closing the client therefore does not interrupt that call once it has started. The vendored gRPC code budgets at least 20 s per reconnect attempt. The reporter gives post-close waits of 20 s and 60 s for client dial timeouts of 1 s and 5 s. There are no exact goroutine exit timestamps to establish when the second wait ended or why it needed 60 s.",
+    "zh-CN": "协程栈停在 gRPC 重连拨号。etcd 3.0.16 在调用网络拨号前检查取消，随后只传入时长，关闭客户端无法中断已经开始的这次拨号。随版本分发的 gRPC 为重连尝试设置了至少 20 秒的预算。报告者将客户端拨号超时设为 1 秒和 5 秒，分别在关闭后等待 20 秒和 60 秒再检查。记录没有协程退出时间戳，60 秒的具体成因仍待确认。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/7216",
+  "source_issue_body_sha256": "eb17230b289b5f45bcab3e561962664566a9526c50b053770d3bdd61ef689415",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-08-28T01:32:26Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The stack and tagged source identify an in-flight duration-only reconnect dial as the reason the goroutine could outlive Close.",
+  "source_lines": [
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/a23109a0c6797119034e613af435ecfaa09e5723/clientv3/client.go#L87-L91",
+      "file_sha256": "91768653fbd9de7e47417609b9630193502127998606752e768005f8890ae8bc",
+      "scope": "Close cancels the client context and closes the gRPC connection."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/a23109a0c6797119034e613af435ecfaa09e5723/clientv3/client.go#L159-L171",
+      "file_sha256": "91768653fbd9de7e47417609b9630193502127998606752e768005f8890ae8bc",
+      "scope": "The client checks its context before calling the duration-only network dialer."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/a23109a0c6797119034e613af435ecfaa09e5723/cmd/vendor/google.golang.org/grpc/clientconn.go#L191-L206",
+      "file_sha256": "9376e33e2b98f4d6869950a5e2e56e23f31d93de918c596c5aa9e3136d23f447",
+      "scope": "The vendored gRPC adapter turns the context deadline into a duration for each call."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/a23109a0c6797119034e613af435ecfaa09e5723/cmd/vendor/google.golang.org/grpc/clientconn.go#L76-L81",
+      "file_sha256": "9376e33e2b98f4d6869950a5e2e56e23f31d93de918c596c5aa9e3136d23f447",
+      "scope": "The vendored gRPC transport reserves a minimum budget for a reconnect attempt."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/a23109a0c6797119034e613af435ecfaa09e5723/cmd/vendor/google.golang.org/grpc/clientconn.go#L641-L649",
+      "file_sha256": "9376e33e2b98f4d6869950a5e2e56e23f31d93de918c596c5aa9e3136d23f447",
+      "scope": "The reconnect budget is the larger of the backoff and the minimum, subject to the parent context."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/a23109a0c6797119034e613af435ecfaa09e5723/cmd/vendor/google.golang.org/grpc/transport/http2_client.go#L110-L114",
+      "file_sha256": "9c13164be79eaf29ffb345e01ae035c6e9548abd537a64ec5749f6eea3d59dc8",
+      "scope": "The recorded transport stack matches this call into the installed dialer."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd 3.0.16 at the reported revision with its vendored gRPC implementation",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/7216",
+          "sample_kind": "Reporter post-close waits",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_client_dial_timeout_s": [
+            1,
+            5
+          ],
+          "reported_wait_before_check_s": [
+            20,
+            60
+          ],
+          "reported_lingering_goroutines": 1,
+          "exact_exit_timestamps": null,
+          "close_call_duration_s": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/blob/a23109a0c6797119034e613af435ecfaa09e5723/clientv3/client.go#L159-L171",
+          "sample_kind": "Cancellation boundary in clientv3 dialer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "context_checked_before_network_dial": true,
+          "network_dial_accepts_client_context": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/blob/a23109a0c6797119034e613af435ecfaa09e5723/cmd/vendor/google.golang.org/grpc/clientconn.go#L76-L81",
+          "sample_kind": "gRPC reconnect attempt budget",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "minimum_configured_attempt_budget_s": 20,
+          "uses_larger_backoff_when_present": true,
+          "deadline_forwarded_to_network_as_duration": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/issues/7216#issuecomment-274928331",
+          "sample_kind": "Shutdown stack attribution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "observed_path": "transport monitor reconnect through net.DialTimeout",
+          "sixty_second_wait_explained": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reported sleep intervals do not measure how long Close itself blocked. The evidence gives no exact lifetime, retry count, or fixed relationship between DialTimeout and exit time.",
+  "upstream_comment_sha256": {
+    "https://github.com/etcd-io/etcd/issues/7216#issuecomment-274928331": "afb43f1ac487d7334220d07f19dcd44ccc9c937402dd96fc81bee6c8c58e9200"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "reported etcd revision": "a23109a0c6797119034e613af435ecfaa09e5723"
+  }
+}

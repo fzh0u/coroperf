@@ -1,0 +1,131 @@
+{
+  "checked_at": "2026-12-05T20:00:51.782618+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--1652",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "MariaDB supplied no result columns at prepare time and one column when the statement ran. MySqlConnector 2.6.0 retained the old prepared column count, so reuse failed when the server omitted the metadata on a later result. Version 2.6.1 updates the cache from execution-time metadata. Its regression test prepares once and checks three executions, each returning one row and one ID. The issue provides no execution latency.",
+    "zh-CN": "MariaDB 在准备语句时给出零个结果列，在执行时返回一列。MySqlConnector 2.6.0 沿用了准备阶段的列数，服务端后续省略列定义时，读取器就会因列数不符而报错。2.6.1 改为用执行时的元数据更新缓存。回归测试准备一次、执行三次，每次检查返回一行和一个 ID。报告没有执行耗时。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/1652",
+  "source_issue_body_sha256": "35fe59e44c5c9b7f4b62cae5f1af0e1b182264ba58158ed10afa2547d47d0e6a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-06-25T00:21:01Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported mismatch, tagged result-reader changes and release confirmation establish why cached prepared metadata could have the wrong column count.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/a22686664c33a3d6fa0a301dc36be562ec3feeea/src/MySqlConnector/Core/ResultSet.cs#L112-L120",
+      "file_sha256": "dcc47618a18f6eb304843be57afdaa2267f881c13d5f753cfa28e89b07c09960",
+      "scope": "When the server omits metadata, the result reader compares the prepared definition count with the execution-time column count."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/a22686664c33a3d6fa0a301dc36be562ec3feeea/src/MySqlConnector/Core/ResultSet.cs#L133-L139",
+      "file_sha256": "dcc47618a18f6eb304843be57afdaa2267f881c13d5f753cfa28e89b07c09960",
+      "scope": "The older reader obtains the existing array without resizing it to the newly returned column count."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/5802bd06d4e0787215b9f7acc4c8f8cf4ee8de8a/src/MySqlConnector/Core/ResultSet.cs#L134-L145",
+      "file_sha256": "8a9599118381cc702e638b5134bafe2e77cb58c0214ea0e9e0c09c29bc787042",
+      "scope": "The release allocates or resizes the prepared statement column array when new metadata arrives."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/5802bd06d4e0787215b9f7acc4c8f8cf4ee8de8a/src/MySqlConnector/Core/ResultSet.cs#L157-L163",
+      "file_sha256": "8a9599118381cc702e638b5134bafe2e77cb58c0214ea0e9e0c09c29bc787042",
+      "scope": "The execution-time definition is copied into the statement cache for reuse."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/5802bd06d4e0787215b9f7acc4c8f8cf4ee8de8a/tests/IntegrationTests/PreparedCommandTests.cs#L261-L276",
+      "file_sha256": "4b76d1ce784c6c7b56c48695dab99de2a90b4f1309d07cfdafeacecc38be7ed3",
+      "scope": "The regression test prepares once, executes three times, and asserts the returned name, row ID and row count each time."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 2.6.0 and 2.6.1 with MariaDB 11.8.8 in the report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1652",
+          "sample_kind": "Reported metadata mismatch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prepare_time_column_count": 0,
+          "execution_result_column_count": 1,
+          "server": "MariaDB 11.8.8",
+          "connector": "2.6.0"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/a22686664c33a3d6fa0a301dc36be562ec3feeea/src/MySqlConnector/Core/ResultSet.cs#L112-L120",
+          "sample_kind": "Cached column lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "metadata_reused_when_omitted_by_server": true,
+          "stale_column_count": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/5802bd06d4e0787215b9f7acc4c8f8cf4ee8de8a/src/MySqlConnector/Core/ResultSet.cs#L134-L145",
+          "sample_kind": "Fixed execution-time cache update",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "replaces_cache_if_count_changed": true,
+          "stores_execution_time_definition": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/5802bd06d4e0787215b9f7acc4c8f8cf4ee8de8a/tests/IntegrationTests/PreparedCommandTests.cs#L261-L276",
+          "sample_kind": "Tagged regression test expectations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prepare_calls": 1,
+          "executions": 3,
+          "expected_rows_per_execution": 1,
+          "expected_returned_ids": [
+            1,
+            2,
+            3
+          ],
+          "per_execution_elapsed_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1652#issuecomment-4794730198",
+          "sample_kind": "Upstream release confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fixed_version": "2.6.1"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The three executions are regression-test expectations. No benchmark, latency comparison or local database execution is included.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/1652#issuecomment-4794730198": "954a48f34807039557b9f35d43be60d4fcbecfe0e9f1e81d55cb2de4a88dc0b9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "2.6.0": "a22686664c33a3d6fa0a301dc36be562ec3feeea",
+    "2.6.1": "5802bd06d4e0787215b9f7acc4c8f8cf4ee8de8a"
+  }
+}
