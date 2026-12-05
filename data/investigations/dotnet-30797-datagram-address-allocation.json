@@ -1,0 +1,92 @@
+{
+  "checked_at": "2026-12-05T08:33:05.348703+00:00",
+  "discovery_issue_id": "dotnet--runtime--30797",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter counted 12 address-related allocations for one IPv4 receive/send pair using EndPoint. The historical socket path took a snapshot and serialized the endpoint. The .NET 8 SocketAddress overloads reuse the caller’s address buffer for both calls and update the received address length in place.",
+    "zh-CN": "报告人在旧 EndPoint 接口上统计到，一次 IPv4 接收加一次发送共分配 12 个地址相关对象。旧代码会复制端点并将其序列化。.NET 8 的 SocketAddress 重载在收发时复用调用方提供的地址缓冲区，接收完成后原地更新有效长度。"
+  },
+  "issue": "https://github.com/dotnet/runtime/issues/30797",
+  "source_issue_body_sha256": "7576e48e92cce8a6aa49c39eb37bd60c3bc7ab109f8be5b98e74dd9aa63c74a2",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-09-08T19:02:16Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The allocation inventory and historical implementation identify address conversion as a source of per-operation allocations. The released implementation confirms buffer reuse.",
+  "source_lines": [
+    {
+      "url": "https://github.com/dotnet/corefx/blob/4ac4c0367003fe3973a3648eb0715ddb0e3bbcea/src/System.Net.Sockets/src/System/Net/Sockets/Socket.cs#L4357-L4373",
+      "file_sha256": "1885ae260e84640413132972377153db60fa31ecd29cc31b22e8fa77c0ee3cd9",
+      "scope": "The .NET Core 3.0 path snapshots IP endpoints before serializing them for native socket calls."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Net.Sockets/src/System/Net/Sockets/Socket.cs#L1390-L1399",
+      "file_sha256": "4b13c3d955e26edb612c7d64788d2e3d3bce537532a666925191dc4d483450de",
+      "scope": "The .NET 8 send overload passes a view of the caller’s SocketAddress buffer to the socket layer."
+    },
+    {
+      "url": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Net.Sockets/src/System/Net/Sockets/Socket.cs#L1898-L1913",
+      "file_sha256": "4b13c3d955e26edb612c7d64788d2e3d3bce537532a666925191dc4d483450de",
+      "scope": "The .NET 8 receive overload fills the provided buffer and updates its valid length in place."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": ".NET Core 3.0 and .NET 8 synchronous datagram address handling",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dotnet/runtime/issues/30797",
+          "sample_kind": "Reporter allocation inventory for a historical IPv4 ReceiveFrom/SendTo pair",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "receive_calls": 1,
+          "send_calls": 1,
+          "ip_endpoints": 3,
+          "ip_addresses": 3,
+          "socket_addresses": 3,
+          "byte_arrays": 3,
+          "total_objects": 12
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Net.Sockets/src/System/Net/Sockets/Socket.cs#L1390-L1399",
+          "sample_kind": "Released .NET 8 synchronous send address storage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_caller_buffer": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/dotnet/runtime/blob/5535e31a712343a63f5d7d796cd874e563e5ac14/src/libraries/System.Net.Sockets/src/System/Net/Sockets/Socket.cs#L1898-L1913",
+          "sample_kind": "Released .NET 8 synchronous receive address storage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_caller_buffer": true,
+          "updates_length_in_place": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 12-object count belongs to the reporter’s legacy IPv4 pair. The source comparison does not measure GC time, throughput, or allocations elsewhere in the released runtime.",
+  "upstream_comment_sha256": {
+    "https://github.com/dotnet/runtime/issues/30797#issuecomment-1670492748": "52a66db18bd1b7bab4be8aca0de0a79851f68cf2541c7bfb61b7983753618e79"
+  },
+  "discussion_coverage": {
+    "captured_comments": 28,
+    "upstream_comment_count": 100
+  }
+}
