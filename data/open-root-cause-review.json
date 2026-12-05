@@ -4115,18 +4115,18 @@
       "url": "https://github.com/Irys-xyz/irys/issues/1879",
       "language": "Rust / Tokio / Actix",
       "stage": "follow_up",
-      "last_source_check": "2026-12-04T11:56:35+00:00",
+      "last_source_check": "2026-12-05T03:05:31.006600+00:00",
       "upstream_state": "open",
       "new_execution": true,
       "root_cause_confirmed": false,
-      "source_review_path": "data/investigations/irys-1879-audit.json",
+      "source_review_path": "data/investigations/irys-1879-worker-drain-timer.json",
       "question": {
         "en": "What was the third peer still waiting for after seven idle-worker messages?",
         "zh-CN": "第三个节点打印 7 条空闲 worker 日志后，关停还在等什么？"
       },
       "diagnosis_result": {
-        "en": "Twice the third peer produced exactly seven idle-worker messages, as in CI. Seven workers acknowledged stop and the other five reply channels closed. Actix finished waiting for all 12 receivers and graceful stop returned in 0.837 and 1.046 ms. The original 59 s wait remains unexplained.",
-        "zh-CN": "两次实测中，第三个节点和 CI 一样打印了 7 条空闲 worker 日志。7 个 worker 确认关停，其余 5 个应答通道关闭。Actix 对 12 个接收端的等待全部结束，关停分别在 0.837 和 1.046 毫秒内返回。原 CI 的 59 秒等待仍待定位。"
+        "en": "In all 16 successful controls with 12 workers per peer and worker-level tracing, the first peer took 1.003–1.012 s to stop. On that peer 47 worker tasks entered graceful draining across the runs. Each completed 1.0004–1.0022 s later, matching the one-second timer in the Actix worker. The third peer never entered that branch and returned in 0.600–1.743 ms. The upstream delay of about 59 s occurred on the third peer and still lacks a worker trace.",
+        "zh-CN": "16 次成功对照均为每个节点 12 个 worker，并采集了 worker 事件。首个节点每次关停耗时 1.003–1.012 秒。16 次中共有 47 个 worker 任务进入优雅排空分支，均在 1.0004–1.0022 秒后完成，与 Actix 的一秒定时器吻合。第三个节点均未观测到这一分支，关停仅用 0.600–1.743 毫秒。上游约 59 秒的停滞发生在第三个节点，仍缺对应 worker 轨迹。"
       },
       "known": {
         "en": "All four peers received the transaction in CI. Two peers stopped normally. The third logged graceful stop, accept-thread exit and seven idle workers before the test timed out.",
@@ -4153,8 +4153,8 @@
         "zh-CN": "将应答接收、协调任务回收线程和调用方恢复逐步对齐，找到故障中最后完成的一步。"
       },
       "limits": {
-        "en": "The single-test Linux runs used loopback traffic. The original job ran 5,493 tests and its published excerpt contains no per-worker reply outcomes.",
-        "zh-CN": "本地在 Linux 上单独运行原测试，节点通过回环网络通信。原 CI 作业共运行 5,493 项测试，公开日志节选缺少逐 worker 的应答结果。"
+        "en": "The measured controls completed. The reporter’s five-second worker setting bounds a timer check once the worker handles stop and is polled. The issue does not record which third-peer workers received stop, when they ran, or whether their reply channels closed.",
+        "zh-CN": "上述对照均已完成。五秒设置限制的是 worker 收到关停并获调度后检查的期限。原故障没有记录第三个节点的各 worker 是否收到关停、何时运行或应答通道何时关闭。"
       },
       "first_step": {
         "en": "Compare the failing third peer with match-worker-observed-01 and -08 in the audit.",
@@ -4164,7 +4164,15 @@
         "en": "A failure-time stop trace with per-worker outcomes and coordinator stacks.",
         "zh-CN": "缺少原故障中逐 worker 的关停结果和协调任务栈。"
       },
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "status_check_error": "HTTP Error 403: rate limit exceeded",
+      "source_review_result": {
+        "en": "Actix Server 2.6.0 acknowledges an idle worker immediately. A worker with connections arms a one-second timer on graceful stop. When polled after that timer, it first checks whether the connections have drained and then checks the worker shutdown deadline. The test’s five-second setting applies inside this worker branch.",
+        "zh-CN": "Actix Server 2.6.0 的空闲 worker 会立即应答。有连接的 worker 收到优雅关停后启动一秒定时器，定时器到期后被轮询时先检查连接是否已排空，再判断 worker 关停期限。测试设定的五秒时限在这一分支内部生效。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf matched each draining worker’s entry and successful completion by Tokio task ID, peer and run. Across 64 peer shutdowns, all 47 draining entries belonged to the first peer. No worker reported expiry. In the two controls where the third peer logged seven idle workers as in CI, its stop returned in 0.837 and 1.046 ms.",
+        "zh-CN": "CoroPerf 按同次运行、节点和 Tokio 任务 ID 对齐每个 worker 的排空开始和完成。64 次节点关停中，47 次进入排空分支都发生在首个节点，没有 worker 报告排空超时。两次对照的第三个节点与 CI 一样打印了 7 条空闲 worker 日志，分别在 0.837 和 1.046 毫秒内完成关停。"
+      }
     },
     {
       "id": "lightningnetwork--lnd--11656",
