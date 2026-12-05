@@ -4180,18 +4180,18 @@
       "url": "https://github.com/lightningnetwork/lnd/issues/11656",
       "language": "Go / lnd",
       "stage": "follow_up",
-      "last_source_check": "2026-12-04T11:56:35+00:00",
+      "last_source_check": "2026-12-05T03:09:23.253843+00:00",
       "upstream_state": "open",
       "new_execution": true,
       "root_cause_confirmed": false,
-      "source_review_path": "data/investigations/lnd-11656-audit.json",
+      "source_review_path": "data/investigations/lnd-11656-process-exit-deadline.json",
       "question": {
         "en": "Which shutdown callback can still be running after Alice logs the fee-estimator stop?",
         "zh-CN": "Alice 打印费率估算器关停日志后，还会执行哪些清理回调？"
       },
       "diagnosis_result": {
-        "en": "Regtest disables the fee cache, so WebAPIEstimator.Stop returns before the update-loop wait. In three traces from the restarted Alice it returned in 0.09–0.14 ms. The shutdown goroutine then closed six etcd-backed databases. The CI log cannot distinguish a stalled close from another later shutdown step.",
-        "zh-CN": "regtest 关闭费率缓存，WebAPIEstimator.Stop 会在等待更新循环之前返回。重启后的 Alice 在 3 次追踪中均于 0.09 至 0.14 毫秒内从该函数返回，随后关停 goroutine 依次关闭 6 个 etcd 数据库句柄。原日志仍无法确定挂起的是哪个关闭回调或后续步骤。"
+        "en": "The 121.27 s in the report is the duration of the entire quiescence subtest. The exact CI error identifies a 90 s timer in the etcd test harness waiting for Alice’s process to exit. After that timer fired the harness examined the node log and failed its shutdown-marker check. These two messages locate one process-exit wait and its subsequent log check.",
+        "zh-CN": "报告中的 121.27 秒是整个 quiescence 子测试的耗时。按原 CI 提交和 etcd 构建配置，错误文案对应框架等待 Alice 进程退出的 90 秒定时器。到期后，框架继续检查节点日志并报告缺少关停标记。两条报错分别对应等待进程退出和随后检查日志。"
       },
       "known": {
         "en": "In the bitcoind/etcd CI job Alice restarted during the quiescence test. The estimator-stop line was its last log entry. Alice never logged shutdown completion and the harness timed out waiting for process exit.",
@@ -4218,8 +4218,8 @@
         "zh-CN": "按进程、goroutine 和数据库名称匹配每个进入与返回事件。数据库回调来自 Go map，各次运行的先后顺序会变化。"
       },
       "limits": {
-        "en": "The local runs selected one test without coverage instrumentation. The upstream node log has no goroutine dump and does not record the later callback boundaries.",
-        "zh-CN": "本地单独运行该用例，未启用 CI 的覆盖率插桩。原现场缺少 goroutine 转储及后续回调边界。"
+        "en": "The original excerpt has no timestamps for callback entry or return, the start of cmd.Wait(), or the timer firing. It does not identify which daemon operation was active when the harness deadline expired. The callback order and timings come from completed controls.",
+        "zh-CN": "原始节选缺少各回调进出、cmd.Wait() 开始和定时器到期的时间戳。框架超时时守护进程正在执行哪个操作仍未知。回调顺序和分段耗时均取自成功对照。"
       },
       "first_step": {
         "en": "Locate the last entered callback without a recorded return in a failing restarted Alice.",
@@ -4229,7 +4229,15 @@
         "en": "A shutdown-time goroutine dump or callback trace from the failing process.",
         "zh-CN": "缺少故障进程在关停期间的 goroutine 栈或回调轨迹。"
       },
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "status_check_error": "HTTP Error 403: rate limit exceeded",
+      "source_review_result": {
+        "en": "The CI job passes dbbackend=etcd and builds the test binary with kvdb_etcd. That build sets DefaultTimeout to 60 + 30 s. WaitForProcessExit waits for cmd.Wait() or this timer, then checks the final 1,000 bytes of the node log for shutdown markers. The reported last fee-estimator line has no matching return timestamp.",
+        "zh-CN": "该 CI 作业使用 dbbackend=etcd，构建测试程序时启用了 kvdb_etcd，对应的 DefaultTimeout 为 60 加 30 秒。WaitForProcessExit 等待 cmd.Wait() 返回或定时器到期，随后在节点日志末尾 1,000 字节查找关停标记。现场最后一条估算器日志没有对应的返回时间。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf recovered all 60 shutdown observations on the restarted Alice process across three successful controls. After the estimator returned, all six database callbacks completed in each run. The first database closed was channeldb, towerclientdb and decayedlogdb respectively. The last published CI line therefore gives no fixed next database handle.",
+        "zh-CN": "CoroPerf 在 3 份成功对照中对齐了重启后的 Alice 进程全部 60 个关停观测点。估算器返回后，每次均完成 6 个数据库关闭回调，最先关闭的分别是 channeldb、towerclientdb 和 decayedlogdb。仅凭原 CI 最后一行日志无法指定接下来是哪一个数据库句柄。"
+      }
     },
     {
       "id": "wingedguardian--genesis-agi--5312",
