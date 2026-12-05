@@ -1,0 +1,119 @@
+{
+  "checked_at": "2026-12-05T18:26:07.735240+00:00",
+  "discovery_issue_id": "npgsql--npgsql--3508",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter corrected the failing version to 5.0.1.1. While the reader drained the remainder of a four-statement batch, PostgreSQL returned a syntax error. The exception skipped reader cleanup, so rollback found the connection busy. Version 5.0.2 runs cleanup before propagating that server error. The original reporter confirmed normal behavior after upgrading to 5.0.3. No rollback duration was recorded.",
+    "zh-CN": "报告者最终确认，出错的版本是 5.0.1.1。读取器处理四条语句中尚未消费的结果时，PostgreSQL 返回了语法错误。异常跳过了读取器清理，随后的回滚因连接仍忙而失败。5.0.2 会先清理读取器，再传递服务端错误。报告者确认升级到 5.0.3 后行为恢复正常，未记录回滚耗时。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/3508",
+  "source_issue_body_sha256": "0e5b538adeb4e76e29f2cc7ab2c126a085ced4330af439d2c7b3f92441bb2758",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-02-07T06:25:45Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original traceback enters Consume from Close. Release-tagged reader implementations show the cleanup order, and the reporter corrected the installed version and confirmed the successful upgrade.",
+  "source_lines": [
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/5f04309e0a95c6fde4d9719dd02e787102ea024f/src/Npgsql/NpgsqlDataReader.cs#L880-L887",
+      "file_sha256": "bf55f064bf9413e59a1663df6b1285dea42dbe28c93c80f8198c20af9c07b1db",
+      "scope": "In the original installed version, draining unread results could throw before reader cleanup."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/5f04309e0a95c6fde4d9719dd02e787102ea024f/src/Npgsql/NpgsqlDataReader.cs#L894-L902",
+      "file_sha256": "bf55f064bf9413e59a1663df6b1285dea42dbe28c93c80f8198c20af9c07b1db",
+      "scope": "The old cleanup was reached after the switch completed normally."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/c81a35c6c246ea65f8e14668f9bde3947a6b904d/src/Npgsql/NpgsqlDataReader.cs#L895-L904",
+      "file_sha256": "bcbd5d4ce67c7f929c9a170dc54b04f40fd1eef8b60102b85404ecfe79c60fd3",
+      "scope": "From 5.0.2, a server error during draining runs cleanup before rethrowing."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/c81a35c6c246ea65f8e14668f9bde3947a6b904d/src/Npgsql/NpgsqlDataReader.cs#L950-L959",
+      "file_sha256": "bcbd5d4ce67c7f929c9a170dc54b04f40fd1eef8b60102b85404ecfe79c60fd3",
+      "scope": "Cleanup releases the current reader and ends the active user operation."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/47bc5956f5d5603d3a4f3918784f1a8422725f30/src/Npgsql/NpgsqlDataReader.cs#L895-L904",
+      "file_sha256": "bcbd5d4ce67c7f929c9a170dc54b04f40fd1eef8b60102b85404ecfe79c60fd3",
+      "scope": "The release in the reporter’s successful retest retains this behavior."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql 5.0.1.1, 5.0.2 and 5.0.3 with the original PostgreSQL 13 report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/3508",
+          "sample_kind": "Application batch described by the reporter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statements": 4,
+          "result_sets_read_before_third": 2,
+          "application_read_error_result_number": 3,
+          "server_error_statement_number": 4,
+          "batch_duration_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/blob/5f04309e0a95c6fde4d9719dd02e787102ea024f/src/Npgsql/NpgsqlDataReader.cs#L880-L887",
+          "sample_kind": "Historical failure while disposing the reader",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sqlstate_in_trace": "42601",
+          "reader_cleanup_reached_on_server_error": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/blob/c81a35c6c246ea65f8e14668f9bde3947a6b904d/src/Npgsql/NpgsqlDataReader.cs#L895-L904",
+          "sample_kind": "Released behavior on a server error while draining results",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reader_cleanup_before_rethrow": true,
+          "first_tag_verified_with_change": "5.0.2"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/issues/3508#issuecomment-774595851",
+          "sample_kind": "Versions clarified by the original reporter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "failing_version": "5.0.1.1",
+          "working_retest_version": "5.0.3",
+          "rollback_latency_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Four is the statement count, and 42601 is the SQLSTATE for the server syntax error. The discussion supplies no elapsed batch time, rollback latency or throughput.",
+  "upstream_comment_sha256": {
+    "https://github.com/npgsql/npgsql/issues/3508#issuecomment-774525468": "daee635afb31a563bdf98864e842d4e10f475b95996a9d4d81ab235bdc966aaa",
+    "https://github.com/npgsql/npgsql/issues/3508#issuecomment-774595851": "eb6f8def8f8e448d62a5ea6dac5ae0044cfd8ed989722b3302c79f19707f8be3"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "v5.0.1.1": "5f04309e0a95c6fde4d9719dd02e787102ea024f",
+    "v5.0.2": "c81a35c6c246ea65f8e14668f9bde3947a6b904d",
+    "v5.0.3": "47bc5956f5d5603d3a4f3918784f1a8422725f30"
+  }
+}
