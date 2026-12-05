@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T18:31:59.610337+00:00",
+  "discovery_issue_id": "ray-project--ray--16743",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The client persisted the Dask dataframe with the Ray scheduler. When XGBoost-Ray evaluated its length in another process, the client setting did not carry over, and computation encountered an ObjectRef instead of partition data. Removing the earlier persist let the original example proceed. XGBoost-Ray PR #150 sets the Ray scheduler for five data-source methods, including row counting. Four actors and two CPUs per actor were requested. The report gives no CPU utilization or training time.",
+    "zh-CN": "客户端使用 Ray 调度器持久化了 Dask 数据帧。XGBoost-Ray 在另一个进程中求行数时没有继承这一设置，计算遇到了 Ray 对象引用。报告者确认，去掉此前的 persist 后原示例可以继续。XGBoost-Ray PR #150 为包括行数统计在内的五个数据源方法设置 Ray 调度器。示例配置了四个 actor、每个申请两个 CPU，报告未测量实际 CPU 利用率或训练耗时。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/16743",
+  "source_issue_body_sha256": "c3e713866c4a300b64188f9a56e812d214fc85d25c0e4a6217b51093ae2cdf99",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-08-26T09:34:28Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The initial ObjectRef error, the reporter’s workaround, and the scheduler-setting patch explain the row-count failure in the original client example.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ray-project/xgboost_ray/blob/0e5d3a58ce83158c52640df1c213a5ee82cbed38/xgboost_ray/data_sources/dask.py#L111-L119",
+      "file_sha256": "fe8d2a4933e2b24e9f84e364cdcc47baa0ec2c433eabe9ebecbda4cc8ecfb00f",
+      "scope": "The old remote row-count method simply evaluated the Dask collection length without setting its scheduler."
+    },
+    {
+      "url": "https://github.com/ray-project/xgboost_ray/blob/1e16381f42c523caa854bd625ddb969553fee87d/xgboost_ray/data_sources/dask.py#L33-L38",
+      "file_sha256": "ab13dce042ab966927885e19663485ed30a002d2009ece38021ede40e85fbb9b",
+      "scope": "The wrapper installs the Dask-on-Ray scheduler in the process executing the method."
+    },
+    {
+      "url": "https://github.com/ray-project/xgboost_ray/blob/1e16381f42c523caa854bd625ddb969553fee87d/xgboost_ray/data_sources/dask.py#L125-L132",
+      "file_sha256": "ab13dce042ab966927885e19663485ed30a002d2009ece38021ede40e85fbb9b",
+      "scope": "The row-count method uses the same length expression inside the new scheduler wrapper."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray Client / Dask / xgboost-ray 0.1.0 and merged xgboost_ray PR #150",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/16743",
+          "sample_kind": "Resource requests in the submitted example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_xgboost_actors": 4,
+          "configured_cpus_per_actor": 2,
+          "max_actor_restarts_setting": 1,
+          "actual_cpu_utilization_percent": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/xgboost_ray/blob/0e5d3a58ce83158c52640df1c213a5ee82cbed38/xgboost_ray/data_sources/dask.py#L111-L119",
+          "sample_kind": "Initial row-count failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "Dask dataframe length in get_n",
+          "exception": "TypeError",
+          "object_received": "Ray ObjectRef",
+          "observed_result_rows": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/issues/16743#issuecomment-875005953",
+          "sample_kind": "Reporter workaround for the initial example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_example_worked_without_prior_persist": true,
+          "measured_training_time_s": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/xgboost_ray/blob/1e16381f42c523caa854bd625ddb969553fee87d/xgboost_ray/data_sources/dask.py#L125-L132",
+          "sample_kind": "Merged scheduler initialization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "decorated_data_source_methods": 5,
+          "row_count_method_uses_ray_scheduler": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Scheduler scope is established for the original Dask collection. Resource requests do not establish actual CPU use, the number of running actors or distributed-training performance.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/16743#issuecomment-874909975": "8f331398dbb04e9470009a1e87357cfd225dd0dba92481f5fd7610832ab95477",
+    "https://github.com/ray-project/ray/issues/16743#issuecomment-875005953": "7f74bca08a9c4b5396a345f560e9ed4a534dd85c7c80d26f18f446159bfef02d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 31,
+    "upstream_comment_count": 31
+  },
+  "source_versions": {
+    "before": "0e5d3a58ce83158c52640df1c213a5ee82cbed38",
+    "merged": "1e16381f42c523caa854bd625ddb969553fee87d"
+  },
+  "merged_change": {
+    "number": 150,
+    "html_url": "https://github.com/ray-project/xgboost_ray/pull/150",
+    "merged": true,
+    "merge_commit_sha": "1e16381f42c523caa854bd625ddb969553fee87d"
+  }
+}
