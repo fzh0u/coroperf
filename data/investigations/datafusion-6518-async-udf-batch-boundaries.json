@@ -1,0 +1,128 @@
+{
+  "checked_at": "2026-12-05T10:31:56.507384+00:00",
+  "discovery_issue_id": "apache--datafusion--6518",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The original workaround ran the UDF on another Tokio runtime while the main runtime waited. Merged PR #14837 added an operator that awaits the UDF and a rule that coalesces small input batches. Its example plan shows an 8,192-row input target. A function can request a smaller slice, as an example does with 10 rows per call. The issue provides no measured change in latency or throughput.",
+    "zh-CN": "原提案描述的做法是另建 Tokio 运行时执行函数，主运行时在调用处等待。已合并的 PR #14837 增加了可等待异步 UDF 的执行算子，并在其上游合并小批次。示例计划的输入批次目标是 8192 行，函数还可指定更小的切片，示例 UDF 选择每次 10 行。上游没有报告延迟或吞吐量的前后对照。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/6518",
+  "source_issue_body_sha256": "0b410138a16a5087087d3dad8a039c2fef2d5b0d45ff9da344370c17f5edad29",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-06-23T19:02:29Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The merged implementation establishes where the wait occurs and how both batch settings determine invocation granularity.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/5f55674afdb4168163e6ca6fd45218e0ba2c3f10/datafusion/physical-plan/src/async_func.rs#L179-L199",
+      "file_sha256": "54b6138509749850e220e66a9375657e729747caa374d8b39791b7097f3e9785",
+      "scope": "AsyncFuncExec awaits the expressions for each incoming record batch."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/5f55674afdb4168163e6ca6fd45218e0ba2c3f10/datafusion/physical-optimizer/src/coalesce_async_exec_input.rs#L44-L55",
+      "file_sha256": "fc8ac9410b967596e1de53bd864b4dc4b46585fd2621ea21975f1c77e82a1ae5",
+      "scope": "The physical optimizer groups input into target-sized batches ahead of AsyncFuncExec."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/5f55674afdb4168163e6ca6fd45218e0ba2c3f10/datafusion/expr/src/async_udf.rs#L66-L79",
+      "file_sha256": "8cb359d3278a825022b7052d51832ad01d4cd3445c8bde17b6d82482af33fd55",
+      "scope": "Without a UDF-specific preferred size, the entire incoming batch can be passed to the function."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/5f55674afdb4168163e6ca6fd45218e0ba2c3f10/datafusion/physical-expr/src/async_scalar_function.rs#L132-L158",
+      "file_sha256": "a189fe22e8a6cd53cabe99bbba2e15454fde4c21b0a0688c13ff2d6917a4a5c8",
+      "scope": "With a preferred size, the expression splits the incoming batch, then awaits a function call on each slice."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/5f55674afdb4168163e6ca6fd45218e0ba2c3f10/datafusion-examples/examples/async_udf.rs#L172-L176",
+      "file_sha256": "620994a3a7d9116dedef4ce00b939c057a0373292c5e726cbd4eb651bd81def0",
+      "scope": "The example UDF requests ten rows per invocation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Apache DataFusion async UDF execution in merged PR #14837",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/6518",
+          "sample_kind": "User’s original alternative",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runtime_waits_for_external_async_work": true,
+          "context": "alternative described in a feature request"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/pull/14837",
+          "sample_kind": "Example physical plan shown in the merged PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "coalesce_target_rows": 8192
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/blob/5f55674afdb4168163e6ca6fd45218e0ba2c3f10/datafusion-examples/examples/async_udf.rs#L172-L176",
+          "sample_kind": "Separate setting in the example UDF",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example_preferred_rows_per_invocation": 10
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/blob/5f55674afdb4168163e6ca6fd45218e0ba2c3f10/datafusion/physical-optimizer/src/coalesce_async_exec_input.rs#L44-L55",
+          "sample_kind": "Merged input coalescing rule",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch_target_from": "config.execution.batch_size"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/blob/5f55674afdb4168163e6ca6fd45218e0ba2c3f10/datafusion/physical-plan/src/async_func.rs#L179-L199",
+          "sample_kind": "Merged operator invocation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "awaits_async_function": true,
+          "unit": "input batch, optionally sliced by UDF preference"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 8,192-row plan target and the example function’s 10-row preference are configuration values. They do not establish realized input sizes, remote-call counts or a speedup.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/6518#issuecomment-2585357745": "9e04f50871ccb0803d2f9a2d0c776ef492c08830f359aadf389eaaac93789bb3"
+  },
+  "discussion_coverage": {
+    "captured_comments": 20,
+    "upstream_comment_count": 20
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "5f55674afdb4168163e6ca6fd45218e0ba2c3f10",
+  "pull_provenance": {
+    "base": "b6c8cc57760686fffe4878e69c1be27e4d9f5e68",
+    "head": "5f55674afdb4168163e6ca6fd45218e0ba2c3f10",
+    "merge": "cdaaef79e68665fe7f70f0864b0ff4e4a02eab9d",
+    "merged": true,
+    "url": "https://github.com/apache/datafusion/pull/14837"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion/pull/14837",
+    "body_sha256": "9036b8491cfaa49ffa0f8adc32643eee63b55d276b4bffb380db2e87974413c9"
+  }
+}

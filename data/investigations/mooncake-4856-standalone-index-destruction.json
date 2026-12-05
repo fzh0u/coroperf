@@ -1,0 +1,168 @@
+{
+  "checked_at": "2026-12-05T10:31:55.872652+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--4856",
+  "local_application_execution": false,
+  "summary": {
+    "en": "At 12M and 25M objects on one dual-socket host, the RPC server had stopped within 0.08 s. Median process exit took 20.7 and 48.2 s across three runs per size. The intervals covering service destruction took 18.8 and 46.0 s. With 12M objects, 89.5% of reported on-CPU samples fell under the destructor and its metadata shards, and the hash-node deallocation loop accounted for 34.0% self time.",
+    "zh-CN": "在同一台双路主机上分别存有 1200 万和 2500 万个对象时，RPC 服务均在 0.08 秒内停止。每种规模运行 3 次，进程退出时间中位数为 20.7 和 48.2 秒，其中涵盖服务析构的阶段分别耗时 18.8 和 46.0 秒。1200 万对象的 CPU 采样中，89.5% 落在服务及其元数据分片的析构路径，哈希节点释放循环本身占 34.0%。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/4856",
+  "source_issue_body_sha256": "098c6e13ee2ece6e1fe79c2fe417f654814bf45e3af33f825f645b6fd359663d",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-22T12:55:14Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The shutdown phase boundaries, on-CPU attribution and service-owned maps localize most of the measured exit delay to serial destruction of the object index.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/8c19b7286c5ef46a5f2bf848f93acd86439a1b4e/mooncake-store/src/master.cpp#L1756-L1766",
+      "file_sha256": "ff8e3cbbeaa17dec5cae74e61dfa6a3e9650aa8c30c6e01a970be9f4eb409d9c",
+      "scope": "On the measured build the standalone RPC loop stops and joins before its normal return."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/8c19b7286c5ef46a5f2bf848f93acd86439a1b4e/mooncake-store/include/master_service.h#L1114-L1127",
+      "file_sha256": "22ef4db65f875292dce168e6be8a170e930f30735b6a2388c8416063e424bc79",
+      "scope": "The per-tenant state owns a map of object records."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/8c19b7286c5ef46a5f2bf848f93acd86439a1b4e/mooncake-store/include/master_service.h#L1123-L1136",
+      "file_sha256": "22ef4db65f875292dce168e6be8a170e930f30735b6a2388c8416063e424bc79",
+      "scope": "The service owns the array of shards containing those tenant maps."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake standalone master at 8c19b728, 12M and 25M object metadata indexes",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4856",
+          "sample_kind": "Standalone master on one dual-socket host, unpinned, three graceful shutdowns per size",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "objects": 12000000,
+          "median_exit_s": 20.7,
+          "range_exit_s": [
+            20.1,
+            20.9
+          ],
+          "median_service_destruction_interval_s": 18.8,
+          "range_destruction_s": [
+            18.3,
+            19.0
+          ],
+          "rpc_stopped_range_s": [
+            0.01,
+            0.08
+          ],
+          "rss_before_gib": 14.5,
+          "runs": 3
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4856",
+          "sample_kind": "Separate single-NUMA-node placement trial, one run per size",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "objects": 12000000,
+          "signal_to_exit_s": 13.0,
+          "runs": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4856",
+          "sample_kind": "Standalone master on one dual-socket host, unpinned, three graceful shutdowns per size",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "objects": 25000000,
+          "median_exit_s": 48.2,
+          "range_exit_s": [
+            44.4,
+            50.5
+          ],
+          "median_service_destruction_interval_s": 46.0,
+          "range_destruction_s": [
+            42.1,
+            48.4
+          ],
+          "rpc_stopped_range_s": [
+            0.01,
+            0.07
+          ],
+          "rss_before_gib": 30.2,
+          "runs": 3
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4856",
+          "sample_kind": "Separate single-NUMA-node placement trial, one run per size",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "objects": 25000000,
+          "signal_to_exit_s": 25.9,
+          "runs": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4856",
+          "sample_kind": "Published on-CPU profile attribution to the service destructor and its metadata shards",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "objects": 12000000,
+          "inclusive_percent": 89.5,
+          "sampling_hz": 499,
+          "reported_root_to_leaf_prefix": [
+            "main",
+            "~shared_ptr<WrappedMasterService>",
+            "MasterService::~MasterService()",
+            "std::array<MasterService::MetadataShard, 1024>::~array()"
+          ]
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4856",
+          "sample_kind": "Reported hash-node deallocation self time in the 12M profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "self_percent": 34.0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These are single-host standalone results. CPU sample percentages and wall-clock intervals have different denominators. Each NUMA-pinned value is from one run. Only the aggregate profile description was published here, so the folded path carries one descriptive occurrence.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "comparison": {
+    "destruction_share_of_median_elapsed_pct": [
+      90.82,
+      95.44
+    ]
+  },
+  "upstream_profile_summary": {
+    "source": "https://github.com/kvcache-ai/Mooncake/issues/4856",
+    "unit": "one reported aggregate path, with its original 89.5% share stored separately",
+    "coroperf_current_folded": [
+      "main;~shared_ptr<WrappedMasterService>;MasterService::~MasterService();std::array<MasterService::MetadataShard, 1024>::~array() 1"
+    ],
+    "raw_samples_in_review": false
+  }
+}

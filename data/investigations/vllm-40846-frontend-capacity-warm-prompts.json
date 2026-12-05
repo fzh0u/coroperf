@@ -1,0 +1,169 @@
+{
+  "checked_at": "2026-12-05T10:31:55.497773+00:00",
+  "discovery_issue_id": "vllm-project--vllm--40846",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With 1,024 concurrent Qwen3-0.6B requests on four GB200 GPUs, increasing Python API processes from 4 to 32 raised throughput from 162.23 to 785.98 requests/s for warm, roughly 10K-token prompts. A single Rust frontend reached 837.00. Median time to first token was 6076.09, 657.15 and 596.92 ms respectively. With short prompts, long outputs and prefix caching disabled, four Python processes reached 509.56 requests/s versus 559.79 in Rust.",
+    "zh-CN": "在 4 张 GB200 上以 1024 并发测试 Qwen3-0.6B。约 1 万 token 的长提示预热前缀缓存后，Python API 进程从 4 个增至 32 个，吞吐量从 162.23 升至 785.98 请求/秒。单个 Rust 前端达到 837.00 请求/秒，三者的首 token 延迟中位数分别为 6076.09、657.15、596.92 ms。关闭前缀缓存、改用短输入长输出时，4 个 Python 进程和 Rust 前端分别达到 509.56 和 559.79 请求/秒。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/40846",
+  "source_issue_body_sha256": "6c074a83f87af149ad27836a32de37a1ade1bdcfc5b327b65960f4bbcd996e53",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-28T02:42:53Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Holding the warm preprocessing workload fixed, increasing only the reported Python API process count recovered most of the throughput gap. Frontend capacity materially limited the four-process run.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/entrypoints/cli/serve.py#L96-L104",
+      "file_sha256": "c6099c33584ab24a629c46141aec60e45f4c44c44aa4b97f2beee5005622b55b",
+      "scope": "One serving mode defaults the number of Python API processes to the data-parallel size."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/entrypoints/cli/serve.py#L113-L123",
+      "file_sha256": "c6099c33584ab24a629c46141aec60e45f4c44c44aa4b97f2beee5005622b55b",
+      "scope": "The serving entry point selects the multiprocess path when configured for more than one API server."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/entrypoints/cli/serve.py#L289-L297",
+      "file_sha256": "c6099c33584ab24a629c46141aec60e45f4c44c44aa4b97f2beee5005622b55b",
+      "scope": "The API process manager receives the configured count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python and Rust",
+      "runtime": "vLLM 0.19.0 official RFC benchmarks with Qwen3-0.6B, four GB200 GPUs, data parallelism four",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/issues/40846",
+          "sample_kind": "Upstream vLLM 0.19.0 Qwen3-0.6B benchmark at concurrency 1024",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "streaming, prefix cache disabled",
+          "frontend": "Rust",
+          "api_processes": 1,
+          "requests_per_second": 559.79,
+          "p50_ttft_ms": 50.51,
+          "p90_ttft_ms": 67.71,
+          "p50_tpot_ms": 3.29,
+          "p90_tpot_ms": 3.32
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/issues/40846",
+          "sample_kind": "Upstream vLLM 0.19.0 Qwen3-0.6B benchmark at concurrency 1024",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "streaming, prefix cache disabled",
+          "frontend": "Python",
+          "api_processes": 4,
+          "requests_per_second": 509.56,
+          "p50_ttft_ms": 165.95,
+          "p90_ttft_ms": 206.52,
+          "p50_tpot_ms": 3.39,
+          "p90_tpot_ms": 3.74
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/issues/40846",
+          "sample_kind": "Upstream vLLM 0.19.0 Qwen3-0.6B benchmark at concurrency 1024",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "streaming, prefix cache disabled",
+          "frontend": "Python",
+          "api_processes": 16,
+          "requests_per_second": 521.8,
+          "p50_ttft_ms": 58.97,
+          "p90_ttft_ms": 80.77,
+          "p50_tpot_ms": 3.54,
+          "p90_tpot_ms": 3.68
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/issues/40846",
+          "sample_kind": "Upstream vLLM 0.19.0 Qwen3-0.6B benchmark at concurrency 1024",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "long chat prompts, warm prefix cache",
+          "frontend": "Rust",
+          "api_processes": 1,
+          "requests_per_second": 837.0,
+          "p50_ttft_ms": 596.92,
+          "p90_ttft_ms": 807.64,
+          "p50_tpot_ms": 39.9,
+          "p90_tpot_ms": 46.42
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/vllm-project/vllm/issues/40846",
+          "sample_kind": "Upstream vLLM 0.19.0 Qwen3-0.6B benchmark at concurrency 1024",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "long chat prompts, warm prefix cache",
+          "frontend": "Python",
+          "api_processes": 4,
+          "requests_per_second": 162.23,
+          "p50_ttft_ms": 6076.09,
+          "p90_ttft_ms": 7936.5,
+          "p50_tpot_ms": 1.96,
+          "p90_tpot_ms": 9.77
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/vllm-project/vllm/issues/40846",
+          "sample_kind": "Upstream vLLM 0.19.0 Qwen3-0.6B benchmark at concurrency 1024",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "long chat prompts, warm prefix cache",
+          "frontend": "Python",
+          "api_processes": 32,
+          "requests_per_second": 785.98,
+          "p50_ttft_ms": 657.15,
+          "p90_ttft_ms": 1211.37,
+          "p50_tpot_ms": 38.89,
+          "p90_tpot_ms": 46.66
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/vllm-project/vllm/blob/2a69949bdadf0e8942b7a1619b229cb475beef20/vllm/entrypoints/cli/serve.py#L113-L123",
+          "sample_kind": "Python serving entry point in benchmark release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release": "0.19.0",
+          "multi_process_when_api_count_exceeds": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The RFC intentionally tested a high-concurrency ceiling. It supplies no per-function CPU profile, run-to-run spread or representative production mix. TTFT and per-output-token latency are distinct. The four-process warm run had a lower P50 TPOT despite its lower request throughput.",
+  "upstream_comment_sha256": {
+    "https://github.com/vllm-project/vllm/issues/40846#issuecomment-4323927438": "7fe8fe35dd4f37f1caa32e2809479b5dd57ff09a475b32467a9eeb88f9942eee"
+  },
+  "discussion_coverage": {
+    "captured_comments": 24,
+    "upstream_comment_count": 44
+  },
+  "comparison": {
+    "python_32_over_4_warm_throughput": 4.8448,
+    "rust_over_python4_warm_throughput": 5.1593,
+    "rust_over_python4_streaming_throughput": 1.0986
+  }
+}
