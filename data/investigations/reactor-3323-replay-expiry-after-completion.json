@@ -1,0 +1,128 @@
+{
+  "checked_at": "2026-12-05T14:08:48.207896+00:00",
+  "discovery_issue_id": "reactor--reactor-core--3323",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The issue uses a one-second replay expiry. In the upstream comparison, after the values expired and the sink completed, a plain subscriber received three old values and the fused publishOn path received zero. With the sink still open both received zero. The ordinary replay path skips its age check after completion. The fused path checks age while polling.",
+    "zh-CN": "原报告将回放缓存的有效期设为 1 秒。上游对照中，值过期后结束数据流，普通订阅者收到 3 个旧值，经过 publishOn 的融合路径收到 0 个。保持数据流开启时，两边都是 0 个。源码显示普通回放在流结束后跳过了过期检查，融合路径仍在取值时检查。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/3323",
+  "source_issue_body_sha256": "0c4e551bc4a6eeece42f0181ba4826ac85127a466f62fd5120b3ff51c75676cf",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-01T01:03:39Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The difference in delivered item counts follows the completion guard in normal replay and the expiry test in fused polling.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/9547852a0fdc86b22930985d30a6d54448caa6c9/reactor-core/src/main/java/reactor/core/publisher/FluxReplay.java#L193-L205",
+      "file_sha256": "5555888d32e3805539c1455661dbdbb9f03f830ca9db3f40713cd11b243ad9f4",
+      "scope": "In 3.4.22 normal replay checks age on initial subscription while the source is open."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e0de5a1918fd1168589ea69f6bb5daecbb79fdfe/reactor-core/src/main/java/reactor/core/publisher/FluxReplay.java#L193-L205",
+      "file_sha256": "5555888d32e3805539c1455661dbdbb9f03f830ca9db3f40713cd11b243ad9f4",
+      "scope": "3.5.1 has the same completion guard as 3.4.22."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/cda5359710de9a9b70ff432efe0062190a4014d3/reactor-core/src/main/java/reactor/core/publisher/FluxReplay.java#L193-L210",
+      "file_sha256": "bb523d0dac2276238fbc81c4e5f7006a5883e6b962fce3a012633e0a5486e479",
+      "scope": "The normal path in 3.8.7 gates its initial scan for expired items on the terminal state."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/cda5359710de9a9b70ff432efe0062190a4014d3/reactor-core/src/main/java/reactor/core/publisher/FluxReplay.java#L363-L379",
+      "file_sha256": "bb523d0dac2276238fbc81c4e5f7006a5883e6b962fce3a012633e0a5486e479",
+      "scope": "Fused polling checks each candidate against the current expiry threshold even after completion."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core 3.4.22, 3.5.1 and 3.8.7 source, plus the upstream 3.8.7 and 3.8.8-SNAPSHOT comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/3323#issuecomment-5906527498",
+          "sample_kind": "Expired values delivered to a late subscriber in the upstream comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "order": "emit, wait > maxAge, complete, subscribe",
+          "plain_count": 3,
+          "publish_on_fused_count": 0,
+          "reported_versions": [
+            "3.8.7",
+            "3.8.8-SNAPSHOT"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/3323#issuecomment-5906527498",
+          "sample_kind": "Expired values delivered to a late subscriber in the upstream comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "order": "emit, wait > maxAge, subscribe",
+          "plain_count": 0,
+          "publish_on_fused_count": 0,
+          "reported_versions": [
+            "3.8.7",
+            "3.8.8-SNAPSHOT"
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/3323#issuecomment-5906527498",
+          "sample_kind": "Expired values delivered to a late subscriber in the upstream comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "order": "emit, complete, wait > maxAge, subscribe",
+          "plain_count": 1,
+          "publish_on_fused_count": 0,
+          "reported_versions": [
+            "3.8.7",
+            "3.8.8-SNAPSHOT"
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/blob/cda5359710de9a9b70ff432efe0062190a4014d3/reactor-core/src/main/java/reactor/core/publisher/FluxReplay.java#L193-L210",
+          "sample_kind": "3.8.7 ordinary subscriber path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_expiry_check_after_completion": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/blob/cda5359710de9a9b70ff432efe0062190a4014d3/reactor-core/src/main/java/reactor/core/publisher/FluxReplay.java#L363-L379",
+          "sample_kind": "3.8.7 fused subscriber path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expiry_check_after_completion": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The counts come from the upstream comparison. No retained-memory measurement, wall-clock cost, or timed comparison after a released fix was supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/3323#issuecomment-5906527498": "88cd4d69c979db56bf3024e2d4b6b7df230622dbf4002eb16acaef74b067331b",
+    "https://github.com/reactor/reactor-core/issues/3323#issuecomment-5922613375": "bd7b7e3f5d667e532f2c2ec68da9a1f6aac52f2a50dc5f4367df28ad6c3fe759"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  }
+}

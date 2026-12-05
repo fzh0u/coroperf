@@ -1,0 +1,108 @@
+{
+  "checked_at": "2026-12-05T14:08:48.510181+00:00",
+  "discovery_issue_id": "etcd-io--etcd--13031",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The report describes a 60 s lease expiring about 120 s after one request through the gRPC proxy. In v3.4.0 the proxy keeps the backend renewal loop alive for the TTL returned with the last requested reply. The client schedules renewals at one-third of the returned TTL, nominally 20 s here. These later renewals explain why expiry can occur more than 60 s after the downstream request.",
+    "zh-CN": "报告给出的例子中，客户端经 gRPC 代理发送一次请求，60 秒租约约在 120 秒后到期。v3.4.0 的代理在向客户端回复后，还会按回复中的 TTL 保持后台续租。后台客户端按 TTL 的三分之一调度续租，此例为 20 秒。因此，从客户端最后一次请求到租约到期可能超过 60 秒。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/13031",
+  "source_issue_body_sha256": "534b7dc2b77cb461d8b31fe8b4a23ea8872abbc640a48c68a3287dcc456b8c42",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-09-12T12:01:43Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The proxy timer and the backend renewal schedule explain an extended lease lifetime relative to the final downstream request.",
+  "source_lines": [
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/proxy/grpcproxy/lease.go#L254-L268",
+      "file_sha256": "913ecfe0efd1cd1f7248883a0845e86ef5356a697ecd8ec6be50f06680f4a5df",
+      "scope": "The first request on this stream for a lease starts a per-lease keepalive loop."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/proxy/grpcproxy/lease.go#L272-L280",
+      "file_sha256": "913ecfe0efd1cd1f7248883a0845e86ef5356a697ecd8ec6be50f06680f4a5df",
+      "scope": "The proxy keeps a backend lease client active until the loop exits."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/proxy/grpcproxy/lease.go#L279-L294",
+      "file_sha256": "913ecfe0efd1cd1f7248883a0845e86ef5356a697ecd8ec6be50f06680f4a5df",
+      "scope": "When the timer fires and no replies are pending, the loop exits and cancels backend keepalive."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/proxy/grpcproxy/lease.go#L322-L331",
+      "file_sha256": "913ecfe0efd1cd1f7248883a0845e86ef5356a697ecd8ec6be50f06680f4a5df",
+      "scope": "A backend reply owed to the downstream client starts a timer for the returned TTL."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/clientv3/lease.go#L516-L532",
+      "file_sha256": "fd5ddc6206bafce941388d3d597d9408623358307ff6c209167b8f979925fa6a",
+      "scope": "The backend client schedules its next renewal for a third of the returned TTL."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd v3.4.0 proxy and client source, with the 3.4-or-later issue example",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/13031",
+          "sample_kind": "Reporter’s single-request gRPC proxy example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lease_ttl_s": 60,
+          "reported_expiry_after_request_s": 120,
+          "request_count": 1,
+          "raw_timestamps_available": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/proxy/grpcproxy/lease.go#L254-L268",
+          "sample_kind": "Proxy loop lifetime",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "backend_keepalive": "continuous until loop context cancelled"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/clientv3/lease.go#L516-L532",
+          "sample_kind": "Client renewal schedule",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fraction_of_returned_ttl": "1/3",
+          "nominal_interval_s_for_60s_ttl": 20
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/proxy/grpcproxy/lease.go#L279-L294",
+          "sample_kind": "No more downstream replies pending",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "idle_timer_s_for_60s_reply": 60,
+          "exact_last_backend_renewal_time": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report supplies an illustrative 120 s value and no raw expiry or renewal timestamps. The source does not guarantee exactly twice the TTL, and the deployed patch version is unknown.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}

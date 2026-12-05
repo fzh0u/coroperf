@@ -59001,6 +59001,26 @@
         "https://fzh0u.github.io/coroperf/data/investigations/asyncpg-580-fetch-row-limit-and-portal-replies.json"
       ],
       "reviewed_at": "2026-12-05T14:01:11.339023+00:00"
+    },
+    "reactor--reactor-core--3323": {
+      "status": "excluded_after_review",
+      "reason": "Ordinary replay skips the initial expiry check after completion. Fused polling still checks age. In the upstream expire-then-complete comparison the two paths delivered three and zero expired items.",
+      "reason_zh": "普通回放在流结束后跳过初始过期检查，融合路径取值时仍会检查。上游在值过期后结束数据流，两条路径分别收到 3 个和 0 个过期值。",
+      "sources": [
+        "https://github.com/reactor/reactor-core/issues/3323",
+        "https://fzh0u.github.io/coroperf/data/investigations/reactor-3323-replay-expiry-after-completion.json"
+      ],
+      "reviewed_at": "2026-12-05T14:08:48.207896+00:00"
+    },
+    "etcd-io--etcd--13031": {
+      "status": "excluded_after_review",
+      "reason": "The v3.4.0 gRPC proxy keeps renewing the lease until its downstream idle timer expires, while the backend client schedules renewals at one-third of the returned TTL. This explains the additional time after the last client request.",
+      "reason_zh": "v3.4.0 的 gRPC 代理直到下游空闲计时器到期才结束后台续租。后台客户端按 TTL 的三分之一安排续租，因此实际到期可以晚于客户端最后一次请求加上 TTL。",
+      "sources": [
+        "https://github.com/etcd-io/etcd/issues/13031",
+        "https://fzh0u.github.io/coroperf/data/investigations/etcd-13031-proxy-lease-renewal-timing.json"
+      ],
+      "reviewed_at": "2026-12-05T14:08:48.510181+00:00"
     }
   },
   "supplemental_records": [
@@ -65474,6 +65494,24 @@
       "summary_zh": "在 asyncpg 0.25.0 和 CockroachDB 21.2.5 上，同一事务的两次单行读取中，第一次返回了结果，第二次失败。fetchrow 和 fetchval 只请求一行，fetch 请求全部行。上游抓包中，fetchval 收到 PortalSuspended，fetch 收到 CommandComplete。CockroachDB 维护者确认，服务器在下一次绑定时处理未命名门户的行为存在兼容性问题。",
       "path": "data/investigations/asyncpg-580-fetch-row-limit-and-portal-replies.json",
       "checked_at": "2026-12-05T14:01:11.339023+00:00"
+    },
+    {
+      "id": "reactor-3323-replay-expiry-after-completion",
+      "title": "Reactor #3323 · Completion changes which expired values a late subscriber receives",
+      "title_zh": "Reactor #3323 · 数据流结束后，两种订阅方式收到的过期值数量不同",
+      "summary": "The issue uses a one-second replay expiry. In the upstream comparison, after the values expired and the sink completed, a plain subscriber received three old values and the fused publishOn path received zero. With the sink still open both received zero. The ordinary replay path skips its age check after completion. The fused path checks age while polling.",
+      "summary_zh": "原报告将回放缓存的有效期设为 1 秒。上游对照中，值过期后结束数据流，普通订阅者收到 3 个旧值，经过 publishOn 的融合路径收到 0 个。保持数据流开启时，两边都是 0 个。源码显示普通回放在流结束后跳过了过期检查，融合路径仍在取值时检查。",
+      "path": "data/investigations/reactor-3323-replay-expiry-after-completion.json",
+      "checked_at": "2026-12-05T14:08:48.207896+00:00"
+    },
+    {
+      "id": "etcd-13031-proxy-lease-renewal-timing",
+      "title": "etcd #13031 · The proxy continues renewing a lease after the last client request",
+      "title_zh": "etcd #13031 · 客户端最后一次请求后，代理仍会续租",
+      "summary": "The report describes a 60 s lease expiring about 120 s after one request through the gRPC proxy. In v3.4.0 the proxy keeps the backend renewal loop alive for the TTL returned with the last requested reply. The client schedules renewals at one-third of the returned TTL, nominally 20 s here. These later renewals explain why expiry can occur more than 60 s after the downstream request.",
+      "summary_zh": "报告给出的例子中，客户端经 gRPC 代理发送一次请求，60 秒租约约在 120 秒后到期。v3.4.0 的代理在向客户端回复后，还会按回复中的 TTL 保持后台续租。后台客户端按 TTL 的三分之一调度续租，此例为 20 秒。因此，从客户端最后一次请求到租约到期可能超过 60 秒。",
+      "path": "data/investigations/etcd-13031-proxy-lease-renewal-timing.json",
+      "checked_at": "2026-12-05T14:08:48.510181+00:00"
     }
   ],
   "deferred_registry": [
@@ -92854,14 +92892,14 @@
     "previous_observed_at": "2026-12-05T10:13:36+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-05T14:01:11+00:00",
+  "ledger_refreshed_at": "2026-12-05T14:08:49+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-05T14:01:11+00:00",
+    "assembled_at": "2026-12-05T14:08:49+00:00",
     "comparison_reported_at": "2026-12-05T12:15:00+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1190,
+    "review_decisions": 1192,
     "new_review_decision_ids": [
       "ai-dynamo--dynamo--20098",
       "apache--datafusion--25804",
@@ -92870,6 +92908,7 @@
       "apache--datafusion-ballista--1296",
       "apache--datafusion-ballista--2881",
       "dotnet--runtime--137980",
+      "etcd-io--etcd--13031",
       "kvcache-ai--mooncake--936",
       "kvcache-ai--mooncake--960",
       "lmcache--lmcache--5123",
@@ -92886,6 +92925,7 @@
       "ray-project--ray--36448",
       "reactor--reactor-core--1186",
       "reactor--reactor-core--1228",
+      "reactor--reactor-core--3323",
       "reactor--reactor-core--570",
       "sgl-project--sglang--20865",
       "sidorares--node-mysql2--1349",
