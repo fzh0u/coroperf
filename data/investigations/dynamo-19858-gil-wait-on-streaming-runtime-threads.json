@@ -1,0 +1,117 @@
+{
+  "checked_at": "2026-12-05T23:30:10.629356+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--19858",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A full Python garbage collection held the GIL while Tokio runtime threads tried to advance the Python stream. Heartbeats on those threads missed the frontend deadline even though the worker was alive. Upstream mock-engine runs observed collections lasting 2.14–2.30 s, with streams ending 2.05–2.15 s into collection. Merged PR #19350 moved GIL acquisition for the next item to a blocking task. In the reported post-fix run with default GC thresholds, collections reached 2.43 s with no stream cuts. Python token output can still pause during GC.",
+    "zh-CN": "Python 全量垃圾回收持有 GIL 时，负责推进 Python 流的 Tokio 运行时线程也在等这把锁。这些线程上的心跳错过了前端截止时间，工作进程仍然存活。上游模拟引擎记录的回收持续 2.14–2.30 秒，流在回收开始后 2.05–2.15 秒中断。已合并的 PR #19350 改由阻塞任务为下一个流元素获取 GIL。在默认 GC 阈值的修复后测试中，回收最长达 2.43 秒，未观察到断流。回收期间 Python 仍可能暂停输出 token。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/19858",
+  "source_issue_body_sha256": "2e3f157b86b86adfffc5dc31f2594d494fe8fc8ab329ffbe87b56498dd1302c6",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-04T21:47:25Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream timing control and post-fix run agree with the change in the Rust/Python stream bridge. The code change concerns advancing the generator.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/62f905f33f4a8f060adbb2efb10c3acb56df4a4d/lib/bindings/python/rust/engine.rs#L142-L152",
+      "file_sha256": "a3de6033cef29b22763f4a50c9ad36801a18db1258d4d548677fc5cc6572bc62",
+      "scope": "Advancing the Python async generator acquires the GIL inline in the Tokio stream future."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/4d6f0dba0294daf034b67734228b6b5765748249/lib/bindings/python/rust/engine.rs#L151-L167",
+      "file_sha256": "dd3f46ddc5f0d7988ec3f80fda89fe917e1dc97c11b98a33b072b4381daa976c",
+      "scope": "The changed bridge acquires the GIL for the next item on a blocking task, then awaits the Python future."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust / Python",
+      "runtime": "Dynamo Velo response path, revisions 62f905f33f and 4d6f0dba02",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/19858#issuecomment-7424222436",
+          "sample_kind": "Upstream mock-engine run before the fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "full_gc_generation": 2,
+          "observed_gc_duration_s_range": [
+            2.14,
+            2.3
+          ],
+          "stream_end_time_into_gc_s_range": [
+            2.05,
+            2.15
+          ],
+          "worker_reported_healthy": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/19858#issuecomment-7424222436",
+          "sample_kind": "Upstream control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "automatic_full_gc_disabled": true,
+          "stream_cuts_observed": 0,
+          "reported_runs": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/62f905f33f4a8f060adbb2efb10c3acb56df4a4d/lib/bindings/python/rust/engine.rs#L142-L152",
+          "sample_kind": "Stream bridge before the change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "python_anext_gil_acquisition": "Tokio runtime thread"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/4d6f0dba0294daf034b67734228b6b5765748249/lib/bindings/python/rust/engine.rs#L151-L167",
+          "sample_kind": "Stream bridge at merged PR 19350",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "python_anext_gil_acquisition": "blocking task"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/19858#issuecomment-7425025202",
+          "sample_kind": "Post-fix upstream observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_observed_full_gc_s": 2.43,
+          "stream_cuts_observed": 0,
+          "default_gc_thresholds": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The GC intervals and stream cuts are upstream mock-engine observations. Continued heartbeats do not imply token generation continued during collection.",
+  "upstream_comment_sha256": {
+    "https://github.com/ai-dynamo/dynamo/issues/19858#issuecomment-7424222436": "a079f3ea43e5ead1d978715196e4e52d449bc6476411bebd6686c94328fefc18",
+    "https://github.com/ai-dynamo/dynamo/issues/19858#issuecomment-7425025202": "21a05e155fa50730e72050a8e2c0f9a160873d12a33ed803a7aaca2e753c33c9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "old": "62f905f33f4a8f060adbb2efb10c3acb56df4a4d",
+    "fix": "4d6f0dba0294daf034b67734228b6b5765748249"
+  }
+}
