@@ -1,0 +1,126 @@
+{
+  "checked_at": "2026-12-05T14:47:02.970836+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--20101",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the upstream image workload, the decode worker spent 71% of event-loop samples computing fallback image identifiers. The source copies pixel bytes and hashes them on the caller thread. Baseline throughput was about 14 requests/s, with 31 ms of decode event-loop CPU per request. The reporter measured 28.8 requests/s and 11 ms after moving the work off the event loop and changing hash parallelism. PR #20089 was open at review.",
+    "zh-CN": "上游图像工作负载中，解码端事件循环有 71% 的采样落在图像标识的回退计算中。源码在调用线程复制像素并计算哈希。原吞吐约为每秒 14 个请求，每次请求占用解码端事件循环 CPU 31 毫秒。报告人把计算移出事件循环并调整哈希并行度后，测得每秒 28.8 个请求和每请求 11 毫秒。核对时 PR #20089 仍在审。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/20101",
+  "source_issue_body_sha256": "118edf0b7fd3fece3d9c90488fea3ac94f632d3786c06e7188759abcf2a17dd5",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T21:19:52Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream profile and the synchronous fallback in the cited source identify the CPU work occupying the event loop.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/cbb31ff83aee3bd3fd1bfed86d40fdc04de575bd/components/src/dynamo/vllm/multimodal_utils/request_processor.py#L1002-L1011",
+      "file_sha256": "2b503ee44538bc045ae7ca37a73067adae34a28fe3f879aa9d818853ef237cd8",
+      "scope": "Prompt construction calls the fallback synchronously at the revision identified in the report."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/cbb31ff83aee3bd3fd1bfed86d40fdc04de575bd/components/src/dynamo/vllm/multimodal_utils/hash_utils.py#L55-L62",
+      "file_sha256": "89692ecd95ae909d4acb323e4c79c7418f66951c41ec60197af4f34243a654b0",
+      "scope": "The helper materializes pixel bytes for a PIL image."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/cbb31ff83aee3bd3fd1bfed86d40fdc04de575bd/components/src/dynamo/vllm/multimodal_utils/hash_utils.py#L88-L95",
+      "file_sha256": "89692ecd95ae909d4acb323e4c79c7418f66951c41ec60197af4f34243a654b0",
+      "scope": "The helper hashes each image in the calling thread."
+    },
+    {
+      "url": "https://github.com/abatilo/dynamo/blob/ec03fe46bec90e94d8220958c7834daa83486faa/components/src/dynamo/vllm/multimodal_utils/request_processor.py#L1016-L1025",
+      "file_sha256": "31ffa381c3d31d1401471ac4a07f291c4f1d4666b1ce11f8423e02ea10ff1785",
+      "scope": "The reviewed PR head moves fallback CPU work to an executor."
+    },
+    {
+      "url": "https://github.com/abatilo/dynamo/blob/ec03fe46bec90e94d8220958c7834daa83486faa/components/src/dynamo/vllm/multimodal_utils/hash_utils.py#L94-L99",
+      "file_sha256": "f1b0e79751491a1fc6eb23a8d48711aa62065dd36f063df90680cb06080bb9ca",
+      "scope": "The same PR also adjusts the hasher thread count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Upstream Dynamo image-processing profile, reference source cbb31ff83a and open PR #20089",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/20101",
+          "sample_kind": "Reporter’s reference workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approximate_throughput_requests_per_s": 14,
+          "decode_event_loop_cpu_ms_per_request": 31,
+          "prefill_event_loop_cpu_ms_per_request": 38
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/20101",
+          "sample_kind": "Decode event-loop CPU samples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "percent_in_fallback_image_identifier_function": 71,
+          "measured_on_reference_source_revision": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/cbb31ff83aee3bd3fd1bfed86d40fdc04de575bd/components/src/dynamo/vllm/multimodal_utils/request_processor.py#L1002-L1011",
+          "sample_kind": "Synchronous work identified in the reference revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pixel_copy_in_caller": true,
+          "pixel_hash_in_caller": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/20101",
+          "sample_kind": "Reporter’s same-workload comparison with the proposed change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "throughput_requests_per_s": 28.8,
+          "decode_event_loop_cpu_ms_per_request": 11,
+          "isolated_effect_of_offload_measured": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/abatilo/dynamo/blob/ec03fe46bec90e94d8220958c7834daa83486faa/components/src/dynamo/vllm/multimodal_utils/request_processor.py#L1016-L1025",
+          "sample_kind": "Change reviewed in PR 20089",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cpu_executed_on_separate_executor": true,
+          "hash_parallelism_also_changed": true,
+          "merged_at_review": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The measurements came from an older revision whose exact hash was not supplied. The reporter identified the same fallback in the pinned reference. The same-workload comparison combines offload and hash parallelism. The report does not identify the measured patch revision.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "proposed_change": {
+    "url": "https://github.com/ai-dynamo/dynamo/pull/20089",
+    "state_when_checked": "open",
+    "head_sha": "ec03fe46bec90e94d8220958c7834daa83486faa",
+    "body_sha256": "6e63ef01faf6c272d1d1a3a5d85a011a6f661663814196043481d2eae9a212b4"
+  }
+}
