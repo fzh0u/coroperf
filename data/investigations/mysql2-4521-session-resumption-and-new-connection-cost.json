@@ -1,0 +1,121 @@
+{
+  "checked_at": "2026-12-05T23:17:32.321515+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--4521",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The driver previously opened each TLS connection without reusing a session. Merged PR #4529 added reuse and timed a connect, SELECT 1 and close cycle on local Docker servers. With a shared TLS configuration all 100 connections in the reported runs resumed. On MySQL 5.7 (TLS 1.2), wall time per cycle fell from 14.9 to 2.2 ms and client CPU from 4.8 to 1.2 ms. On MySQL 8.3 (TLS 1.3), wall time fell from 3.5 to 2.7 ms. The author judged its client CPU difference to be within noise. The table gives the best of three rounds with certificate rejection disabled.",
+    "zh-CN": "驱动原先每次新建 TLS 连接都没有复用会话。已合并的 PR #4529 增加了复用，并在本地 Docker 数据库上测量连接、执行 SELECT 1、关闭的完整周期。共享 TLS 配置时，报告的每组 100 个连接均恢复了会话。MySQL 5.7（TLS 1.2）下每周期墙钟耗时从 14.9 降至 2.2 ms，客户端 CPU 时间从 4.8 降至 1.2 ms。MySQL 8.3（TLS 1.3）下墙钟耗时从 3.5 降至 2.7 ms，作者认为客户端 CPU 差异落在噪声范围内。表中取三轮最佳值，测试配置允许未通过证书验证的连接。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/4521",
+  "source_issue_body_sha256": "9ff24a27006c64de129f70e542cfc1802b8e974b763998a8126e710e0234054b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-06T09:46:44Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The before-and-after source identifies the change in new-connection setup. The benchmark compares fresh and shared configuration objects on the same patched code.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/af6aa0e04a33c94888ac75c991a85d49004acbca/lib/base/connection.js#L401-L415",
+      "file_sha256": "3743a2c9bdcd0136cc2ef1f74563e56f8ff8a906125925e7d063b028fde8a822",
+      "scope": "The parent revision constructs a new TLS connection without supplying a prior session."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/9178c824cf4a7c04c0e04b0586661c56b694056f/lib/base/connection.js#L420-L425",
+      "file_sha256": "fb1aa6eadc376fa9cc73cd54ea4523f5c39b4ce010088ae5edb926d34d4df705",
+      "scope": "The merged change supplies the cached session to the TLS client when available."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "node-mysql2 PR #4529 and its parent; upstream Docker benchmarks",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/pull/4529",
+          "sample_kind": "PR benchmark design",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sequential_connections_per_round": 100,
+          "interleaved_rounds": 3,
+          "reported_statistic": "best of three",
+          "timed_unit": "connect + SELECT 1 + end",
+          "server": "local Docker",
+          "reject_unauthorized": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/pull/4529",
+          "sample_kind": "MySQL 5.7 with TLS 1.2",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fresh_wall_ms": 14.9,
+          "shared_wall_ms": 2.2,
+          "fresh_client_cpu_ms": 4.8,
+          "shared_client_cpu_ms": 1.2,
+          "resumed_in_shared_run": 100,
+          "connections": 100
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/pull/4529",
+          "sample_kind": "MySQL 8.3 with TLS 1.3",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fresh_wall_ms": 3.5,
+          "shared_wall_ms": 2.7,
+          "fresh_client_cpu_ms": 1.5,
+          "shared_client_cpu_ms": 1.4,
+          "resumed_in_shared_run": 100,
+          "connections": 100,
+          "cpu_difference_within_reported_noise": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/af6aa0e04a33c94888ac75c991a85d49004acbca/lib/base/connection.js#L401-L415",
+          "sample_kind": "Before the change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "offers_saved_session": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/blob/9178c824cf4a7c04c0e04b0586661c56b694056f/lib/base/connection.js#L420-L425",
+          "sample_kind": "Merged PR 4529",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "offers_saved_session": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The figures include one query and connection teardown. They do not measure a pool checkout, an isolated handshake or production latency. TLS and database versions differed between the two server configurations.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "before": "af6aa0e04a33c94888ac75c991a85d49004acbca",
+    "merge": "9178c824cf4a7c04c0e04b0586661c56b694056f"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/sidorares/node-mysql2/pull/4529",
+    "body_sha256": "32abd98dc65d048f953dcd95a9165519dec0fd78c1361320f1a13f22dae51d10"
+  }
+}

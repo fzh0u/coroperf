@@ -1,0 +1,130 @@
+{
+  "checked_at": "2026-12-05T23:17:31.984408+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--1318",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The report starts one send on a channel with the default capacity of zero and starts no receive. A timer calls close after one second. In the 1.26.0 source the pending send enters a wait queue. In that state close marks the channel closed without completing the sender, leaving its completion handler pending. The same close condition appears in 1.28.0. One second was the timer setting; total wait time was not reported.",
+    "zh-CN": "报告中的通道默认容量为零，只发起了一次发送，没有发起接收。定时器设为一秒后关闭通道。1.26.0 源码显示，此时发送操作进入等待队列；关闭通道只更新状态，没有完成队列中的这次发送，因此回调仍在等待。1.28.0 中也有相同的关闭条件。一秒是定时器设定值，报告没有给出总等待时间。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/1318",
+  "source_issue_body_sha256": "ed85446a11cc177fdd6e619ef781a0ed680f761e29b8d1126316f86cbcc4bf3d",
+  "upstream_state": "open",
+  "upstream_updated_at": "2023-06-21T13:10:26Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The code explains the pending send for the sequence in the issue in both inspected references. The reporter did not give a build identifier.",
+  "source_lines": [
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/bcbbb9d292fd7aa1fec44434500233a7b33524af/asio/include/asio/experimental/basic_channel.hpp#L145-L154",
+      "file_sha256": "388f18dfc90d78abe3c03af7a40e76aa1172d6ab1be4b789b19ba8cf1c5e559a",
+      "scope": "The executor-only constructor defaults to zero buffered messages."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/bcbbb9d292fd7aa1fec44434500233a7b33524af/asio/include/asio/experimental/detail/impl/channel_service.hpp#L49-L54",
+      "file_sha256": "f8c42c50a16393cd9e80992279936e2e92063b3f8c073f968c9fab8aff6e89f8",
+      "scope": "Without capacity, the send side starts blocked."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/bcbbb9d292fd7aa1fec44434500233a7b33524af/asio/include/asio/experimental/detail/impl/channel_service.hpp#L435-L443",
+      "file_sha256": "f8c42c50a16393cd9e80992279936e2e92063b3f8c073f968c9fab8aff6e89f8",
+      "scope": "A send with no receiver enters the queue and sets the receive side to waiter."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/bcbbb9d292fd7aa1fec44434500233a7b33524af/asio/include/asio/experimental/detail/impl/channel_service.hpp#L199-L215",
+      "file_sha256": "f8c42c50a16393cd9e80992279936e2e92063b3f8c073f968c9fab8aff6e89f8",
+      "scope": "This close path drains waiting receives only under its receive-state condition. It does not complete the queued sender in the reported state."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/c465349fa5cd91a64bb369f5131ceacab2c0c1c3/asio/include/asio/experimental/detail/impl/channel_service.hpp#L199-L216",
+      "file_sha256": "b3a315a4d84d44a0eae96b4e28441c03607103000752d0baf39fa076aebb46de",
+      "scope": "The same receive-state guard is present in the 1.28.0 reference."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Standalone Asio 1.26.0 and 1.28.0 source references",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/1318",
+          "sample_kind": "Reported local channel scenario",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sends_started": 1,
+          "receives_started": 0,
+          "configured_close_timer_s": 1,
+          "observed_elapsed_s": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/blob/bcbbb9d292fd7aa1fec44434500233a7b33524af/asio/include/asio/experimental/basic_channel.hpp#L145-L154",
+          "sample_kind": "Asio 1.26.0 channel constructor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_capacity_messages": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/chriskohlhoff/asio/blob/bcbbb9d292fd7aa1fec44434500233a7b33524af/asio/include/asio/experimental/detail/impl/channel_service.hpp#L49-L54",
+          "sample_kind": "Initial send state at zero capacity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "state": "block"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/chriskohlhoff/asio/blob/bcbbb9d292fd7aa1fec44434500233a7b33524af/asio/include/asio/experimental/detail/impl/channel_service.hpp#L435-L443",
+          "sample_kind": "Pending send in 1.26.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "placed_on_wait_queue": true,
+          "receive_state_after_send": "waiter"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/chriskohlhoff/asio/blob/bcbbb9d292fd7aa1fec44434500233a7b33524af/asio/include/asio/experimental/detail/impl/channel_service.hpp#L199-L215",
+          "sample_kind": "Close branch in 1.26.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "drains_queue_if_receive_state": "block",
+          "completes_pending_sender_in_this_case": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/chriskohlhoff/asio/blob/c465349fa5cd91a64bb369f5131ceacab2c0c1c3/asio/include/asio/experimental/detail/impl/channel_service.hpp#L199-L216",
+          "sample_kind": "Close branch in 1.28.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "drains_queue_if_receive_state": "block"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "There is no measured stall duration or upstream maintainer confirmation for a particular binary.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "asio-1-26-0": "bcbbb9d292fd7aa1fec44434500233a7b33524af",
+    "asio-1-28-0": "c465349fa5cd91a64bb369f5131ceacab2c0c1c3"
+  }
+}

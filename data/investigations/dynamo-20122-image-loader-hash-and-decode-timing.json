@@ -1,0 +1,128 @@
+{
+  "checked_at": "2026-12-05T23:17:31.668791+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--20122",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For a 2 MiB image the reporter estimated about 2 ms for hashing and 4 ms for base64 decoding. In the cited revision ImageLoader hashes before checking its local cache and decodes a miss on the event-loop thread. Pillow then runs in a worker thread. The standalone loader processed about 100 images/s. Its longest gaps between event-loop ticks were 143, 164 and 165 ms in three runs. End-to-end inference latency was outside this measurement.",
+    "zh-CN": "报告者估算，一张 2 MiB 图像的哈希约需 2 ms，Base64 解码约需 4 ms。在报告所用版本中，ImageLoader 在查本地缓存前计算哈希，缓存未命中时也在事件循环线程上解码，随后才把 Pillow 处理交给工作线程。独立加载器约处理 100 张图像/秒，三次运行的最长事件循环采样间隔分别为 143、164、165 ms。报告没有测量端到端推理延迟。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/20122",
+  "source_issue_body_sha256": "45e996b03f8b50c9db6cb27734981d6b0fb34e6524818900dcceb516797c101d",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T13:21:51Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The pinned source confirms where both synchronous stages execute. The timing values come from the reporter’s standalone CPU-only measurements.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/607e59b69c361d485a69c799d43e314e8463416c/components/src/dynamo/common/multimodal/image_loader.py#L540-L554",
+      "file_sha256": "614edc1d4ddb9bedd571e0ecc4403621fcf5f596ec05b277a89597b49a4a260d",
+      "scope": "The content hash is computed before the local cache lookup, including on a cache hit."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/607e59b69c361d485a69c799d43e314e8463416c/components/src/dynamo/common/multimodal/image_loader.py#L555-L562",
+      "file_sha256": "614edc1d4ddb9bedd571e0ecc4403621fcf5f596ec05b277a89597b49a4a260d",
+      "scope": "An uncached inline image is base64-decoded in the calling coroutine before the Pillow step."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/607e59b69c361d485a69c799d43e314e8463416c/components/src/dynamo/common/multimodal/media_source.py#L91-L93",
+      "file_sha256": "b4dfe44eca971b670136e1caee3a0384706ef03b205f90882d3e54b33c253ef4",
+      "scope": "The inline decoder calls the synchronous standard-library decoder."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/607e59b69c361d485a69c799d43e314e8463416c/components/src/dynamo/common/multimodal/image_loader.py#L283-L293",
+      "file_sha256": "614edc1d4ddb9bedd571e0ecc4403621fcf5f596ec05b277a89597b49a4a260d",
+      "scope": "The Pillow stage is explicitly dispatched to a worker thread."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Dynamo 607e59b69c, standalone ImageLoader, Python 3.12.13",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/20122",
+          "sample_kind": "Reported per-image component estimates",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "image_MiB": 2,
+          "sha256_approx_ms": 2,
+          "base64_approx_ms": 4
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/20122",
+          "sample_kind": "Standalone ImageLoader measurements",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_images_per_second": 100,
+          "longest_loop_gap_ms_by_run": [
+            143,
+            164,
+            165
+          ],
+          "gpu_used": false,
+          "end_to_end": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/607e59b69c361d485a69c799d43e314e8463416c/components/src/dynamo/common/multimodal/image_loader.py#L540-L554",
+          "sample_kind": "Cache-key calculation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "hash_on_local_cache_hit": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/607e59b69c361d485a69c799d43e314e8463416c/components/src/dynamo/common/multimodal/image_loader.py#L555-L562",
+          "sample_kind": "Inline-image miss",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "base64_runs_before_thread_dispatch": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/607e59b69c361d485a69c799d43e314e8463416c/components/src/dynamo/common/multimodal/media_source.py#L91-L93",
+          "sample_kind": "Standard-library decode call",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "async_dispatch_at_call": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/607e59b69c361d485a69c799d43e314e8463416c/components/src/dynamo/common/multimodal/image_loader.py#L283-L293",
+          "sample_kind": "Pillow conversion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_worker_thread": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No trace partitions the longest tick gap among hashing, decoding, allocation and other work. Per-image estimates and run-level maxima measure different quantities.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "reported main": "607e59b69c361d485a69c799d43e314e8463416c"
+  }
+}
