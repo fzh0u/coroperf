@@ -1,0 +1,89 @@
+{
+  "checked_at": "2026-12-05T05:40:41.978904+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--530",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On PostgreSQL 12.1, a lookup for two unfamiliar custom types took 1,593.511 ms before asyncpg could execute the application statement. The reporter observed normal latency with JIT disabled. The merged fix disables JIT for the metadata lookup and restores the previous setting afterward.",
+    "zh-CN": "在 PostgreSQL 12.1 上，asyncpg 执行业务语句前要查询两个首次遇到的自定义类型，服务器日志记录这次类型查询耗时 1,593.511 毫秒。报告者确认关闭 JIT 后延迟恢复正常。合并的修复在查询类型时临时关闭 JIT，查完后恢复原设置。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/530",
+  "source_issue_body_sha256": "992ac8201691a4177f3bd50e4c1fef7b00b35d63e1ee13a2d15142cf15deac8e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-02-16T16:31:18Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter’s JIT-off control and the merged change identify JIT as the cause of this cold type lookup delay.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bdba7ce73324a7a87a8c854de7b5e881ea029744/asyncpg/connection.py#L326-L341",
+      "file_sha256": "1b5095599da6ff1e4abb301e6f3f50bb8defd98cc9617bdefdb870669d0abcfe",
+      "scope": "When statement preparation finds missing codecs, the connection looks up those types and registers their definitions."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bdba7ce73324a7a87a8c854de7b5e881ea029744/asyncpg/connection.py#L376-L378",
+      "file_sha256": "1b5095599da6ff1e4abb301e6f3f50bb8defd98cc9617bdefdb870669d0abcfe",
+      "scope": "The lookup submitted the introspection query with the missing type OIDs without changing the JIT setting."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/a6c560b4c0f5d1d195f66db6fe72bd96a5bd7c88/asyncpg/connection.py#L463-L502",
+      "file_sha256": "a4098d9241a061a631c421e17a1ce87421a121020cac6f6ac986d7f58cc51386",
+      "scope": "On servers with JIT support the patch saves the setting, disables JIT for the introspection query, and restores the previous setting on the successful return path."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.20.1, PostgreSQL 12.1 on local Arch Linux",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/530",
+          "sample_kind": "PostgreSQL duration log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statement": "recursive type introspection",
+          "server_execution_ms": 1593.511,
+          "requested_type_count": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/530",
+          "sample_kind": "author single-custom-type control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "custom_types": 1,
+          "outcome": "slowdown absent in reporter test",
+          "elapsed_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/530#issuecomment-577183867",
+          "sample_kind": "reporter JIT setting control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "jit": "off",
+          "outcome": "latency normalized",
+          "elapsed_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No numerical elapsed time for the JIT-off control or timing breakdown for compilation itself was supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/530#issuecomment-577183867": "2905138eefe369549ba5ee67ddef2c4384ae81b102213e22addc6e306a2d53a7",
+    "https://github.com/MagicStack/asyncpg/issues/530#issuecomment-629346640": "cd5dd8d8400d0a3084d2bf5420c244f886d333edb18bfcb205fd9df28d51517e"
+  },
+  "merged_fix": "https://github.com/MagicStack/asyncpg/pull/1082"
+}
