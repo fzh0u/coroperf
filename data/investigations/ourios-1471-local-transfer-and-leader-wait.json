@@ -1,0 +1,109 @@
+{
+  "checked_at": "2026-12-05T04:18:57.691086+00:00",
+  "local_application_execution": false,
+  "summary": {
+    "en": "At the 20 s deadline the original leader was still in term 2, all five replicas were matched at index 11, and the last quorum acknowledgment was about 144 ms old. The transfer call had only queued a local command. In this revision PeerClient inherits OpenRaft’s default transfer method, which returns “not implemented” locally. That transport cannot send the explicit handoff. The available metrics do not show what led to the passing rerun.",
+    "zh-CN": "等待 20 秒到期时，原领导者仍处在任期 2，五个副本都已匹配到日志索引 11，距上次收到多数派确认约 144 毫秒。移交调用返回成功只表示命令进入了本地队列。该版本的 PeerClient 沿用 OpenRaft 的默认移交方法，会在本地返回“未实现”，因此无法通过该方法向目标发送移交请求。同一提交重跑通过，现有记录无法解释重跑中的选举过程。"
+  },
+  "issue": "https://github.com/jensholdgaard/ourios/issues/1471",
+  "upstream_state": "OPEN",
+  "upstream_updated_at": "2026-12-04T12:03:51Z",
+  "source_issue_body_sha256": "cbeb075b8fb1a68d5233ce1f38273c94d5a5fba5366a08226f4058178d950553",
+  "root_cause_confirmed": false,
+  "explicit_transfer_transport_gap_verified": true,
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Reported Ourios Raft metrics at leader-change timeout",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/jensholdgaard/ourios/pull/1470#issuecomment-7410777865",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sample_kind": "CI Raft metrics at test timeout",
+          "test_elapsed_s": 20.9,
+          "leader_change_wait_limit_s": 20,
+          "term": 2,
+          "leader_log_index": 11,
+          "replica_match_term_and_index": [
+            "2.11",
+            "2.11",
+            "2.11",
+            "2.11",
+            "2.11"
+          ],
+          "last_quorum_ack_age_ms": 143.758237
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 1,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "source_lines": [
+    {
+      "url": "https://github.com/jensholdgaard/ourios/blob/de482c6f1ccaefcbd59fdd15e1eb97cdfe0d7ca3/crates/ourios-ingester/src/replicated/raft/cluster/tests/propose.rs#L244-L262",
+      "file_sha256": "6d3fb7d7ca3ff508d0f5fbed0a60f970d9dcb52760d5a9939cc1bd5aca160721",
+      "scope": "The target matched the leader log before the command. The panic was in the subsequent wait."
+    },
+    {
+      "url": "https://github.com/jensholdgaard/ourios/blob/de482c6f1ccaefcbd59fdd15e1eb97cdfe0d7ca3/crates/ourios-ingester/src/replicated/raft/transport/client.rs#L294-L305",
+      "file_sha256": "ce276cdee77b112b16d657c6a74d9d081c7af9be2254ac63e92ef7cfdb22a681",
+      "scope": "The network factory selects PeerClient."
+    },
+    {
+      "url": "https://github.com/jensholdgaard/ourios/blob/de482c6f1ccaefcbd59fdd15e1eb97cdfe0d7ca3/crates/ourios-ingester/src/replicated/raft/transport/client.rs#L730-L796",
+      "file_sha256": "ce276cdee77b112b16d657c6a74d9d081c7af9be2254ac63e92ef7cfdb22a681",
+      "scope": "This complete implementation inherits the default transfer method."
+    },
+    {
+      "url": "https://github.com/databendlabs/openraft/blob/0369c94d89f632127e8fc3925da79b9d5602cd3c/openraft/src/raft/trigger.rs#L204-L208",
+      "file_sha256": "232aa4b1443d8e774388b114f2d65a782892cb8b880b8b7aa758b8c0471e8ea0",
+      "scope": "The trigger submits a local command."
+    },
+    {
+      "url": "https://github.com/databendlabs/openraft/blob/0369c94d89f632127e8fc3925da79b9d5602cd3c/openraft/src/raft/raft_inner.rs#L215-L223",
+      "file_sha256": "a0299bce9d826a08a46ee5aaf9a16c5bc813da0bdd8a72e797ad8cad4f7b129e",
+      "scope": "Its successful return acknowledges enqueue to the local Raft core."
+    },
+    {
+      "url": "https://github.com/databendlabs/openraft/blob/0369c94d89f632127e8fc3925da79b9d5602cd3c/openraft/src/core/raft_core.rs#L1846-L1859",
+      "file_sha256": "2a7e0160b4f6c09499a407979f2643fdd26586622e4112208382e2f46dc77a00",
+      "scope": "The broadcast calls the network method for a target."
+    },
+    {
+      "url": "https://github.com/databendlabs/openraft/blob/0369c94d89f632127e8fc3925da79b9d5602cd3c/openraft/src/network/v2/network.rs#L325-L333",
+      "file_sha256": "26411486fbab098996600a28809050e6bddf5cf63d94cdb07e96859d65189a55",
+      "scope": "The default peer operation returns locally."
+    },
+    {
+      "url": "https://github.com/databendlabs/openraft/blob/0369c94d89f632127e8fc3925da79b9d5602cd3c/openraft/src/network/v2/network.rs#L433-L440",
+      "file_sha256": "26411486fbab098996600a28809050e6bddf5cf63d94cdb07e96859d65189a55",
+      "scope": "The NetTransferLeader adapter delegates to the RaftNetworkV2 method."
+    }
+  ],
+  "ci_attempts": [
+    {
+      "attempt": 1,
+      "outcome": "failure",
+      "url": "https://github.com/jensholdgaard/ourios/actions/runs/47329025240/job/145027750241"
+    },
+    {
+      "attempt": 2,
+      "outcome": "success",
+      "url": "https://github.com/jensholdgaard/ourios/actions/runs/47329025240/job/145033023758"
+    }
+  ],
+  "source_revision": "de482c6f1ccaefcbd59fdd15e1eb97cdfe0d7ca3",
+  "openraft_revision": "0369c94d89f632127e8fc3925da79b9d5602cd3c",
+  "limits": "The failed test supplied a final leader snapshot. Neither attempt supplied a peer-by-peer election timeline. The local return from the network method is established by source; there is no event trace of the particular invocation."
+}
