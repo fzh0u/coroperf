@@ -1,0 +1,119 @@
+{
+  "checked_at": "2026-12-05T06:14:29.992175+00:00",
+  "discovery_issue_id": "apache--datafusion--28024",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The join charged the full shared allocation for each column view and counted key columns again. With a 64 MB pool, a wide Arrow input spilled eight times and wrote 34,130,112 bytes. Counting each allocation once per buffered batch brought the reported peak reservation to 8.7 MB with zero spills in all three upstream configurations. The patch is under review.",
+    "zh-CN": "排序合并连接给每个列视图都记了一遍底层共享内存，连接键又计了一次。上游宽表测试在 64 MB 池中发生 8 次落盘，写出 34,130,112 字节。补丁按批次对底层分配去重后，三种配置的预留内存峰值均为 8.7 MB，落盘均为零。补丁仍在审阅。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/28024",
+  "source_issue_body_sha256": "a58cf91ad446293e2d8158292893c295b893e318d48b61fd14d56b4ea6c151c7",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T17:10:38Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source and matched upstream example identify double-counting within one buffered batch. The peak and spill figures are operator counters.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/a46ac133b222a8f05832c3a8eddd0d378fb09111/datafusion/physical-plan/src/joins/sort_merge_join/materializing_stream.rs#L395-L404",
+      "file_sha256": "c4e78c066023c7db5f089234c394e422d9d2478549de0ea79b6a7e724264ee78",
+      "scope": "The materializing join adds the sizes of the batch and the join key arrays independently."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/bda1aff97072a6100fc3a989cb6818d86ef83fd0/datafusion/physical-plan/src/joins/sort_merge_join/materializing_stream.rs#L407-L417",
+      "file_sha256": "361c95c8f4a3e29bf6e5258367640ea2c33ad8835549fe3541d9a73e9b3ccfd4",
+      "scope": "One counter deduplicates underlying allocations across keys and columns within a batch."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion materializing sort-merge join with uncompressed Arrow IPC input",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/28024",
+          "sample_kind": "Shared-buffer size comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "columns": 16,
+          "reported_array_bytes": 16778752,
+          "backing_allocation_bytes": 1048576
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/28024",
+          "sample_kind": "Unpatched join reservation request",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_label_mb": 64,
+          "spill_enabled": false,
+          "requested_mb": 268.4,
+          "outcome": "allocation refused"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/issues/28024",
+          "sample_kind": "Unpatched materializing join counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_label_mb": 64,
+          "spill_enabled": true,
+          "peak_memory_counter_bytes": 285699960,
+          "spills": 8,
+          "spilled_bytes": 34130112
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/issues/28024",
+          "sample_kind": "Unpatched materializing join counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_label_mb": 4096,
+          "spill_enabled": false,
+          "peak_memory_counter_bytes": 562873520,
+          "spills": 0,
+          "spilled_bytes": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/pull/28025",
+          "sample_kind": "Patched materializing join counters, as summarized in the PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "peak_memory_counter_mb_rounded": 8.7,
+          "spills": 0,
+          "scope": "all three pool/spill configurations"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These counters do not measure process RSS. Separate batches sharing a parent and the bitwise semi/anti/mark join path are outside the patch.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/apache/datafusion/pull/28025",
+    "state": "open",
+    "merged": false,
+    "title": "fix: size sort-merge join buffered batches by the allocations they hold",
+    "base": "a46ac133b222a8f05832c3a8eddd0d378fb09111",
+    "head": "bda1aff97072a6100fc3a989cb6818d86ef83fd0"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion/pull/28025",
+    "body_sha256": "619fc93496df25dafd3da51a8214b7bf06e5d4fee24e8a754fc0882a41264f38"
+  }
+}

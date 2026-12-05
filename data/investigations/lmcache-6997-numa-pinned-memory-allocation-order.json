@@ -1,0 +1,121 @@
+{
+  "checked_at": "2026-12-05T06:14:31.827842+00:00",
+  "discovery_issue_id": "lmcache--lmcache--6997",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On two 16-accelerator Ascend hosts, pinning a 480 GiB proxy pool before the transfer buffers raised median host-to-device latency from 12.54 to 27.83 ms and from 11.12 to 44.03 ms. The tests establish sensitivity to allocation order. Remote NUMA accesses and memory-controller contention remain candidate explanations. The proposed generic allocator still awaits a matched on-device comparison.",
+    "zh-CN": "在两台各有 16 个昇腾加速器的主机上，先为 480 GiB 模拟内存池锁页、再分配传输缓冲区，主机到设备的复制延迟中位数分别从 12.54 升至 27.83 毫秒、从 11.12 升至 44.03 毫秒。分配顺序的影响已测得，远端 NUMA 访问和内存控制器争用各自的作用仍待区分。通用分片实现也尚缺同条件的设备对照。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/6997",
+  "source_issue_body_sha256": "7e837557af930d5b16583aeafcca9a288fa98858bbf95aaa18a44b30779b14a1",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-03T06:10:45Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Paired allocation-order and NUMA-crowding measurements establish the symptom. The prototype results come from separate runs.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3a75a0aae7b08f4129bec17f3cc1f925ffcb0d28/lmcache/v1/memory_allocators/numa_sharded_pinned_allocator.py#L87-L107",
+      "file_sha256": "3a914852aec3e52bfb4704b0613201af874e4ac781731798b34f2266e280cd19",
+      "scope": "The proposed generic implementation uses per-node free memory to size pinned shards."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache proxy and Ascend-specific prototype, two 8-NUMA hosts with 16 accelerators each",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/6997",
+          "sample_kind": "Proxy allocation-order comparison, median host-to-device transfer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "host": "A",
+          "mirrors_first_ms": 12.54,
+          "pool_first_ms": 27.83,
+          "pool_first_over_mirrors_first": 2.22
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/6997",
+          "sample_kind": "Proxy allocation-order comparison, median host-to-device transfer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "host": "B",
+          "mirrors_first_ms": 11.12,
+          "pool_first_ms": 44.03,
+          "pool_first_over_mirrors_first": 3.96
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/6997",
+          "sample_kind": "Separate NUMA placement comparison, slow-rank medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "balanced_approx_ms_range": [
+            9.8,
+            11.1
+          ],
+          "crowded_ms_range": [
+            27.0,
+            34.8
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/6997",
+          "sample_kind": "Earlier Ascend-specific prototype, separate experiment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "host": "A",
+          "pool_GiB": 480,
+          "num_shards": 8,
+          "median_h2d_ms": 11.07,
+          "slowest_rank_median_h2d_ms": 11.17
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/6997",
+          "sample_kind": "Earlier Ascend-specific prototype, separate experiment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "host": "B",
+          "pool_GiB": 480,
+          "num_shards": 7,
+          "median_h2d_ms": 14.66,
+          "slowest_rank_median_h2d_ms": 21.23
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "There is no isolated hardware-counter attribution for remote memory versus memory-controller contention, matched A/B for the generic patch, or end-to-end model measurement.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/LMCache/LMCache/pull/7039",
+    "merged": false,
+    "state": "open",
+    "draft": true,
+    "title": "[Feat][MP] Opt-in NUMA-aware sharded L1 pinned memory allocator",
+    "base": "9f359d10666bd648f17b9c38cd08944c176614f2",
+    "head": "3a75a0aae7b08f4129bec17f3cc1f925ffcb0d28"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/7039",
+    "body_sha256": "02a862b5aab7b07e0bc640cf9580cd7e45638b08715cb1a39b8f09bac5b8e63a"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "checked_at": "2026-12-05T06:14:29.654422+00:00",
+  "discovery_issue_id": "lmcache--lmcache--7051",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The Python filesystem adapter dispatched each key’s existence check, write and rename separately. Grouping those operations into a worker job per bounded batch cut completion time for 5,000 objects of 256 B from 4.37 s to 0.22–0.29 s on warm local ext4. The patch has merged.",
+    "zh-CN": "Python 文件系统适配器原先为每个键分别调度文件检查、写入和重命名。把一批键的操作交给同一工作线程后，在缓存已预热的本地 ext4 上，存完 5,000 个 256 字节对象的耗时从 4.37 秒降至 0.22–0.29 秒。修复已合并。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/7051",
+  "source_issue_body_sha256": "9156836348c66d8083f29634e13422dbf3595a6ba0ce851d2554bcd90eb4c3e7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-03T04:15:12Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The measured change is submission-to-completion time for the same small-object workload. The merged change amortizes executor scheduling across keys.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/a4099a26aa7274ec883e1090b9829608d5b9bd42/lmcache/v1/distributed/l2_adapters/fs_l2_adapter.py#L654-L675",
+      "file_sha256": "9fd4e1ff337f522aedf45ae4dddbc4f96b3b81dff31020404dda17626bcebb31",
+      "scope": "The old store loop sends existence checks, buffered writes and renames to the executor separately for each key."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/7918c168e70be6bf889288fbb76fd2a7ee4cc941/lmcache/v1/distributed/l2_adapters/fs_l2_adapter.py#L254-L258",
+      "file_sha256": "f23eba86b818a83a7d445e49f19565d6a54a356a5ce840eb85ad7421f27a618e",
+      "scope": "The batch builder has key-count and byte thresholds."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/7918c168e70be6bf889288fbb76fd2a7ee4cc941/lmcache/v1/distributed/l2_adapters/fs_l2_adapter.py#L709-L721",
+      "file_sha256": "f23eba86b818a83a7d445e49f19565d6a54a356a5ce840eb85ad7421f27a618e",
+      "scope": "The batching rules yield a single oversized object on its own."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/7918c168e70be6bf889288fbb76fd2a7ee4cc941/lmcache/v1/distributed/l2_adapters/fs_l2_adapter.py#L735-L739",
+      "file_sha256": "f23eba86b818a83a7d445e49f19565d6a54a356a5ce840eb85ad7421f27a618e",
+      "scope": "The updated adapter submits a worker job for the whole batch."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache FSL2Adapter, local ext4, warm cache",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/pull/7052",
+          "sample_kind": "Warm ext4 store completion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "layout": "per-key executor calls",
+          "objects": 5000,
+          "object_bytes": 256,
+          "elapsed_s": 4.37
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/pull/7052",
+          "sample_kind": "Warm ext4 store completion range",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "layout": "bounded batches",
+          "objects": 5000,
+          "object_bytes": 256,
+          "elapsed_s_min": 0.22,
+          "elapsed_s_max": 0.29
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The upstream table covers small objects on one warm filesystem. It gives no quantitative bound for large objects, cold caches or remote storage.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/LMCache/LMCache/pull/7052",
+    "state": "closed",
+    "merged": true,
+    "merge_commit_sha": "7296a2692f911b12722648ee504164ffcac5e8ec",
+    "title": "[Perf][FS] Store a bounded batch in one executor job",
+    "base": "a4099a26aa7274ec883e1090b9829608d5b9bd42",
+    "head": "7918c168e70be6bf889288fbb76fd2a7ee4cc941"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/7052",
+    "body_sha256": "178caee5e583d74083c27d3cbda8c8c67c801626f33c2b3f5573cd70033e2450"
+  }
+}

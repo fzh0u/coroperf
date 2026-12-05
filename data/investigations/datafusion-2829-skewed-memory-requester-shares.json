@@ -1,0 +1,88 @@
+{
+  "checked_at": "2026-12-05T06:14:30.753010+00:00",
+  "discovery_issue_id": "apache--datafusion--2829",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The historical memory manager checked each requester’s equal share before considering unused pool capacity. In a 100-unit test, three requesters asked for 90 units in total, and the largest requester spilled twice. A merged refactor separated the total-capacity and fair-share policies. The issue contains a spill count for the old manager only.",
+    "zh-CN": "旧版内存管理器先按请求方数量均分配额，再检查池中剩余容量。上游测试中，三个请求方总共申请 90 个单位，池容量为 100，最大请求方仍落盘两次。已合并的重构将总容量策略和均分策略分开。该用例只公布了旧实现的落盘次数。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/2829",
+  "source_issue_body_sha256": "b9494b3388cd15fee7a519d924959f84353f7dfc373be4b3c83efb649ff9584f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-12-19T14:34:57Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The share check explains the two reported spills in the historical upstream unit test.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/8944581ce3d0f7d24e1d3ef62ff04fcde63d8c2a/datafusion/core/src/execution/memory_manager/mod.rs#L331-L355",
+      "file_sha256": "546940e24823e38e72e07caf1fdfe584072292aee6e0be4869329d01e7f263fb",
+      "scope": "The manager tests the requester share before admitting growth against aggregate space."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/e6a575046f060f2107dd21962c7c027246523fa0/datafusion/core/src/execution/memory_pool/pool.rs#L74-L94",
+      "file_sha256": "63256047b6f6c8afec804514493343a9bc8a6bfc58fad081c67cd89dfc83e2a0",
+      "scope": "The refactor offers a pool that enforces total capacity and a separate pool with fair shares."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Historical DataFusion memory manager, DummyRequester regression",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/2829",
+          "sample_kind": "Upstream skewed-requester test inputs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_capacity_units": 100,
+          "registered_requesters": 3,
+          "small_requests_units": [
+            5,
+            5
+          ],
+          "large_requests_units": [
+            40,
+            40
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/2829",
+          "sample_kind": "Upstream large-requester spill assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_spills": 0,
+          "observed_spills": 2
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue does not time a query or report the same test’s spill count under each replacement pool. An explicitly fair pool may still constrain a skewed consumer.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/apache/datafusion/pull/4522",
+    "state": "closed",
+    "merged": true,
+    "merge_commit_sha": "dba34fcf5ff7ed89f9f1ac774a90f149c2bf8b74",
+    "title": "Simplify MemoryManager",
+    "base": "8944581ce3d0f7d24e1d3ef62ff04fcde63d8c2a",
+    "head": "e6a575046f060f2107dd21962c7c027246523fa0"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion/pull/4522",
+    "body_sha256": "27bf81db9180b13e8171fe4617c5f8f3af5401c4cae3344347312a6d0d797d76"
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "checked_at": "2026-12-05T06:14:31.151682+00:00",
+  "discovery_issue_id": "tikv--tikv--11350",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Backup workers held a concurrency permit across RocksDB scanning and the wait for external storage. A null-storage run showed a worker could use about one CPU core. The merged change handed completed files to separate I/O workers through a one-slot channel. A rate-limited demo recorded peak SST generation of 17.6 MB/s, but the evidence lacks matched backup completion times for the old and new implementations.",
+    "zh-CN": "备份任务在扫描 RocksDB 和等待外部存储写入期间一直占用并发配额。空存储后端的测试中，单个工作线程可用满约一个 CPU 核。合并后的代码通过单槽队列把待写文件交给独立的 I/O 线程。限速演示记录到的 SST 生成峰值为 17.6 MB/s，旧版与新版在同一负载下的备份总耗时仍待核实。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/11350",
+  "source_issue_body_sha256": "4cd8dd492df6ece13a470e5c63c3161d7ddc2c2553d75004ff6340f03f6f5d32",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-12-23T09:31:48Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source establishes permit lifetime and the merged pipeline. The two dashboards describe different runs.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tikv/tikv/blob/d54a4bb5f2e541ce7d332946015272818e6facae/components/backup/src/endpoint.rs#L778-L813",
+      "file_sha256": "4a02adcb06c69b7b75c74677f7f8d8f806d2313c57911009ed2c9cc6c4dec3f1",
+      "scope": "The range worker takes a limiter guard before awaiting the backup operation."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/d54a4bb5f2e541ce7d332946015272818e6facae/components/backup/src/endpoint.rs#L246-L265",
+      "file_sha256": "4a02adcb06c69b7b75c74677f7f8d8f806d2313c57911009ed2c9cc6c4dec3f1",
+      "scope": "The scan/write path awaits storage while processing the range."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/da63e42327868791530b6baa9d5645809d9a7110/components/backup/src/endpoint.rs#L1012-L1028",
+      "file_sha256": "42b19bb437be928d7c3773d824f414de1bbb5cccf29d21890c5b40042e2a0e57",
+      "scope": "The merged revision sends files to a separate I/O pool through a bounded channel."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "TiKV backup, null storage CPU run and separate rate-limited prototype",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/11350",
+          "sample_kind": "Null storage backend, upstream per-worker observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "worker_count": 1,
+          "cpu_percent_approx": 100
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tikv/tikv/issues/11350",
+          "sample_kind": "Backup CPU dashboard tooltip, aggregate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shown_at": "2021-11-10 19:17:00",
+          "cpu_percent_all_workers": 796.6,
+          "configured_cpu_limit_percent": 800.0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tikv/tikv/issues/11350#issuecomment-983455152",
+          "sample_kind": "Rate-limited demo, total SST-generation dashboard legend",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_rate_as_reported": "16M/s",
+          "channel_capacity": 1,
+          "peak_sst_generation_MB_per_s": 17.6,
+          "last_sst_generation_MB_per_s": 13.6
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The demo reports SST generation. It does not give a controlled before/after comparison of sustained backup throughput or completion time.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/11350#issuecomment-983455152": "cac62984d37671bce701ceed372cac89ef3a16e606fc210152239bd6b959e2ad",
+    "https://github.com/tikv/tikv/issues/11350#issuecomment-983452320": "f13aaf5bc76538a0eccc7addb805562f75a3f11ef7dd013b3ebc1ac4a2cdf423"
+  },
+  "fix_state": {
+    "html_url": "https://github.com/tikv/tikv/pull/11528",
+    "state": "closed",
+    "merged": true,
+    "merge_commit_sha": "acbf3b138f6d4591c007b4fb6ed05f23168118a4",
+    "title": "backup: pipeline scan and save step",
+    "base": "d54a4bb5f2e541ce7d332946015272818e6facae",
+    "head": "da63e42327868791530b6baa9d5645809d9a7110"
+  },
+  "chart_sources": [
+    {
+      "url": "https://user-images.githubusercontent.com/36239017/141403839-d1d1fff0-7f61-40cf-b443-a1d33e349227.png",
+      "sha256": "7efb6f9dc06cb9a2fa701b5ada0b6f86d8fc8240c44a6d7434ed4d1db86bb197"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/36239017/144208765-37ffb707-3d37-4f18-8463-4ecddcf51bf5.png",
+      "sha256": "841acc173296beaded8e3aed72b82a55e9403161738cc52bb54ce920564f06cb"
+    }
+  ],
+  "upstream_pull_request": {
+    "url": "https://github.com/tikv/tikv/pull/11528",
+    "body_sha256": "3ef658d5bd30216484ca5a9be092cc8cdd0b731c4d66fc7fb1e93c32580abfbf"
+  }
+}

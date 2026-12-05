@@ -1,0 +1,109 @@
+{
+  "checked_at": "2026-12-05T06:14:31.490909+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--5440",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The NVLink path submitted one copy entry per KV fragment. On a GB300, fetching 1,024 keys with 128 parts each took 318 ms. Device staging reduced the get to 35 ms, close to the 29 ms single-part reference for the same bytes. The corresponding put took 315, 46 and 34 ms. The opt-in patch is under review.",
+    "zh-CN": "NVLink 路径为每个 KV 分片单独提交复制条目。在 GB300 上读取 1,024 个键、每键 128 片时，耗时为 318 毫秒。用 GPU 暂存区按键合并后降至 35 毫秒，同样字节数的连续单片对照为 29 毫秒。对应的写入耗时分别为 315、46 和 34 毫秒。该可选补丁仍在审阅。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/5440",
+  "source_issue_body_sha256": "28faa7c3c0b1e3b630d45d8e3b9bb388ddef369b92ee456ca4c110fc2a64fc9d",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-24T13:24:56Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Submission granularity explains the gap in the measured fragmented-copy workload. The single-part reference moves the same bytes.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/a9b973125c0d328a35e63d6d6fce68ae109ea190/mooncake-store/src/gpu_staging.cpp#L265-L275",
+      "file_sha256": "4a96fcddb29f19212bd4985860fd0f7cfccbca379d0c45344bba98f2208c22b7",
+      "scope": "The staging plan builds one contiguous transfer slice per eligible key."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/a9b973125c0d328a35e63d6d6fce68ae109ea190/mooncake-store/src/gpu_staging.cpp#L311-L322",
+      "file_sha256": "4a96fcddb29f19212bd4985860fd0f7cfccbca379d0c45344bba98f2208c22b7",
+      "scope": "GPU copy descriptors gather or scatter the original parts within the staging area."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++/CUDA",
+      "runtime": "Mooncake Store multi-buffer synthetic benchmark, GB300 and EGM on NVLink",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5439",
+          "sample_kind": "GB300 same-node multi-buffer transfer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "path": "per-part",
+          "keys_per_call": 1024,
+          "get_median_five_calls_ms": 318,
+          "second_put_ms": 315,
+          "get_GB_per_s": 15.2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5439",
+          "sample_kind": "GB300 same-node multi-buffer transfer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "path": "device staging",
+          "keys_per_call": 1024,
+          "get_median_five_calls_ms": 35,
+          "second_put_ms": 46,
+          "get_GB_per_s": 139
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5439",
+          "sample_kind": "GB300 same-node multi-buffer transfer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "path": "one contiguous part per key",
+          "keys_per_call": 1024,
+          "get_median_five_calls_ms": 29,
+          "second_put_ms": 34,
+          "get_GB_per_s": 165
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5439",
+          "sample_kind": "Second GB300 node get comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "per_part_ms": 366,
+          "device_staging_ms": 35
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The get is the median of five calls, and put is the second call after process start. These are Store timings and do not quantify model inference latency.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/kvcache-ai/Mooncake/pull/5439",
+    "merged": false,
+    "state": "open",
+    "draft": false,
+    "title": "[Store] Coalesce multi-buffer gets and puts on NVLink replicas through a device staging buffer",
+    "base": "b1092393761008e57985660bc202ee4f01edd161",
+    "head": "a9b973125c0d328a35e63d6d6fce68ae109ea190"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/5439",
+    "body_sha256": "2da8069c79e5e8e3caabdc21f1bc3d97449afda998db4a6a364fc1992eb12321"
+  }
+}
