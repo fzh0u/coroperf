@@ -1,0 +1,168 @@
+{
+  "checked_at": "2026-12-05T17:10:05.037164+00:00",
+  "discovery_issue_id": "npgsql--npgsql--5430",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In a follow-up JMeter test, the roughly 40-step workflow completed with Npgsql 7.0.7 and EF 7 at 100 users. The v8 stack completed at 50 users but timed out at 100. Both stacks showed similar aggregate CPU and memory readings. With five steps converted to async EF calls, those five completed at 100 users while their synchronous equivalents failed. The 8.0.3 synchronous batch writer schedules continued sends on the default task scheduler, where 7.0.7 used a dedicated send context. The thread has no worker-queue profile or full-workflow async timings.",
+    "zh-CN": "一位参与者用 JMeter 对比了约 40 个步骤的流程。Npgsql 7.0.7 与 EF 7 在 100 个并发用户下通过；8.x 组合在 50 人时通过，100 人时出现读取超时。两组的整机 CPU 和内存读数接近。参与者将其中 5 步改用异步 EF 调用后，这 5 步在 100 人时通过，相同的同步版本失败。源码显示，8.0.3 的同步批处理后续发送使用基于默认任务调度器的队列，7.0.7 使用专用发送线程。讨论缺少线程池队列采样和完整流程的异步耗时。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/5430",
+  "source_issue_body_sha256": "7762d42f1ea9e1937072e484595a34412f8148873c4ad8845f1b4280b2bc2db1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-08-26T09:32:16Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The June–July JMeter thread establishes the five-step sync/async comparison and a change in the versioned batch send implementation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/8882a3983a3552c92ba9ba1ca171a664bba53b60/src/Npgsql/NpgsqlCommand.cs#L84-L88",
+      "file_sha256": "c1985352dd611e3b411b8e92e6373b096fc149c9e98b4a23f69e994a05c7b997",
+      "scope": "Version 7 defines a dedicated single-thread context for the remaining asynchronous batch send."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/8882a3983a3552c92ba9ba1ca171a664bba53b60/src/Npgsql/NpgsqlCommand.cs#L1139-L1152",
+      "file_sha256": "c1985352dd611e3b411b8e92e6373b096fc149c9e98b4a23f69e994a05c7b997",
+      "scope": "On the synchronous batch path the second and later statements trigger the asynchronous send context."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/c5aab163a27a328af4cdb2e2285c7dcc46b2d1d8/src/Npgsql/NpgsqlCommand.cs#L82-L86",
+      "file_sha256": "90ebd38d1daae7af16b03b3ba363cbab2fc9b83142a2bcf3d2eccea850900591",
+      "scope": "Version 8.0.3 uses a constrained scheduler backed by the default task scheduler."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/c5aab163a27a328af4cdb2e2285c7dcc46b2d1d8/src/Npgsql/NpgsqlCommand.cs#L1030-L1038",
+      "file_sha256": "90ebd38d1daae7af16b03b3ba363cbab2fc9b83142a2bcf3d2eccea850900591",
+      "scope": "The batch writer can switch schedulers for a synchronous caller."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/c5aab163a27a328af4cdb2e2285c7dcc46b2d1d8/src/Npgsql/NpgsqlCommand.cs#L1173-L1187",
+      "file_sha256": "90ebd38d1daae7af16b03b3ba363cbab2fc9b83142a2bcf3d2eccea850900591",
+      "scope": "The first statement bypasses the switch. Later statements can send asynchronously on the constrained scheduler."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql 7.0.7 with EF 7 compared with Npgsql 8.0.3, EF Core provider 8.0.4 and EF Core 8.0.6",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2191680833",
+          "sample_kind": "Initial JMeter comparison across two driver and EF versions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_step_count_reported": 40,
+          "users": 100,
+          "driver_7": "7.0.7",
+          "driver_8": "8.0.3",
+          "v7_completed": true,
+          "v8_read_timeout": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2194542948",
+          "sample_kind": "Follow-up application load with the v8 stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "successful_concurrent_users": 50,
+          "users_with_read_exceptions": 100,
+          "provider": "8.0.4",
+          "entity_framework_core": "8.0.6"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2196895658",
+          "sample_kind": "Test-machine aggregate utilization reported across load levels",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_concurrent_users": [
+            10,
+            50,
+            100
+          ],
+          "cpu_upper_percent": 65,
+          "memory_range_percent": [
+            80,
+            85
+          ],
+          "per_version_latency_percentiles": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/blob/8882a3983a3552c92ba9ba1ca171a664bba53b60/src/Npgsql/NpgsqlCommand.cs#L1139-L1152",
+          "sample_kind": "Version 7 synchronous batch write from the second statement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_dedicated_send_context": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/npgsql/npgsql/blob/c5aab163a27a328af4cdb2e2285c7dcc46b2d1d8/src/Npgsql/NpgsqlCommand.cs#L82-L86",
+          "sample_kind": "Version 8.0.3 synchronous batch scheduling implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_default_scheduler_as_backing": true,
+          "minimum_scheduler_concurrency": 1,
+          "processor_count_divisor": 2
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2223010012",
+          "sample_kind": "Change of runtime minimums in synchronous application",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "min_worker_threads_requested": 100,
+          "min_io_threads_requested": 100,
+          "earlier_timeout_reported": false,
+          "server_error_code": "53300"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2223010012",
+          "sample_kind": "Same five-step test through synchronous and asynchronous EF calls",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "updated_steps": 5,
+          "users": 100,
+          "async_passed": true,
+          "sync_passed": false,
+          "full_journey_retimed": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The JMeter comparison belongs to a follow-up participant. Multiple software versions changed; no runtime profile ties a failing request to a blocked worker. The original sequential reader report is a separate workload. No throughput or p95/p99 timings were supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2191680833": "e9a4884b944348559f47ceab7e4f14fb5135d62dbac625b3602e9ca9c7e89800",
+    "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2194542948": "90d6dc96bd0b746d6242336effddc22203b7e05037899decd248a4b487f7ff4d",
+    "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2196895658": "b60d2832fe1a3f66bdc7192e6bf36018734f35d24bb23e1b9286d22d2993e5b5",
+    "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2196905979": "728eae130f7e7fe90eb177ea4221ced7d1e649eca61f7a790d986b9ae2dc9122",
+    "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2197055351": "f580ab16c7545fc9321f5168844f9183f36475e8cd23f558ad163c044b998482",
+    "https://github.com/npgsql/npgsql/issues/5430#issuecomment-2223010012": "2bac0c6ed16c98c00cb2ea8e8d8d1ca52d1b7e33725fbfe0afd1be32e12e82b5"
+  },
+  "discussion_coverage": {
+    "captured_comments": 46,
+    "upstream_comment_count": 46
+  },
+  "source_versions": {
+    "v7.0.7": "8882a3983a3552c92ba9ba1ca171a664bba53b60",
+    "v8.0.3": "c5aab163a27a328af4cdb2e2285c7dcc46b2d1d8"
+  }
+}

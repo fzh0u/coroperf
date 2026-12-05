@@ -1,0 +1,153 @@
+{
+  "checked_at": "2026-12-05T17:10:50.372975+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--2362",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "MySQL showed 149 open connections with a server limit of 151. The application configured 20 per pool. In mysql2 3.7.0, a completed pooled query returns its connection for reuse. Each pool enforces its own limit. If the configured pool owned at most 20 at the time of the snapshot, at least 129 belonged elsewhere. Another participant reported improvement after reusing a single pool instance. The original report has no per-client counts to identify the owners.",
+    "zh-CN": "MySQL 显示当前打开了 149 个连接，服务端上限为 151，应用配置的上限为每个连接池 20 个。mysql2 3.7.0 在查询结束时将连接归还池中以供复用。若采样时该池的上限为 20，则至少 129 个连接来自该池以外。另一位参与者报告复用同一个池实例后情况改善。原报告缺少按客户端拆分的计数，其余连接归属仍待确认。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/2362",
+  "source_issue_body_sha256": "9b551f50c024bde61bf002eff9188fdd2f39f4a502e49dd0713507e2e7cfeef4",
+  "upstream_state": "open",
+  "upstream_updated_at": "2024-12-02T06:34:56Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The recorded numbers and versioned pool entry points distinguish the server counter from a single pool’s cap and establish the conditional lower bound.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/promise.js#L410-L413",
+      "file_sha256": "a37fc43d73a1e65da26d09dc3b3eee840acc506603d602020d7bcac65f2ad3a8",
+      "scope": "The promise entry point constructs a core pool."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/promise.js#L354-L368",
+      "file_sha256": "a37fc43d73a1e65da26d09dc3b3eee840acc506603d602020d7bcac65f2ad3a8",
+      "scope": "The promise query delegates to that core pool."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/index.js#L20-L23",
+      "file_sha256": "22cc1796ec8facbea8b9da31ebe42b03d54737570ec22d05bd25e884f4f40963",
+      "scope": "Each createPool call creates a new pool instance."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/lib/pool.js#L23-L33",
+      "file_sha256": "3ba6c5358e6191aedba9bc1c36970e231a6b159cb031c1d3e0d4c9ab41c35567",
+      "scope": "The connection queues belong to one pool instance. Idle cleanup is started only when maxIdle is below the connection limit."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/lib/pool_config.js#L15-L23",
+      "file_sha256": "efb921efefa6ad78b99de76dfb295e5e3223b0012975c8f29e327a2f996664df",
+      "scope": "With maxIdle omitted its default equals this pool’s connection limit."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/lib/pool.js#L46-L59",
+      "file_sha256": "3ba6c5358e6191aedba9bc1c36970e231a6b159cb031c1d3e0d4c9ab41c35567",
+      "scope": "The pool reuses idle sessions and imposes its limit on the connections it owns."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/lib/pool.js#L151-L158",
+      "file_sha256": "3ba6c5358e6191aedba9bc1c36970e231a6b159cb031c1d3e0d4c9ab41c35567",
+      "scope": "The normal query path releases the session when the command emits end."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/lib/pool_connection.js#L23-L30",
+      "file_sha256": "630a98a597a44921c514667ad66f0d35653b281664b21734b5734eec1f08820d",
+      "scope": "Releasing this session returns it to its owning pool."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/lib/pool.js#L92-L98",
+      "file_sha256": "3ba6c5358e6191aedba9bc1c36970e231a6b159cb031c1d3e0d4c9ab41c35567",
+      "scope": "Pool release either serves a waiting client or parks the open connection for reuse."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "MySQL 8.0.35; mysql2 dependency range ^3.7.0, source comparison at v3.7.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/2362",
+          "sample_kind": "Reporter’s server counter snapshot and pool configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mysql_version": "8.0.35",
+          "server_max_connections": 151,
+          "server_threads_connected": 149,
+          "per_pool_connection_limit": 20,
+          "driver_version_range": "^3.7.0"
+        },
+        {
+          "id": 2,
+          "source": "https://dev.mysql.com/doc/refman/8.0/en/server-status-variables.html#statvar_Threads_connected",
+          "sample_kind": "MySQL server status variable definition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "counter": "Threads_connected",
+          "unit": "currently open connections",
+          "scope": "server"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/lib/pool.js#L46-L59",
+          "sample_kind": "Conditional lower bound from the server snapshot and driver cap",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "server_count": 149,
+          "single_pool_cap": 20,
+          "minimum_connections_outside_one_such_pool": 129,
+          "number_of_pools_observed": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/cd17135338ed53a723cc75743a8cfe5251ee725b/lib/pool.js#L151-L158",
+          "sample_kind": "Ordinary completed pool query on the reference tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_end_releases_to_pool": true,
+          "query_end_closes_physical_session": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/issues/2362#issuecomment-1890869311",
+          "sample_kind": "Another participant’s comparison after reusing one instance",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_improvement_after_singleton": true,
+          "post_change_connection_count": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The exact installed npm patch, number of pools and processes, active vs idle split, and ownership of the 149 sessions were not recorded. The singleton result came from a different participant.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/2362#issuecomment-1890869311": "95b5b859e70c8e8fb552836b192be41a1410e1040354d8cff731fea184e36783"
+  },
+  "discussion_coverage": {
+    "captured_comments": 18,
+    "upstream_comment_count": 18
+  },
+  "source_versions": {
+    "v3.7.0": "cd17135338ed53a723cc75743a8cfe5251ee725b"
+  },
+  "counter_definition": {
+    "url": "https://dev.mysql.com/doc/refman/8.0/en/server-status-variables.html#statvar_Threads_connected",
+    "extract": "The number of currently open connections.",
+    "sha256": "5701b72b13489007bc05bdf28b54a1fe530ca42594b7c4661fd77e3d5899c98c"
+  }
+}

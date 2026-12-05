@@ -1,0 +1,142 @@
+{
+  "checked_at": "2026-12-05T17:10:05.671557+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--87",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With asyncpg 0.9.0 and CockroachDB beta-20170223, a plain connection worked. The pooled request failed on release, when the driver sent one reset batch beginning with a PL/pgSQL DO block unsupported by the server. CockroachDB added a crdb_version startup parameter. In asyncpg 0.10.0, a connection identified this way skips unsupported cleanup operations. On its first clean return outside a transaction, no reset SQL is sent. The issue supplies no query latency or pool throughput measurements.",
+    "zh-CN": "asyncpg 0.9.0 直连 CockroachDB beta-20170223 时可正常查询。连接池在归还连接时额外发送一个重置批次，开头的 PL/pgSQL DO 语句不受服务端支持，因而报错。CockroachDB 随后增加 crdb_version 启动参数。asyncpg 0.10.0 可据此跳过不支持的清理操作；已识别的连接第一次在无活动事务时归还，重置 SQL 发送次数为 0。上游没有给出查询延迟或池吞吐的实测值。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/87",
+  "source_issue_body_sha256": "d4cb071cdf66df289c11d0631159c3c6e35ae19535cb4333445c7913f36de5c3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2017-03-18T11:21:23Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The pool-release stack, code in the reported release and server syntax error establish the cause of the pooled query failure. The later code explains the change in reset work.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d207467ca3f26b18474cff48dcf748b081817711/asyncpg/pool.py#L178-L190",
+      "file_sha256": "937e4b652d4f257c7ec811b8ad1ea8fa73bd6b90ef9ad9bb03f2620e22fa4d8d",
+      "scope": "Normal pool release waits for reset before putting a reusable connection back in the queue."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/d207467ca3f26b18474cff48dcf748b081817711/asyncpg/connection.py#L396-L412",
+      "file_sha256": "9da50986dc73f5a207b7b34ece1ec8d42ee89d627f03cf42cdc09ed7356771e5",
+      "scope": "Version 0.9.0 sends a single reset SQL batch unconditionally, starting with a PL/pgSQL block."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bde06b58e3e759badae03d3e7052b2528c4a6053/asyncpg/pool.py#L180-L186",
+      "file_sha256": "823bfceed98bd5c2024e51f010f1ec3726e028e9ea70f0f4b831dc85b9d705cc",
+      "scope": "The newer pool still resets a reusable connection."
+    },
+    {
+      "url": "https://github.com/cockroachdb/cockroach/blob/eca2537bc213a4105cb2062bc7e6bf61d1ba8831/pkg/sql/pgwire/v3.go#L253-L262",
+      "file_sha256": "7341dcc80bf4cb3cdac6b8382e344330c9066119bb46819287e77fe08bdd41dc",
+      "scope": "The server-side change advertises a CockroachDB-specific startup parameter alongside server_version."
+    },
+    {
+      "url": "https://github.com/cockroachdb/cockroach/blob/eca2537bc213a4105cb2062bc7e6bf61d1ba8831/pkg/sql/pgwire/v3.go#L327-L337",
+      "file_sha256": "7341dcc80bf4cb3cdac6b8382e344330c9066119bb46819287e77fe08bdd41dc",
+      "scope": "The server sends the advertised parameters during connection startup."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bde06b58e3e759badae03d3e7052b2528c4a6053/asyncpg/connection.py#L1235-L1242",
+      "file_sha256": "c50abb34e48f487be99c9a7f43781ff9039a64b3dc239948e94d397a533db80b",
+      "scope": "The 0.10.0 driver disables five PostgreSQL-specific capabilities when the server identifies itself as CockroachDB."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bde06b58e3e759badae03d3e7052b2528c4a6053/asyncpg/connection.py#L596-L624",
+      "file_sha256": "c50abb34e48f487be99c9a7f43781ff9039a64b3dc239948e94d397a533db80b",
+      "scope": "The reset builder adds only supported operations, with rollback conditional on transaction state."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bde06b58e3e759badae03d3e7052b2528c4a6053/asyncpg/connection.py#L469-L475",
+      "file_sha256": "c50abb34e48f487be99c9a7f43781ff9039a64b3dc239948e94d397a533db80b",
+      "scope": "A new connection outside a transaction with all five operations disabled has no reset SQL to send."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / Go",
+      "runtime": "asyncpg 0.9.0 versus 0.10.0 with a CockroachDB server advertising crdb_version",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/87",
+          "sample_kind": "Application report for CockroachDB beta-20170223",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "plain_connection_reported_working": true,
+          "pool_release_error_at": "DO",
+          "pool_driver": "0.9.0"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/blob/d207467ca3f26b18474cff48dcf748b081817711/asyncpg/connection.py#L396-L412",
+          "sample_kind": "Version 0.9.0 reusable connection reset",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reset_batch_execute_calls": 1,
+          "leading_statement": "DO",
+          "pool_return_waits_for_reset": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/87#issuecomment-286467526",
+          "sample_kind": "Version tuple advertised to the PostgreSQL driver",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_server_major": 9,
+          "reported_server_minor": 5,
+          "reported_server_micro": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/87#issuecomment-286572289",
+          "sample_kind": "Upstream capability negotiation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "distinct_server_parameter": "crdb_version"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bde06b58e3e759badae03d3e7052b2528c4a6053/asyncpg/connection.py#L469-L475",
+          "sample_kind": "Version 0.10.0 reset builder, first clean return on a recognized CockroachDB connection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "active_transaction": false,
+          "reset_sql_execute_calls": 0,
+          "server_identification_required": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The zero count is derived from the tagged code for a recognized server on a first clean return. The report does not include timings, a packet capture, or a measured deployment speedup.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/87#issuecomment-286467526": "1b14bb4ba771ec424afd3a101d0e2ac9289dd1877cc8afb691ef019960c5cb3d",
+    "https://github.com/MagicStack/asyncpg/issues/87#issuecomment-286572289": "85148e3e188ea069ed6bdae0ef6bf0bbbfb15067b6c6583ab08feb5fc42ba4cc"
+  },
+  "discussion_coverage": {
+    "captured_comments": 18,
+    "upstream_comment_count": 18
+  },
+  "source_versions": {
+    "v0.9.0": "d207467ca3f26b18474cff48dcf748b081817711",
+    "v0.10.0": "bde06b58e3e759badae03d3e7052b2528c4a6053"
+  }
+}
