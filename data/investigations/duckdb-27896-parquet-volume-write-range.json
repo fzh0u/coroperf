@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T14:35:37.872621+00:00",
+  "discovery_issue_id": "duckdb--duckdb--27896",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "DuckDB 2.0.0 reported an I/O error while writing 18 bytes at offset 19,234,748 to a Unity Catalog volume. Its queue reports the failed range. The sequential path permits one active write, while targets that support positional writes can finish requests out of order. Databricks documents a restriction on non-sequential writes. The incident log gives neither the handle mode nor the preceding writes, and the report lacks a same-environment comparison with 1.5.6.",
+    "zh-CN": "DuckDB 2.0.0 向 Unity Catalog 卷的偏移 19,234,748 写入 18 字节时报 I/O 错误。队列记录了失败请求的范围。顺序模式最多允许一笔写入在途，支持按偏移写入的目标则可能乱序完成。Databricks 文档列出了卷对非顺序写入的限制。日志缺少当时的句柄模式和前序写入记录，报告也缺少与 1.5.6 在同一环境的对照。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/27896",
+  "source_issue_body_sha256": "650c152084b9dbebf211c73abb29cbe7d613f2aa7b8f0ab9fb066700ed794e3f",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-26T14:35:23Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The existing log locates the failed write at its byte offset. The release source identifies the queue reporting that range and the mode-dependent ordering rules.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/d54cbbe3df17e8e5ce68312f483b4155836112aa/src/common/serializer/async_write_queue.cpp#L352-L362",
+      "file_sha256": "61a743de5e0105c87a59b7d598b1d3fca3767bf2e36b7e6b579affa2a2107079",
+      "scope": "The queue reports the requested offset and size when the target write raises an I/O exception."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/d54cbbe3df17e8e5ce68312f483b4155836112aa/src/include/duckdb/common/serializer/async_file_writer.hpp#L24-L27",
+      "file_sha256": "58e60cb58adcd8b59b2bff5205c0f58224ec82a1213c8916a799cf2051a6c8a0",
+      "scope": "Registration assigns logical offsets. A target that supports positional writes may complete them out of order."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/d54cbbe3df17e8e5ce68312f483b4155836112aa/src/common/serializer/async_write_queue.cpp#L1303-L1309",
+      "file_sha256": "61a743de5e0105c87a59b7d598b1d3fca3767bf2e36b7e6b579affa2a2107079",
+      "scope": "Sequential mode permits one active write request at a time."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/d54cbbe3df17e8e5ce68312f483b4155836112aa/src/common/serializer/async_file_writer.cpp#L306-L308",
+      "file_sha256": "6083a38ee4849b3342bb4727a9ea798bb0d2b7dbfa80d9e162372e6d0d158dbe",
+      "scope": "The file handle supplies the write mode. The issue did not log the mode for the Volume."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++ / Python",
+      "runtime": "DuckDB v2.0.0 source, upstream Parquet export error and Databricks Unity Catalog volume documentation",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/27896",
+          "sample_kind": "Failed Parquet output request in the incident",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_version": "2.0.0",
+          "offset_bytes": 19234748,
+          "requested_bytes": 18,
+          "operating_system_errno": 5,
+          "previous_pipeline_version": "1.5.6",
+          "controlled_comparison_available": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/blob/d54cbbe3df17e8e5ce68312f483b4155836112aa/src/common/serializer/async_write_queue.cpp#L352-L362",
+          "sample_kind": "Fields carried by the queue exception",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "identifies_requested_range": true,
+          "identifies_previous_write_offset": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/blob/d54cbbe3df17e8e5ce68312f483b4155836112aa/src/include/duckdb/common/serializer/async_file_writer.hpp#L24-L27",
+          "sample_kind": "Ordering contract on targets that support positional writes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "logical_offset_assigned_at_registration": true,
+          "out_of_order_completion_permitted": true,
+          "observed_incident_completion_order": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/blob/d54cbbe3df17e8e5ce68312f483b4155836112aa/src/common/serializer/async_write_queue.cpp#L1303-L1309",
+          "sample_kind": "Limit in sequential mode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_active_write_requests": 1,
+          "actual_file_handle_mode": null,
+          "incident_write_throughput_bytes_per_second": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The range alone does not establish the sequence of writes, which mode DuckDB selected, or a regression from 1.5.6. There is no measured write duration or throughput for this operation.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "external_documentation": [
+    {
+      "url": "https://docs.databricks.com/aws/en/volumes/volume-files#limitations-of-working-with-files-in-volumes",
+      "scope": "Databricks documents limits on direct append and non-sequential writes to Unity Catalog volumes."
+    }
+  ]
+}
