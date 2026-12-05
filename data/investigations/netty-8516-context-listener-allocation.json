@@ -1,0 +1,171 @@
+{
+  "checked_at": "2026-12-05T20:52:55.484648+00:00",
+  "discovery_issue_id": "netty--netty--8516",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Netty 5.0.0.Alpha5 keeps three reusable channel callbacks and passes the channel or invoker as a separate context. A fresh promise stores its first plain listener directly. Registering a first context listener constructs one listener collection and one four-slot reference array. It holds two entries. A third entry, added before notification or removal, grows the array to eight slots. These counts come from the implementation. The discussion reports no allocation rate or callback latency.",
+    "zh-CN": "Netty 5.0.0.Alpha5 保留了三个可复用的通道回调，通过独立参数传入通道或调用目标。新 promise 可以直接保存首个普通监听器。若首个监听器带上下文，则会创建一个监听器集合和一个含 4 个引用槽位的数组，可容纳两项。如果在通知或移除之前添加第三项，数组会扩到 8 个槽位。这些是源码中的分配次数和容量，上游没有报告分配速率或回调延迟。"
+  },
+  "issue": "https://github.com/netty/netty/issues/8516",
+  "source_issue_body_sha256": "9d79946e5849f208a6ff337e0eca0074899a5bc9cf7c419989633fa49768ef4d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-23T07:42:36Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The implementation identifies why the first context-aware registration creates storage when the first plain registration does not. These counts describe the listener bookkeeping of a fresh promise.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/9e5073960191d43dfa07277545f272da0c1f385a/transport/src/main/java/io/netty/channel/ChannelFutureListener.java#L39-L69",
+      "file_sha256": "15b756b743ad4d0c80c74b1ba56773a2a72a798682106a8f13d90b79430af366",
+      "scope": "In 4.1.31.Final the shared channel listeners retrieve the channel from the completed ChannelFuture."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/ChannelFutureListeners.java#L30-L54",
+      "file_sha256": "366c5c25651c667780b6a736b229352be17e2efad4a155161f4a22c25414500a",
+      "scope": "Alpha5 keeps three reusable channel-listener constants and passes the target into the callback."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/main/java/io/netty5/util/concurrent/DefaultPromise.java#L217-L235",
+      "file_sha256": "7877ddc19dc240a16cfd5695e2367a1bd1df023db1fe319b544e2cb6c0290794",
+      "scope": "The context overload retains its distinct registration path even for a null user context."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/main/java/io/netty5/util/concurrent/DefaultPromise.java#L467-L479",
+      "file_sha256": "7877ddc19dc240a16cfd5695e2367a1bd1df023db1fe319b544e2cb6c0290794",
+      "scope": "A fresh promise stores its first plain listener directly. Its first context listener enters the listener collection path."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/main/java/io/netty5/util/concurrent/DefaultFutureListeners.java#L23-L39",
+      "file_sha256": "46a1a5e36129ce6f5169b4d1192c142c895341e64bb6bee81b7a6f441e689c57",
+      "scope": "The collection allocates four reference slots initially. Each entry uses two adjacent slots. A full array grows to twice its length."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/main/java/io/netty5/util/concurrent/DefaultFutureListeners.java#L60-L77",
+      "file_sha256": "46a1a5e36129ce6f5169b4d1192c142c895341e64bb6bee81b7a6f441e689c57",
+      "scope": "Notification reads the callback and its context from adjacent slots and passes the context to the listener."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/test/java/io/netty5/util/concurrent/DefaultPromiseTest.java#L434-L445",
+      "file_sha256": "cce474680c743a4c95fbcfd217ce54eb38305b5b425de5563bc2b3da78f1329e",
+      "scope": "The upstream test checks the context, promise and result by identity."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.1.31.Final and Netty 5.0.0.Alpha5 DefaultPromise",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/8516#issuecomment-891861058",
+          "sample_kind": "Upstream design goal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reuse_non_capturing_listener": true,
+          "allocation_profile_reported": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/blob/9e5073960191d43dfa07277545f272da0c1f385a/transport/src/main/java/io/netty/channel/ChannelFutureListener.java#L39-L69",
+          "sample_kind": "4.1.31.Final channel listener constants",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shared_named_channel_listeners": 3,
+          "callback_obtains_channel_from_future": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/transport/src/main/java/io/netty5/channel/ChannelFutureListeners.java#L30-L54",
+          "sample_kind": "5.0.0.Alpha5 channel listener constants",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shared_named_context_listeners": 3,
+          "callback_receives_target_as_argument": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/main/java/io/netty5/util/concurrent/DefaultPromise.java#L467-L479",
+          "sample_kind": "First listener on a fresh promise",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "extra_collection_objects_for_plain_listener": 0,
+          "collection_objects_constructed_for_context_listener": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/main/java/io/netty5/util/concurrent/DefaultFutureListeners.java#L23-L39",
+          "sample_kind": "First context listener collection storage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "backing_arrays_allocated_by_constructor": 1,
+          "initial_reference_slots": 4,
+          "reference_slots_per_entry": 2,
+          "initial_entries_before_growth": 2
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/main/java/io/netty5/util/concurrent/DefaultFutureListeners.java#L23-L39",
+          "sample_kind": "Third listener added without removal or notification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "previous_reference_slots": 4,
+          "new_reference_slots": 8,
+          "additional_array_copies": 1
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/main/java/io/netty5/util/concurrent/DefaultFutureListeners.java#L60-L77",
+          "sample_kind": "Notification of context listener",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stored_context_passed_to_callback": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/netty/netty/blob/9e08fdb5c220884c2509d9497d56815982888c06/common/src/test/java/io/netty5/util/concurrent/DefaultPromiseTest.java#L434-L445",
+          "sample_kind": "Upstream context delivery test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "identity_assertions": 3,
+          "runtime_allocated_bytes_per_operation": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No runtime allocation profile or callback timings are supplied. The source counts do not account for JIT optimization or allocations outside listener storage.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/8516#issuecomment-891861058": "5593063808ddc66bf132ce1a6a55942c2325d94a21061cb302b3f2e90b45f36e",
+    "https://github.com/netty/netty/issues/8516#issuecomment-892149072": "29cf28631817616b69525b44220a78cf1b1321c8fff45bfac362fa336c813e86"
+  },
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  },
+  "source_versions": {
+    "netty-4.1.31.Final": "9e5073960191d43dfa07277545f272da0c1f385a",
+    "netty-5.0.0.Alpha5": "9e08fdb5c220884c2509d9497d56815982888c06"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/netty/netty/pull/11575",
+    "merge_commit_sha": "7971a252a595f09f433b6fc54345ff043d1f9c47",
+    "body_sha256": "b05248bb0a883ad66b9cc4a3f071e902e66bbf55fb11a8f52644be6adb895360"
+  }
+}
