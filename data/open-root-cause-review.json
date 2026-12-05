@@ -6031,8 +6031,8 @@
         "zh-CN": "Express／Mongoose 服务在稳定流量下运行时，持续增长的 RSS 由哪部分内存引起？"
       },
       "known": {
-        "en": "The maintainer replayed the service with a simulated MongoDB server and tested Bun 1.3.3, 1.3.14 and the then-current canary. RSS stayed flat in their test. A real mongod and days of wall-clock time were outside that replay.",
-        "zh-CN": "维护者用模拟 MongoDB 服务回放了这个应用，测试了 Bun 1.3.3、1.3.14 和当时的 canary，RSS 持平。回放未覆盖真实 mongod 和持续数天的运行。"
+        "en": "The reporter's charts span November 23–29, 2025. Bun RSS ends just above 500 MB and Node RSS near 72 MB. The maintainer later replayed the Express/Mongoose service with a simulated MongoDB server on three Bun versions. That replay used a different workload duration and database.",
+        "zh-CN": "报告者的原图覆盖 2025 年 11 月 23 至 29 日。Bun 的 RSS 最后超过 500 MB，Node 约为 72 MB。维护者后来在三个 Bun 版本上用模拟 MongoDB 回放了同一 Express/Mongoose 服务；回放时长及数据库环境均与原报告不同。"
       },
       "patch": {
         "en": "Bun merged repairs for the allocator CPU spin and several memory issues in the same thread. The reviewed sources do not establish which change, if any, resolves the selected steady-traffic RSS report.",
@@ -6055,12 +6055,12 @@
         "zh-CN": "先在真实服务和数据库上复现持续增长，再固定吞吐和实际运行时长，对比稳定版本与候选构建。"
       },
       "limits": {
-        "en": "The public thread aggregates several distinct symptoms. This entry covers the Express and Mongoose RSS report. The latest release has not been tested against that workload in this review.",
-        "zh-CN": "该讨论包含多种症状。本条只覆盖 Express／Mongoose 的 RSS 报告。现行版本在该负载下的结果仍待实测。"
+        "en": "Chart readings were estimated from separately calibrated byte axes and rounded to whole decimal MB. The selected columns cover the same part of each curve only approximately. The replay reports samples after forced full GC. No production allocation profile or mapping-level RSS breakdown accompanies the long run, and no service was run locally.",
+        "zh-CN": "原图分别按各自的字节纵轴读数，四舍五入到十进制 MB。两图所选位置仅大致对应。短时回放报告的是强制完整 GC 后的读数。长时间运行缺少分配轨迹和按内存映射拆分的 RSS，本轮未运行服务。"
       },
       "first_step": {
-        "en": "Recover the exact service, dependency versions and real MongoDB setup. Compare RSS and live requests on matched runs.",
-        "zh-CN": "先对齐原服务、依赖版本和真实 MongoDB 配置，在匹配的运行中对照 RSS 与存活请求。"
+        "en": "Align the original long-run CSV with any retained process memory maps and native allocator or socket-buffer statistics at the same timestamps, especially where RSS rises while heapUsed stays near its earlier level.",
+        "zh-CN": "将原长跑 CSV 与同一时刻已保存的进程内存映射、原生分配器或套接字缓冲区统计对齐，重点检查 RSS 持续增加而 heapUsed 维持原量级的区间。"
       },
       "input_gap": {
         "en": "A workload that shows sustained RSS growth with real MongoDB and records the affected Bun build.",
@@ -6070,18 +6070,27 @@
       "upstream_state": "open",
       "root_cause_confirmed": false,
       "new_execution": false,
-      "last_source_check": "2026-12-01T17:22:07.617075+00:00",
+      "last_source_check": "2026-12-05T02:22:18.652584+00:00",
       "last_status_check": "2026-12-05T01:00:36+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-09-08T13:24:04Z",
       "upstream_comment_count": 103,
       "upstream_reaction_count": 52,
       "fix_screen": "no_matching_cause_or_fix_found_in_scope",
-      "source_review_path": "data/open-issues-popular-20261202-round2.json",
+      "source_review_path": "data/investigations/bun-17723-long-run-rss-and-replay.json",
       "source_review_result": {
-        "en": "The GitHub issue has 52 reactions and 103 comments. The full public discussion and matching repair searches were reviewed.",
-        "zh-CN": "GitHub 主帖有 52 个表态、103 条评论。已通读公开讨论并查询与本故障相符的修复。"
-      }
+        "en": "The pinned service keeps one process.memoryUsage() sample per minute in an array used for CSV export. Its 25 s self-check fetches a route that calls MongoDB and reads only the response status. The maintainer's keep-alive replay also left the body unread. Neither observed behavior has a measured retained-byte contribution in the incident.",
+        "zh-CN": "固定版本的服务每分钟把一条 process.memoryUsage() 记录保存在数组中，供导出 CSV。每 25 秒的自检会访问查询 MongoDB 的路由，调用方只读响应状态。维护者的 keep-alive 回放同样未读响应体。现有记录没有量出上述行为各自保留了多少字节。"
+      },
+      "diagnosis_result": {
+        "en": "In the reporter's Bun chart, three same-column RSS/heapUsed readings after the initial peak are approximately 141/34, 322/34 and 510/35 MB. This localizes the growth to resident process memory beyond the increase visible in the JS heap metric. The source of the resident pages remains unknown.",
+        "zh-CN": "在报告者的 Bun 原图中，初期峰值过后，从同一列分别读取 RSS 与 heapUsed，三组近似值为 141/34、322/34 和 510/35 MB。进程驻留内存的增长远超 JS 已用堆指标的变化；这些新增驻留页的来源仍待确认。"
+      },
+      "offline_review_result": {
+        "en": "In the 20,000-cycle mock replay, Bun 1.3.3 RSS went from 169.7 to 159.6 MB and 1.3.14 from 110.1 to 109.5 MB. The canary went from 110.5 to 133.2 MB while heapUsed fell from 32.7 to 31.3 MB. In a separate fresh-connection canary run, RSS was 125.4, 133.8 and 131.8 MB at 20k, 40k and 200k requests.",
+        "zh-CN": "在 20,000 轮模拟回放中，Bun 1.3.3 的 RSS 从 169.7 降至 159.6 MB，1.3.14 从 110.1 降至 109.5 MB。canary 从 110.5 升至 133.2 MB，同期 heapUsed 从 32.7 降至 31.3 MB。另一组每请求新建连接的 canary 回放在第 2 万、4 万和 20 万次请求时的 RSS 分别为 125.4、133.8 和 131.8 MB。"
+      },
+      "upstream_follow_up_url": "https://github.com/oven-sh/bun/issues/17723#issuecomment-5273061262"
     },
     {
       "id": "golang--go--52839",
