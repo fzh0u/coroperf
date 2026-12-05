@@ -1,0 +1,163 @@
+{
+  "checked_at": "2026-12-05T21:45:37.357777+00:00",
+  "discovery_issue_id": "npgsql--npgsql--2896",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "One RDS participant using Npgsql 4.1.1 reported about 200 connections open at restart. Errors from old idle connections surfaced as they were reused, even while new connections succeeded. The participant reported an error window of about four hours. The 4.1.1 pool fast path does no validation round trip. In 6.0.0 an established connector receiving administrative shutdown (57P01) is broken and its connector source is cleared.",
+    "zh-CN": "一名使用 Npgsql 4.1.1 的 RDS 用户报告，重启时约有 200 条连接。新连接已能成功建立，旧空闲连接被再次借出时仍陆续报错，报错窗口约四小时。4.1.1 从池中直接借用连接时没有网络验证往返。6.0.0 的已建立连接收到管理停机错误 57P01 后会标记为损坏，并清理相应连接池。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/2896",
+  "source_issue_body_sha256": "4e3d6ca29d96c6d21c5d43a643c2c5f06c058baa2f0a721305bddccd03fc5383",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-06-18T16:54:38Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The participant identifies idle reuse in their deployment and the two releases show how detection and pool cleanup differ.",
+  "source_lines": [
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/ea70865ac6c3d5312af8acc80e2fd04121586290/src/Npgsql/NpgsqlConnection.cs#L186-L197",
+      "file_sha256": "5c91d6382a529325016d4c7a7b8e5afa550d45205d6419425563a5107d40b228",
+      "scope": "4.1.1 uses an I/O-free fast path when an idle connector can be taken from the pool."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/ea70865ac6c3d5312af8acc80e2fd04121586290/src/Npgsql/ConnectorPool.cs#L179-L197",
+      "file_sha256": "5dca23c5affbff87fad6b6b534cd24d27d6be78387ab8c2855d707f7369eba36",
+      "scope": "The pool discards a connector already marked broken. Otherwise it hands the selected connector to the caller."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/ea70865ac6c3d5312af8acc80e2fd04121586290/src/Npgsql/ConnectorPool.cs#L386-L395",
+      "file_sha256": "5dca23c5affbff87fad6b6b534cd24d27d6be78387ab8c2855d707f7369eba36",
+      "scope": "Returning a connector already marked broken closes it."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/PostgresErrorCodes.cs#L387-L391",
+      "file_sha256": "e68ff5682cdbd10efdf15330763e4ad0450f54e594e959a090394557664a89f2",
+      "scope": "PostgreSQL administrative shutdown is identified by SQLSTATE 57P01."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/PostgresErrorCodes.cs#L468-L482",
+      "file_sha256": "e68ff5682cdbd10efdf15330763e4ad0450f54e594e959a090394557664a89f2",
+      "scope": "6.0.0 includes administrative shutdown in the critical-error list."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/Internal/NpgsqlConnector.cs#L1328-L1338",
+      "file_sha256": "8d7fe1b6b511a145f452114614c6abcca83e0e481ca3da5819269ff296a17017",
+      "scope": "After connection startup a critical server error breaks the connector."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/Internal/NpgsqlConnector.cs#L1919-L1925",
+      "file_sha256": "8d7fe1b6b511a145f452114614c6abcca83e0e481ca3da5819269ff296a17017",
+      "scope": "Breaking on this critical error marks the host offline in the cache and clears the connector source."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql 4.1.1 and 6.0.0 / PostgreSQL restart",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/2896",
+          "sample_kind": "Original report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sqlstate": "57P01",
+          "server_restart_reported": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/issues/2896#issuecomment-625188075",
+          "sample_kind": "Separate RDS participant report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approximate_error_window_hours": 4,
+          "driver_version": "4.1.1.0",
+          "measured_database_downtime_s": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/issues/2896#issuecomment-628392255",
+          "sample_kind": "Same participant’s account after maintenance",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approximately_open_connections_at_restart": 200,
+          "new_connections_established_during_error_window": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/blob/ea70865ac6c3d5312af8acc80e2fd04121586290/src/Npgsql/NpgsqlConnection.cs#L186-L197",
+          "sample_kind": "4.1.1 successful pool fast path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "validation_network_round_trips": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/npgsql/npgsql/blob/ea70865ac6c3d5312af8acc80e2fd04121586290/src/Npgsql/ConnectorPool.cs#L179-L197",
+          "sample_kind": "4.1.1 reuse condition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "discards_connector_if_already_marked_broken": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/PostgresErrorCodes.cs#L468-L482",
+          "sample_kind": "6.0.0 critical failure classification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sqlstate": "57P01"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/Internal/NpgsqlConnector.cs#L1328-L1338",
+          "sample_kind": "6.0.0 established connector",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "breaks_on_critical_failure": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/Internal/NpgsqlConnector.cs#L1919-L1925",
+          "sample_kind": "6.0.0 critical failure handling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clears_connector_source": true,
+          "updates_host_state": "offline"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The four hours describe the participant’s application errors. The original reporter’s need to restart the application has no per-connection trace, and no post-upgrade recovery time was measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/npgsql/npgsql/issues/2896#issuecomment-625188075": "299d042cc539167e9d6808999d34aced2a4c59c5cbad247daa482b8734cd2106",
+    "https://github.com/npgsql/npgsql/issues/2896#issuecomment-628392255": "12a5a9823a71fbb12f5f127f2ac2ece350fa0ac5e2221970afe3be364693bd38",
+    "https://github.com/npgsql/npgsql/issues/2896#issuecomment-632336223": "d26da0fb9709ce820863084c51f74bf35585b8f429c2c689380d780f0011a17a",
+    "https://github.com/npgsql/npgsql/issues/2896#issuecomment-924730650": "26614a2aa08cc065d7edc4d7ea79331c1cd94b683e26435b21b6b6efa9442536"
+  },
+  "discussion_coverage": {
+    "captured_comments": 35,
+    "upstream_comment_count": 35
+  },
+  "source_versions": {
+    "v4.1.1": "ea70865ac6c3d5312af8acc80e2fd04121586290",
+    "v6.0.0": "655a0191b986404928db466f512bac5d4c6afd3a"
+  }
+}

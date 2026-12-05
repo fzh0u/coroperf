@@ -1,0 +1,112 @@
+{
+  "checked_at": "2026-12-05T21:46:29.097482+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1467",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter identified a scheduled job that moved data to an MQTT queue and cleared the Redis data. In the maintainer’s comparison example, one awaited hash write precedes one awaited read. The default single-field write in v2.1.39 issues HSET and the read issues HGET. The report does not time the interval between the write and the cleanup.",
+    "zh-CN": "报告者查明，一个定时任务把数据移入 MQTT 队列，随后清理了 Redis 中的数据。维护者的对照示例先等待一次哈希写入完成，再等待一次读取。v2.1.39 的默认单字段写入发送 HSET，读取发送 HGET。报告没有记录从写入到清理相隔多久。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1467",
+  "source_issue_body_sha256": "df5c49d2e52b6b6d0cd6e6326e997891794466492522adf126e3f5f87c0fe40a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-05-20T14:46:16Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter traced the missing data to an external cleanup job. The cited client source identifies the ordinary command path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/6c9b532b6362190344f5468dd98a25c5ad77a753/src/StackExchange.Redis/RedisDatabase.cs#L454-L461",
+      "file_sha256": "7bfdf158b96372509438c4e75a27c4f28e4e857193a9e22795cbef1eec4ea433",
+      "scope": "With a non-null single field and the default write mode, HashSetAsync creates an HSET message and submits it once."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/6c9b532b6362190344f5468dd98a25c5ad77a753/src/StackExchange.Redis/RedisDatabase.cs#L339-L343",
+      "file_sha256": "7bfdf158b96372509438c4e75a27c4f28e4e857193a9e22795cbef1eec4ea433",
+      "scope": "Single-field HashGetAsync submits an HGET message."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis single-field hash operations",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1467",
+          "sample_kind": "Reporter observations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "write_returned_true_on_first_call": true,
+          "write_returned_true_on_second_call": true,
+          "write_latency_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1467#issuecomment-631520602",
+          "sample_kind": "Reporter diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "external_scheduled_job": true,
+          "moved_data_to": "MQTT queue",
+          "removed_redis_data": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1467#issuecomment-631488978",
+          "sample_kind": "Maintainer single-field example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "awaited_writes": 1,
+          "awaited_reads": 1,
+          "write_awaited_before_read": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/6c9b532b6362190344f5468dd98a25c5ad77a753/src/StackExchange.Redis/RedisDatabase.cs#L454-L461",
+          "sample_kind": "Reference client ordinary write",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "command": "HSET",
+          "messages_submitted_per_call": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/6c9b532b6362190344f5468dd98a25c5ad77a753/src/StackExchange.Redis/RedisDatabase.cs#L339-L343",
+          "sample_kind": "Reference client single-field read",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "command": "HGET",
+          "messages_submitted_per_call": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The precise client version, scheduler interval and deletion timestamps were not given. The maintainer example is separate from the reporting deployment.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/1467#issuecomment-631520602": "d5fb690365e54f4245bd69af8f485f977b8ee7f25dc5f2c3097138af0a6646ab",
+    "https://github.com/seredis/StackExchange.Redis/issues/1467#issuecomment-631488978": "5490177d76440fbdc52d421958e2ed349fed30b96243e44aac6ea8a3be57cf54",
+    "https://github.com/seredis/StackExchange.Redis/issues/1467#issuecomment-631486693": "5a97e26e71eb921d659b37b4924c361b5df2e5d847ea8a616a2f11a8346b78b9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "StackExchange.Redis v2.1.39": "6c9b532b6362190344f5468dd98a25c5ad77a753"
+  }
+}
