@@ -1,0 +1,146 @@
+{
+  "checked_at": "2026-12-05T11:54:14.627094+00:00",
+  "discovery_issue_id": "ray-project--ray--68266",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the linked open PR, in-flight requests keep their models resident. A miss waits when no entry can be evicted. On one A10G replica with two slots, the 60-request run took 27–29 s versus 24.4 s, while failures fell from 23 to zero. In a separate test, limiting new users of the eviction candidate shortened one miss from 7.6 s to 0.8 s.",
+    "zh-CN": "关联 PR 让进行中的请求保留其使用的模型，缓存满且没有可淘汰模型时，新模型要等待槽位。单个 A10G 副本、两个模型槽位的 60 请求测试从 24.4 秒变为 27 至 29 秒，同时失败数从 23 降至 0。另一项测试中，限制新请求继续占用待淘汰模型，让一次未命中等待从 7.6 秒缩短至 0.8 秒。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/68266",
+  "source_issue_body_sha256": "6e5a4215bc6835c592bfe65a016734efdd754d0da386f520d44ed9a79c18592e",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-19T16:49:46Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The waiting condition is confirmed on the linked PR branch. The author reports separate full-run and single-miss comparisons.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ray-project/ray/blob/4810b596fafba55f158f2468a8b4dab681ed5b08/python/ray/serve/multiplex.py#L236-L256",
+      "file_sha256": "3093d1a40939af16e27915bce40c76eddb0d03712b96e43d9ac30523b7cf831c",
+      "scope": "A miss that cannot make room waits for the cache to change before retrying."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/4810b596fafba55f158f2468a8b4dab681ed5b08/python/ray/serve/multiplex.py#L298-L309",
+      "file_sha256": "3093d1a40939af16e27915bce40c76eddb0d03712b96e43d9ac30523b7cf831c",
+      "scope": "When the model cap is reached and no victim can be selected, the cache signals that the miss must wait."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/4810b596fafba55f158f2468a8b4dab681ed5b08/python/ray/serve/multiplex.py#L265-L292",
+      "file_sha256": "3093d1a40939af16e27915bce40c76eddb0d03712b96e43d9ac30523b7cf831c",
+      "scope": "A waiting miss designates an eviction candidate, limiting new pin owners while its current users finish."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/4810b596fafba55f158f2468a8b4dab681ed5b08/python/ray/llm/_internal/serve/core/server/llm_server.py#L359-L369",
+      "file_sha256": "af8b94c6a841de2d574b1ed9d242588b1700fe8cd92c004cfe05a6d696f25698",
+      "scope": "The LLM path caches the adapter location and resolves the model separately."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray Serve model multiplexing, PR #68078 and its author’s Ray 2.59.0 tests",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/blob/4810b596fafba55f158f2468a8b4dab681ed5b08/python/ray/serve/multiplex.py#L236-L256",
+          "sample_kind": "Model-cache capacity boundary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "miss_when_full_and_no_available_victim": "wait for cache change"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/blob/4810b596fafba55f158f2468a8b4dab681ed5b08/python/ray/serve/multiplex.py#L265-L292",
+          "sample_kind": "Victim selection for a waiting miss",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "candidate": "least recently used model",
+          "new_pin_owners_limited": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/pull/68078",
+          "sample_kind": "PR author’s workload timing and failure counts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ray_version": "2.59.0",
+          "replicas": 1,
+          "gpu": "A10G",
+          "requests": 60,
+          "distinct_models": 6,
+          "model_cap": 2,
+          "failed_before": 23,
+          "failed_after": 0,
+          "wall_seconds_before": 24.4,
+          "wall_seconds_after_range": [
+            27,
+            29
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/pull/68078",
+          "sample_kind": "Separate miss under steady traffic on a cached model",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "miss_wait_without_draining_s": 7.6,
+          "miss_wait_with_draining_s": 0.8
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/blob/4810b596fafba55f158f2468a8b4dab681ed5b08/python/ray/llm/_internal/serve/core/server/llm_server.py#L359-L369",
+          "sample_kind": "LoRA metadata lookup in the reviewed change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cached_value": "record of adapter path on disk",
+          "model_resolved_separately": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The public option is a follow-up proposal. The 60-request totals include a different number of successful requests and cannot measure the isolated cost per success. The 7.6 and 0.8 second values are a separate comparison.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/68266#issuecomment-7015796316": "a5a95c88fe11f5c245eb9deb3c068b9689485e24944a552f7a64433539dc23d9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "upstream_change": {
+    "url": "https://github.com/ray-project/ray/pull/68078",
+    "title": "[serve] Keep a multiplexed model loaded while a request uses it",
+    "state": "open",
+    "merged": false,
+    "base": "259eaeae0cf547108c3a9fb600e566d4ceacbf95",
+    "head": "4810b596fafba55f158f2468a8b4dab681ed5b08",
+    "merged_at": null,
+    "files": [
+      "doc/source/serve/model-multiplexing.md",
+      "python/ray/llm/_internal/serve/core/server/llm_server.py",
+      "python/ray/llm/tests/serve/cpu/deployments/llm/test_llm_server.py",
+      "python/ray/serve/_private/replica.py",
+      "python/ray/serve/_private/test_utils.py",
+      "python/ray/serve/batching.py",
+      "python/ray/serve/context.py",
+      "python/ray/serve/multiplex.py",
+      "python/ray/serve/tests/test_multiplex.py"
+    ],
+    "body_sha256": "93c7f71c2a14e5a0e50089b2e0e5f33df8cbb96183dc01b142dd25270e64d0e2",
+    "linked_from": "https://github.com/ray-project/ray/issues/68266"
+  }
+}

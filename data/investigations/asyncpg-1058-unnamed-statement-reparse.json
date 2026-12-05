@@ -1,0 +1,147 @@
+{
+  "checked_at": "2026-12-05T11:54:14.929568+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1058",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The server log shows the same unnamed query parsed on one backend in 0.159 ms and on another in 0.063 ms. Bind and Execute then took 0.020 and 0.003 ms on the second backend. Merged PR #1065 deliberately reparses unnamed statements before binding when the statement cache is disabled, since transaction pooling can change the backend between phases.",
+    "zh-CN": "服务端日志显示，同一条未命名查询在两个后端分别解析了 0.159 和 0.063 毫秒，随后在第二个后端绑定和执行，分别用时 0.020 和 0.003 毫秒。事务池可能在两阶段间切换后端，合并的 PR #1065 因此在关闭语句缓存时，于绑定前重新解析未命名语句。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1058",
+  "source_issue_body_sha256": "ee1695c9ad7b695b95dae1e9227a892c284c9d21cb641df3312107701c477851",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-06-27T11:24:35Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The log locates the two parses on different backends. The merged protocol change explains why a cache-off unnamed statement is explicitly parsed again before binding.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/606a3680c789855c2d7cb4f1cb9438525dd45388/asyncpg/connection.py#L439-L451",
+      "file_sha256": "b78b224d4897cd1df40dccaef3184fca2f94a67d34dadb8d033b3d72be38b3b9",
+      "scope": "The merged change marks an unnamed statement unprepared when the statement cache is disabled."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/606a3680c789855c2d7cb4f1cb9438525dd45388/asyncpg/protocol/prepared_stmt.pyx#L105-L109",
+      "file_sha256": "7db850a55b8314443518ec3efac65dac3fa23a44ef53925714e9712a94dedfa7",
+      "scope": "The internal marker clears preparation state for the unnamed statement."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/606a3680c789855c2d7cb4f1cb9438525dd45388/asyncpg/protocol/protocol.pyx#L187-L206",
+      "file_sha256": "0004e5464fc309426cf5ae55592a4d84ea19d37443a8ddfe36b717dde20055c3",
+      "scope": "If the state is unprepared, the protocol sends Parse before binding and execution."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/Cython",
+      "runtime": "asyncpg #1058 PostgreSQL phase log and PR #1065",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1058#issuecomment-1680986228",
+          "sample_kind": "Server log for the unnamed parameterized query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ordinal": 1,
+          "postgres_backend_pid": 2653099,
+          "phase": "parse",
+          "server_duration_ms": 0.159
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1058#issuecomment-1680986228",
+          "sample_kind": "Server log for the unnamed parameterized query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ordinal": 2,
+          "postgres_backend_pid": 2653098,
+          "phase": "parse",
+          "server_duration_ms": 0.063
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1058#issuecomment-1680986228",
+          "sample_kind": "Server log for the unnamed parameterized query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ordinal": 3,
+          "postgres_backend_pid": 2653098,
+          "phase": "bind",
+          "server_duration_ms": 0.02
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1058#issuecomment-1680986228",
+          "sample_kind": "Server log for the unnamed parameterized query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ordinal": 4,
+          "postgres_backend_pid": 2653098,
+          "phase": "execute",
+          "server_duration_ms": 0.003
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/blob/606a3680c789855c2d7cb4f1cb9438525dd45388/asyncpg/connection.py#L439-L451",
+          "sample_kind": "Condition in the merged change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statement_name": "unnamed",
+          "statement_cache_size": 0,
+          "marks_statement_unprepared": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/blob/606a3680c789855c2d7cb4f1cb9438525dd45388/asyncpg/protocol/protocol.pyx#L187-L206",
+          "sample_kind": "Additional protocol operation for the cache-off path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "Parse before Bind/Execute",
+          "extra_parse_operations": 1
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The log is a contributor’s illustration, not a before/after benchmark of the merged change. Per-message server durations exclude client and network waiting. No end-to-end regression magnitude is given.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/1058#issuecomment-1680986228": "b8e885851283c62472ac7cae665875f3d705f42d8ff62fae0c8f921b8387edb7"
+  },
+  "discussion_coverage": {
+    "captured_comments": 16,
+    "upstream_comment_count": 16
+  },
+  "upstream_change": {
+    "url": "https://github.com/MagicStack/asyncpg/pull/1065",
+    "title": "When prepared statements are disabled, avoid relying on them harder",
+    "state": "closed",
+    "merged": true,
+    "base": "87ab14315ef867df68861f35b7e2cc3158d65afd",
+    "head": "606a3680c789855c2d7cb4f1cb9438525dd45388",
+    "merged_at": "2023-08-17T16:30:06Z",
+    "files": [
+      "asyncpg/connection.py",
+      "asyncpg/protocol/coreproto.pxd",
+      "asyncpg/protocol/coreproto.pyx",
+      "asyncpg/protocol/prepared_stmt.pxd",
+      "asyncpg/protocol/prepared_stmt.pyx",
+      "asyncpg/protocol/protocol.pyx"
+    ],
+    "body_sha256": "68e3ef47653f6ae340efeba85fb9867589204f99607e7e7eccdda7d659ae1109",
+    "linked_from": "https://github.com/MagicStack/asyncpg/issues/1058"
+  }
+}
