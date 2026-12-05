@@ -1,0 +1,115 @@
+{
+  "checked_at": "2026-12-05T13:33:23.846634+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--8125",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter described hundreds of seconds with chained select-in loading. The profile ranked a Windows completion wait first, followed by the ORM property-path constructor and the compilation cache-key generator. In 1.4.34 the loader records the current relationship path on the child query. A recursive CTE with tree assembly in Python was reported to complete in a fraction of a second. The profile does not quantify each component’s share.",
+    "zh-CN": "上游报告逐层加载关系时，树查询耗时数百秒。按函数自身耗时排序，Windows 完成事件等待居首，随后是 ORM 属性路径构造和编译缓存键生成。1.4.34 会把当前关系路径传给下一层查询。改用递归 CTE 并在 Python 中组装树后，报告耗时不足一秒。原始记录没有各部分的精确耗时占比。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/8125",
+  "source_issue_body_sha256": "2ba90da86e86f0d0c3171852d31f1ff5a92faf4a4203b4c61b1727c7aa55204c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-06-17T11:56:49Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The profile and release code locate Python overhead in ORM path construction and cache-key generation. The follow-up establishes an application-level improvement after changing the query strategy.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/faa23f1729ec86ee1e0d7ba4d0fd30fb331f867b/lib/sqlalchemy/orm/strategies.py#L2943-L2955",
+      "file_sha256": "3d7975a924b80011f5f6f3b3d305669e5cea7cfd365da8200b675ad46d3db4eb",
+      "scope": "The select-in loader extends the relationship path for the child query."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/faa23f1729ec86ee1e0d7ba4d0fd30fb331f867b/lib/sqlalchemy/orm/strategies.py#L2989-L2994",
+      "file_sha256": "3d7975a924b80011f5f6f3b3d305669e5cea7cfd365da8200b675ad46d3db4eb",
+      "scope": "The path is passed to the child query as a compile option."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/faa23f1729ec86ee1e0d7ba4d0fd30fb331f867b/lib/sqlalchemy/orm/path_registry.py#L320-L329",
+      "file_sha256": "d0091e79aca0f8e33ea4f380c550b28201883489d85fc917ad091858eb5eb1dd",
+      "scope": "PropRegistry constructs the property path. The reporter identified this constructor in the profile."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/faa23f1729ec86ee1e0d7ba4d0fd30fb331f867b/lib/sqlalchemy/orm/path_registry.py#L44-L55",
+      "file_sha256": "d0091e79aca0f8e33ea4f380c550b28201883489d85fc917ad091858eb5eb1dd",
+      "scope": "The release documentation explains where path registries are reused and when longer paths are generated."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/faa23f1729ec86ee1e0d7ba4d0fd30fb331f867b/lib/sqlalchemy/sql/traversals.py#L159-L172",
+      "file_sha256": "3f418ff05f1194cfa5a4be639b78168fbf8d9c4f249485c47039879390e673e7",
+      "scope": "The other reported ORM function builds the structural key for query compilation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 1.4.34 / SQLite with aiosqlite; reported application profile and query rewrite",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/8125#issuecomment-1156909639",
+          "sample_kind": "Profile as reported, descending self-time",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "hot_functions": [
+            "_overlapped.GetQueuedCompletionStatus",
+            "PropRegistry.__init__",
+            "_gen_cache_key"
+          ],
+          "reported_elapsed": "hundreds of seconds",
+          "exact_elapsed_s": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/faa23f1729ec86ee1e0d7ba4d0fd30fb331f867b/lib/sqlalchemy/orm/strategies.py#L2943-L2955",
+          "sample_kind": "Select-in relationship query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "compile_path": "extends the path for each relationship load"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/8125#issuecomment-1157648416",
+          "sample_kind": "Maintainer explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_key_varies_by": "loader option and path at each level"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/8125#issuecomment-1157837522",
+          "sample_kind": "Reporter’s recursive CTE and in-process tree assembly",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_elapsed": "fraction of a second",
+          "exact_elapsed_s": null,
+          "exact_speedup": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The timing comparison is approximate. No raw profiler export, database execution-time split, matched run distribution or coroutine attribution is available. Time spent waiting for completion cannot be counted as ORM CPU time.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/8125#issuecomment-1156909639": "7483e410a059a22813e1b0513335302e0cd9a181364447be3f7ec1bd1b9127a1",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/8125#issuecomment-1157648416": "d8e7fccb46d9023610f7b279026104e26d0a16e7ac222caf2319f5f71a4076e8",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/8125#issuecomment-1157837522": "6a1d09b5ec0f366e43523b242e4498036f8d25e5e64de2e6c5ead1535806bc19"
+  },
+  "discussion_coverage": {
+    "captured_comments": 31,
+    "upstream_comment_count": 31
+  }
+}
