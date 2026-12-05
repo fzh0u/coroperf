@@ -1,0 +1,125 @@
+{
+  "checked_at": "2026-12-05T10:18:04.247447+00:00",
+  "discovery_issue_id": "sgl-project--sglang--11762",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "PR #11398 reported 273.43 tokens/s on the beta path and 246.80 on the main path for Llama 3.1 8B. Mean acceptance lengths were 3.01 and 2.99. The beta scheduler submits the next batch before processing prior results. Draft and verification still run in sequence within a batch. The comparison does not isolate the time saved by scheduling.",
+    "zh-CN": "PR #11398 的 Llama 3.1 8B 单请求测试中，Beta 路径为 273.43 token/s，原路径为 246.80 token/s，平均接受长度分别为 3.01 和 2.99。Beta 调度器先提交当前批次，再处理上一批次的结果。同一批次仍是先起草、再验证。基准未单独测量调度重叠节省的时间。"
+  },
+  "issue": "https://github.com/sgl-project/sglang/issues/11762",
+  "source_issue_body_sha256": "a058ad6c980cf70896a60eca72191b9c1582983546f4a3405fa1f522e3cbe6a9",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-09T06:42:35Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The original benchmark establishes a difference between worker paths. Source identifies the order of work on the beta path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/9f2be89ded311ecce04dcf3831b3c6fd1b461daf/python/sglang/srt/server_args.py#L1108-L1118",
+      "file_sha256": "c1b01f6dd150c77cb22e28756e49cd4f3c691d2be9ffda541acd722cba3a100c",
+      "scope": "Beta EAGLE enables scheduler overlap in the PR revision."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/9f2be89ded311ecce04dcf3831b3c6fd1b461daf/python/sglang/srt/managers/scheduler.py#L662-L669",
+      "file_sha256": "12a589df77d0011beeac9c29444f5771c286d649943f240979aa139d913d9f41",
+      "scope": "The scheduler selects the worker for the configured mode."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/9f2be89ded311ecce04dcf3831b3c6fd1b461daf/python/sglang/srt/managers/scheduler.py#L1035-L1045",
+      "file_sha256": "12a589df77d0011beeac9c29444f5771c286d649943f240979aa139d913d9f41",
+      "scope": "The scheduler submits work for this batch before handling results from the preceding batch."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/9f2be89ded311ecce04dcf3831b3c6fd1b461daf/python/sglang/srt/speculative/eagle_worker_v2.py#L58-L67",
+      "file_sha256": "1d599eade5cf0ec3b8a00a6271b13616620269608ff72712721272a5e7113173",
+      "scope": "The beta decode worker drafts and then verifies the same batch."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SGLang EAGLE beta, Llama 3.1 8B, upstream send_one",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sgl-project/sglang/pull/11398",
+          "sample_kind": "Single-request EAGLE benchmark reported in PR #11398",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "Beta",
+          "mean_acceptance_length": 3.01,
+          "tokens_per_second": 273.43
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sgl-project/sglang/pull/11398",
+          "sample_kind": "Single-request EAGLE benchmark reported in PR #11398",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "Main",
+          "mean_acceptance_length": 2.99,
+          "tokens_per_second": 246.8
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sgl-project/sglang/blob/9f2be89ded311ecce04dcf3831b3c6fd1b461daf/python/sglang/srt/managers/scheduler.py#L1035-L1045",
+          "sample_kind": "Observed launch order in the merged PR",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sequence": [
+            "submit current batch",
+            "process previous result"
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sgl-project/sglang/blob/9f2be89ded311ecce04dcf3831b3c6fd1b461daf/python/sglang/srt/speculative/eagle_worker_v2.py#L58-L67",
+          "sample_kind": "Within one decode batch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sequence": [
+            "draft",
+            "verify"
+          ]
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report gives one throughput figure per path. It provides no repeated trials, tail latency or component-level time breakdown.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 22,
+    "upstream_comment_count": 27
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "9f2be89ded311ecce04dcf3831b3c6fd1b461daf",
+  "pull_provenance": {
+    "base": "b5dcfd4154262307cbaf595522acf445bd4c482c",
+    "head": "9f2be89ded311ecce04dcf3831b3c6fd1b461daf",
+    "merge": "20a6c0a63d643825e4be5c809fa685490a25ec0d",
+    "merged": true,
+    "url": "https://github.com/sgl-project/sglang/pull/11398"
+  },
+  "comparison": {
+    "additional_tokens_per_second": 26.63,
+    "percent_higher_throughput": 10.79
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/sgl-project/sglang/pull/11398",
+    "body_sha256": "a6dd6cdf1eaf144d8f6e8f69e5ef7d7b4de13a2f6a5ee429c8f52ee18d9ece01"
+  }
+}

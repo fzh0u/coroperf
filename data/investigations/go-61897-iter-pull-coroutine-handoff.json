@@ -1,0 +1,124 @@
+{
+  "checked_at": "2026-12-05T10:18:04.852126+00:00",
+  "discovery_issue_id": "golang--go--61897",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In Go 1.23.0, next switches to the iterator, and yield switches back with the value. The release test expects one additional goroutine while the adapter is active and a return to baseline on stop or exhaustion. In a separate 2023 prototype, Russ Cox reported about 380, 236 and 40 ns per pulled value for three handoff implementations on his 2019 MacBook Pro. The released adapter has no timing in this evidence.",
+    "zh-CN": "Go 1.23.0 中，next 切换到迭代器，yield 带着值切回。发行版测试预期适配器活跃时多一个 goroutine，提前停止或遍历结束后回到基线。Russ Cox 在 2019 款 MacBook Pro 上测得，2023 年三个原型每取一个值分别约需 380、236 和 40 ns。这里没有 Go 1.23.0 正式版的耗时测量。"
+  },
+  "issue": "https://github.com/golang/go/issues/61897",
+  "source_issue_body_sha256": "786201aba0a32b534c71af7cf6943d907107f4140b38a08e1d00379dcb509c44",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-07-08T18:50:26Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two source-level control transfers per successful value account for the handoff count. The archived test specifies the adapter lifetime.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/6885bad7dd86880be6929c02085e5c7a67ff2887/src/iter/iter.go#L251-L269",
+      "file_sha256": "4e5fe7a742327a1ec894788ead2b3f7379286a63a6a895bfc6399a3cabed2bd0",
+      "scope": "Pull creates a coroutine. Its yield function stores the value then switches control back to the consumer."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/6885bad7dd86880be6929c02085e5c7a67ff2887/src/iter/iter.go#L289-L298",
+      "file_sha256": "4e5fe7a742327a1ec894788ead2b3f7379286a63a6a895bfc6399a3cabed2bd0",
+      "scope": "For each successful pull, next switches to the iterator and resumes when it yields."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/6885bad7dd86880be6929c02085e5c7a67ff2887/src/iter/pull_test.go#L34-L52",
+      "file_sha256": "0ebe7de90d6800fb8c03ec5141e34fd528809397627c35315578f5f2c2b2c1e5",
+      "scope": "The release test expects one extra goroutine between adapter creation and returning each of its three values."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/6885bad7dd86880be6929c02085e5c7a67ff2887/src/iter/pull_test.go#L54-L66",
+      "file_sha256": "0ebe7de90d6800fb8c03ec5141e34fd528809397627c35315578f5f2c2b2c1e5",
+      "scope": "The test expects a return to baseline after early stop or after observing the end."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Go 1.23.0 iter.Pull implementation and separately attributed July 2023 prototype measurements",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/golang/go/blob/6885bad7dd86880be6929c02085e5c7a67ff2887/src/iter/iter.go#L289-L298",
+          "sample_kind": "Go 1.23.0 source, per successfully yielded value",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "control_transfers": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/blob/6885bad7dd86880be6929c02085e5c7a67ff2887/src/iter/pull_test.go#L34-L52",
+          "sample_kind": "Go 1.23.0 upstream unit-test expectations relative to baseline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "adapter_active": 1,
+          "after_stop_or_exhaustion": 0
+        },
+        {
+          "id": 3,
+          "source": "https://research.swtch.com/coro",
+          "sample_kind": "2023 prototype timing, approximate, author’s 2019 MacBook Pro",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "channel-backed",
+          "ns_per_switch": 190,
+          "ns_per_pulled_value": 380
+        },
+        {
+          "id": 4,
+          "source": "https://research.swtch.com/coro",
+          "sample_kind": "2023 prototype timing, approximate, author’s 2019 MacBook Pro",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "channel handoff bypassing scheduler",
+          "ns_per_switch": 118,
+          "ns_per_pulled_value": 236
+        },
+        {
+          "id": 5,
+          "source": "https://research.swtch.com/coro",
+          "sample_kind": "2023 prototype timing, approximate, author’s 2019 MacBook Pro",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "purpose-built coroutine",
+          "ns_per_switch": 20,
+          "ns_per_pulled_value": 40
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Timings are approximate historical prototype measurements on one machine. The issue and release source do not establish a Go 1.23.0 elapsed time or a performance regression.",
+  "upstream_comment_sha256": {
+    "https://github.com/golang/go/issues/61897#issuecomment-2184056300": "98c49baf4a6f1138c4a8ff213bba089959705b0c7f9f00753c174f3a35dc7cb5"
+  },
+  "discussion_coverage": {
+    "captured_comments": 25,
+    "upstream_comment_count": 247
+  },
+  "prototype_article": {
+    "url": "https://research.swtch.com/coro",
+    "html_sha256": "ff6b7a20fddcaceb7a97d5afd9efb6f75e319cbc62cd4330ce141303c1d66bcb",
+    "date": "2023-07-17",
+    "hardware": "2019 MacBook Pro",
+    "linked_from": "https://github.com/golang/go/issues/61405",
+    "link_in_proposal": "https://research.swtch.com/coro#iterator"
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "checked_at": "2026-12-05T10:18:05.182895+00:00",
+  "discovery_issue_id": "sgl-project--sglang--19137",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The MLX backend maintained distinct cache layouts, requiring conversion when switching modes. Closed, unmerged PR #20561 tested a shared layout and attention path with Qwen3-0.6B (60 input and 10 output tokens, 20 runs per configuration). Median total latency fell from 405.5 to 295.0 ms at batch size 1 and from 1282.0 to 752.5 ms at batch size 4. These totals include the attention changes as well as the cache changes.",
+    "zh-CN": "MLX 旧设计按批大小使用不同的缓存布局，切换时需要转换。已关闭、未合并的 PR #20561 测试了统一布局和注意力计算路径。Qwen3-0.6B 输入 60、输出 10 token，每种配置运行 20 次。总延迟中位数在批大小 1 时从 405.5 降到 295.0 ms，在批大小 4 时从 1282.0 降到 752.5 ms。这两组总延迟同时包含注意力和缓存改动的影响。"
+  },
+  "issue": "https://github.com/sgl-project/sglang/issues/19137",
+  "source_issue_body_sha256": "fe4e64760fb50e55fb7883f5ef072a507c914e71683e45a9b93e6df777e3c735",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-26T02:05:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The mixed-layout implementation and contributor report identify cache conversion as a source of overhead in the older design.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/dd0c40f3df32b346d1683629286e1af245433c01/python/sglang/srt/hardware_backend/mlx/model_runner.py#L236-L240",
+      "file_sha256": "677c773b7d7c352713c206db06d03c2850ad24cf71b5f5e8a93b10d9719f0922",
+      "scope": "The measured base has a separate single-request decode path."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/dd0c40f3df32b346d1683629286e1af245433c01/python/sglang/srt/hardware_backend/mlx/model_runner.py#L274-L279",
+      "file_sha256": "677c773b7d7c352713c206db06d03c2850ad24cf71b5f5e8a93b10d9719f0922",
+      "scope": "The old batched decoder merges per-request caches."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/dd0c40f3df32b346d1683629286e1af245433c01/python/sglang/srt/hardware_backend/mlx/model_runner.py#L290-L295",
+      "file_sha256": "677c773b7d7c352713c206db06d03c2850ad24cf71b5f5e8a93b10d9719f0922",
+      "scope": "The decoder extracts per-request caches after batched work."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/1d5a604d0a386041feb26ba2149e4403c014a4cc/python/sglang/srt/hardware_backend/mlx/model_runner.py#L173-L198",
+      "file_sha256": "4076b354d6bbfbc44e8015a342d412dabac112ca94c6b28f03c20affad1b034a",
+      "scope": "The benchmarked head sends each request’s per-layer cache to the common attention path."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SGLang MLX backend, Qwen3-0.6B benchmarks in closed PR #20561",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sgl-project/sglang/issues/19137#issuecomment-4073297992",
+          "sample_kind": "Contributor estimate for a cache-mode transition in the older separated-cache design",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approximate_ms_per_transition": 115
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sgl-project/sglang/pull/20561",
+          "sample_kind": "Qwen3-0.6B median over 20 runs per configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch_size": 1,
+          "input_tokens": 60,
+          "output_tokens": 10,
+          "runs_per_config": 20,
+          "reported_metric": "Decode Median Throughput (tok/s)",
+          "base_median": 27.19,
+          "new_median": 39.3
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sgl-project/sglang/pull/20561",
+          "sample_kind": "Qwen3-0.6B median over 20 runs per configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch_size": 1,
+          "input_tokens": 60,
+          "output_tokens": 10,
+          "runs_per_config": 20,
+          "reported_metric": "Total Latency (s)",
+          "base_median": 0.4055,
+          "new_median": 0.295
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sgl-project/sglang/pull/20561",
+          "sample_kind": "Qwen3-0.6B median over 20 runs per configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch_size": 4,
+          "input_tokens": 60,
+          "output_tokens": 10,
+          "runs_per_config": 20,
+          "reported_metric": "Decode Median Throughput (tok/s)",
+          "base_median": 35.875,
+          "new_median": 76.59
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sgl-project/sglang/pull/20561",
+          "sample_kind": "Qwen3-0.6B median over 20 runs per configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "batch_size": 4,
+          "input_tokens": 60,
+          "output_tokens": 10,
+          "runs_per_config": 20,
+          "reported_metric": "Total Latency (s)",
+          "base_median": 1.282,
+          "new_median": 0.7525
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sgl-project/sglang/blob/dd0c40f3df32b346d1683629286e1af245433c01/python/sglang/srt/hardware_backend/mlx/model_runner.py#L274-L279",
+          "sample_kind": "Measured baseline decoder",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_operations": [
+            "merge before batched work",
+            "extract after batched work"
+          ]
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sgl-project/sglang/blob/1d5a604d0a386041feb26ba2149e4403c014a4cc/python/sglang/srt/hardware_backend/mlx/model_runner.py#L173-L198",
+          "sample_kind": "Measured proposed decoder",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_access": "per-request per-layer caches, shared SDPA path for all batch sizes"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The approximate transition cost comes from the roadmap discussion. The PR compares two complete implementations with additional attention-path changes. Its results neither isolate cache conversion time nor establish a shipped speedup.",
+  "upstream_comment_sha256": {
+    "https://github.com/sgl-project/sglang/issues/19137#issuecomment-4073297992": "69a7509c9e108fb0ac5ee2098d22ed06c890fd0ac3131474e9d7614cae2c68f6"
+  },
+  "discussion_coverage": {
+    "captured_comments": 27,
+    "upstream_comment_count": 30
+  },
+  "reviewed_pull_state": "closed",
+  "reviewed_pull_head": "1d5a604d0a386041feb26ba2149e4403c014a4cc",
+  "pull_provenance": {
+    "base": "dfd0a77a9a25204d7cdd5f950c75f3ae12286d84",
+    "head": "1d5a604d0a386041feb26ba2149e4403c014a4cc",
+    "merge": null,
+    "merged": false,
+    "url": "https://github.com/sgl-project/sglang/pull/20561"
+  },
+  "bench_commits": {
+    "base": "dd0c40f3df32b346d1683629286e1af245433c01",
+    "head": "1d5a604d0a386041feb26ba2149e4403c014a4cc"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/sgl-project/sglang/pull/20561",
+    "body_sha256": "241cd6ac48455d7f97803d89374f43b4540935266c15673a270db2316c372317"
+  }
+}
