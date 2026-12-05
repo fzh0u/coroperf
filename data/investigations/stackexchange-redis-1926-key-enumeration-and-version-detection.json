@@ -1,0 +1,139 @@
+{
+  "checked_at": "2026-12-05T17:40:14.475327+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1926",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "An earlier timeout log recorded one KEYS command at 60,988 ms against a 60,000 ms setting. The server was Redis 5.0.7. With INFO disabled, the 2.2.88 client retained its 2.0 default, which marked cursor scans unavailable and selected KEYS for the daily enumeration. After setting the known version to 5, the reporter saw Scan=True and reported that the operation worked. The thread gives no post-change duration.",
+    "zh-CN": "一次超时日志记录到 KEYS 已耗时 60,988 毫秒，当时的超时设置为 60,000 毫秒。服务端实际为 Redis 5.0.7，客户端 2.2.88 因 INFO 被禁用而沿用了 2.0 的默认版本，判断游标扫描不可用，每日键枚举因此走了 KEYS。报告者指定版本 5 后看到 Scan=True，并确认任务恢复正常。修正后的耗时未记录。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1926",
+  "source_issue_body_sha256": "f69e52b137078a0cf5e65f33812142cdff0f813c2c4b7debf6520d3a1204e764",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-12-13T07:56:23Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The observed command and capability flags, maintainer diagnosis, reporter’s before/after and tagged source identify why the client chose a full enumeration instead of a cursor.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/3b8e97ad8e8dd0055405b66cc4fd1df2141c4845/src/StackExchange.Redis/ConfigurationOptions.cs#L288-L292",
+      "file_sha256": "22ffc1983b10b60f9e3c68e34463880c0b6ce47af8040896ee95b017b271895e",
+      "scope": "The default for an ordinary non-Azure endpoint in this release is Redis 2.0."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/3b8e97ad8e8dd0055405b66cc4fd1df2141c4845/src/StackExchange.Redis/ServerEndPoint.cs#L47-L53",
+      "file_sha256": "01d70240c3a2c9cb395ff3f451dc3ee10de1fae8cd418ceeda098efea757159e",
+      "scope": "An endpoint starts from the configured default version."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/3b8e97ad8e8dd0055405b66cc4fd1df2141c4845/src/StackExchange.Redis/ServerEndPoint.cs#L342-L358",
+      "file_sha256": "01d70240c3a2c9cb395ff3f451dc3ee10de1fae8cd418ceeda098efea757159e",
+      "scope": "The version discovery command is gated by the command map."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/3b8e97ad8e8dd0055405b66cc4fd1df2141c4845/src/StackExchange.Redis/RedisFeatures.cs#L132-L135",
+      "file_sha256": "1fdae1df036acd3b26666139e37bff11d08caaf34a2742a1a6bc471c267dd919",
+      "scope": "The client enables cursor-based scanning from Redis 2.8."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/3b8e97ad8e8dd0055405b66cc4fd1df2141c4845/src/StackExchange.Redis/RedisServer.cs#L305-L320",
+      "file_sha256": "e452c933883c70845d28acc392127d8969cce8fb6e4ab2c8e851a3c1f23f2171",
+      "scope": "Key enumeration chooses a cursor scan when available and otherwise issues KEYS."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis 2.2.88 against Redis 5.0.7 during a routine daily keys enumeration",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1926",
+          "sample_kind": "Daily maintenance workload reported for the production database",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_key_count_approx": 50000000,
+          "scheduled_frequency": "daily"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991903179",
+          "sample_kind": "Single command from the earlier timeout configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "command": "KEYS",
+          "elapsed_ms": 60988,
+          "timeout_setting_ms": 60000
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991915249",
+          "sample_kind": "Server version recorded by the reporter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "actual_server": "5.0.7"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991947033",
+          "sample_kind": "Client capability record before the configuration correction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "detected_version": "2.0.0",
+          "cursor_scan_supported": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/3b8e97ad8e8dd0055405b66cc4fd1df2141c4845/src/StackExchange.Redis/RedisServer.cs#L305-L320",
+          "sample_kind": "Version 2.2.88 enumeration path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cursor_path_if_available": "SCAN",
+          "fallback": "KEYS"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991948410",
+          "sample_kind": "Client capability and workload after setting the server version",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_version": "5.0",
+          "cursor_scan_supported": true,
+          "reporter_says_workload_succeeded": true,
+          "elapsed_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "60,988 ms is the elapsed time of one timed-out command. It is not the duration of the daily job. There is no post-change timing or measured speedup. The diagnosis concerns command selection.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991903179": "d5ad9810202707cc027b8649bc320d17f09a93b14823c9a5331636393fd04925",
+    "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991915249": "8787f119eb42ad9463e9c0c9fb28ee2ebef2dee469e1c8c7b2ea277222245b3e",
+    "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991947033": "12a1c0c8eefcbdc66504892d2ea4a559d091e0a6edef3216588b68f640c7732b",
+    "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991947320": "c28baee14a1d7368b59061f90a565f55a0f3a17f81fd174516ec58a574fe4cf7",
+    "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991948031": "d3d5698a92a16ed3704af2adade9738944f9f409eebd39ef4dc8dd769b02a435",
+    "https://github.com/seredis/StackExchange.Redis/issues/1926#issuecomment-991948410": "a3769349cbc5249e73e058e7bb510faf0c8b33822df9bce38952936946c9c568"
+  },
+  "discussion_coverage": {
+    "captured_comments": 30,
+    "upstream_comment_count": 30
+  },
+  "source_versions": {
+    "2.2.88": "3b8e97ad8e8dd0055405b66cc4fd1df2141c4845"
+  }
+}

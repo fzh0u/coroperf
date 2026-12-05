@@ -1,0 +1,147 @@
+{
+  "checked_at": "2026-12-05T17:40:56.205259+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1078",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On .NET Framework 4.6.2, the reporter described the same workload as roughly twice as slow after upgrading from 1.2.6 to an unspecified 2.x build. The reported memory issue disappeared on rollback. PR #1075 replaced pooled result arrays with a connection-owned arena and shipped in 2.0.571 alongside four other listed performance changes. The issue contains no per-operation timings, allocation profile or follow-up measurement connecting this change to the reported slowdown.",
+    "zh-CN": "报告者在 .NET Framework 4.6.2 上从 1.2.6 升到 2.x 后，同一工作负载的耗时据报约为原来的两倍，回退后内存异常消失。PR #1075 将响应元素从共享数组池改为按连接分配。2.0.571 同时列出了另外四项性能改动。原报告未注明 2.x 的补丁版本，也没有单次操作耗时、分配剖析或修复后的测量，仍无法确定哪项改动解释了减速。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1078",
+  "source_issue_body_sha256": "99b41b629294f63ff2fee5489b064a0861d6bb3581bce0e5a127b77cccdbb1e1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-04-02T15:20:07Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Release and PR sources locate the change in reply storage. The workload slowdown and rollback are the original reporter’s observations.",
+  "source_lines": [
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/d447c83363931b3d7d6c2ccbf7bc61c133df0912/src/StackExchange.Redis/PhysicalConnection.cs#L1484-L1492",
+      "file_sha256": "c7774f6ab628a3be4ccb97c239c3fb62fccb2253449bdb981cdd5db75b0b1a5a",
+      "scope": "The PR base rents an array for the reply elements."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/d447c83363931b3d7d6c2ccbf7bc61c133df0912/src/StackExchange.Redis/RawResult.cs#L200-L209",
+      "file_sha256": "ec28f79e0493d7bbf8aea2f9c298b015ddcce0565fc1b4bd2318a7800d2e592a",
+      "scope": "The PR base recycles and returns the rented array."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/0355af0faa2adadf2dfd3185eb4e6ec61268c5ea/src/StackExchange.Redis/PhysicalConnection.cs#L1497-L1504",
+      "file_sha256": "1b64ab66bea03e9a518b1cf5ef33de9c5f2d6ffb1b9b5daf093de4c6ea49bfe2",
+      "scope": "The released parser requests space for the elements from an arena."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/0355af0faa2adadf2dfd3185eb4e6ec61268c5ea/src/StackExchange.Redis/PhysicalConnection.cs#L1426-L1434",
+      "file_sha256": "1b64ab66bea03e9a518b1cf5ef33de9c5f2d6ffb1b9b5daf093de4c6ea49bfe2",
+      "scope": "The arena belongs to a physical connection."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/0355af0faa2adadf2dfd3185eb4e6ec61268c5ea/src/StackExchange.Redis/PhysicalConnection.cs#L1448-L1453",
+      "file_sha256": "1b64ab66bea03e9a518b1cf5ef33de9c5f2d6ffb1b9b5daf093de4c6ea49bfe2",
+      "scope": "The released message processing loop resets the arena in its finally block."
+    },
+    {
+      "url": "https://github.com/seredis/StackExchange.Redis/blob/0355af0faa2adadf2dfd3185eb4e6ec61268c5ea/docs/ReleaseNotes.md#L3-L9",
+      "file_sha256": "4bacb4077379f1407f994844c448d6a3e0410bd98998ca0529f7128505fd34e6",
+      "scope": "The versioned release lists five performance changes across several paths."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis 1.2.6 versus unspecified 2.x on .NET Framework 4.6.2 and pinned 2.0.571 sources",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1078",
+          "sample_kind": "Reporter’s comparison on .NET Framework 4.6.2",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_client": "1.2.6",
+          "upgraded_client": "2.x (patch unspecified)",
+          "reported_approximate_slowdown_factor": 2,
+          "elapsed_ms": null,
+          "operation_count": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1078",
+          "sample_kind": "Memory behavior after rollback as reported",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "memory_issue_absent_after_rollback": true,
+          "allocation_bytes": null,
+          "heap_profile_available": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1078#issuecomment-470013592",
+          "sample_kind": "Maintainer’s suggested source for retained result arrays",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attribution_to_reporter_confirmed": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/d447c83363931b3d7d6c2ccbf7bc61c133df0912/src/StackExchange.Redis/PhysicalConnection.cs#L1484-L1492",
+          "sample_kind": "Result array allocation at the PR base",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "shared array pool"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/0355af0faa2adadf2dfd3185eb4e6ec61268c5ea/src/StackExchange.Redis/PhysicalConnection.cs#L1497-L1504",
+          "sample_kind": "Result element storage in released 2.0.571",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "allocator": "connection-owned arena"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/seredis/StackExchange.Redis/blob/0355af0faa2adadf2dfd3185eb4e6ec61268c5ea/docs/ReleaseNotes.md#L3-L9",
+          "sample_kind": "Tagged release containing the allocator change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "listed_performance_changes": 5,
+          "reporter_post_upgrade_timings": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue provides a relative slowdown only. A maintainer suggested the RawResult array explanation for memory behavior. The timings and memory observations have no common allocation or operation trace.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/1078#issuecomment-470013592": "d7bebeb3460063a657470e8d726c4312c4b8f5136088d75e883898d77193d12d",
+    "https://github.com/seredis/StackExchange.Redis/issues/1078#issuecomment-479047087": "b6186ac8f4f6d2da4cd94b71b0c9e123103b52715f2b5cc5dac40ecf9c2a0004"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "pr_base": "d447c83363931b3d7d6c2ccbf7bc61c133df0912",
+    "pr_merge": "988d6aef5ac9dd23d0114b1cdb00998075258da6",
+    "2.0.571": "0355af0faa2adadf2dfd3185eb4e6ec61268c5ea"
+  },
+  "related_pull_request": {
+    "number": 1075,
+    "html_url": "https://github.com/seredis/StackExchange.Redis/pull/1075",
+    "merged": true,
+    "merge_commit_sha": "988d6aef5ac9dd23d0114b1cdb00998075258da6"
+  }
+}
