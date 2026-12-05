@@ -36,6 +36,69 @@
   },
   "candidates": [
     {
+      "id": "keepia--archive--32",
+      "reference": "keepia/archive #32",
+      "url": "https://github.com/keepia/archive/issues/32",
+      "language": "Go",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-11-29T21:35:36Z",
+      "last_source_check": "2026-12-05T00:36:52.740334+00:00",
+      "source_review_path": "data/investigations/archive-32-list-result-wait.json",
+      "upstream_follow_up_url": "https://github.com/keepia/archive/pull/1#issuecomment-7263139249",
+      "question": {
+        "en": "Where did the reported 60 s elapse in the ListFolders test?",
+        "zh-CN": "ListFolders 测试报告的 60 秒花在了哪段等待？"
+      },
+      "known": {
+        "en": "The issue reports one 60 s timeout on November 29. The PR author linked the named failure to commit 9aaad00 and recorded that the test job passed on retry.",
+        "zh-CN": "上游报告 11 月 29 日出现一次 60 秒超时。PR 记录将该测试的失败对应到提交 9aaad00，并确认测试作业重跑通过。"
+      },
+      "diagnosis_result": {
+        "en": "The timeout was in the test waiting for the ListFolders result. By then its server had observed LIST, the fixture had observed the idle setting, and its expiry helper had returned. The timer branch ran before the test received the result. The subsequent assertions about the returned error and connection state were never reached.",
+        "zh-CN": "超时发生在测试等待 ListFolders 返回结果时。此时测试服务端已收到 LIST，夹具已观察到空闲期限，到期调用也已返回。测试在收到结果前选中了计时器分支，后续对返回错误和连接状态的断言均未执行。"
+      },
+      "source_review_result": {
+        "en": "The fixture uses a seven-minute idle setting to identify its deadline. After the expiry helper returns, the test starts a separate result timer, capped at 60 s. The helper returns no confirmation from the underlying connection. The failing assertion gives no socket-read duration.",
+        "zh-CN": "夹具用 7 分钟的空闲设置辨认所等的期限。到期调用返回后，测试才启动独立的结果计时器，上限为 60 秒。到期调用没有把底层连接设置期限的结果传给测试，报错也没有提供单次读取耗时。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf aligned the reported timeout with the CI step boundaries on the same commit. The all-package Go test step failed in 9 min 56 s and passed on retry in 9 min 42 s. The passing run has no individual timing for ListFolders in the reviewed records.",
+        "zh-CN": "CoroPerf 核对了上游超时记录和同一提交的两次 CI 时间戳。覆盖所有 Go 包的测试步骤首次用时 9 分 56 秒并失败，重跑用时 9 分 42 秒并通过。所查记录没有给出重跑时 ListFolders 的单项耗时。"
+      },
+      "validation": {
+        "en": "The exact failure text occurs in the result timer branch. At the tested revision, the other branch receives from a one-slot result channel with one sender.",
+        "zh-CN": "失败提交中，这条报错只出现在结果计时器分支。另一个分支从容量为 1 的结果通道接收，只有一个发送者。"
+      },
+      "patch": {
+        "en": "The issue remains open. Both recorded CI attempts used the same commit.",
+        "zh-CN": "此 issue 仍开放，两次 CI 使用的是同一提交。"
+      },
+      "required_evidence": {
+        "en": "A goroutine stack or timestamps for the reader return, command completion and result handoff from the original failing interval.",
+        "zh-CN": "需要失败区间内的 goroutine 栈，或读取返回、命令完成、结果交付这三个时点的记录。"
+      },
+      "coroperf_addition": {
+        "en": "Align the test timer with the reader return and the ListFolders result in a single recorded run.",
+        "zh-CN": "把同一次运行中的测试计时器、读取返回和 ListFolders 结果交付对齐。"
+      },
+      "diagnosis_plan": {
+        "en": "Find the last observed completion between the deadline update, the reader and the waiting test.",
+        "zh-CN": "沿底层期限设置、读取返回和测试收到结果的顺序，找出最后一项有记录的事件。"
+      },
+      "limits": {
+        "en": "Source and CI records identify the waiting test. Neither a goroutine stack nor reader-completion timestamps identify which internal operation consumed the wait.",
+        "zh-CN": "源码和 CI 记录能定位到等待结果的测试。缺少 goroutine 栈和读取完成时间戳，尚无法确定哪个内部操作占用了这段时间。"
+      },
+      "first_step": {
+        "en": "Check whether the failing interval contains a reader completion or a ListFolders return timestamp.",
+        "zh-CN": "核对失败区间是否有读取完成或 ListFolders 返回的时间戳。"
+      }
+    },
+    {
       "id": "fedibtc--manifold--467",
       "reference": "fedibtc/manifold #467",
       "url": "https://github.com/fedibtc/manifold/issues/467",
