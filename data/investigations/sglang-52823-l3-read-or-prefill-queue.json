@@ -1,0 +1,260 @@
+{
+  "checked_at": "2026-12-05T06:55:40.443013+00:00",
+  "discovery_issue_id": "sgl-project--sglang--52823",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On one L4 with a file-backed L3 cache, the timeout policy returned the first token in 0.39 s for one request but averaged 6.65 s for the fourth burst of 24. The policy kept requests waiting on one reader while prefill capacity was available. Choosing between queued read time and prefill time reduced that burst to 2.26 s, with 19 L3 hits instead of seven. Delaying the storage backend changed the ranking, and best_effort was then faster.",
+    "zh-CN": "在单卡 L4 和文件型 L3 缓存上，默认超时策略单请求的首 token 耗时为 0.39 秒，但第四轮 24 请求并发时平均为 6.65 秒。GPU 尚能进行预填充，请求却在等同一个读取线程。按读队列与预填充的预计完成时间选择路径后，这一轮降至 2.26 秒，L3 命中从 7 个升到 19 个。人为增加存储延迟后，best_effort 反而更快。"
+  },
+  "issue": "https://github.com/sgl-project/sglang/issues/52823",
+  "source_issue_body_sha256": "63a9f5f50d49b852497722b3b7351b3ff4935bdfbc7967c4470c762804721ed0",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-03T06:24:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The policy and load controls identify waiting for queued reads as a cause of burst TTFT in the supplied file-backend run.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/fb0b1b02943a790541cfec20eccc65baebbb6adb/python/sglang/srt/mem_cache/unified_radix_cache.py#L3143-L3153",
+      "file_sha256": "3f3a86ccdf03a87d3baffb8e03879687746a7c034e3dcfd2c740f84f23087467",
+      "scope": "The candidate compares the remaining queued read time with the estimated GPU prefill backlog."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SGLang HiCache, one L4, Qwen2.5-1.5B, single file reader",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "file_store",
+          "policy": "timeout (default)",
+          "alone_s": 0.39,
+          "mean_ttft_by_burst_s": [
+            6.32,
+            6.29,
+            6.28,
+            6.65
+          ],
+          "fourth_burst_l3_hits": 7,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "file_store",
+          "policy": "best_effort",
+          "alone_s": 0.59,
+          "mean_ttft_by_burst_s": [
+            3.3,
+            2.79,
+            2.74,
+            2.74
+          ],
+          "fourth_burst_l3_hits": 17,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "file_store",
+          "policy": "best_effort, second start",
+          "alone_s": 0.6,
+          "mean_ttft_by_burst_s": [
+            3.25,
+            2.72,
+            2.73,
+            2.75
+          ],
+          "fourth_burst_l3_hits": 17,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "file_store",
+          "policy": "earliest_completion",
+          "alone_s": 0.29,
+          "mean_ttft_by_burst_s": [
+            6.36,
+            4.09,
+            2.16,
+            2.26
+          ],
+          "fourth_burst_l3_hits": 19,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "file_store",
+          "policy": "earliest_completion, second start",
+          "alone_s": 0.31,
+          "mean_ttft_by_burst_s": [
+            6.31,
+            3.56,
+            2.45,
+            2.27
+          ],
+          "fourth_burst_l3_hits": 19,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "delayed_file_store",
+          "policy": "timeout (default)",
+          "alone_s": 0.96,
+          "mean_ttft_by_burst_s": [
+            8.16,
+            8.79,
+            8.75,
+            8.69
+          ],
+          "fourth_burst_l3_hits": 3,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "delayed_file_store",
+          "policy": "best_effort",
+          "alone_s": 0.59,
+          "mean_ttft_by_burst_s": [
+            5.55,
+            5.46,
+            5.97,
+            5.83
+          ],
+          "fourth_burst_l3_hits": 7,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "delayed_file_store",
+          "policy": "earliest_completion",
+          "alone_s": 0.83,
+          "mean_ttft_by_burst_s": [
+            8.69,
+            6.47,
+            7.12,
+            6.77
+          ],
+          "fourth_burst_l3_hits": 4,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "reader_speedup_plus_policy",
+          "policy": "timeout (default)",
+          "alone_s": 0.23,
+          "mean_ttft_by_burst_s": [
+            2.78,
+            2.8,
+            2.82,
+            2.8
+          ],
+          "fourth_burst_l3_hits": 18,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "reader_speedup_plus_policy",
+          "policy": "best_effort",
+          "alone_s": 0.6,
+          "mean_ttft_by_burst_s": [
+            3.21,
+            2.73,
+            2.73,
+            2.73
+          ],
+          "fourth_burst_l3_hits": 17,
+          "requests_per_burst": 24
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/sgl-project/sglang/pull/53235",
+          "sample_kind": "Single L4, one server start, 24 simultaneous L3-only prompts per burst",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "reader_speedup_plus_policy",
+          "policy": "earliest_completion",
+          "alone_s": 0.23,
+          "mean_ttft_by_burst_s": [
+            2.81,
+            2.04,
+            2.13,
+            2.15
+          ],
+          "fourth_burst_l3_hits": 20,
+          "requests_per_burst": 24
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 11,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The comparison is hardware- and backend-specific. The candidate policy needs rate samples after startup. The upstream PR was open at review.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/sgl-project/sglang/pull/53235",
+    "state": "open",
+    "merged": false
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/sgl-project/sglang/pull/53235",
+    "body_sha256": "8ecddd997e0fbc06c47f5d225444e43e6a9653deffa5312d25aa08794dcaa1c2"
+  }
+}

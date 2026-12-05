@@ -1,0 +1,232 @@
+{
+  "checked_at": "2026-12-05T06:55:39.069809+00:00",
+  "discovery_issue_id": "sgl-project--sglang--55502",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On an NVIDIA L4, the tuner cleared L2 once before replaying ten kernel calls per graph. In a separate FP8 counter run, the two kernels read 21.53 MB from DRAM on the first call and 9.34 KB on the second. Clearing before each call reversed which candidate was faster. Deploying the selected FP8 configuration in vLLM decode increased time per output token by 3.60% against the cold-cache choice across five paired blocks.",
+    "zh-CN": "在 NVIDIA L4 上，调优器只在计时循环前清一次 L2，而每次重放包含十次内核调用。独立的 FP8 计数器测试中，两段内核首次从显存读取 21.53 MB，第二次仅读取 9.34 KB。逐次清缓存后，两组候选配置的快慢顺序反转。把调优选出的 FP8 配置用于 vLLM 解码，五组配对测试的每个输出 token 耗时相对冷缓存优选配置增加了 3.60%。"
+  },
+  "issue": "https://github.com/sgl-project/sglang/issues/55502",
+  "source_issue_body_sha256": "68915e6bcfae9a43b46567b33e29a5f814c198b722f4297174d6813cc14d18c1",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T02:40:04Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Flush placement biases the measured tuning rank for the FP8 and BF16 shapes examined.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/9e29fd260f8b5ef8c5fca4d19b9599a46f1f4826/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py#L217-L231",
+      "file_sha256": "b740f75333c67517cb72bf52513e027304e8e12fcf43270307334beb98dee4ba",
+      "scope": "The device graph captures ten invocations, and a single buffer clear follows warmup."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/9e29fd260f8b5ef8c5fca4d19b9599a46f1f4826/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py#L233-L246",
+      "file_sha256": "b740f75333c67517cb72bf52513e027304e8e12fcf43270307334beb98dee4ba",
+      "scope": "The timed loop replays all ten invocations without an intervening L2 clear."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/Triton",
+      "runtime": "SGLang MoE tuner, NVIDIA L4, separate vLLM decode evaluation",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Standalone FP8 harness, two kernels combined for DRAM reads",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "call_after_single_clear": 1,
+          "dram_read_amount": 21.53,
+          "dram_read_unit": "MB",
+          "fc1_l2_sector_hit_pct": 3.88,
+          "fc2_l2_sector_hit_pct": 5.24
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Standalone FP8 harness, two kernels combined for DRAM reads",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "call_after_single_clear": 2,
+          "dram_read_amount": 9.34,
+          "dram_read_unit": "KB",
+          "fc1_l2_sector_hit_pct": 99.95,
+          "fc2_l2_sector_hit_pct": 99.99
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Standalone FP8 harness, two kernels combined for DRAM reads",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "call_after_single_clear": 3,
+          "dram_read_amount": 2.56,
+          "dram_read_unit": "KB",
+          "fc1_l2_sector_hit_pct": 99.99,
+          "fc2_l2_sector_hit_pct": 99.99
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Pairwise timing of tuned candidate and cold-cache candidate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration": "FP8 K=128, N=64, s=3 (SGLang winner)",
+          "timing": "Mirror of main (zero_() once)",
+          "first_iteration_us_per_call": 37.89,
+          "following_iterations_us_per_call": 31.82,
+          "overall_us_per_call": 32.43
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Pairwise timing of tuned candidate and cold-cache candidate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration": "FP8 K=256, N=32, s=4 (cold opt)",
+          "timing": "Mirror of main (zero_() once)",
+          "first_iteration_us_per_call": 41.88,
+          "following_iterations_us_per_call": 36.26,
+          "overall_us_per_call": 36.82
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Pairwise timing of tuned candidate and cold-cache candidate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration": "FP8 K=128, N=64, s=3",
+          "timing": "Per-call torch.amax + %globaltimer",
+          "first_iteration_us_per_call": 96.56,
+          "following_iterations_us_per_call": 96.35,
+          "overall_us_per_call": 96.37
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Pairwise timing of tuned candidate and cold-cache candidate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration": "FP8 K=256, N=32, s=4",
+          "timing": "Per-call torch.amax + %globaltimer",
+          "first_iteration_us_per_call": 91.14,
+          "following_iterations_us_per_call": 91.31,
+          "overall_us_per_call": 91.29
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Pairwise timing of tuned candidate and cold-cache candidate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration": "BF16 K=64, N=32, s=4 (SGLang winner)",
+          "timing": "Mirror of main (zero_() once)",
+          "first_iteration_us_per_call": 65.02,
+          "following_iterations_us_per_call": 44.72,
+          "overall_us_per_call": 46.75
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Pairwise timing of tuned candidate and cold-cache candidate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration": "BF16 K=256, N=32, s=5 (cold opt)",
+          "timing": "Mirror of main (zero_() once)",
+          "first_iteration_us_per_call": 77.82,
+          "following_iterations_us_per_call": 61.35,
+          "overall_us_per_call": 63.0
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Pairwise timing of tuned candidate and cold-cache candidate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration": "BF16 K=64, N=32, s=4",
+          "timing": "Per-call torch.amax + %globaltimer",
+          "first_iteration_us_per_call": 172.85,
+          "following_iterations_us_per_call": 172.56,
+          "overall_us_per_call": 172.59
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Pairwise timing of tuned candidate and cold-cache candidate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configuration": "BF16 K=256, N=32, s=5",
+          "timing": "Per-call torch.amax + %globaltimer",
+          "first_iteration_us_per_call": 161.79,
+          "following_iterations_us_per_call": 161.8,
+          "overall_us_per_call": 161.8
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Five interleaved blocks of vLLM decode using SGLang tuning output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shape": "FP8 M=1 (0.38x L2)",
+          "winning_seeds": "0, 1, 2 (3/3 same)",
+          "tuned_tpot_ms": 5.988,
+          "cold_opt_tpot_ms": 5.78,
+          "untuned_tpot_ms": 6.004,
+          "paired_pct_vs_cold": 3.6
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Five interleaved blocks of vLLM decode using SGLang tuning output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shape": "BF16 M=1 (0.75x L2)",
+          "winning_seeds": "0, 2 (2/3)",
+          "tuned_tpot_ms": 8.873,
+          "cold_opt_tpot_ms": 8.435,
+          "untuned_tpot_ms": 8.52,
+          "paired_pct_vs_cold": 5.1
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/sgl-project/sglang/issues/55502",
+          "sample_kind": "Five interleaved blocks of vLLM decode using SGLang tuning output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "shape": "BF16 M=1 (0.75x L2)",
+          "winning_seeds": "1 (1/3)",
+          "tuned_tpot_ms": 8.551,
+          "cold_opt_tpot_ms": 8.435,
+          "untuned_tpot_ms": 8.52,
+          "paired_pct_vs_cold": 1.36
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 14,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The timer and clear method also differ between the timing modes. Counter data come from the standalone harness. End-to-end measurements used vLLM, and the reported percentages are medians of paired ratios.",
+  "upstream_comment_sha256": {}
+}

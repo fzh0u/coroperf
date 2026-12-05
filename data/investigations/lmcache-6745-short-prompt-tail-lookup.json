@@ -1,0 +1,132 @@
+{
+  "checked_at": "2026-12-05T06:55:39.426198+00:00",
+  "discovery_issue_id": "lmcache--lmcache--6745",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A repeated 200-token prompt restored zero tokens even though LMCache had stored its tail. A 500-token request with the same prefix restored 192. The short lookup had no complete 256-token chunk, so it returned before probing the tail. A second model showed the same length boundary. The merged change lets an unaligned short lookup reach the tail probe.",
+    "zh-CN": "200-token 的提示重复出现时，一个 token 都没复用，但同前缀的 500-token 请求能复用 192 个。短提示凑不满一个 256-token 的块，查找在探测已存好的尾块前就返回了。第二个模型也出现相同的长度边界。修复让未对齐的短提示继续探测尾块，上游三项 CPU 回归测试通过。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/6745",
+  "source_issue_body_sha256": "41443b92bb1125a82adb0c9e3d3cc81d00104aeaf2764c2c09f1b12dc1ebdbf1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-24T19:48:12Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The longer-follower controls show that the tail existed and was reachable once lookup passed the empty-hash branch.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/df93a8ac7c0b16bf6f003248259da0adf0523f40/lmcache/v1/multiprocess/modules/lookup.py#L288-L299",
+      "file_sha256": "12704ed6e5b937487aebf49ec5e2636db39188ced4f5184b6ca33db21ecacf00",
+      "scope": "The merged change only returns early on empty hashes for an aligned end."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/df93a8ac7c0b16bf6f003248259da0adf0523f40/lmcache/v1/multiprocess/modules/lookup.py#L414-L427",
+      "file_sha256": "12704ed6e5b937487aebf49ec5e2636db39188ced4f5184b6ca33db21ecacf00",
+      "scope": "The empty full-chunk job can still request the tail probe."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache multiprocess lookup, vLLM on one A100",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/6745",
+          "sample_kind": "External KV reuse for a repeat or a longer matching request on one A100",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Qwen2.5-7B",
+          "chunk_size_tokens": 256,
+          "original_prompt_tokens": 200,
+          "following_prompt_tokens": 200,
+          "restored_tokens": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/6745",
+          "sample_kind": "External KV reuse for a repeat or a longer matching request on one A100",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Qwen2.5-7B",
+          "chunk_size_tokens": 256,
+          "original_prompt_tokens": 200,
+          "following_prompt_tokens": 500,
+          "restored_tokens": 192
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/6745",
+          "sample_kind": "External KV reuse for a repeat or a longer matching request on one A100",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Qwen3.8-27B",
+          "chunk_size_tokens": 832,
+          "original_prompt_tokens": 500,
+          "following_prompt_tokens": 500,
+          "restored_tokens": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/6745",
+          "sample_kind": "External KV reuse for a repeat or a longer matching request on one A100",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Qwen3.8-27B",
+          "chunk_size_tokens": 832,
+          "original_prompt_tokens": 500,
+          "following_prompt_tokens": 700,
+          "restored_tokens": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/6745",
+          "sample_kind": "External KV reuse for a repeat or a longer matching request on one A100",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Qwen3.8-27B",
+          "chunk_size_tokens": 832,
+          "original_prompt_tokens": 500,
+          "following_prompt_tokens": 3500,
+          "restored_tokens": 480
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/pull/6784",
+          "sample_kind": "Upstream CPU regression covering grid, exact-end and aligned-end controls",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "regressions": 3,
+          "before": "fail",
+          "after": "pass"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Post-change evidence is from upstream CPU regressions. End-to-end post-change A100 timing is unavailable.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/LMCache/LMCache/pull/6784",
+    "state": "merged",
+    "merged": true
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/6784",
+    "body_sha256": "66db52f5736bd18c9284b6221e4c0e3de199c62bfe20ccacded243665148926c"
+  }
+}

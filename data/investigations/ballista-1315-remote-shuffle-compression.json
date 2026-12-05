@@ -1,0 +1,171 @@
+{
+  "checked_at": "2026-12-05T06:55:38.737638+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--1315",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The old server decoded each shuffle partition and recompressed the batches for Flight. In the original server profile, 46,890 of 74,326 samples lay on one LZ4 compression branch. Sending the stored bytes in chunks cut the local-interface transfer from 61 to 11 s and from 14.80 to 5.95 GB. The new client profile still shows Arrow decompression.",
+    "zh-CN": "旧服务端先解码 shuffle 分区，再为 Flight 传输重新压缩。原服务端火焰图的 74,326 个样本中，有 46,890 个落在同一条 LZ4 压缩调用分支。改为分块发送已存储的字节后，本机网络接口上的传输从 61 秒降至 11 秒，传输量从 14.80 GB 降至 5.95 GB。新客户端的火焰图中仍能看到 Arrow 解压。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/1315",
+  "source_issue_body_sha256": "cc226a1b3091fc13993f9955273b1c0db5324d13f5e30aafe03f787fc7fd1df4",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-09-13T18:03:12Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The measured transport comparison and sampled server stack identify redundant server-side decoding and recompression.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/4c9b360b51afd3f29614b43b4f3727c473e515a5/ballista/executor/src/flight_service.rs#L97-L115",
+      "file_sha256": "612cf06dccd3436b349935c49d43b93acc39986858ecd9f8cc7a590b180a280d",
+      "scope": "The old server decodes Arrow IPC into batches and configures LZ4 when serializing them again."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/df53db39bd345afa6816178aa92bcede622e0e1e/ballista/executor/src/flight_service.rs#L216-L230",
+      "file_sha256": "4c08c9c7f111289ecf1ac958dc2392dca9d5160c17663f3aae7dfcf30c25c966",
+      "scope": "The new server path streams bytes from the partition file."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/df53db39bd345afa6816178aa92bcede622e0e1e/ballista/core/src/client.rs#L423-L431",
+      "file_sha256": "a0f0211d7bc77edbc7e7d87e3f7714a7fa84102c9e5c2f608b8f1aa0a6f5e240",
+      "scope": "The client still decodes the received Arrow IPC stream."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista Arrow Flight shuffle transfer, upstream CPU profiles",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/issues/1315",
+          "sample_kind": "Reported local-interface shuffle-file transfer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "implementation": "Old",
+          "elapsed_seconds": 61,
+          "transferred_bytes": 14802700720
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/issues/1315",
+          "sample_kind": "Reported local-interface shuffle-file transfer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "implementation": "New",
+          "elapsed_seconds": 11,
+          "transferred_bytes": 5945958784
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/user-attachments/assets/065b0e1f-e2fa-4d89-aae9-3ce595409b76",
+          "sample_kind": "One contiguous branch of the published sampled CPU profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "lz4_flex::block::compress::compress_internal",
+            "lz4_flex::frame::compress::FrameEncoder<W>::write_block",
+            "lz4_flex::frame::compress::FrameEncoder<W>::finish"
+          ],
+          "profile": "old-server",
+          "profile_total_samples": 74326,
+          "branch_inclusive_samples": 46890
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/user-attachments/assets/3a3f53bd-b4f2-4da9-badf-5888a895879b",
+          "sample_kind": "One contiguous branch of the published sampled CPU profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "arrow_ipc::compression::CompressionCodec::decompress_to_buffer",
+            "arrow_ipc::reader::RecordBatchDecoder::next_buffer",
+            "<core::iter::adapters::map::Map<I,F> as core::iter::traits::iterator::Iterator>::try_fold"
+          ],
+          "profile": "old-client",
+          "profile_total_samples": 36555,
+          "branch_inclusive_samples": 19104
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/user-attachments/assets/554305f7-6087-4724-a03c-994649e64ed0",
+          "sample_kind": "One contiguous branch of the published sampled CPU profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "<tokio_util::io::reader_stream::ReaderStream<R> as futures_core::stream::Stream>::poll_next",
+            "<futures_util::stream::stream::map::Map<St,F> as futures_core::stream::Stream>::poll_next",
+            "<core::pin::Pin<P> as futures_core::stream::Stream>::poll_next"
+          ],
+          "profile": "new-server",
+          "profile_total_samples": 5192,
+          "branch_inclusive_samples": 217
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/user-attachments/assets/8d96fe6e-fec4-4b66-a979-18b7f4744170",
+          "sample_kind": "One contiguous branch of the published sampled CPU profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "arrow_ipc::compression::CompressionCodec::decompress_to_buffer",
+            "arrow_ipc::reader::RecordBatchDecoder::next_buffer",
+            "<core::iter::adapters::map::Map<I,F> as core::iter::traits::iterator::Iterator>::try_fold"
+          ],
+          "profile": "new-client",
+          "profile_total_samples": 12696,
+          "branch_inclusive_samples": 5154
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    },
+    "folded_profile_excerpts": {
+      "sha256": "7101e1f9f86a877547846b19142fa420b8c8598f77ada1aa4d1daa58d823e8ca",
+      "unit": "one observation per selected SVG branch",
+      "branches": 4,
+      "original_sample_counts": "inclusive counts and profile totals are preserved on each observation"
+    }
+  },
+  "limits": "This compares two transport paths on one local interface. Inclusive CPU samples within each profile are not elapsed time. The four excerpts have no coroutine identity.",
+  "upstream_comment_sha256": {},
+  "profile_sources": [
+    {
+      "profile": "old-server",
+      "url": "https://github.com/user-attachments/assets/065b0e1f-e2fa-4d89-aae9-3ce595409b76",
+      "file_sha256": "b63d6815bedab79ef8376f601bfc0339aa9f2d6e4763473b383a81b03df2a913"
+    },
+    {
+      "profile": "old-client",
+      "url": "https://github.com/user-attachments/assets/3a3f53bd-b4f2-4da9-badf-5888a895879b",
+      "file_sha256": "dba08fd6dbfe26fcc6d4a098617b05cf597c2ad6342d68f9cc8be9f9004750ad"
+    },
+    {
+      "profile": "new-server",
+      "url": "https://github.com/user-attachments/assets/554305f7-6087-4724-a03c-994649e64ed0",
+      "file_sha256": "0bad4a89cb27af1c5059bc915a24f6eda9369a4cdb09a721608bb6d346a0a28f"
+    },
+    {
+      "profile": "new-client",
+      "url": "https://github.com/user-attachments/assets/8d96fe6e-fec4-4b66-a979-18b7f4744170",
+      "file_sha256": "39678bac1a45014244e8a2780f060259d038d6e1619e82e271730e8d75fdd96b"
+    }
+  ],
+  "fix_state": {
+    "html_url": "https://github.com/apache/datafusion-ballista/pull/1318",
+    "state": "merged",
+    "merged": true
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/1318",
+    "body_sha256": "df21ee7ee9f3c6829857be06341bdfaa1861d5737a9ccf7479b323578098bc6d"
+  }
+}
