@@ -1,0 +1,280 @@
+{
+  "checked_at": "2026-12-05T08:30:13.387572+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--4943",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The H200 prototype received each key into contiguous GPU memory and scattered it to destination pages once per buffer fill. For a single reader fetching 96 × 12 MiB across hosts, median Store API latency fell from 129.25 to 58.29 ms. Staging was faster than ordinary direct reads in all 12 published configurations. PR #4944 closed without merging.",
+    "zh-CN": "H200 原型将每个键读入连续显存，每次暂存区填充完毕后，再用一个 GPU 内核分发到目标页。单个读取进程跨机读取 96 个 12 MiB 的键时，Store API 延迟中位数从 129.25 降到 58.29 毫秒。公开的 12 组配置中，暂存方案都快于普通直读。原型 PR #4944 已关闭，未合并。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+  "source_issue_body_sha256": "9f1923ef0259b60b7ac79a413da24644f0d655c3d61e699c3c54f5b6003b7aca",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-29T03:51:40Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream fragment-size comparison, matched API modes and prototype implementation identify the transfer granularity cost in these measured configurations.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/5cf6bbb58263a5da2b36126c6175de240de9da34/mooncake-store/src/gpu_read_staging.cpp#L262-L272",
+      "file_sha256": "4119c0c1c5f1bf12e05dc1939c3afd9eb64ac3a753c87fa47aced1473d4a27c5",
+      "scope": "The prototype provides one contiguous destination slice per key to each batch read."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/5cf6bbb58263a5da2b36126c6175de240de9da34/mooncake-store/src/gpu_read_staging.cpp#L279-L289",
+      "file_sha256": "4119c0c1c5f1bf12e05dc1939c3afd9eb64ac3a753c87fa47aced1473d4a27c5",
+      "scope": "Successful reads contribute fragment descriptors to one scatter per buffer fill."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/5cf6bbb58263a5da2b36126c6175de240de9da34/mooncake-store/src/gpu_read_staging.cpp#L124-L133",
+      "file_sha256": "4119c0c1c5f1bf12e05dc1939c3afd9eb64ac3a753c87fa47aced1473d4a27c5",
+      "scope": "The prototype uploads the descriptors and launches the scatter on one stream."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++/CUDA",
+      "runtime": "Mooncake Store H200 fragmented GPU destination read benchmarks",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Device scatter microbenchmark for 256 MiB; 20 post-warmup samples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fragment_kib": 8,
+          "descriptor_upload_and_custom_scatter_ms": 0.163,
+          "cuda_batch_copy_ms": 72.149,
+          "individual_cuda_copy_ms": 79.619
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Device scatter microbenchmark for 256 MiB; 20 post-warmup samples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fragment_kib": 256,
+          "descriptor_upload_and_custom_scatter_ms": 0.159,
+          "cuda_batch_copy_ms": 2.546,
+          "individual_cuda_copy_ms": 2.513
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "cross",
+          "keys": 96,
+          "key_size_kib": 12288,
+          "readers": 1,
+          "direct_ms": 129.25,
+          "grouped_direct_ms": 362.86,
+          "staged_ms": 58.29,
+          "grouped_staged_ms": 63.4
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "cross",
+          "keys": 96,
+          "key_size_kib": 12288,
+          "readers": 2,
+          "direct_ms": 132.54,
+          "grouped_direct_ms": 356.52,
+          "staged_ms": 58.61,
+          "grouped_staged_ms": 64.44
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "cross",
+          "keys": 96,
+          "key_size_kib": 12288,
+          "readers": 4,
+          "direct_ms": 125.97,
+          "grouped_direct_ms": 347.31,
+          "staged_ms": 57.88,
+          "grouped_staged_ms": 62.19
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "cross",
+          "keys": 1536,
+          "key_size_kib": 384,
+          "readers": 1,
+          "direct_ms": 76.05,
+          "grouped_direct_ms": 116.85,
+          "staged_ms": 30.87,
+          "grouped_staged_ms": 35.44
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "cross",
+          "keys": 1536,
+          "key_size_kib": 384,
+          "readers": 2,
+          "direct_ms": 97.94,
+          "grouped_direct_ms": 125.13,
+          "staged_ms": 41.1,
+          "grouped_staged_ms": 36.01
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "cross",
+          "keys": 1536,
+          "key_size_kib": 384,
+          "readers": 4,
+          "direct_ms": 95.86,
+          "grouped_direct_ms": 120.74,
+          "staged_ms": 33.63,
+          "grouped_staged_ms": 35.53
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "local",
+          "keys": 96,
+          "key_size_kib": 12288,
+          "readers": 1,
+          "direct_ms": 114.8,
+          "grouped_direct_ms": 566.79,
+          "staged_ms": 61.76,
+          "grouped_staged_ms": 66.84
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "local",
+          "keys": 96,
+          "key_size_kib": 12288,
+          "readers": 2,
+          "direct_ms": 126.36,
+          "grouped_direct_ms": 612.69,
+          "staged_ms": 59.69,
+          "grouped_staged_ms": 64.86
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "local",
+          "keys": 96,
+          "key_size_kib": 12288,
+          "readers": 4,
+          "direct_ms": 124.96,
+          "grouped_direct_ms": 602.65,
+          "staged_ms": 59.02,
+          "grouped_staged_ms": 63.08
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "local",
+          "keys": 1536,
+          "key_size_kib": 384,
+          "readers": 1,
+          "direct_ms": 68.78,
+          "grouped_direct_ms": 170.93,
+          "staged_ms": 30.0,
+          "grouped_staged_ms": 35.24
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "local",
+          "keys": 1536,
+          "key_size_kib": 384,
+          "readers": 2,
+          "direct_ms": 83.04,
+          "grouped_direct_ms": 181.2,
+          "staged_ms": 30.76,
+          "grouped_staged_ms": 35.89
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4943",
+          "sample_kind": "Store API latency, median of three per-round medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "owner_topology": "local",
+          "keys": 1536,
+          "key_size_kib": 384,
+          "readers": 4,
+          "direct_ms": 91.07,
+          "grouped_direct_ms": 188.76,
+          "staged_ms": 43.49,
+          "grouped_staged_ms": 35.65
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 14,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The API values are medians of round medians. Device copy timings use a separate microbenchmark. Neither is a production serving throughput estimate.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/4943#issuecomment-6413107658": "c0e7be16fd5f8436e0ccdb959ae95b828c109a1d9c6f42db6a048789e633b6a9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "reviewed_pull_state": "closed",
+  "reviewed_pull_head": "5cf6bbb58263a5da2b36126c6175de240de9da34",
+  "upstream_pull_request": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/4944",
+    "body_sha256": "f605cecc4c258bbb71481f1462450621686e4b07ff19d90ced4dee667e6c1c66"
+  }
+}

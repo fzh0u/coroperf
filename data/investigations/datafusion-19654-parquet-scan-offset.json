@@ -1,0 +1,88 @@
+{
+  "checked_at": "2026-12-05T08:30:13.031556+00:00",
+  "discovery_issue_id": "apache--datafusion--19654",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On partitioned ClickBench data, a query returning one row took 0.086 s at offset zero and 14.284 s at offset 50 million. The plan gave the scan a 50,000,001-row cap and applied the skip above it. The v51 limit operator consumes input batches until it reaches the offset.",
+    "zh-CN": "在分区 ClickBench 数据上，同样只返回一行，偏移为零时耗时 0.086 秒，偏移 5000 万行时耗时 14.284 秒。执行计划给扫描层设置了 5000 万零 1 行的读取上限，由上层处理偏移。v51 的行数限制算子要逐批读入并丢弃前缀。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/19654",
+  "source_issue_body_sha256": "5859f9eae43f74ea40e884a053fcbbe694e0cf2af197519384f956be29cc49af",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-04-24T08:12:24Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The plan, measured queries and v51 code establish where the skipped rows were consumed.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/fd35a09438a2b4841431f5e86ffef378cbbda7c9/datafusion/physical-optimizer/src/limit_pushdown.rs#L195-L211",
+      "file_sha256": "ccbb236ce7d63765c633a316d8bd056731c2c26eea3c7678016dfedf7beaee20",
+      "scope": "The optimizer computes a fetch budget that includes the skip and keeps the offset in a global limit."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/fd35a09438a2b4841431f5e86ffef378cbbda7c9/datafusion/physical-plan/src/limit.rs#L389-L405",
+      "file_sha256": "a8efa9096b7cba042f2bc3b7aea1ed6795cc3df7dafc47593e01c97c4413796d",
+      "scope": "The global limit consumes input batches, subtracting skipped rows or slicing a batch when the prefix ends."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion 51.0 Parquet and partitioned ClickBench CLI evidence",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/19654#issuecomment-3711997077",
+          "sample_kind": "Upstream CLI elapsed time on partitioned ClickBench hits",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "offset_rows": 0,
+          "requested_rows": 1,
+          "elapsed_s": 0.086
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/19654#issuecomment-3711997077",
+          "sample_kind": "Upstream CLI elapsed time on partitioned ClickBench hits",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "offset_rows": 50000000,
+          "requested_rows": 1,
+          "elapsed_s": 14.284
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/issues/19654#issuecomment-3711997077",
+          "sample_kind": "Published physical plan for large offset",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "limit_skip_rows": 50000000,
+          "limit_fetch_rows": 1,
+          "scan_fetch_cap_rows": 50000001
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The measurements are from the upstream CLI. The separate M3 workload has a different data layout. Physical bytes read, CPU time by operator and post-fix performance were not measured here.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/19654#issuecomment-3711997077": "3268d27ba68417c45a222d2267ed9e79e43c6fe877e95dd0c440bb5de863ab1a",
+    "https://github.com/apache/datafusion/issues/19654#issuecomment-3711997858": "a1131d37705eec17779302e6513a87881bc5d740a23f5c9341386fe03be4ff9e",
+    "https://github.com/apache/datafusion/issues/19654#issuecomment-3714670958": "6eacdb80c5d4389c85f863a320fc698d10f2bf542d29f148f204636e7e4769d5"
+  },
+  "discussion_coverage": {
+    "captured_comments": 25,
+    "upstream_comment_count": 27
+  }
+}
