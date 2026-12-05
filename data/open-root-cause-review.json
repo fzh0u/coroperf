@@ -36,6 +36,68 @@
   },
   "candidates": [
     {
+      "id": "marmot-protocol--mdk--3989",
+      "reference": "marmot-protocol/mdk #3989",
+      "url": "https://github.com/marmot-protocol/mdk/issues/3989",
+      "language": "Rust / Tokio",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-03T18:32:09Z",
+      "last_source_check": "2026-12-05T00:47:21.893297+00:00",
+      "source_review_path": "data/investigations/mdk-3989-window-close-latency.json",
+      "question": {
+        "en": "Which close operation reached the two-second deadline, and could commands from the reset phase have occupied its queue?",
+        "zh-CN": "哪个关闭操作触及 2 秒期限？前半段重置时的命令是否可能占满这次的队列？"
+      },
+      "known": {
+        "en": "In one local Linux suite run, both attempts passed the account-reset check and timed out after dropping the second window’s subscription. The test later passed 10 of 10 isolated runs.",
+        "zh-CN": "在本地 Linux 的一次整套测试中，两次尝试都通过了账户重置检查，随后在释放第二个窗口的订阅后超时。该测试随后单独运行 10 次，均通过。"
+      },
+      "diagnosis_result": {
+        "en": "The second window creates a fresh eight-slot command queue. The test sends its first command to this queue after dropping the subscription, so the earlier window’s commands cannot account for a full queue. The two-second timer covers both submitting that command and waiting for its reply. The panic shows that the call was still pending when the timer fired.",
+        "zh-CN": "第二个窗口新建了容量为 8 的命令队列，测试在释放订阅后才向该队列发送第一条命令。可排除前一个窗口的命令积压占满队列。2 秒计时同时覆盖提交命令和等待回复。报错表明到期时这次调用仍未完成。"
+      },
+      "source_review_result": {
+        "en": "Dropping the last update receiver notifies the window task. Both of its select loops check for that closure before polling new commands. This order applies when the task runs. There is no timestamp for its next poll after the drop.",
+        "zh-CN": "最后一个更新接收端释放时会通知窗口任务。窗口任务的两个 select 循环都先检查更新通道是否关闭，再处理新命令。这个顺序在任务获得调度时生效，原记录没有释放后下一次轮询的时间。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf matched the reported panic in both suite attempts to tests.rs line 746. It fails on the outer timer before the expected Closed result can be checked. No per-command latency was reported for the ten isolated passes.",
+        "zh-CN": "CoroPerf 将同一次整套运行中两次尝试的报错对应到 tests.rs 第 746 行。测试在检查预期的 Closed 结果之前，就因外层计时器到期而失败。10 次单独通过的记录没有给出逐命令耗时。"
+      },
+      "validation": {
+        "en": "Tokio 1.52.1 polls the wrapped command before its timeout. Its watch implementation signals waiters on the last receiver drop. Both were verified against the archive checksum in Cargo.lock.",
+        "zh-CN": "Tokio 1.52.1 先轮询命令，再检查超时。其 watch 通道会在最后一个接收端释放时通知等待方。这两点均按 Cargo.lock 校验过的源码核对。"
+      },
+      "patch": {
+        "en": "The issue remains open. The isolated passes and subsequent full runs reported by the author provide no measured change in close latency.",
+        "zh-CN": "此 issue 仍开放，作者报告的单独测试和后续整套测试均未给出关闭延迟的变化量。"
+      },
+      "required_evidence": {
+        "en": "Timestamps for command admission, the next window-task poll after the subscription drop, and command-receiver or reply-channel closure in the same failed attempt.",
+        "zh-CN": "需要同一次失败中的命令入队时间、释放后窗口任务下一次轮询的时间，以及命令接收端或回复通道的关闭时间。"
+      },
+      "coroperf_addition": {
+        "en": "Align the subscription drop, the window-task poll and the completion of the command future.",
+        "zh-CN": "对齐订阅释放、窗口任务获调度以及命令 future 完成的时间。"
+      },
+      "diagnosis_plan": {
+        "en": "Distinguish a delay in observing the dropped subscription from a delay delivering closure to the caller.",
+        "zh-CN": "区分窗口任务观察订阅关闭的延迟，以及关闭结果传回调用方的延迟。"
+      },
+      "limits": {
+        "en": "The report has no task stack or queue and reply timings. It does not establish scheduler starvation or identify the pending await.",
+        "zh-CN": "原记录缺少任务栈、入队和回复时间，尚无法确认调度饥饿，也无法确定具体挂起的 await。"
+      },
+      "first_step": {
+        "en": "Match the window’s first post-drop poll with the queue and reply events in one failed attempt.",
+        "zh-CN": "将同一次失败中释放后的首次窗口轮询与入队、回复事件对应起来。"
+      }
+    },
+    {
       "id": "relaishq--relais--574",
       "reference": "relaishq/relais #574",
       "url": "https://github.com/relaishq/relais/issues/574",
