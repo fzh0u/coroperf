@@ -1,0 +1,95 @@
+{
+  "checked_at": "2026-12-05T11:25:02.097182+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--309",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the implementation at the issue date, closing a clean, reusable pooled connection put its session back on the pool list without socket I/O. Disabling pooling selected synchronous session disposal, which attempted a quit write and read. Open readers, transactions and sessions ineligible for reuse had separate cleanup work. The discussion supplied no close-latency benchmark.",
+    "zh-CN": "在该 issue 提交时的实现中，关闭一个无活动读取器或事务且可复用的池化连接，只需将会话放回池内，无需套接字读写。未启用池化时，驱动走同步释放路径，尝试发送退出命令并读取套接字。活动读取器、事务和不可复用会话另有清理开销。讨论没有提供关闭耗时的基准数据。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/309",
+  "source_issue_body_sha256": "6d9e72676ab77c1176c72d00f2c58768350d3e9c1884c1eb4c826b7ed1a83526",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-01-18T15:35:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The branch and pool implementation explain why the physical close path cited in the issue does not apply to the healthy pooled return.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/71b208f9b70c1b17a5530a8dbd8bcc0afc7480ee/src/MySqlConnector/MySqlClient/MySqlConnection.cs#L375-L391",
+      "file_sha256": "1d8f40049c394868152634ce1a8ed323118a739cba578837ab19925f1beca00d",
+      "scope": "Historical Close first cleans up the database state, then branches based on whether pooling was enabled."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/71b208f9b70c1b17a5530a8dbd8bcc0afc7480ee/src/MySqlConnector/MySqlClient/MySqlConnection.cs#L396-L404",
+      "file_sha256": "1d8f40049c394868152634ce1a8ed323118a739cba578837ab19925f1beca00d",
+      "scope": "Reader and transaction cleanup precede the decision about the session."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/71b208f9b70c1b17a5530a8dbd8bcc0afc7480ee/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L96-L110",
+      "file_sha256": "af8ecd9b33f89fa2e43d3735fbdaeb5d115f23cfa7743e56e841b958388f8723",
+      "scope": "A healthy returned session goes to the local reusable list; ineligible sessions follow the disposal branch."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/71b208f9b70c1b17a5530a8dbd8bcc0afc7480ee/src/MySqlConnector/Serialization/MySqlSession.cs#L151-L166",
+      "file_sha256": "e00e8ce8222f40dba572066c6761bf400180121f476e1c1de2ed4ad78f8bcb71",
+      "scope": "Physical session disposal attempts a quit write and a read on an open payload handler."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector connection, session and pool paths pinned to the issue date",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/71b208f9b70c1b17a5530a8dbd8bcc0afc7480ee/src/MySqlConnector/MySqlClient/MySqlConnection.cs#L375-L391",
+          "sample_kind": "Historical connection close path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pooling_enabled_branch": "return session to pool",
+          "pooling_disabled_branch": "dispose with synchronous I/O behavior"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/71b208f9b70c1b17a5530a8dbd8bcc0afc7480ee/src/MySqlConnector/MySqlClient/ConnectionPool.cs#L96-L110",
+          "sample_kind": "Clean reusable pooled session",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "action": "place session on pool list",
+          "socket_io_in_healthy_return_branch": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/71b208f9b70c1b17a5530a8dbd8bcc0afc7480ee/src/MySqlConnector/Serialization/MySqlSession.cs#L151-L166",
+          "sample_kind": "Physical session disposal in the inspected revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attempts_quit_write": true,
+          "attempts_read": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The evidence describes the inspected historical revision. No timings or incidence rates were supplied, and the clean pooled return excludes other cleanup work.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/309#issuecomment-321689969": "cd744182c077b807b8f53922c2f2d5d12b8c6f5240914df0a42a280f2947645a",
+    "https://github.com/mysql-net/MySqlConnector/issues/309#issuecomment-321705461": "79d643e272efbb30f977116f2c18efbb898b299d70e9a84c2be7993624681856"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  }
+}
