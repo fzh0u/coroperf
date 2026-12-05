@@ -1,0 +1,137 @@
+{
+  "checked_at": "2026-12-05T23:38:43.423366+00:00",
+  "discovery_issue_id": "vllm-project--vllm--70844",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On vLLM 0.33.0 the log shows two in-flight requests finished draining about one second after shutdown began. New requests still reached the HTTP server: the first and last shown 500 responses were 6 and 14 seconds after the signal. The engine client closes its renderer before the core finishes shutting down, and the launcher waits for engine shutdown before asking HTTP to exit. A PR contributor observed that failures could start before teardown. Open PR #71913 would mark the service as draining earlier and return 503 to new inference requests.",
+    "zh-CN": "vLLM 0.33.0 的日志显示，关闭开始时有两个在途请求，约一秒后排空。HTTP 服务仍在接收新请求，日志中首末两次 500 分别出现在关闭开始后第 6 秒和第 14 秒。引擎客户端先关闭渲染器，启动器则等引擎关闭后才通知 HTTP 服务退出。PR 贡献者还观察到，失败可能早于核心资源清理阶段。尚未合并的 PR #71913 拟提前标记排空状态，对新的推理请求返回 503。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/70844",
+  "source_issue_body_sha256": "2a796033416218668af388831177a8f982afa55239b0ba2ade3935322a796de8",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T18:57:14Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The release source and the timeline explain why new requests can reach a shutting-down engine. The contributor’s observation broadens the possible failure interval.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/entrypoints/launchers/launcher.py#L275-L284",
+      "file_sha256": "8d997122e0d580f1c7ff18d2b81e8eaa469000cb2ae0e7a1f856bc607b5ef0fa",
+      "scope": "In v0.33.0 the launcher awaits engine-client shutdown before asking the HTTP server to exit."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/engine/async_llm.py#L305-L314",
+      "file_sha256": "73ef3bfe5352efa4104fd36a6053e5044f5347b36b197a745361dfe195d5800e",
+      "scope": "The engine client closes the renderer before calling the core shutdown routine."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/0563f57fe83f81e2f79cfe0884061913c71efa05/vllm/entrypoints/launchers/launcher.py#L269-L285",
+      "file_sha256": "4f3719c0472d5c690e2c395226ad0349f31981a9499912608b9a5752a4ffba28",
+      "scope": "The open PR marks the app as draining before starting engine shutdown."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/0563f57fe83f81e2f79cfe0884061913c71efa05/vllm/entrypoints/serve/middleware/draining.py#L36-L55",
+      "file_sha256": "f37f76db68d83cb0254e987aab5c6d1f91b46e4e63d2a534fc7c2cdbb6bebbe7",
+      "scope": "The proposed middleware handles new requests during drain, using an HTTP service-unavailable response for inference."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "vLLM 0.33.0, upstream drain log and open PR #71913",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/issues/70844",
+          "sample_kind": "Shutdown log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "in_flight_at_start": 2,
+          "configured_drain_timeout_s": 600,
+          "elapsed_to_processing_complete_s": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/issues/70844",
+          "sample_kind": "Shown HTTP failures",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "elapsed_to_first_shown_500_s": 6,
+          "elapsed_to_last_shown_500_s": 14,
+          "span_between_shown_failures_s": 8
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/entrypoints/launchers/launcher.py#L275-L284",
+          "sample_kind": "Release launcher ordering",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "engine_shutdown_before_http_exit": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/engine/async_llm.py#L305-L314",
+          "sample_kind": "Release engine-client shutdown ordering",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "renderer_shutdown_before_core_shutdown": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/vllm-project/vllm/issues/70844#issuecomment-7418165624",
+          "sample_kind": "PR contributor follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "can_fail_before_core_teardown": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/vllm-project/vllm/blob/0563f57fe83f81e2f79cfe0884061913c71efa05/vllm/entrypoints/launchers/launcher.py#L269-L285",
+          "sample_kind": "PR 71913 proposal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "drain_flag_set_before_engine_shutdown": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/vllm-project/vllm/blob/0563f57fe83f81e2f79cfe0884061913c71efa05/vllm/entrypoints/serve/middleware/draining.py#L36-L55",
+          "sample_kind": "Proposed handling of new inference requests",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "status_during_drain": 503
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The timestamps have one-second resolution. The 600-second setting is a deadline. The logged failures do not define the earliest possible error time or a post-fix benchmark.",
+  "upstream_comment_sha256": {
+    "https://github.com/vllm-project/vllm/issues/70844#issuecomment-7418165624": "46bac914c90fdd9acd459be84e98a62bcd805ab2c2b00647ca0e30952466907c",
+    "https://github.com/vllm-project/vllm/issues/70844#issuecomment-7421161927": "f93cf39ad5218050bc0dd4df48a1601977acfefd97a54a0b6ab3937d2dab0093"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "parent of first PR commit": "b3ac3d20906b0b582254895649c90bdf414a591a",
+    "open PR 71913 head": "0563f57fe83f81e2f79cfe0884061913c71efa05",
+    "reported v0.33.0": "4ba787ec9959e566d3b587a796dff07673324da5"
+  }
+}

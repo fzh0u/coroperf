@@ -1,0 +1,123 @@
+{
+  "checked_at": "2026-12-05T23:38:42.453968+00:00",
+  "discovery_issue_id": "golang--go--83065",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On Go 1.27.4 the goroutine leak profile found one leaked goroutine, but synctest counted that durably blocked goroutine as running after its status changed. Virtual time stopped and a one-second sleep hit the 10-second test-runner deadline. Without the profile, the sleep finished and synctest reported the expected deadlock. Merged CL 862904 handles the leaked status in both transitions. Its regression test checks both outcomes: the sleep completes and the deadlock diagnostic follows.",
+    "zh-CN": "在 Go 1.27.4 上，goroutine 泄漏采样找到了一个泄漏的 goroutine。状态变更后，synctest 却仍把这个已确定阻塞的 goroutine 计为运行中，虚拟时钟无法推进，一秒的虚拟等待一直持续到测试运行器的十秒截止时间。对照组不采样，等待结束后如期报告了死锁。已合并的 CL 862904 修正了状态切换前后的计数，回归测试同时检查等待结束和死锁诊断。"
+  },
+  "issue": "https://github.com/golang/go/issues/83065",
+  "source_issue_body_sha256": "1b0da7a9425ade9a88820e5ffd37a4ca08eb2c15576292d60effc31e20a5cad1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-05T03:55:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream control isolates the effect of collecting the profile. The matched revisions and regression assertions identify the missing state in synctest accounting.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/23a2e42b24776c2b8050addab509fbd08d88162f/src/runtime/synctest.go#L54-L75",
+      "file_sha256": "c74c4de383d2be8abb8225bcaf61520cc72d1abd15457799903c404d1bfb5745",
+      "scope": "The old bubble accounting checks the wait reason for waiting goroutines but omits the leaked status."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/2e937a979c74d066334bb51c43c6adb43b9346a4/src/runtime/synctest.go#L54-L75",
+      "file_sha256": "bb471164c5a1abb8314a94b6a40cba697f22b1014df096850d23ce433a65377c",
+      "scope": "Both old and new statuses use the same durable-wait test for waiting and leaked goroutines."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/2e937a979c74d066334bb51c43c6adb43b9346a4/src/internal/synctest/synctest_test.go#L603-L613",
+      "file_sha256": "b83858212b9526774d2321bd197344e34815e1bca7e592d159ec107cbc5d968f",
+      "scope": "The regression test checks both that fake time advances and that the expected deadlock diagnostic follows."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Go 1.27.4 on darwin/arm64 and merged Go CL 862904",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/golang/go/issues/83065",
+          "sample_kind": "Reporter’s profiled test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "leaks_reported": 1,
+          "fake_sleep_s": 1,
+          "test_runner_wall_deadline_s": 10,
+          "virtual_sleep_completed": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/issues/83065",
+          "sample_kind": "Reporter’s control without profiling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fake_sleep_s": 1,
+          "virtual_sleep_completed": true,
+          "final_diagnostic": "deadlock"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/blob/23a2e42b24776c2b8050addab509fbd08d88162f/src/runtime/synctest.go#L54-L75",
+          "sample_kind": "Before CL 862904",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "leaked_status_in_wait_reason_check": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/golang/go/blob/2e937a979c74d066334bb51c43c6adb43b9346a4/src/runtime/synctest.go#L54-L75",
+          "sample_kind": "Merged bubble accounting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "leaked_status_in_wait_reason_check": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/golang/go/blob/2e937a979c74d066334bb51c43c6adb43b9346a4/src/internal/synctest/synctest_test.go#L603-L613",
+          "sample_kind": "Regression coverage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requires_fake_sleep_to_finish": true,
+          "requires_deadlock_diagnostic": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/golang/go/issues/83065#issuecomment-6870973512",
+          "sample_kind": "Upstream change reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "go_change_list": 862904
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The one second is virtual time; ten seconds is the wall-clock test deadline. The change fixes progress of the test clock. This evidence does not time the profiler or establish release availability.",
+  "upstream_comment_sha256": {
+    "https://github.com/golang/go/issues/83065#issuecomment-6870973512": "d3ad2a8d8967a637cac6ec59ceade6f9a174dead4472c15b7eba9bda46278389"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "CL parent": "23a2e42b24776c2b8050addab509fbd08d88162f",
+    "merged CL 862904": "2e937a979c74d066334bb51c43c6adb43b9346a4"
+  }
+}

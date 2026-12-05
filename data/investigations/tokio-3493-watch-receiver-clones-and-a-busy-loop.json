@@ -1,0 +1,129 @@
+{
+  "checked_at": "2026-12-05T23:38:43.100337+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--3493",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter localized the stall to an application loop after upgrading to Tokio 1.5. Each iteration cloned the original watch receiver and observed an update on the clone. The original receiver kept its old version, so the next clone saw the same update and changed() returned immediately again. This explains the busy loop while its exit condition stayed false. A different participant’s futures 0.3.13 fix concerned a separate case.",
+    "zh-CN": "报告者升级到 Tokio 1.5 后，把停顿定位到应用中的循环。每次迭代都从原 watch 接收端创建副本，并在副本上读取更新。原接收端的已读版本没有前进，下一次创建的副本仍看到同一更新，changed() 因而再次立即返回。退出条件持续不满足时，任务就一直空转。另一位参与者提到的 futures 0.3.13 修复对应不同案例。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/3493",
+  "source_issue_body_sha256": "81552a92c27047b6f648b95d0f836a3717c19db7803c4de51d107739694acaa3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-07-05T13:32:25Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported hot path, the upstream explanation and the pinned receiver implementation support the busy-loop diagnosis in the original author’s follow-up.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a5ee2f0d3d78daa01e2c6c12d22b82474dc5c32a/tokio/src/sync/watch.rs#L303-L309",
+      "file_sha256": "e3e89c2fa0145deaab0f109c52e096a57606002edd4c6ee38225be0d176aba72",
+      "scope": "A cloned receiver inherits the source receiver’s last-seen version."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a5ee2f0d3d78daa01e2c6c12d22b82474dc5c32a/tokio/src/sync/watch.rs#L285-L293",
+      "file_sha256": "e3e89c2fa0145deaab0f109c52e096a57606002edd4c6ee38225be0d176aba72",
+      "scope": "An unseen version is marked observed on the selected receiver only."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a5ee2f0d3d78daa01e2c6c12d22b82474dc5c32a/tokio/src/sync/watch.rs#L263-L270",
+      "file_sha256": "e3e89c2fa0145deaab0f109c52e096a57606002edd4c6ee38225be0d176aba72",
+      "scope": "The changed future returns immediately on an unseen value, before awaiting a notification."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 1.5.0 watch implementation and original application follow-up",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/3493",
+          "sample_kind": "Original application report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stats_output_interval_s": 5,
+          "tokio_version": "1.0.2"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/3493#issuecomment-826324836",
+          "sample_kind": "Reporter’s profiling follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokio_release_line": "1.5",
+          "hot_loop_identified": "application acquire function"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/blob/a5ee2f0d3d78daa01e2c6c12d22b82474dc5c32a/tokio/src/sync/watch.rs#L303-L309",
+          "sample_kind": "Receiver cloning",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "copies_last_seen_version": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/blob/a5ee2f0d3d78daa01e2c6c12d22b82474dc5c32a/tokio/src/sync/watch.rs#L285-L293",
+          "sample_kind": "Version observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "updated_state_scope": "receiver being polled"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/blob/a5ee2f0d3d78daa01e2c6c12d22b82474dc5c32a/tokio/src/sync/watch.rs#L263-L270",
+          "sample_kind": "Await path with an unseen value",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suspends_before_return": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/3493#issuecomment-826333346",
+          "sample_kind": "Upstream diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parent_receiver_advanced_by_clone": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/3493#issuecomment-786776772",
+          "sample_kind": "Distinct participant’s case",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_fixed_in_dependency": "futures 0.3.13"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The five-second interval belonged to application status logging. No measured loop rate, CPU utilization, or post-change timing was reported.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/3493#issuecomment-826324836": "c576214cae4ac745169d61ab2b97b11eb7656bc213e31e2d6fe2348bed528946",
+    "https://github.com/tokio-rs/tokio/issues/3493#issuecomment-826333346": "d5b24af81d4188e69190bf00d99c41018a6e969848e5433b36203be8f97ef13b",
+    "https://github.com/tokio-rs/tokio/issues/3493#issuecomment-786776772": "c60df68ab19177501915b83389b1858d15410b85a23d44b4103b61d1e6e22ad2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 23,
+    "upstream_comment_count": 23
+  },
+  "source_versions": {
+    "tokio-1.5.0": "a5ee2f0d3d78daa01e2c6c12d22b82474dc5c32a"
+  }
+}
