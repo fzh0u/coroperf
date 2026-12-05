@@ -1,0 +1,157 @@
+{
+  "checked_at": "2026-12-05T18:12:10.578063+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--1164",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The client registered the target table in its own session. On receiving the plan, the scheduler looked up the same name in a separate catalog that lacked the table. DataFusion #14631 carries the resolved target with the plan and removes this second lookup. Ballista #1201 adopted DataFusion 46. Its standalone and remote test cases on non-Windows expect IDs 5, 6 and 7 from a filtered Parquet readback. The issue supplies no INSERT throughput or planning duration.",
+    "zh-CN": "客户端在自己的会话中注册了目标表。调度器收到执行计划后，在另一个没有该表的目录中再次按名查找，导致 INSERT 无法完成规划。DataFusion #14631 将已解析的目标随计划传递，省去这次查找。Ballista #1201 升级到 DataFusion 46；非 Windows 上的单机和远程测试都期望按条件回读 Parquet 后得到 ID 5、6、7。原报告没有写入吞吐量或规划耗时。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/1164",
+  "source_issue_body_sha256": "15a99dc24503de4b330ac50231386dd957c299a78d821ac55202f14c59fa012c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-04-10T17:07:52Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two catalog contexts and the earlier physical planner explain why target resolution failed. The merged encoder, decoder, planner and integration tests establish how the target now reaches the scheduler.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/8554c76108e9e6a66c1c147677c8b3659759155e/datafusion/proto/src/logical_plan/mod.rs#L942-L948",
+      "file_sha256": "1b7c7d54ee9f055be24d283b0175e97244e343572551317d57ad3d751c9939f8",
+      "scope": "The old DML message decoded the table name and schema without a resolved target provider."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/8554c76108e9e6a66c1c147677c8b3659759155e/datafusion/core/src/physical_planner.rs#L543-L557",
+      "file_sha256": "203cbb5e95764db3813a4568cc627e4c6876df507dbfba146603a0e662cf032a",
+      "scope": "The old physical planner looked up the named target in its own session catalog before constructing the insert."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/a104661a020b895eb155af12575bafe693b8edaf/datafusion/proto/src/logical_plan/mod.rs#L1708-L1717",
+      "file_sha256": "427415d4e1e279fb54f412f397e84eb538544fe92452ba89294c6d8a16be6a9c",
+      "scope": "The encoder includes the resolved target in the DML message."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/a104661a020b895eb155af12575bafe693b8edaf/datafusion/proto/src/logical_plan/mod.rs#L981-L988",
+      "file_sha256": "427415d4e1e279fb54f412f397e84eb538544fe92452ba89294c6d8a16be6a9c",
+      "scope": "The receiver reconstructs the target as part of decoding the plan."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/a104661a020b895eb155af12575bafe693b8edaf/datafusion/core/src/physical_planner.rs#L543-L555",
+      "file_sha256": "6146e0af92295ba57e90432629d7321b91ebf34e1219ec63d14391c769847d59",
+      "scope": "The updated INSERT planner uses the provider from the decoded target."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/2d1bec687af3549f1292d1348168ae6c72094a79/ballista/client/tests/context_checks.rs#L438-L446",
+      "file_sha256": "b372bddf38fdd06365707c040d9d3bda8f56a748b241f8acab9d98cc720a0412",
+      "scope": "Ballista enabled the insert test on non-Windows standalone and remote contexts."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/2d1bec687af3549f1292d1348168ae6c72094a79/ballista/client/tests/context_checks.rs#L462-L477",
+      "file_sha256": "b372bddf38fdd06365707c040d9d3bda8f56a748b241f8acab9d98cc720a0412",
+      "scope": "The test inserts three projected columns and then reopens the resulting Parquet files."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/2d1bec687af3549f1292d1348168ae6c72094a79/ballista/client/tests/context_checks.rs#L479-L496",
+      "file_sha256": "b372bddf38fdd06365707c040d9d3bda8f56a748b241f8acab9d98cc720a0412",
+      "scope": "The filtered readback expects the three rows with IDs 5, 6 and 7."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista client and scheduler, DataFusion physical planner before and after PR #14631, Ballista PR #1201",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/issues/1164",
+          "sample_kind": "Catalog visibility described upstream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "session_contexts": 2,
+          "target_visible_to_client": true,
+          "target_visible_to_scheduler": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/blob/8554c76108e9e6a66c1c147677c8b3659759155e/datafusion/core/src/physical_planner.rs#L543-L557",
+          "sample_kind": "Old INSERT planning branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "named_target_table_lookups_in_insert_branch": 1,
+          "reported_planning_time_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/blob/a104661a020b895eb155af12575bafe693b8edaf/datafusion/core/src/physical_planner.rs#L543-L555",
+          "sample_kind": "Updated INSERT planning branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "named_target_table_lookups_in_insert_branch": 0,
+          "target_provider_carried_in_plan": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion-ballista/blob/2d1bec687af3549f1292d1348168ae6c72094a79/ballista/client/tests/context_checks.rs#L479-L496",
+          "sample_kind": "Upstream Parquet readback test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_contexts": [
+            "standalone",
+            "remote"
+          ],
+          "platform_guard": "not Windows",
+          "projected_columns": 3,
+          "filtered_readback_ids": [
+            5,
+            6,
+            7
+          ],
+          "expected_filtered_rows": 3,
+          "total_inserted_rows_reported": null,
+          "measured_rows_per_second": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The expected readback count applies only to the test filter id > 4. The issue has no timed run or total count of rows committed by the original application.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion-ballista/issues/1164#issuecomment-2653893307": "b2e19632b17c2d9821f7ae09d0709b660d03372f0216eba46eeaa9e3ae259d52"
+  },
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  },
+  "source_versions": {
+    "before": "8554c76108e9e6a66c1c147677c8b3659759155e",
+    "after": "a104661a020b895eb155af12575bafe693b8edaf",
+    "ballista": "2d1bec687af3549f1292d1348168ae6c72094a79"
+  },
+  "merged_changes": [
+    {
+      "html_url": "https://github.com/apache/datafusion/pull/14631",
+      "number": 14631,
+      "merged": true,
+      "merge_commit_sha": "a104661a020b895eb155af12575bafe693b8edaf"
+    },
+    {
+      "html_url": "https://github.com/apache/datafusion-ballista/pull/1201",
+      "number": 1201,
+      "merged": true,
+      "merge_commit_sha": "2d1bec687af3549f1292d1348168ae6c72094a79"
+    }
+  ],
+  "investigation_kind": "distributed INSERT planning limitation resolved upstream"
+}
