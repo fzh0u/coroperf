@@ -1,0 +1,109 @@
+{
+  "checked_at": "2026-12-05T06:45:11.384377+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--3835",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On 42.7.8 the JVM recorded a virtual thread parking while LruCache.borrow held a monitor. Query creation called getStandardConformingStrings, which acquired a contended resource lock. Release 42.7.9 reads the volatile setting directly. The report contains one pinned stack and no timing comparison.",
+    "zh-CN": "42.7.8 的 JVM 栈显示，LruCache.borrow 持有监视器时，创建查询的代码读取配置，又等待另一把锁。虚拟线程在此处被固定，占用了承载线程。42.7.9 改为直接读取 volatile 字段。报告记录了一次固定事件，没有修复前后的耗时对照。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/3835",
+  "source_issue_body_sha256": "060785a2656c1176f31b8a7f0e8443bf5cfb3a3b14edb4dd4a90246babbd84fc",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-06-22T06:23:29Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The nested lock acquisition accounts for this recorded pin.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/d1ddc0f0c2895abf8d87a845c8940463ea8c594e/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L301-L305",
+      "file_sha256": "989cb329457336471166007a106ba427b396d7a42573bed08e0f4c41a38fdf56",
+      "scope": "In the reported getter the driver obtains its resource lock to read one boolean."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/79b784e3a63def9d12088471334399a53016d880/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L59-L64",
+      "file_sha256": "ae342161886fa88aeb37334c782c9cdbc1344c8f7f0e2ef75f3f9a32ab1f40aa",
+      "scope": "Release 42.7.9 uses a volatile field."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/79b784e3a63def9d12088471334399a53016d880/pgjdbc/src/main/java/org/postgresql/core/QueryExecutorBase.java#L298-L301",
+      "file_sha256": "ae342161886fa88aeb37334c782c9cdbc1344c8f7f0e2ef75f3f9a32ab1f40aa",
+      "scope": "The 42.7.9 getter reads the field directly."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgjdbc 42.7.8 JVM virtual-thread pin report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/3835",
+          "sample_kind": "Published JVM pin event, contiguous stack from park to the frame holding the monitor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "java.base/java.lang.VirtualThread.park(VirtualThread.java:596)",
+            "java.base/java.lang.System$2.parkVirtualThread(System.java:2643)",
+            "java.base/jdk.internal.misc.VirtualThreads.park(VirtualThreads.java:54)",
+            "java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:219)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:990)",
+            "java.base/java.util.concurrent.locks.ReentrantLock$Sync.lock(ReentrantLock.java:153)",
+            "java.base/java.util.concurrent.locks.ReentrantLock.lock(ReentrantLock.java:322)",
+            "org.postgresql.jdbc.ResourceLock.obtain(ResourceLock.java:28)",
+            "org.postgresql.core.QueryExecutorBase.getStandardConformingStrings(QueryExecutorBase.java:302)",
+            "org.postgresql.core.CachedQueryCreateAction.create(CachedQueryCreateAction.java:43)",
+            "org.postgresql.core.CachedQueryCreateAction.create(CachedQueryCreateAction.java:19)",
+            "org.postgresql.util.LruCache.borrow(LruCache.java:130)"
+          ],
+          "driver_version": "42.7.8",
+          "pin_reason": "MONITOR",
+          "monitors_at_borrow": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/3835#issuecomment-4765487809",
+          "sample_kind": "Upstream resolution identifies the release removing the getter lock",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_fixed_release": "42.7.9"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 2,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    },
+    "recorded_stack": {
+      "source": "https://github.com/pgjdbc/pgjdbc/issues/3835",
+      "observation_id": 1,
+      "frames_root_to_leaf": [
+        "org.postgresql.util.LruCache.borrow(LruCache.java:130)",
+        "org.postgresql.core.CachedQueryCreateAction.create(CachedQueryCreateAction.java:19)",
+        "org.postgresql.core.CachedQueryCreateAction.create(CachedQueryCreateAction.java:43)",
+        "org.postgresql.core.QueryExecutorBase.getStandardConformingStrings(QueryExecutorBase.java:302)",
+        "org.postgresql.jdbc.ResourceLock.obtain(ResourceLock.java:28)",
+        "java.base/java.util.concurrent.locks.ReentrantLock.lock(ReentrantLock.java:322)",
+        "java.base/java.util.concurrent.locks.ReentrantLock$Sync.lock(ReentrantLock.java:153)",
+        "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:990)",
+        "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)",
+        "java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:219)",
+        "java.base/jdk.internal.misc.VirtualThreads.park(VirtualThreads.java:54)",
+        "java.base/java.lang.System$2.parkVirtualThread(System.java:2643)",
+        "java.base/java.lang.VirtualThread.park(VirtualThread.java:596)"
+      ],
+      "transcribed_branch_count": 1,
+      "folded_sha256": "85dd174efe5ec963af77d9dd19b3c6208e6117e064c216b090002122664359ad"
+    }
+  },
+  "limits": "One transcribed branch gives neither a frequency nor a duration. Connection-sharing patterns and throughput effects are unknown.",
+  "upstream_comment_sha256": {
+    "https://github.com/pgjdbc/pgjdbc/issues/3835#issuecomment-4765487809": "3f8bc22d4a8672b682d8e3f776140bde72dc8b3d5274f7a1dc174914a2515e72"
+  }
+}

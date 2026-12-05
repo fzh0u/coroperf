@@ -1,0 +1,115 @@
+{
+  "checked_at": "2026-12-05T06:45:12.505983+00:00",
+  "discovery_issue_id": "lmcache--lmcache--6747",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For a 1,000-token prompt, L2 held four files including a 14,680,064-byte tail. Clearing L1 left 768 reusable tokens. Warming L1 again raised reuse to 960. The tail lookup only visits L1, while the old store path also wrote tails to L2. The merged change filters those writes. A separate 22-request hybrid run occupied 6.4 GB with tail saving and 3.1 GB without it.",
+    "zh-CN": "1,000-token 提示在 L2 留下四个文件，其中的尾块占 14,680,064 字节。清空 L1 后只能复用 768 个 token，再次预热 L1 后可复用 960 个。原因是尾块的查找只访问 L1，旧写入路径却还将其写到 L2。修复过滤了这些写入。另一组混合模型测试中，22 个请求开启和关闭尾块保存分别占用 6.4 GB 和 3.1 GB。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/6747",
+  "source_issue_body_sha256": "b64039ba5247d6f60be9ecdf04d72b65727ac3e976ec6c97fbb5fedb2c4d556b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-04T01:17:00Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Lookup-tier mismatch accounts for unreachable on-disk tail objects in the reported runs.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/375677397aa5be0a130a4836745a6b49725a539f/lmcache/v1/distributed/storage_controllers/store_controller.py#L646-L660",
+      "file_sha256": "196785c3965858722443dd5a378a3788c25d5406b69cae8e60dbf4b4f93101d1",
+      "scope": "The store controller filters L1-only objects before assigning work to L2."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache multiprocess storage, file-backed L2",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/6747",
+          "sample_kind": "Qwen2.5-7B L2 files and tokens served from cache on repeat",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens": 600,
+          "cold_l2_files": 3,
+          "reused_after_l1_clear": 512,
+          "reused_on_third_request": 576,
+          "ideal_tokens": 576,
+          "tail_file_bytes": 14680064
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/6747",
+          "sample_kind": "Qwen2.5-7B L2 files and tokens served from cache on repeat",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens": 1000,
+          "cold_l2_files": 4,
+          "reused_after_l1_clear": 768,
+          "reused_on_third_request": 960,
+          "ideal_tokens": 960,
+          "tail_file_bytes": 14680064
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/6747",
+          "sample_kind": "Qwen2.5-7B L2 files and tokens served from cache on repeat",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prompt_tokens": 1500,
+          "cold_l2_files": 6,
+          "reused_after_l1_clear": 1280,
+          "reused_on_third_request": 1472,
+          "ideal_tokens": 1472,
+          "tail_file_bytes": 14680064
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/6747",
+          "sample_kind": "Separate hybrid-model run with and without saving partial chunks",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requests": 22,
+          "l2_with_partial_GB": 6.4,
+          "l2_without_partial_GB": 3.1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/pull/6786",
+          "sample_kind": "Upstream StorageManager regression with mock L2",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "full_chunks_reach_l2": true,
+          "tail_reaches_l2": false,
+          "tail_retained_in_l1": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The footprint comparison is a configuration control on a separate model. The merged path was checked upstream with mock L2. Application latency after the patch is unmeasured.",
+  "upstream_comment_sha256": {},
+  "fix_state": {
+    "html_url": "https://github.com/LMCache/LMCache/pull/6786",
+    "state": "merged",
+    "merged": true
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/6786",
+    "body_sha256": "3ac7d9069537d94bf5cc65ec05f723fddae2371eb496ec1121ae88571cd8ca8f"
+  }
+}

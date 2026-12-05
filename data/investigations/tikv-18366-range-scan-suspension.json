@@ -1,0 +1,73 @@
+{
+  "checked_at": "2026-12-05T06:45:13.794918+00:00",
+  "discovery_issue_id": "tikv--tikv--18366",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A low-QPS index scan covered 154 ranges and about 174 keys, with up to 75 ms of reported suspension. At the start of a range that returns a row, TiKV checks a 1 ms wall-clock slice. Storage reads can consume that slice before the scanner yields. The report does not break out storage latency, how often the task yielded, or time waiting to be rescheduled.",
+    "zh-CN": "一次低 QPS 索引扫描跨 154 个范围，只扫约 174 个键，报告的挂起时间最高 75 毫秒。新范围返回首行时，TiKV 会检查 1 毫秒的时间片。此前的存储读取也会消耗这段时间。现有记录没有分开读盘耗时、实际让出次数和重新获得调度前的排队时间。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/18366",
+  "source_issue_body_sha256": "6ca48b8ab4c40ca30ff8e0e96bfe82adc8dcc4268f48c741878ed32d6f0f7027",
+  "upstream_state": "open",
+  "upstream_updated_at": "2025-04-29T00:29:55Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The code explains how a short scan can reach a yield check after storage waits.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tikv/tikv/blob/3eb3439fd88f0db9de06ef92e845e80b32c9b49a/components/tidb_query_common/src/storage/scanner.rs#L15-L17",
+      "file_sha256": "de50e726c87f4df583d759df99de60f2ad17f106302e55d3f32cfd5e06f2ba68",
+      "scope": "The scanner uses a 1 ms elapsed-time slice and a 32-key check interval."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/3eb3439fd88f0db9de06ef92e845e80b32c9b49a/components/tidb_query_common/src/storage/scanner.rs#L58-L65",
+      "file_sha256": "de50e726c87f4df583d759df99de60f2ad17f106302e55d3f32cfd5e06f2ba68",
+      "scope": "When checked, the scanner compares elapsed time to its slice before yielding."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/3eb3439fd88f0db9de06ef92e845e80b32c9b49a/components/tidb_query_common/src/storage/scanner.rs#L123-L145",
+      "file_sha256": "de50e726c87f4df583d759df99de60f2ad17f106302e55d3f32cfd5e06f2ba68",
+      "scope": "A new range sets the force-check flag; continuing a range clears it."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/3eb3439fd88f0db9de06ef92e845e80b32c9b49a/components/tidb_query_common/src/storage/scanner.rs#L156-L163",
+      "file_sha256": "de50e726c87f4df583d759df99de60f2ad17f106302e55d3f32cfd5e06f2ba68",
+      "scope": "The check happens on a returned row, so range count does not imply yield count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "TiKV coprocessor range scanner, EBS-backed issue report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/18366",
+          "sample_kind": "Reported upper suspension in a low-key-count index scan",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "index_ranges": 154,
+          "leading_values": 14,
+          "secondary_values": 11,
+          "keys_scanned_approx": 174,
+          "suspension_up_to_ms": 75
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 1,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The public evidence contains no per-yield trace or matched scheduling-policy comparison. The contribution of disk reads versus read-pool contention remains unresolved.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/18366#issuecomment-2817481432": "73d4f32e64fbed6f530db167ca568cb5d7d1044d90ed516cdc3a1aa33bcf7ee6",
+    "https://github.com/tikv/tikv/issues/18366#issuecomment-2820002159": "288499afc99096a0f53f643cee9f70a5739a680797f9757569af92c4b2d1b4cf"
+  }
+}

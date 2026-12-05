@@ -1,0 +1,127 @@
+{
+  "checked_at": "2026-12-05T06:45:12.826850+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--8788",
+  "local_application_execution": false,
+  "summary": {
+    "en": "At 16×16 concurrency, grouping 64-byte datagrams around readiness checks raised delivery from 1.048 to 1.102 million packets/s. Native multi-message calls raised it to 1.261 million and cut CPU per delivered packet from about 7,006 to 5,232 ns versus regular Tokio. The grouped control separates the additional benefit of batching socket operations in this workload.",
+    "zh-CN": "在 16×16 并发的 Linux 回环测试中，64 字节数据包逐个收发时为每秒 104.8 万包，共用就绪检查后为 110.2 万包，使用原生批量收发后为 126.1 万包。常规方式和原生批量方式每个成功送达数据包的 CPU 时间分别约为 7,006 和 5,232 纳秒。分组对照显示，合并套接字操作还有额外收益。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/8788",
+  "source_issue_body_sha256": "86276a4160e71577f9f8e83513399a5dea06908eab152ee9b035ee93e9468168",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-13T18:50:51Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The grouped and native-batch controls identify per-datagram processing overhead on this high-concurrency loopback workload.",
+  "source_lines": [
+    {
+      "url": "https://github.com/darkraider01/tokio/blob/8cef1e614d4d2cef6fec89fd7d5bd0315071328b/tokio/src/net/udp_batch.rs#L342-L354",
+      "file_sha256": "625b4c86b5178cb8bd110a50cd4875c4f445a8dc3e898acf46269ac464600433",
+      "scope": "The prototype passes an array of transmit messages to a single Linux call."
+    },
+    {
+      "url": "https://github.com/darkraider01/tokio/blob/8cef1e614d4d2cef6fec89fd7d5bd0315071328b/tokio/src/net/udp_batch.rs#L451-L466",
+      "file_sha256": "625b4c86b5178cb8bd110a50cd4875c4f445a8dc3e898acf46269ac464600433",
+      "scope": "The receive path supplies an array of message buffers."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Experimental Tokio UDP interface on Linux loopback",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/8788",
+          "sample_kind": "Linux loopback 16×16, upstream benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "datagram_bytes": 64,
+          "mode": "regular",
+          "million_packets_per_s": 1.048,
+          "trials": 10,
+          "window_ms": 500,
+          "cpu_ns_per_delivered_packet_approx": 7006
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/8788",
+          "sample_kind": "Linux loopback 16×16, upstream benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "datagram_bytes": 64,
+          "mode": "grouped_nonblocking_32",
+          "million_packets_per_s": 1.102,
+          "trials": 10,
+          "window_ms": 500
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/8788",
+          "sample_kind": "Linux loopback 16×16, upstream benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "datagram_bytes": 64,
+          "mode": "native_batch_32",
+          "million_packets_per_s": 1.261,
+          "trials": 10,
+          "window_ms": 500,
+          "cpu_ns_per_delivered_packet_approx": 5232
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/8788",
+          "sample_kind": "Linux loopback 16×16, upstream benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "datagram_bytes": 1472,
+          "mode": "regular",
+          "million_packets_per_s": 0.963,
+          "trials": 10,
+          "window_ms": 500
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/8788",
+          "sample_kind": "Linux loopback 16×16, upstream benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "datagram_bytes": 1472,
+          "mode": "grouped_nonblocking_32",
+          "million_packets_per_s": 1.041,
+          "trials": 10,
+          "window_ms": 500
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/8788",
+          "sample_kind": "Linux loopback 16×16, upstream benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "datagram_bytes": 1472,
+          "mode": "native_batch_32",
+          "million_packets_per_s": 1.227,
+          "trials": 10,
+          "window_ms": 500
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "There are no syscall counts or physical-network measurements. The short windows have asynchronous start/stop uncertainty, and low concurrency may not fill a batch.",
+  "upstream_comment_sha256": {}
+}

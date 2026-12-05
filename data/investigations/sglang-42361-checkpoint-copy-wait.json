@@ -1,0 +1,131 @@
+{
+  "checked_at": "2026-12-05T06:45:13.476875+00:00",
+  "discovery_issue_id": "sgl-project--sglang--42361",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On one eight-GPU B300 node reading from Lustre, changing from 32 to two copy workers per rank coincided with a drop in the slowest rank’s outstanding copy wait from 5,632.56 to 131.71 s. Major faults during that wait totaled 143,578,881 and 318 across eight processes. Prefetch times overlapped. The two-worker run always came second and JIT times also changed, leaving the cause of the difference open.",
+    "zh-CN": "在从 Lustre 加载权重的八卡 B300 节点上，每个进程从 32 个复制线程改为 2 个后，最慢进程等待复制完成的时间从 5,632.56 秒降到 131.71 秒。等待期间，八个进程的主缺页总数分别为 143,578,881 和 318。预取耗时区间重叠。两线程配置总在第二次运行，JIT 时间也随之下降，线程数本身能解释多少差异仍待确认。"
+  },
+  "issue": "https://github.com/sgl-project/sglang/issues/42361",
+  "source_issue_body_sha256": "04954f0b67915df64f36b36b745d5ea677ae043e504c47874fdfb4f4fab6e5db",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-04T00:22:44Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Timing localizes the observed startup gap to waiting for outstanding copies.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/e8fab85a02c23e01260fb1adb030b00886f5999d/python/sglang/srt/models/deepseek_v4.py#L5556-L5574",
+      "file_sha256": "80df873fd5542b0f759fdb5749d5329104866d059ae71f6e45a959ad2cb298ab",
+      "scope": "The loader creates an executor and tests tensors for asynchronous loading."
+    },
+    {
+      "url": "https://github.com/sgl-project/sglang/blob/e8fab85a02c23e01260fb1adb030b00886f5999d/python/sglang/srt/models/deepseek_v4.py#L5837-L5841",
+      "file_sha256": "80df873fd5542b0f759fdb5749d5329104866d059ae71f6e45a959ad2cb298ab",
+      "scope": "The loader waits for outstanding futures."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SGLang DeepSeek V4 loader, Lustre and 8×B300",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sgl-project/sglang/issues/42361",
+          "sample_kind": "Fixed-order startup pair, one 8-GPU B300 server",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prefetch_range_s": [
+            62.04,
+            73.11
+          ],
+          "workers_per_rank": 32,
+          "ranks": 8,
+          "readiness_s": 6115.9,
+          "maximum_load_s": 5717.04,
+          "maximum_copy_wait_s": 5632.56,
+          "maximum_mhc_jit_s": 289.0,
+          "maximum_mhc_rank_sync_s": 3880.9,
+          "major_faults_wait_sum": 143578881
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sgl-project/sglang/issues/42361",
+          "sample_kind": "Fixed-order startup pair, one 8-GPU B300 server",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prefetch_range_s": [
+            66.59,
+            75.82
+          ],
+          "workers_per_rank": 2,
+          "ranks": 8,
+          "readiness_s": 325.52,
+          "maximum_load_s": 199.72,
+          "maximum_copy_wait_s": 131.71,
+          "maximum_mhc_jit_s": 2.1,
+          "maximum_mhc_rank_sync_s": 41.6,
+          "major_faults_wait_sum": 318
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sgl-project/sglang/issues/42361",
+          "sample_kind": "Serving comparison once ready",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 1,
+          "baseline_output_tokens_per_s": 110.3,
+          "two_workers_output_tokens_per_s": 109.32
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sgl-project/sglang/issues/42361",
+          "sample_kind": "Serving comparison once ready",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 16,
+          "baseline_output_tokens_per_s": 1244.75,
+          "two_workers_output_tokens_per_s": 1294.89
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sgl-project/sglang/issues/42361",
+          "sample_kind": "Serving comparison once ready",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 64,
+          "baseline_output_tokens_per_s": 2976.88,
+          "two_workers_output_tokens_per_s": 3051.67
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sgl-project/sglang/issues/42361",
+          "sample_kind": "Serving comparison once ready",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 128,
+          "baseline_output_tokens_per_s": 4847.49,
+          "two_workers_output_tokens_per_s": 4847.73
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The two launches were not counterbalanced. Page residency, Lustre cache state and JIT warming were uncontrolled. Process fault counts do not identify why individual copies waited.",
+  "upstream_comment_sha256": {}
+}
