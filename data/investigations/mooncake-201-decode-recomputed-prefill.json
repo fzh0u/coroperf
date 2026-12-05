@@ -1,0 +1,130 @@
+{
+  "checked_at": "2026-12-05T14:27:39.016615+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--201",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The decode log says it could not retrieve all KV and hidden states, then the client received a completion. The connector falls back to running the model, and the maintainer confirmed that decode recomputed prefill. The first decode throughput sample showed 7.1 generation tokens/s and 0.0% GPU KV-cache occupancy. This occupancy does not measure transfer success. The extra prefill time was not recorded.",
+    "zh-CN": "解码日志显示 KV 缓存和隐藏状态未能全部取回，客户端随后仍收到输出。连接器在这种情况下会执行模型，维护者确认解码节点重新做了预填充。解码端首条采样的生成吞吐为 7.1 token/s，GPU KV 缓存占用率为 0.0%。报告未测出额外预填充的耗时。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/201",
+  "source_issue_body_sha256": "819667c0992119efedcb195eff630c77df3957113969eddb983c1cb2f71aa333",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-04-16T02:14:02Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The matching connector warning and maintainer explanation establish why a request can succeed after a transfer miss.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/6fa7cd3dbcf3e78e36431ca31abd973e5617dd27/vllm/distributed/kv_transfer/kv_connector/mooncake_store_connector.py#L159-L166",
+      "file_sha256": "146b933b2212e0242ee88d325559b064b612db19ce89372c657d76650eb7d9a9",
+      "scope": "Missing remote KV or hidden states leaves model execution enabled."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/6fa7cd3dbcf3e78e36431ca31abd973e5617dd27/vllm/distributed/kv_transfer/kv_connector/mooncake_store_connector.py#L195-L208",
+      "file_sha256": "146b933b2212e0242ee88d325559b064b612db19ce89372c657d76650eb7d9a9",
+      "scope": "This is the warning in the report. The connector returns its decision about skipping model execution to the worker."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/25f560a62c4f955672e2c6080b17ab3a48f96201/vllm/engine/metrics.py#L481-L494",
+      "file_sha256": "f403a97f04a9e1fd8d4e3d75cd8ca115fa941e9d6d1fd73ea06c9fcad7df7adc",
+      "scope": "The reference logger prints GPU cache occupancy alongside interval throughput and scheduling counts."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / C++",
+      "runtime": "vLLM MooncakeStore connector referenced by the April 2025 integration guide, and the upstream 1P1D logs",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/201",
+          "sample_kind": "Original vLLM counter samples, in log order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "role": "prefill",
+          "prompt_tokens_per_s": [
+            0.3,
+            0.0
+          ],
+          "generation_tokens_per_s": [
+            0.1,
+            0.0
+          ],
+          "gpu_kv_usage_percent": [
+            0.0,
+            0.0
+          ],
+          "running_requests": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/201",
+          "sample_kind": "Original vLLM counter samples, in log order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "role": "decode",
+          "prompt_tokens_per_s": [
+            0.3,
+            0.0
+          ],
+          "generation_tokens_per_s": [
+            7.1,
+            0.0
+          ],
+          "gpu_kv_usage_percent": [
+            0.0,
+            0.0
+          ],
+          "running_requests": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/201#issuecomment-2772236615",
+          "sample_kind": "Maintainer’s explanation for the successful completion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "decode_repeated_prefill": true,
+          "successful_remote_kv_transfer_established": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/blob/6fa7cd3dbcf3e78e36431ca31abd973e5617dd27/vllm/distributed/kv_transfer/kv_connector/mooncake_store_connector.py#L159-L166",
+          "sample_kind": "Scope of the fallback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "extra_prefill_ms": null,
+          "transfer_bandwidth": null,
+          "underlying_rpc_failure_determined": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The throughput and occupancy counters are separate metrics. The exact local build, reason for the original RPC closure and incremental cost of recomputing prefill are unverified.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/201#issuecomment-2772236615": "66263ef9e58e6d955670d0417f4bd05b3d536197e472aed65f35d1c4062e6811"
+  },
+  "discussion_coverage": {
+    "captured_comments": 23,
+    "upstream_comment_count": 23
+  }
+}
