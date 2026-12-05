@@ -1,0 +1,161 @@
+{
+  "checked_at": "2026-12-05T22:02:11.736930+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--930",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The caller split a script on every semicolon, including one inside CREATE PROCEDURE. DELIMITER is processed by the mysql CLI. The maintainer’s linked test preserves the procedure body and sends the combined DROP and CREATE setup in one query call. In the separate concurrency discussion, two queries on a single connection run in order. Pool queries can overlap if they obtain different connections. No wall-clock comparison was supplied.",
+    "zh-CN": "调用方按每个分号拆分脚本，把 CREATE PROCEDURE 的过程体也拆开了。DELIMITER 由 mysql 命令行客户端处理。维护者链接的测试保留了完整过程体，用一次 query 调用提交 DROP 和 CREATE。后续讨论中的两条查询在同一连接上按顺序执行，通过连接池取得不同连接时才可能重叠。上游没有给出耗时对照。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/930",
+  "source_issue_body_sha256": "4e470bc4c125b76a24ca24efdda8592899ec1fb80e726b3c8b917378daf8e592",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-08-02T10:47:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The split expression and the internal semicolon are both present in the posted example. The maintainer identified the one-statement procedure and linked the intact test fixture. The driver source independently establishes one active command per connection.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/test/integration/connection/test-binary-multiple-results.js#L98-L105",
+      "file_sha256": "ce23a9588227907eb315927ad01803f71da9cfd84073a334cd41fe25fa76b555",
+      "scope": "The linked example keeps the internal semicolon inside its CREATE PROCEDURE text."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/test/integration/connection/test-binary-multiple-results.js#L120-L123",
+      "file_sha256": "ce23a9588227907eb315927ad01803f71da9cfd84073a334cd41fe25fa76b555",
+      "scope": "The linked test submits the generated procedure setup with one call to query."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/lib/connection.js#L469-L475",
+      "file_sha256": "405cbe2d31a68e4123e9a5b246e8b862462e62bf991b3c28c68c60d82ecf92e2",
+      "scope": "The driver starts a command immediately on an idle connection or queues it behind the current command."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/lib/connection.js#L449-L455",
+      "file_sha256": "405cbe2d31a68e4123e9a5b246e8b862462e62bf991b3c28c68c60d82ecf92e2",
+      "scope": "The connection dequeues the next command when the current one reports completion."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/lib/pool.js#L135-L148",
+      "file_sha256": "a144a23ae8e368b95ad99375bc548bac668f98b615d15238b32c65983d0fed24",
+      "scope": "A pool query acquires a connection, runs the command and releases the connection at the end."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 at the maintainer-linked revision",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/930",
+          "sample_kind": "Caller script reader",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "separator": ";",
+          "splits_inside_procedure_body": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/issues/930#issuecomment-469686486",
+          "sample_kind": "Maintainer protocol distinction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "active_commands_per_connection": 1,
+          "multiple_statements_per_query_possible": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/issues/930#issuecomment-767927283",
+          "sample_kind": "Client script syntax",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "delimiter_directive": "mysql CLI"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/test/integration/connection/test-binary-multiple-results.js#L98-L105",
+          "sample_kind": "Linked test fixture",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preserves_semicolon_in_procedure": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/test/integration/connection/test-binary-multiple-results.js#L120-L123",
+          "sample_kind": "Linked test setup, DROP and CREATE together",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver_query_calls_for_setup": 1
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/lib/connection.js#L469-L475",
+          "sample_kind": "Connection with an active command",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "queues_later_commands": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/lib/connection.js#L449-L455",
+          "sample_kind": "When the next command becomes active",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "previous_command_completed": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/sidorares/node-mysql2/issues/930#issuecomment-596266711",
+          "sample_kind": "Two queries in the later discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "queries": 2,
+          "same_connection_parallel": false,
+          "distinct_pool_connections_can_overlap": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/sidorares/node-mysql2/blob/0c422dd9d88a211015ddf4fcc8531048de9b1340/lib/pool.js#L135-L148",
+          "sample_kind": "Pool query lifecycle",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "acquire_before_query": true,
+          "release_on_end": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 9,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original script and a post-fix application run were not supplied. The two-query concurrency question was raised by a different participant. No query timings were reported.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/930#issuecomment-469686486": "6d35407faafa4f7923468bac81cee65454005bbe45d29d2ebfedfcd1937c38d1",
+    "https://github.com/sidorares/node-mysql2/issues/930#issuecomment-469856929": "695630652e1928cb031c1aad0d7efebf9a1a02d056251a3fc25e6c825f3f50ac",
+    "https://github.com/sidorares/node-mysql2/issues/930#issuecomment-596266711": "9c4b368184be4f043f94550cdeb254eaa10fde1e2e8b52721c1176c27ad53492",
+    "https://github.com/sidorares/node-mysql2/issues/930#issuecomment-767927283": "b785d4d853f993affe1997ec08380e8e7d1225e0a9a0f7a10ffec0795316d2e2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 20,
+    "upstream_comment_count": 20
+  },
+  "source_versions": {
+    "maintainer-linked revision": "0c422dd9d88a211015ddf4fcc8531048de9b1340"
+  }
+}
