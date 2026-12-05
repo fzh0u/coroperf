@@ -1,0 +1,127 @@
+{
+  "checked_at": "2026-12-05T14:52:43.143694+00:00",
+  "discovery_issue_id": "vllm-project--vllm--71937",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The worker measured transient memory before graph capture, then profiled adaptive verification during capture and again after extending the KV cache. With 3,264 blocks committed (64.55 GiB), the second profile requested 1.79 GiB with 1.75 GiB free. The reporter measured the first profile during sizing and cleared unused allocator cache between shapes. The same revision then started and served with 2,952 blocks, 9.6% fewer.",
+    "zh-CN": "工作进程先记录临时显存峰值，随后在图捕获期间运行自适应验证，又在 KV 缓存扩容后运行一次。缓存扩至 3,264 个块（64.55 GiB）后，第二次验证申请 1.79 GiB，当时仅余 1.75 GiB。报告人将首次验证纳入定容测量，并在不同输入形状之间清理分配器缓存。同一版本随后以 2,952 个块启动并提供服务，块数减少 9.6%。"
+  },
+  "issue": "https://github.com/vllm-project/vllm/issues/71937",
+  "source_issue_body_sha256": "1e7b03f00e79f78fe18d1204a24fe6c21fdb1383e0fd7decde19f1acafa1be78",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T22:15:08Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The memory log and pinned call sites identify a later profiling step whose transient demand was absent from the earlier peak measurement. The original run failed during the post-extension profile.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/3c5c1dcc9ee9f09e5ca1cda07c715c8d315244f7/vllm/v1/worker/gpu_worker.py#L1156-L1167",
+      "file_sha256": "895320432fa3b1b7b9bde00c536718a367b91466483cdafdbfae63a9aee67c0d",
+      "scope": "Cache sizing records the warmup peak before graph capture."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/3c5c1dcc9ee9f09e5ca1cda07c715c8d315244f7/vllm/v1/worker/gpu_worker.py#L1169-L1175",
+      "file_sha256": "895320432fa3b1b7b9bde00c536718a367b91466483cdafdbfae63a9aee67c0d",
+      "scope": "Graph capture follows that peak measurement."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/3c5c1dcc9ee9f09e5ca1cda07c715c8d315244f7/vllm/v1/worker/gpu/model_runner.py#L1220-L1228",
+      "file_sha256": "5ef2c81f95e526be94b6a9b623b0f8ef4857c432d9ec866e7ccce93c3419884c",
+      "scope": "The first adaptive verification profile is inside capture, outside a sizing-step context at this call site."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/3c5c1dcc9ee9f09e5ca1cda07c715c8d315244f7/vllm/v1/worker/gpu_worker.py#L1073-L1080",
+      "file_sha256": "895320432fa3b1b7b9bde00c536718a367b91466483cdafdbfae63a9aee67c0d",
+      "scope": "The worker repeats the profile after committing the final KV block count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / CUDA",
+      "runtime": "vLLM 3c5c1dcc9 startup memory log and reporter retest on the same revision",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/vllm-project/vllm/issues/71937",
+          "sample_kind": "Startup memory sizing output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "free_after_warmup_gib": 67.22,
+          "transient_reserve_gib": 1.68,
+          "reported_peak_allocated_gib": 1.28,
+          "final_cache_blocks": 3264,
+          "final_cache_gib": 64.55
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/vllm-project/vllm/blob/3c5c1dcc9ee9f09e5ca1cda07c715c8d315244f7/vllm/v1/worker/gpu_worker.py#L1156-L1167",
+          "sample_kind": "Original measurement order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "warmup_peak_measured_before_graph_capture": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/vllm-project/vllm/blob/3c5c1dcc9ee9f09e5ca1cda07c715c8d315244f7/vllm/v1/worker/gpu/model_runner.py#L1220-L1228",
+          "sample_kind": "Adaptive verification during graph capture",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inside_sizing_step_at_this_call": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/vllm-project/vllm/blob/3c5c1dcc9ee9f09e5ca1cda07c715c8d315244f7/vllm/v1/worker/gpu_worker.py#L1073-L1080",
+          "sample_kind": "Adaptive verification after extension",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "repeated_after_final_block_commit": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/vllm-project/vllm/issues/71937",
+          "sample_kind": "Allocation error during the second profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_gib": 1.79,
+          "reported_free_gib": 1.75
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/vllm-project/vllm/issues/71937#issuecomment-7425712960",
+          "sample_kind": "Reporter’s two-change retest on the same revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_blocks_before": 3264,
+          "cache_blocks_after": 2952,
+          "change_percent": -9.6,
+          "started_and_served": true,
+          "isolated_effect_of_peak_measurement": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The successful experiment combined first-profile measurement with allocator-cache cleanup. Their separate contributions and the effect on serving throughput were not measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/vllm-project/vllm/issues/71937#issuecomment-7425712960": "f5a6ecc9c58634f026fb9aac364225bfee11349a83324fb694901afead7cabd1"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  }
+}
