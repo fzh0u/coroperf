@@ -1,0 +1,149 @@
+{
+  "checked_at": "2026-12-05T12:17:46.468474+00:00",
+  "discovery_issue_id": "lmcache--lmcache--6517",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The DAX L2 adapter rejects writes for objects with multiple tensor shapes and skips such read targets. Qwen3.5-4B TP2 restored 1,056 tokens from L1 and zero after L1 was cleared, even with four attention objects still in L2. The single-buffer Qwen3-8B control restored 512 tokens from either tier. The maintainer deferred L2 support.",
+    "zh-CN": "DAX L2 写入时拒绝包含多个张量形状的对象，读取时也跳过这类目标。Qwen3.5-4B 在 TP2 下从 L1 恢复了 1,056 个 token。清空 L1 后，尽管 L2 仍有 4 个注意力对象，完整前缀命中数为零，提示需要重算。作为对照，单缓冲区的 Qwen3-8B 从 L1 和 L2 都能恢复 512 个 token。维护者将 L2 支持延期。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/6517",
+  "source_issue_body_sha256": "e49a88fe61a74a8e6bda4a5e039b2fc2c16a0af863bb964b2c0a11a2b0c0f1a7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-10T22:40:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The pinned write/read branches and pretrained tier-specific controls establish why multi-tensor objects cannot restore a complete prefix in this adapter revision.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/13eaf9206036116ad4249c7e2732e35471b846bb/lmcache/v1/distributed/l2_adapters/dax/core.py#L862-L873",
+      "file_sha256": "5b4f27a99f56b7f59bfc33620916f3fb8a5be3eb126b85063b7991d4b56c1293",
+      "scope": "The DAX writer rejects objects containing multiple tensors before writing a slot."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/13eaf9206036116ad4249c7e2732e35471b846bb/lmcache/v1/distributed/l2_adapters/dax/core.py#L353-L362",
+      "file_sha256": "5b4f27a99f56b7f59bfc33620916f3fb8a5be3eb126b85063b7991d4b56c1293",
+      "scope": "The loader skips multi-tensor destinations."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/13eaf9206036116ad4249c7e2732e35471b846bb/docs/source/mp/l2_storage/dax.rst#L99-L105",
+      "file_sha256": "ab7de72ded777b0a5b481b8769d994a248a0ed188518351cde6db178d83e7930",
+      "scope": "The pinned adapter documentation states its single-buffer limit."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache dev 13eaf920, vLLM 0.30.0, single-host GPU/DAX results",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/blob/13eaf9206036116ad4249c7e2732e35471b846bb/lmcache/v1/distributed/l2_adapters/dax/core.py#L862-L873",
+          "sample_kind": "DAX L2 storage eligibility",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maximum_supported_tensor_shapes_per_object": 1,
+          "rejected_write_returns": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/13eaf9206036116ad4249c7e2732e35471b846bb/lmcache/v1/distributed/l2_adapters/dax/core.py#L353-L362",
+          "sample_kind": "DAX L2 load eligibility",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "multi_tensor_target": "skipped"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/6517",
+          "sample_kind": "Qwen3.5-4B TP2 tier-specific hits",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "chunk_tokens": 528,
+          "stages": [
+            "cold",
+            "GPU reference",
+            "DAX L1",
+            "forced DAX L2"
+          ],
+          "hit_tokens_by_stage_gpu_l1_l2": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              1056,
+              0,
+              0
+            ],
+            [
+              0,
+              1056,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "attention_objects_still_in_l2": 4,
+          "dram_l1_control": "same forced-L2 miss"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/6517",
+          "sample_kind": "DeepSeek-V4-Flash comparison in the pretrained model table",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "topology": "TP4 + EP",
+          "l1_hit_tokens": 512,
+          "forced_l2_hit_tokens": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/6517",
+          "sample_kind": "Single-buffer GQA control in the same matrix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Qwen3-8B",
+          "topology": "TP2",
+          "l1_hit_tokens": 512,
+          "forced_l2_hit_tokens": 512
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/issues/6517#issuecomment-6781266673",
+          "sample_kind": "Maintainer disposition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "work": "DAX L2 support deferred"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Tier-hit counts measure restored tokens. Matching output tokens also occur after recomputation. This test supplies neither a request latency delta nor a throughput measurement.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/6517#issuecomment-6781266673": "fee8c7711227211062c9b7123e15ebb12a11834019654711c18a65f63a7052b2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  }
+}

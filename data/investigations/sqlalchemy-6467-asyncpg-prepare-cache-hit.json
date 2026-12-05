@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T12:17:52.980774+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--6467",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In SQLAlchemy 1.4.15 the asyncpg dialect sets its default statement-cache capacity to 100 per DBAPI connection. With the cache off, each invocation of the preparation path makes one driver prepare call and reads result attributes. A still-valid cache hit skips both calls. These are source-level operation counts. The PgBouncer report supplies no execution timing.",
+    "zh-CN": "SQLAlchemy 1.4.15 的 asyncpg 方言默认将每条 DBAPI 连接的语句缓存容量设为 100。关闭缓存后，每次进入准备路径都调用一次驱动的 prepare，并获取结果列信息。命中有效缓存时，这两次调用都能省去。上游的 PgBouncer 报告没有给出执行耗时。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/6467",
+  "source_issue_body_sha256": "050a3932ec7d1c96d32345349005189ba50d8a8317d7b3170395dbef5372dde9",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-08-16T19:40:49Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source and maintainer comments establish the added preparation work on the cache-off path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/8a9a2e384db2d4b9fedf8d3b62dbf8937b7ba2b8/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L54-L63",
+      "file_sha256": "e3f5c63a8f19a3b126c3ca7dd508837af0e7c7385791da953ee87ee49fbbbccf",
+      "scope": "The historical dialect docs give the per-connection default and a qualified statement-invocation estimate."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/8a9a2e384db2d4b9fedf8d3b62dbf8937b7ba2b8/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L593-L603",
+      "file_sha256": "e3f5c63a8f19a3b126c3ca7dd508837af0e7c7385791da953ee87ee49fbbbccf",
+      "scope": "A zero cache size disables the SQLAlchemy dialect cache."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/8a9a2e384db2d4b9fedf8d3b62dbf8937b7ba2b8/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L609-L617",
+      "file_sha256": "e3f5c63a8f19a3b126c3ca7dd508837af0e7c7385791da953ee87ee49fbbbccf",
+      "scope": "When the cache is disabled, the dialect prepares the operation and reads result attributes on every invocation of this path."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/8a9a2e384db2d4b9fedf8d3b62dbf8937b7ba2b8/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L621-L634",
+      "file_sha256": "e3f5c63a8f19a3b126c3ca7dd508837af0e7c7385791da953ee87ee49fbbbccf",
+      "scope": "A still-valid hit reuses the prepared statement and attributes. A miss or stale entry invokes prepare."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy rel_1_4_15 asyncpg dialect and issue #6467",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/8a9a2e384db2d4b9fedf8d3b62dbf8937b7ba2b8/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L54-L63",
+          "sample_kind": "SQLAlchemy 1.4 prepared-statement cache",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "per DBAPI connection",
+          "default_statement_capacity": 100
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/8a9a2e384db2d4b9fedf8d3b62dbf8937b7ba2b8/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L593-L603",
+          "sample_kind": "Cache state for prepared_statement_cache_size=0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dialect_cache_enabled": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/8a9a2e384db2d4b9fedf8d3b62dbf8937b7ba2b8/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L609-L617",
+          "sample_kind": "Cache-off path for one invocation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver_prepare_calls": 1,
+          "attribute_lookups": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/8a9a2e384db2d4b9fedf8d3b62dbf8937b7ba2b8/lib/sqlalchemy/dialects/postgresql/asyncpg.py#L621-L634",
+          "sample_kind": "Still-valid cache hit for one invocation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver_prepare_calls": 0,
+          "attribute_lookups": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/6467#issuecomment-838549407",
+          "sample_kind": "Reason given for explicit preparation on SELECT",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "required_metadata": "result attributes"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This is a count of driver calls on the pinned dialect path, not a count of network round trips. The historical PgBouncer duplicate-name error is not independently diagnosed here. The capture includes 21 of 56 comments.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/6467#issuecomment-838432631": "d8f3ebc3595897b55a825579ee092f0d0cb106ea1866a2282f6b114918145530",
+    "https://github.com/sqlalchemy/sqlalchemy/issues/6467#issuecomment-838549407": "47285bc807f87c4a5d42478ba6b269fb94f84ea95e68bd9fc603247655a4d0b1"
+  },
+  "discussion_coverage": {
+    "captured_comments": 21,
+    "upstream_comment_count": 56
+  },
+  "discussion_scope": "The capture includes 21 of 56 comments. The two cited maintainer comments explain the preparation path in the 1.4 series."
+}

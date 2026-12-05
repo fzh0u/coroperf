@@ -1,0 +1,124 @@
+{
+  "checked_at": "2026-12-05T12:17:47.078062+00:00",
+  "discovery_issue_id": "netty--netty--7833",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The introducing commit allocates one extra task queue per event loop. When a timed task run finds no ordinary task, it still calls the hook. If the tail queue is empty, its drain performs one poll and executes zero callbacks. Netty 4.1.80.Final still contains this path. The discussion gives no timings for retaining or removing it.",
+    "zh-CN": "引入该钩子的提交为每个事件循环多建一个尾任务队列。限时执行任务时，即使普通队列没有任务，结束钩子仍会被调用。尾队列也为空时，会检查一次队列，执行零个回调。4.1.80.Final 仍保留这条路径。上游未测量保留或移除它的耗时差。"
+  },
+  "issue": "https://github.com/netty/netty/issues/7833",
+  "source_issue_body_sha256": "7d1a25050fc860ee4411909ccfa43ceea9b1f070c173a57d3ea665ccb735fe0f",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-23T07:42:29Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source establishes one additional empty-queue poll on the specified task-run branch.",
+  "source_lines": [
+    {
+      "url": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L46-L60",
+      "file_sha256": "64052870d92a368e3ca2943ca82214dc16c46804a1e37ed8d066dd9813a0ef99",
+      "scope": "The event loop allocates a tail queue in addition to the executor task queue."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L100-L117",
+      "file_sha256": "64052870d92a368e3ca2943ca82214dc16c46804a1e37ed8d066dd9813a0ef99",
+      "scope": "After-iteration submissions are offered to this queue."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L406-L412",
+      "file_sha256": "170201455576a05b7c16fb403baf185e076cfd2ba1a9d3c9a3470fff8e9ec1b0",
+      "scope": "The timed run path calls the after-tasks hook even when the ordinary queue returned no task."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L135-L148",
+      "file_sha256": "64052870d92a368e3ca2943ca82214dc16c46804a1e37ed8d066dd9813a0ef99",
+      "scope": "The hook drains tail tasks and includes them in the pending task count."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L386-L399",
+      "file_sha256": "170201455576a05b7c16fb403baf185e076cfd2ba1a9d3c9a3470fff8e9ec1b0",
+      "scope": "The drain polls once before deciding whether any task can run."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L221-L230",
+      "file_sha256": "170201455576a05b7c16fb403baf185e076cfd2ba1a9d3c9a3470fff8e9ec1b0",
+      "scope": "An empty queue returns null from the first queue poll."
+    },
+    {
+      "url": "https://github.com/netty/netty/blob/906bb37a9bd007277d9a32d1b266a9515a20a457/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L134-L146",
+      "file_sha256": "9ac5b3d7e0f299e1e1c69a1c98ef0951cc096b01a6413d1440c62d81fcbdc2ba",
+      "scope": "The released 4.1.80.Final branch still contains the tail-queue drain."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty issue-linked introducing commit and netty-4.1.80.Final",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L46-L60",
+          "sample_kind": "Additional queue created by the introducing change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tail_queues_per_event_loop": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L406-L412",
+          "sample_kind": "When the timed run sees no ordinary task",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "after_tasks_hook_invoked": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L135-L148",
+          "sample_kind": "Post-run hook destination",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "queue": "tailTasks"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/blob/77770374fbe6b0767cfe5eccd0b59a5d66ec998a/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L386-L399",
+          "sample_kind": "Drain of an already empty tail queue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_queue_polls": 1,
+          "callbacks_run": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/blob/906bb37a9bd007277d9a32d1b266a9515a20a457/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L134-L146",
+          "sample_kind": "Release branch cross-check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "netty_release": "4.1.80.Final",
+          "tail_drain_present": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The count applies to a single invocation with an empty tail queue. The issue is an API removal discussion with no measured CPU fraction or latency impact. Closure alone does not identify a branch where the method was removed.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  }
+}
