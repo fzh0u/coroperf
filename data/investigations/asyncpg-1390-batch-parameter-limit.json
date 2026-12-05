@@ -1,0 +1,121 @@
+{
+  "checked_at": "2026-12-05T15:05:44.887117+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1390",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On PostgreSQL 17, both tested drivers accepted 32,767 parameters. asyncpg rejected 32,768 and 65,535, while psycopg 3.3.6 accepted both counts. The pinned asyncpg code explicitly enforces 32,767 and uses a signed 16-bit count. PostgreSQL reads an unsigned two-byte count and libpq sets its limit at 65,535. This explains the smaller batch capacity. The comparison gives no timings.",
+    "zh-CN": "在 PostgreSQL 17 上，两种驱动都接受了 32,767 个绑定参数。增加到 32,768 或 65,535 时，asyncpg 拒绝执行，psycopg 3.3.6 在两次对照中均成功。对应的 asyncpg 源码显式限制为 32,767，并用有符号 16 位整数保存参数数目。PostgreSQL 按无符号双字节数读取，libpq 上限为 65,535。这解释了单条批量语句的容量差异。对照中没有耗时数据。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1390",
+  "source_issue_body_sha256": "7827e3e32c988d7d5369a7b3eeea587cf4d85ee0c875d336a7b7cabd80f59534",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-13T09:55:03Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The client-side guard and differing width interpretation explain the acceptance boundary demonstrated in the public comparison.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/13b01910da3fe01b8241c31cc86eccb1301a2d39/asyncpg/protocol/prepared_stmt.pyx#L129-L135",
+      "file_sha256": "7fe610561579b6bc4d7679728c70a33a68bd6f23f999b3fffdea6cfc96a642db",
+      "scope": "The checked asyncpg bind encoder rejects counts above its client limit."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/13b01910da3fe01b8241c31cc86eccb1301a2d39/asyncpg/protocol/prepared_stmt.pxd#L22-L27",
+      "file_sha256": "1a11f326040c7a1a568348b75d299b9091fa1b99e79e674d09fd8453f8178436",
+      "scope": "PreparedStatementState stores the argument count in a signed 16-bit field."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/ab22337434958cb59cdca7cddd0cbd9a27ea4765/src/backend/tcop/postgres.c#L1722-L1729",
+      "file_sha256": "79f40b23cf42bedbe664480a93cdba06f5824d1a4f8f607ca082386951d0b4be",
+      "scope": "PostgreSQL reads a two-byte parameter count from a Bind message."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/ab22337434958cb59cdca7cddd0cbd9a27ea4765/src/backend/libpq/pqformat.c#L417-L431",
+      "file_sha256": "b365dd87402fc00f38068c157b7b6a464dcd165c9a0eaa74834dfedef484b4ce",
+      "scope": "The two-byte case converts an unsigned 16-bit value."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/ab22337434958cb59cdca7cddd0cbd9a27ea4765/src/interfaces/libpq/libpq-fe.h#L487-L492",
+      "file_sha256": "ff71ba93b36457ea23546d1d1329f3ed86737436f306c362ad2714a6c06768d3",
+      "scope": "The public libpq header documents its maximum number of parameters."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / Cython / C",
+      "runtime": "asyncpg 13b0191 and psycopg 3.3.6 compared by the reporter on PostgreSQL 17",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/blob/13b01910da3fe01b8241c31cc86eccb1301a2d39/asyncpg/protocol/prepared_stmt.pyx#L129-L135",
+          "sample_kind": "Bind parameter cap in the cited asyncpg revision",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maximum_parameters_per_statement": 32767
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/postgres/postgres/blob/ab22337434958cb59cdca7cddd0cbd9a27ea4765/src/interfaces/libpq/libpq-fe.h#L487-L492",
+          "sample_kind": "PostgreSQL client interface constant",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maximum_parameters_per_statement": 65535
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1390",
+          "sample_kind": "Upstream comparison using the same parameter count",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bound_parameter_count": 32767,
+          "asyncpg_accepted": true,
+          "psycopg_accepted": true,
+          "elapsed_ms": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1390",
+          "sample_kind": "Upstream comparison using the same parameter count",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bound_parameter_count": 32768,
+          "asyncpg_accepted": false,
+          "psycopg_accepted": true,
+          "elapsed_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1390",
+          "sample_kind": "Upstream comparison using the same parameter count",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bound_parameter_count": 65535,
+          "asyncpg_accepted": false,
+          "psycopg_accepted": true,
+          "elapsed_ms": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The measured quantity is the number of bound parameters, not a throughput or a row count. Inputs per row vary by statement. The report includes no timings or release containing a change.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  }
+}
