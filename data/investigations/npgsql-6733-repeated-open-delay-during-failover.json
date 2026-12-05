@@ -1,0 +1,157 @@
+{
+  "checked_at": "2026-12-05T18:22:28.113478+00:00",
+  "discovery_issue_id": "npgsql--npgsql--6733",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A startup read timeout broke the connector before Npgsql cached the host as offline. Later opens kept selecting that host. After the first open, four more took 3,000–3,033 ms in the unresponsive-host series; all four printed 0 ms when the connection was refused. PR #6740 updates the host state after a definitive open failure. Its author reported 3–4 ms for the subsequent four opens in a separate run. The PR was open when checked.",
+    "zh-CN": "启动读取超时时，连接器已中断，但 Npgsql 没有将该主机记为离线，后续建连仍会选中它。首次建连之后，主机无响应时的四次耗时为 3,000 至 3,033 毫秒；连接被拒绝时，后四次均显示为 0 毫秒。PR #6740 在确认建连失败后更新主机状态，作者在另一组测量中记录的后四次耗时为 3 至 4 毫秒。核查时该 PR 仍在审查中。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/6733",
+  "source_issue_body_sha256": "7c79f8f7fb09f1dc30b3bb01fdd6db1291f8dd3f54f1ebdda0f3a0e6cc3a307e",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-20T14:43:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The state transition in the pinned driver explains the repeated attempts. Both the original comparison and the PR author’s observations support the mechanism.",
+  "source_lines": [
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/d3768398c17877b3a916c3c4d87e8e11698991fc/src/Npgsql/Internal/NpgsqlReadBuffer.cs#L356-L362",
+      "file_sha256": "de8586b1e0cf2bf7ed76bd1173ba17fa1308c6eabc87b8cd1af5fd23e6c35b41",
+      "scope": "A startup read timeout can break the connector before its physical open completes."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/d3768398c17877b3a916c3c4d87e8e11698991fc/src/Npgsql/Internal/NpgsqlConnector.cs#L2453-L2459",
+      "file_sha256": "7a13d79578e0a0874c5842532d450d496f7d52c0f66d3fa7c1a2984a83465274",
+      "scope": "This path does not request an offline host-state update while connecting."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/d3768398c17877b3a916c3c4d87e8e11698991fc/src/Npgsql/Internal/NpgsqlConnector.cs#L2463-L2472",
+      "file_sha256": "7a13d79578e0a0874c5842532d450d496f7d52c0f66d3fa7c1a2984a83465274",
+      "scope": "The later call returns early if the connector is already broken."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/d3768398c17877b3a916c3c4d87e8e11698991fc/src/Npgsql/Internal/NpgsqlConnector.cs#L2497-L2506",
+      "file_sha256": "7a13d79578e0a0874c5842532d450d496f7d52c0f66d3fa7c1a2984a83465274",
+      "scope": "The regular offline update is conditional on the connection state and the open-time flag."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/d3768398c17877b3a916c3c4d87e8e11698991fc/src/Npgsql/NpgsqlMultiHostDataSource.cs#L125-L130",
+      "file_sha256": "b7863f517420e4d236ce8875aa8f99cdc11cca2b0d75a3801b8b0cab44f5bd9e",
+      "scope": "An unknown host stays eligible while a host cached as offline is skipped."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/12cd2f7886a9ed13e332283c7cf90d40d17f9533/src/Npgsql/Internal/NpgsqlConnector.cs#L523-L531",
+      "file_sha256": "17fc3d192039ea7883e5c5040866534957d42e7e5d26f97368c388816cce1a99",
+      "scope": "PR #6740 also records a definitive open failure after connector cleanup has started."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql 10.0.3 report, additional production observation on 10.0.2, source revision cited upstream and proposed PR #6740",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/6733",
+          "sample_kind": "Reported comparison with a refused connection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "open_elapsed_ms": [
+            2096,
+            0,
+            0,
+            0,
+            0
+          ],
+          "subsequent_open_count": 4,
+          "reported_resolution": "milliseconds"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/issues/6733",
+          "sample_kind": "Reported comparison with an unresponsive host",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "open_elapsed_ms": [
+            3017,
+            3014,
+            3000,
+            3007,
+            3033
+          ],
+          "subsequent_open_min_ms": 3000,
+          "subsequent_open_max_ms": 3033
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/blob/d3768398c17877b3a916c3c4d87e8e11698991fc/src/Npgsql/NpgsqlMultiHostDataSource.cs#L125-L130",
+          "sample_kind": "Multi-host candidate selection in the cited source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "unknown_host_remains_eligible": true,
+          "offline_host_remains_eligible": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/issues/6733",
+          "sample_kind": "Separate production failover report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_added_delay_s": 15,
+          "cluster_nodes": 3,
+          "field_latency_percentiles": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/npgsql/npgsql/pull/6740",
+          "sample_kind": "Five opens shown by the PR author",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "open_elapsed_ms": [
+            2067,
+            4,
+            4,
+            3,
+            3
+          ],
+          "subsequent_open_min_ms": 3,
+          "subsequent_open_max_ms": 4,
+          "patch_merged": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Zero is the displayed millisecond value. The 15-second production observation is separate from the two five-open comparisons. The proposed patch has an upstream retest, not a release or a controlled same-environment speedup measurement.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "source commit linked by the issue": "d3768398c17877b3a916c3c4d87e8e11698991fc",
+    "PR 6740 proposed change": "12cd2f7886a9ed13e332283c7cf90d40d17f9533"
+  },
+  "proposed_fix": {
+    "html_url": "https://github.com/npgsql/npgsql/pull/6740",
+    "number": 6740,
+    "head_sha": "12cd2f7886a9ed13e332283c7cf90d40d17f9533",
+    "state": "open",
+    "merged": false,
+    "body_sha256": "88db2a9e8f12d0a9374f3ea10db0fd47f87c179bbeef1007b1fb46e184b8d56d"
+  }
+}

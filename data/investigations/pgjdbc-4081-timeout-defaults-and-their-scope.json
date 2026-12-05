@@ -1,0 +1,132 @@
+{
+  "checked_at": "2026-12-05T18:22:28.752827+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--4081",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "This design review asks how JDBC connection and query deadlines should be understood. In the 42.7.10 reference, connectTimeout and hostRecheckSeconds both default to ten seconds. One bounds a socket connection attempt and the other governs when cached host status is rechecked. A positive loginTimeout bounds the caller’s wait. A positive statement timeout requests cancellation if the query is still active. The issue supplies no timed failover or measured query termination.",
+    "zh-CN": "这项设计讨论梳理了连接和查询超时的含义。在 pgJDBC 42.7.10 中，connectTimeout 和 hostRecheckSeconds 都默认十秒，前者限制套接字建连等待，后者规定何时重新检查已缓存的主机状态。正值 loginTimeout 限制调用方等待连接的时间；正值查询超时到期后，驱动会对仍在执行的查询请求取消。原报告没有故障切换耗时或查询实际停止时间的测量。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/4081",
+  "source_issue_body_sha256": "b5bddb5082f6a94163677cc47f02d39a23d77127d34de2ffdf04f9d0dbbb6fb5",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-06-21T19:30:39Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The issue is a design umbrella. The cited release documents the numeric defaults and shows where the active timers act.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/PGProperty.java#L394-L400",
+      "file_sha256": "2db7c307c348e85be7516f04c1aeb6e8f355ad52a5e3de16cd9bb3560be3ee43",
+      "scope": "The 42.7.10 driver property defaults to zero and is expressed in seconds."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/PGProperty.java#L175-L182",
+      "file_sha256": "2db7c307c348e85be7516f04c1aeb6e8f355ad52a5e3de16cd9bb3560be3ee43",
+      "scope": "The socket-connect default is ten seconds."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/PGProperty.java#L321-L328",
+      "file_sha256": "2db7c307c348e85be7516f04c1aeb6e8f355ad52a5e3de16cd9bb3560be3ee43",
+      "scope": "The host-state recheck period also defaults to ten seconds."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/Driver.java#L298-L305",
+      "file_sha256": "85c15731a1e6240b675eb74916a39761752f4335162cff2fb86a73b3cef97f88",
+      "scope": "With a positive login timeout the caller waits for a background connection attempt."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/Driver.java#L408-L414",
+      "file_sha256": "85c15731a1e6240b675eb74916a39761752f4335162cff2fb86a73b3cef97f88",
+      "scope": "If time runs out the waiting caller abandons the result."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/Driver.java#L362-L370",
+      "file_sha256": "85c15731a1e6240b675eb74916a39761752f4335162cff2fb86a73b3cef97f88",
+      "scope": "A connection established by the worker after the caller has abandoned it is closed."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/PGProperty.java#L538-L544",
+      "file_sha256": "2db7c307c348e85be7516f04c1aeb6e8f355ad52a5e3de16cd9bb3560be3ee43",
+      "scope": "The driver-wide query timeout defaults to zero seconds."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/jdbc/PgStatement.java#L990-L1000",
+      "file_sha256": "5eb64f8ff3105bd3bb49ea7d26ca87b640ab0be0d7c7d3d63ec358d01629efd1",
+      "scope": "A positive statement timeout arms a cancellation timer."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/jdbc/PgStatement.java#L1002-L1012",
+      "file_sha256": "5eb64f8ff3105bd3bb49ea7d26ca87b640ab0be0d7c7d3d63ec358d01629efd1",
+      "scope": "If the query is still active the callback requests cancellation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC design review and 42.7.10 release-tagged implementation",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/PGProperty.java#L394-L400",
+          "sample_kind": "Driver login-wait default",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "login_timeout_property_default_s": 0,
+          "measured_login_time_s": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/PGProperty.java#L175-L182",
+          "sample_kind": "Socket-connect default",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connect_timeout_default_s": 10,
+          "scope": "socket connection"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/PGProperty.java#L321-L328",
+          "sample_kind": "Host-state cache default",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "host_recheck_default_s": 10,
+          "scope": "cached host status"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/27571c8e18712e7fc6a007bd38ab8e3d6c309c0c/pgjdbc/src/main/java/org/postgresql/jdbc/PgStatement.java#L990-L1000",
+          "sample_kind": "Query cancellation timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_timeout_default_s": 0,
+          "positive_timeout_requests_cancellation": true,
+          "server_stop_latency_s": null
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The durations are configuration values from one reference release. The issue reports no runtime incident, measured time to query completion, or end-to-end startup duration.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "REL42.7.10": "27571c8e18712e7fc6a007bd38ab8e3d6c309c0c"
+  },
+  "investigation_kind": "design review of timeout scopes and defaults"
+}
