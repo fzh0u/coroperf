@@ -1,0 +1,156 @@
+{
+  "checked_at": "2026-12-05T10:37:06.743315+00:00",
+  "discovery_issue_id": "lmcache--lmcache--3430",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the reporter’s RTX A5000, model loading used 15.27 GiB. The initialized GPU KV cache had 6.37 GiB of capacity, and CUDA graph capture used 0.52 GiB. A generated model operation later requested 192 MiB with only 83.25 MiB free on the device. PyTorch also reported 343.54 MiB reserved but unallocated. PR #3433 changed the full example to choose a model for the GPU. Its author reported a pass on an L4.",
+    "zh-CN": "报告者的 RTX A5000 加载模型占用 15.27 GiB，已初始化的 GPU KV 缓存容量为 6.37 GiB，CUDA 图占用 0.52 GiB。随后模型生成代码申请 192 MiB 张量，设备当时只剩 83.25 MiB 空闲，PyTorch 另有 343.54 MiB 已预留但未分配。PR #3433 修改了完整示例，按显卡选择模型。作者在 L4 上测试通过。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/3430",
+  "source_issue_body_sha256": "846f29b71e444f3237e442d1f67562c728a717c7d6848e3e3b155b858cc0ba6c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-07-06T05:38:01Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The allocator log and four innermost frames localize the failure to a generated tensor allocation after model, KV cache and CUDA graphs were initialized.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/49823dccf1085c2b000c146c43684c43b6aac310/docs/source/getting_started/quickstart/offload_kv_cache.rst#L260-L268",
+      "file_sha256": "9db62584b0a513d5b9fe85430a904e3f28a6a48516dbe6e18d011676c0e5d8b1",
+      "scope": "The former complete example chose the 8B model by default."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e6c1185b1d27cba7196632b300ad699a652eb70/docs/source/getting_started/quickstart/offload_kv_cache.rst#L282-L294",
+      "file_sha256": "c5f66c123441a46eaf97f53ef7c7871bdf40ad3c034d5d2b322fec7ecefbe16b",
+      "scope": "The merged guide chooses a model based on GPU capacity and FP8 capability."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e6c1185b1d27cba7196632b300ad699a652eb70/docs/source/getting_started/quickstart/offload_kv_cache.rst#L324-L335",
+      "file_sha256": "c5f66c123441a46eaf97f53ef7c7871bdf40ad3c034d5d2b322fec7ecefbe16b",
+      "scope": "The revised complete example uses the selection at engine creation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache CPU offloading documentation, RTX A5000 report and L4 PR follow-up",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/3430",
+          "sample_kind": "Original model loading log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Qwen3-8B",
+          "load_memory_gib": 15.27,
+          "elapsed_s": 41.913221
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/3430",
+          "sample_kind": "GPU cache initialization log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "kv_capacity_gib": 6.37,
+          "kv_capacity_tokens": 46368
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/3430",
+          "sample_kind": "Graph memory at the end of capture",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "actual_gib": 0.52,
+          "estimated_gib": 0.52
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/3430",
+          "sample_kind": "Allocator’s report at the failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_mib": 192.0,
+          "device_total_gib": 23.56,
+          "device_free_mib": 83.25,
+          "process_used_gib": 23.47,
+          "pytorch_allocated_gib": 22.43,
+          "pytorch_private_mib": 74.0,
+          "reserved_but_unallocated_mib": 343.54
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/3430",
+          "sample_kind": "Four innermost logged Python frames, one occurrence",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "<generated Inductor module>.call",
+            "torch._inductor.utils.run",
+            "torch._inductor.output_code.__call__",
+            "torch._functorch._aot_autograd.runtime_wrappers.wrapper"
+          ],
+          "allocation_call": "empty_strided_cuda",
+          "logged_call_chain_root_to_leaf": [
+            "torch._functorch._aot_autograd.runtime_wrappers.wrapper",
+            "torch._inductor.output_code.__call__",
+            "torch._inductor.utils.run",
+            "<generated Inductor module>.call"
+          ],
+          "weight": 1
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/pull/3433",
+          "sample_kind": "PR author’s follow-up after changing the example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "device": "L4",
+          "passed": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The retained reservation does not establish which blocks the allocator could reuse. The log does not determine a universal minimum VRAM size or prove fragmentation. The follow-up was on a different GPU.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/3430#issuecomment-4889208029": "f226e79c8ec58e57483b1bcfe628266fc2b81345d6ff47faf89f13745ca9be50"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "upstream_logged_stack": {
+    "source": "https://github.com/LMCache/LMCache/issues/3430",
+    "unit": "one occurrence of the inner four error frames; no timing weight",
+    "normalization": "temporary name replaced for the generated module",
+    "coroperf_current_folded": [
+      "torch._functorch._aot_autograd.runtime_wrappers.wrapper;torch._inductor.output_code.__call__;torch._inductor.utils.run;<generated Inductor module>.call 1"
+    ]
+  },
+  "reviewed_pull_state": "merged",
+  "reviewed_pull_head": "3e6c1185b1d27cba7196632b300ad699a652eb70",
+  "pull_provenance": {
+    "base": "49823dccf1085c2b000c146c43684c43b6aac310",
+    "head": "3e6c1185b1d27cba7196632b300ad699a652eb70",
+    "merge": "d4c16f89a38c2776ed53907198251aa9afdd5607",
+    "merged": true,
+    "url": "https://github.com/LMCache/LMCache/pull/3433"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/LMCache/LMCache/pull/3433",
+    "body_sha256": "ed895795b57036aad5371b0b6e55c2eee1d75aa9818b427b38f6d92e37175f97"
+  }
+}

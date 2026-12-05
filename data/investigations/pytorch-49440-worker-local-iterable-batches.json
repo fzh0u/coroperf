@@ -1,0 +1,114 @@
+{
+  "checked_at": "2026-12-05T10:37:07.022095+00:00",
+  "discovery_issue_id": "pytorch--pytorch--49440",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The DataLoader RFC links a PyTorch 1.6.0 report on a four-item dataset with batch size four. The reporter got two items in the first batch with two workers, and one with four. Each worker collates from its own iterator. At the end of a shard its final partial batch can be returned without combining it with another worker’s batch. No training-throughput comparison was supplied.",
+    "zh-CN": "DataLoader 提案关联了一份 PyTorch 1.6.0 的报告。数据集只有 4 项，目标批大小为 4。使用 2 个 worker 时首批返回 2 项，使用 4 个时只返回 1 项。每个 worker 从自己的迭代器读取样本并组批，分片结束时会返回本地尾批，其他 worker 的尾批不会自动并入。上游未测量这对训练吞吐量的影响。"
+  },
+  "issue": "https://github.com/pytorch/pytorch/issues/49440",
+  "source_issue_body_sha256": "2eba98ba1286757ac8f61163999984fa198ffcfc3e42fee59394fec585c678d0",
+  "upstream_state": "open",
+  "upstream_updated_at": "2021-03-16T02:05:24Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "For the four-item example the observed counts, maintainer explanation and release implementation establish worker-local batching as the cause.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/b31f58de6fa8bbda5353b3c77d9be4914399724d/torch/utils/data/_utils/worker.py#L139-L145",
+      "file_sha256": "372ff98f54f007ddbdc756b28a451c562799a191e2fce0603e0f29063bf88c4b",
+      "scope": "Each worker creates its own fetcher for its dataset."
+    },
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/b31f58de6fa8bbda5353b3c77d9be4914399724d/torch/utils/data/_utils/worker.py#L183-L190",
+      "file_sha256": "372ff98f54f007ddbdc756b28a451c562799a191e2fce0603e0f29063bf88c4b",
+      "scope": "The worker obtains its batch locally before handing it back."
+    },
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/b31f58de6fa8bbda5353b3c77d9be4914399724d/torch/utils/data/_utils/fetch.py#L18-L35",
+      "file_sha256": "e6706fff9d19c52ea6b49f11bbddea3530d51a45c3bc58b7e0f6e291a2af11c7",
+      "scope": "The iterable fetcher stops at the local iterator boundary and collates what it has collected."
+    },
+    {
+      "url": "https://github.com/pytorch/pytorch/blob/b31f58de6fa8bbda5353b3c77d9be4914399724d/docs/source/data.rst#L139-L144",
+      "file_sha256": "84cc858193f5c74f82fb1d72f4e649b46f0e1058de1d70415ebdab97fa5d800b",
+      "scope": "The versioned documentation describes the drop-last rule separately for each worker replica."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "PyTorch v1.6.0 multiprocessing IterableDataset fetcher, example linked from the DataLoader RFC",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pytorch/pytorch/issues/44108",
+          "sample_kind": "PyTorch 1.6.0 first-batch size reported for the four-item sharded IterableDataset",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dataset_rows": 4,
+          "configured_batch_size": 4,
+          "workers": 2,
+          "reported_first_batch_rows": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pytorch/pytorch/issues/44108",
+          "sample_kind": "PyTorch 1.6.0 first-batch size reported for the four-item sharded IterableDataset",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dataset_rows": 4,
+          "configured_batch_size": 4,
+          "workers": 4,
+          "reported_first_batch_rows": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pytorch/pytorch/issues/44108#issuecomment-686528744",
+          "sample_kind": "Maintainer explanation for the two-worker example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows_per_shard": 2,
+          "combines_final_batches_across_workers": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pytorch/pytorch/blob/b31f58de6fa8bbda5353b3c77d9be4914399724d/torch/utils/data/_utils/fetch.py#L18-L35",
+          "sample_kind": "Release fetcher and default partial-batch behavior",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "applies_to": "worker-local IterableDataset",
+          "returns_partial_when_drop_last_false": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These counts refer only to the linked four-item dataset and the first returned batch, with default drop_last. An eight-item example in the same issue is only annotated as working and has no printed tensor output. The RFC is a wider design discussion.",
+  "upstream_comment_sha256": {
+    "https://github.com/pytorch/pytorch/issues/49440#issuecomment-797059163": "a4cf79cab8f88a08880e2167b5a72b462af07b5675b373f4c238c7f59995c300"
+  },
+  "discussion_coverage": {
+    "captured_comments": 25,
+    "upstream_comment_count": 50
+  },
+  "linked_report": {
+    "url": "https://github.com/pytorch/pytorch/issues/44108",
+    "linked_from": "https://github.com/pytorch/pytorch/issues/49440#issuecomment-797059163",
+    "body_sha256": "80ea415d0c743176c9c9cba8629fc7cfbdce7e34b8ea0618cbf669c9386c3a84",
+    "comment": "https://github.com/pytorch/pytorch/issues/44108#issuecomment-686528744",
+    "comment_sha256": "153072905c0bc377603151a03e667bff8869106b6aa677d40a4483585c9a6686"
+  }
+}
