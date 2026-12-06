@@ -1,0 +1,136 @@
+{
+  "checked_at": "2026-12-06T00:32:44.551780+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2535",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On Tokio 0.2.20, Valgrind reported 136 bytes definitely lost and 20,040 bytes indirectly lost at exit, totaling 20,176 bytes in 31 blocks. The maintainer traced the retention to timer entries holding task wakers at shutdown and the threaded parker holding a strong reference to shared driver state. A later test on 1.0.1 reported zero bytes in both loss categories with a changed workload. The issue does not establish the first fixed release.",
+    "zh-CN": "在 Tokio 0.2.20 上，Valgrind 在进程退出时记录到直接丢失 136 字节、间接丢失 20,040 字节，共 31 个内存块、20,176 字节。维护者将原因定位到关闭时定时器仍持有任务的唤醒句柄，而多线程运行时用于唤醒工作线程的句柄又强引用了驱动状态。后来有人在 1.0.1 上修改测试后，两类丢失字节数均为 0。该记录无法确定首个修复版本。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2535",
+  "source_issue_body_sha256": "7770cdfdcb0c9289efacf088c47b4ea46c5cf71244fa5a1f013ea69df02b5f66",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-01-06T18:34:32Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original Valgrind report, maintainer diagnosis and tagged runtime source support the shutdown retention mechanism.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/time/driver/entry.rs#L45-L49",
+      "file_sha256": "352ba5ce477829967760819b1fcd9af4f4934969992dbdf386b70fcf104e4d1a",
+      "scope": "Each timer entry has a waker for the task it will notify."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/runtime/park.rs#L15-L35",
+      "file_sha256": "e9aad15db4c77677ec4c2e8f8b3b51d726b31203cbcf29125968741855877ae2",
+      "scope": "The threaded parker and its unpark handle have strong references to state linked to the shared driver."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/runtime/park.rs#L85-L90",
+      "file_sha256": "e9aad15db4c77677ec4c2e8f8b3b51d726b31203cbcf29125968741855877ae2",
+      "scope": "Creating an unpark handle clones the strong reference."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 0.2.20 threaded runtime on Linux and separate Tokio 1.0.1 observation",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2535",
+          "sample_kind": "Reported Valgrind exit summary on Tokio 0.2.20",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "total_bytes": 20176,
+          "total_blocks": 31,
+          "definitely_lost_bytes": 136,
+          "definitely_lost_blocks": 2,
+          "indirectly_lost_bytes": 20040,
+          "indirectly_lost_blocks": 29
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/2535#issuecomment-636614633",
+          "sample_kind": "Maintainer diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timer_retains_task_wakers": true,
+          "forces_purge_on_drop": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/2535#issuecomment-636616192",
+          "sample_kind": "Maintainer clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "custom_threaded_parker_uses_weak_unpark_reference": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/time/driver/entry.rs#L45-L49",
+          "sample_kind": "Timer entry",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stores_waker": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/runtime/park.rs#L15-L35",
+          "sample_kind": "Threaded parker",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "unpark_handle_has_strong_reference": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/runtime/park.rs#L85-L90",
+          "sample_kind": "Unpark handle creation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clones_shared_reference": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/2535#issuecomment-754530681",
+          "sample_kind": "Separate Tokio 1.0.1 observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokio_version": "1.0.1",
+          "updated_workload": true,
+          "definitely_lost_bytes": 0,
+          "indirectly_lost_bytes": 0
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 1.0.1 comparison used a changed workload. The exit figures are allocation classifications, with no attribution of individual blocks to a source line.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/2535#issuecomment-636614633": "31ba00cbf7226af766840e6e9549caf460845bea8047f7811dcbc3cad47c8b48",
+    "https://github.com/tokio-rs/tokio/issues/2535#issuecomment-636616192": "1feea1cc2b438f1893655bd8de2ace13260c1ae261c3b005581fe9268379e450",
+    "https://github.com/tokio-rs/tokio/issues/2535#issuecomment-754530681": "5f92587721d4f6f2cd1ebd860952e612017e1ad7fcec0a621eb4b9d1cda1ee3b"
+  },
+  "discussion_coverage": {
+    "captured_comments": 25,
+    "upstream_comment_count": 25
+  },
+  "source_versions": {
+    "Tokio 0.2.20": "0f4287ac2bc8950088d20e4a94614b608891bfb5"
+  }
+}

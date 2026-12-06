@@ -1,0 +1,115 @@
+{
+  "checked_at": "2026-12-06T00:32:44.869657+00:00",
+  "discovery_issue_id": "etcd-io--etcd--10181",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the linked example, main defers closing its two input channels, then calls a function that waits on the Raft error channel. A normal Raft stop closes that channel and allows main to return. The proposal goroutine can observe either input closing and signal stop, but main has no final wait for that goroutine. The question gives no timed shutdown or trace showing whether it ran after the deferred closes.",
+    "zh-CN": "在报告链接的示例中，main 将两个输入通道的关闭推迟到返回时，然后等待 Raft 错误通道。正常停止 Raft 会关闭这个通道，使 main 可以返回。提案协程一旦观察到任一输入关闭，就可以退出循环并发出停止信号。main 返回前没有再等待该协程。上游没有记录关闭耗时，也没有轨迹说明协程是否在延迟关闭之后获得了执行机会。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/10181",
+  "source_issue_body_sha256": "5780264041a1d7ff0d4b58b3ba27305ef3ebe8a1b40872f1e60809733de8c8b8",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-04-28T07:41:04Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The linked example establishes the wait and channel closure order. The upstream issue asks about control flow and supplies no runtime observation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/dac8c6fcc05ba42a8032d5b720f6c1704965c269/contrib/raftexample/main.go#L30-L45",
+      "file_sha256": "11bf8729e164b854edec708b30d18d0810a360b4476e1653226f642714d3d384",
+      "scope": "Main defers closure of its two input channels and calls the example HTTP serving function before returning."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/dac8c6fcc05ba42a8032d5b720f6c1704965c269/contrib/raftexample/httpapi.go#L112-L122",
+      "file_sha256": "38e7adcebca7cf433b14421e79e5565af9a223d376db03af1963888a90ccd1a5",
+      "scope": "The listener runs separately. The calling goroutine waits for a receive on the Raft error channel."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/dac8c6fcc05ba42a8032d5b720f6c1704965c269/contrib/raftexample/raft.go#L395-L421",
+      "file_sha256": "74b13ce0cc57bedeb3a4cea0bd4a2f23d876be675a7f7e0477dd1f2f6da2dded",
+      "scope": "The proposal goroutine leaves its loop after it observes either input channel close and then signals stop."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/dac8c6fcc05ba42a8032d5b720f6c1704965c269/contrib/raftexample/raft.go#L317-L323",
+      "file_sha256": "74b13ce0cc57bedeb3a4cea0bd4a2f23d876be675a7f7e0477dd1f2f6da2dded",
+      "scope": "The normal Raft stop path closes the channel on which the example main goroutine is waiting."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd contrib/raftexample at the issue-linked revision dac8c6fc",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/10181",
+          "sample_kind": "Upstream question",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "asks_about_deferred_close_and_worker_exit": true,
+          "measured_shutdown_time_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/blob/dac8c6fcc05ba42a8032d5b720f6c1704965c269/contrib/raftexample/main.go#L30-L45",
+          "sample_kind": "Main lifetime",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "deferred_input_channel_closes": 2,
+          "calls_serving_function_before_return": true,
+          "explicitly_joins_proposal_goroutine_at_return": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/blob/dac8c6fcc05ba42a8032d5b720f6c1704965c269/contrib/raftexample/httpapi.go#L112-L122",
+          "sample_kind": "Synchronous wait in the HTTP wrapper",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "listener_runs_in_separate_goroutine": true,
+          "caller_waits_on_raft_error_channel": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/blob/dac8c6fcc05ba42a8032d5b720f6c1704965c269/contrib/raftexample/raft.go#L395-L421",
+          "sample_kind": "Proposal goroutine",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "either_closed_input_can_end_loop": true,
+          "signals_stop_after_loop": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/etcd-io/etcd/blob/dac8c6fcc05ba42a8032d5b720f6c1704965c269/contrib/raftexample/raft.go#L317-L323",
+          "sample_kind": "Raft stop path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closes_error_channel": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The source does not identify a measured delay or an observed missed shutdown in a running etcd service.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "report-linked example revision": "dac8c6fcc05ba42a8032d5b720f6c1704965c269"
+  }
+}

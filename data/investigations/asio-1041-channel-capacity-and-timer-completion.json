@@ -1,0 +1,131 @@
+{
+  "checked_at": "2026-12-06T00:32:45.190064+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--1041",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter saw messages go missing when a periodic timer and a receive competed. At report time, Asio counted buffered messages. A single buffered send occupied one slot regardless of payload size, so capacity alone could not bound payload bytes. The buffered receive path handed off the front message and removed it. The combined wait selected one successful operation. The report gives no event timestamps, message sizes or memory measurements to establish the order in the affected run or quantify memory use.",
+    "zh-CN": "报告者在定时器和通道接收并行等待时观察到消息遗漏。当时的 Asio 源码按消息条数计算容量，单条消息无论大小都占一个槽位，因此仅靠条数上限无法推算有效载荷占用的字节数。缓冲接收路径交付队首消息后将它移出队列，组合等待只选择一个成功结果。报告没有事件时间戳、消息大小或内存测量，无法还原该次遗漏的先后顺序或量化内存占用。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/1041",
+  "source_issue_body_sha256": "5be7e60bf8fbe2293e8b884c12f71c8614b1c55e4ce4b7b54456b5d5624d66dd",
+  "upstream_state": "open",
+  "upstream_updated_at": "2022-04-21T06:44:50Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source identifies the capacity unit and the buffered receive and OR-completion semantics. The reporter supplies a symptom without an event trace.",
+  "source_lines": [
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/basic_channel.hpp#L139-L149",
+      "file_sha256": "9e45906f32d1515e78e59ad167b744ee714c29f6ef060e7ca6cf4c34ff3ad038",
+      "scope": "The public constructor defines channel capacity in messages."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/detail/channel_service.hpp#L344-L354",
+      "file_sha256": "2551259f117edfce2997bc4373662f6ff8d4a94efc7286da2ef943d237f5fc9d",
+      "scope": "The channel counts payload entries. Appending one payload adds one element."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/detail/impl/channel_service.hpp#L329-L335",
+      "file_sha256": "f8c42c50a16393cd9e80992279936e2e92063b3f8c073f968c9fab8aff6e89f8",
+      "scope": "A buffered send tests entry count against the configured maximum."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/detail/impl/channel_service.hpp#L560-L578",
+      "file_sha256": "f8c42c50a16393cd9e80992279936e2e92063b3f8c073f968c9fab8aff6e89f8",
+      "scope": "In the buffered receive path, the channel delivers the first payload and removes it from the buffer."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/awaitable_operators.hpp#L333-L353",
+      "file_sha256": "942423a09b25e3a1c2dcbcb21c7acc9fa0b871774a54e4e23446d168ce4d3086",
+      "scope": "The awaitable OR operation waits for one successful completion."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Asio default branch at report creation in April 2022",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/1041",
+          "sample_kind": "Reported receive and timer behavior",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operations_in_wait": 2,
+          "missed_messages_reported": true,
+          "event_timestamps_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/basic_channel.hpp#L139-L149",
+          "sample_kind": "Channel capacity unit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "capacity_unit": "messages"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/detail/channel_service.hpp#L344-L354",
+          "sample_kind": "Payload buffer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "entries_added_per_single_buffered_payload": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/detail/impl/channel_service.hpp#L329-L335",
+          "sample_kind": "Full buffer condition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "compares_entry_count_to_configured_capacity": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/detail/impl/channel_service.hpp#L560-L578",
+          "sample_kind": "Buffered receive",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "removes_front_message_on_delivery": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/chriskohlhoff/asio/blob/1e57de9caf18099d548fc3fe6819519909490fd8/asio/include/asio/experimental/awaitable_operators.hpp#L333-L353",
+          "sample_kind": "Receive and timer composition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "completes_on_one_success": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The installed Asio version, channel capacity and payload sizes are unspecified. No missed-message frequency, byte count or timer delay was measured.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "default branch at report creation": "1e57de9caf18099d548fc3fe6819519909490fd8"
+  },
+  "source_snapshot": {
+    "report_created_at": "2022-04-21T06:44:50Z",
+    "commit_date": "2022-04-06T14:02:17Z",
+    "commit": "1e57de9caf18099d548fc3fe6819519909490fd8"
+  }
+}

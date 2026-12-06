@@ -84660,6 +84660,36 @@
         "https://fzh0u.github.io/coroperf/data/investigations/mysql2-721-pool-limit-and-checkout-queue.json"
       ],
       "reviewed_at": "2026-12-06T00:23:33.008146+00:00"
+    },
+    "tokio-rs--tokio--2535": {
+      "status": "excluded_after_review",
+      "reason": "The original Valgrind counts and maintainer diagnosis identify a timer-waker retention cycle at threaded runtime shutdown.",
+      "reason_zh": "原始 Valgrind 计数和维护者诊断指向多线程运行时关闭时，定时器唤醒句柄与驱动状态之间仍存在引用。",
+      "sources": [
+        "https://github.com/tokio-rs/tokio/issues/2535",
+        "https://fzh0u.github.io/coroperf/data/investigations/tokio-2535-timer-wakers-and-runtime-exit-allocations.json"
+      ],
+      "reviewed_at": "2026-12-06T00:32:44.551780+00:00"
+    },
+    "etcd-io--etcd--10181": {
+      "status": "excluded_after_review",
+      "reason": "The question concerns the example main goroutine and its deferred channel closes. The linked code establishes the shutdown ordering. No timed stall is reported.",
+      "reason_zh": "该问题询问示例的主协程和延迟关闭通道的执行顺序。所引源码可以解释关闭流程，上游没有报告实测停顿。",
+      "sources": [
+        "https://github.com/etcd-io/etcd/issues/10181",
+        "https://fzh0u.github.io/coroperf/data/investigations/etcd-10181-raft-example-main-and-shutdown-wait.json"
+      ],
+      "reviewed_at": "2026-12-06T00:32:44.869657+00:00"
+    },
+    "sqlalchemy--sqlalchemy--8887": {
+      "status": "excluded_after_review",
+      "reason": "The reporter confirmed that updating greenlet resolved the Python 3.11 memory growth. The greenlet 2.0.1 release documents the frame-stack cleanup fix.",
+      "reason_zh": "报告者确认升级 greenlet 后，Python 3.11 上的内存增长消失。greenlet 2.0.1 的变更记录和源码证实了帧数据栈的清理修复。",
+      "sources": [
+        "https://github.com/sqlalchemy/sqlalchemy/issues/8887",
+        "https://fzh0u.github.io/coroperf/data/investigations/sqlalchemy-8887-greenlet-frame-stack-memory.json"
+      ],
+      "reviewed_at": "2026-12-06T00:32:45.508531+00:00"
     }
   },
   "supplemental_records": [
@@ -93347,6 +93377,42 @@
       "summary_zh": "上游独立测试使用了替代 HAProxy 的测试进程。取消已传递给调用方后，非阻塞检查发现一个测试子进程仍在运行，已退役日志列表中有 0 项。启动函数在等待就绪之前已创建子进程，清理子进程和日志的分支只捕获 Exception，而 asyncio.CancelledError 继承自 BaseException，因此取消跳过了这段清理。报告没有记录子进程随后多久退出，也没有给出生产环境数据。",
       "path": "data/investigations/ray-68637-startup-cancellation-and-child-process-count.json",
       "checked_at": "2026-12-06T00:23:33.332610+00:00"
+    },
+    {
+      "id": "tokio-2535-timer-wakers-and-runtime-exit-allocations",
+      "title": "Tokio #2535 · What remained allocated after a threaded runtime exited",
+      "title_zh": "Tokio #2535 · 多线程运行时退出后，哪些分配仍未释放",
+      "summary": "On Tokio 0.2.20, Valgrind reported 136 bytes definitely lost and 20,040 bytes indirectly lost at exit, totaling 20,176 bytes in 31 blocks. The maintainer traced the retention to timer entries holding task wakers at shutdown and the threaded parker holding a strong reference to shared driver state. A later test on 1.0.1 reported zero bytes in both loss categories with a changed workload. The issue does not establish the first fixed release.",
+      "summary_zh": "在 Tokio 0.2.20 上，Valgrind 在进程退出时记录到直接丢失 136 字节、间接丢失 20,040 字节，共 31 个内存块、20,176 字节。维护者将原因定位到关闭时定时器仍持有任务的唤醒句柄，而多线程运行时用于唤醒工作线程的句柄又强引用了驱动状态。后来有人在 1.0.1 上修改测试后，两类丢失字节数均为 0。该记录无法确定首个修复版本。",
+      "path": "data/investigations/tokio-2535-timer-wakers-and-runtime-exit-allocations.json",
+      "checked_at": "2026-12-06T00:32:44.551780+00:00"
+    },
+    {
+      "id": "etcd-10181-raft-example-main-and-shutdown-wait",
+      "title": "etcd #10181 · What the Raft example waits for before main returns",
+      "title_zh": "etcd #10181 · Raft 示例的 main 返回前在等什么",
+      "summary": "In the linked example, main defers closing its two input channels, then calls a function that waits on the Raft error channel. A normal Raft stop closes that channel and allows main to return. The proposal goroutine can observe either input closing and signal stop, but main has no final wait for that goroutine. The question gives no timed shutdown or trace showing whether it ran after the deferred closes.",
+      "summary_zh": "在报告链接的示例中，main 将两个输入通道的关闭推迟到返回时，然后等待 Raft 错误通道。正常停止 Raft 会关闭这个通道，使 main 可以返回。提案协程一旦观察到任一输入关闭，就可以退出循环并发出停止信号。main 返回前没有再等待该协程。上游没有记录关闭耗时，也没有轨迹说明协程是否在延迟关闭之后获得了执行机会。",
+      "path": "data/investigations/etcd-10181-raft-example-main-and-shutdown-wait.json",
+      "checked_at": "2026-12-06T00:32:44.869657+00:00"
+    },
+    {
+      "id": "asio-1041-channel-capacity-and-timer-completion",
+      "title": "Asio #1041 · Channel capacity and a receive racing a timer",
+      "title_zh": "Asio #1041 · 通道容量的单位，以及接收与定时器的完成顺序",
+      "summary": "The reporter saw messages go missing when a periodic timer and a receive competed. At report time, Asio counted buffered messages. A single buffered send occupied one slot regardless of payload size, so capacity alone could not bound payload bytes. The buffered receive path handed off the front message and removed it. The combined wait selected one successful operation. The report gives no event timestamps, message sizes or memory measurements to establish the order in the affected run or quantify memory use.",
+      "summary_zh": "报告者在定时器和通道接收并行等待时观察到消息遗漏。当时的 Asio 源码按消息条数计算容量，单条消息无论大小都占一个槽位，因此仅靠条数上限无法推算有效载荷占用的字节数。缓冲接收路径交付队首消息后将它移出队列，组合等待只选择一个成功结果。报告没有事件时间戳、消息大小或内存测量，无法还原该次遗漏的先后顺序或量化内存占用。",
+      "path": "data/investigations/asio-1041-channel-capacity-and-timer-completion.json",
+      "checked_at": "2026-12-06T00:32:45.190064+00:00"
+    },
+    {
+      "id": "sqlalchemy-8887-greenlet-frame-stack-memory",
+      "title": "SQLAlchemy #8887 · Memory growth traced to greenlet on Python 3.11",
+      "title_zh": "SQLAlchemy #8887 · 异步查询期间的内存增长定位到 greenlet",
+      "summary": "The report used Python 3.11.0, SQLAlchemy 1.4.44 and greenlet 1.1.3.post0. Across 100 streaming iterations the line profiler showed 59.4 MiB at entry and 66.7 MiB at the final garbage collection. The maintainer identified a Python 3.11 leak fixed in greenlet 2.0.1, which frees frame data-stack chunks during greenlet cleanup. The reporter confirmed the problem disappeared after updating greenlet. The endpoint difference includes warm-up and other allocations. The reporter supplied no post-update memory figures.",
+      "summary_zh": "报告环境为 Python 3.11.0、SQLAlchemy 1.4.44 和 greenlet 1.1.3.post0。100 轮流式查询中，行级内存分析在函数入口记录到 59.4 MiB，最后一次垃圾回收时为 66.7 MiB。维护者指出 greenlet 2.0.1 修复了 Python 3.11 上的内存泄漏，修复后的清理路径会释放 Python 帧数据栈占用的内存块。报告者确认升级 greenlet 后问题消失。两个读数之间也包括初始化等其他分配，升级后没有新的内存读数。",
+      "path": "data/investigations/sqlalchemy-8887-greenlet-frame-stack-memory.json",
+      "checked_at": "2026-12-06T00:32:45.508531+00:00"
     }
   ],
   "deferred_registry": [
@@ -120775,18 +120841,21 @@
     "previous_observed_at": "2026-12-05T22:11:30+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-06T00:24:19+00:00",
+  "ledger_refreshed_at": "2026-12-06T00:34:01+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-06T00:24:19+00:00",
+    "assembled_at": "2026-12-06T00:34:01+00:00",
     "comparison_reported_at": "2026-12-06T00:11:43+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1358,
+    "review_decisions": 1361,
     "new_review_decision_ids": [
+      "etcd-io--etcd--10181",
       "sidorares--node-mysql2--370",
       "sidorares--node-mysql2--721",
-      "tokio-rs--tokio--1679"
+      "sqlalchemy--sqlalchemy--8887",
+      "tokio-rs--tokio--1679",
+      "tokio-rs--tokio--2535"
     ],
     "manual_holds": 93,
     "automatic_signal_holds": 2199,
