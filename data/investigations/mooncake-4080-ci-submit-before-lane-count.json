@@ -1,0 +1,347 @@
+{
+  "checked_at": "2026-12-06T05:54:19.836634+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--4080",
+  "source_discovery_commit": "afddb85c5d8fdf5724a6d657ce1e860247502300",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the CUDA-off CI job, the 4 MiB sliced-read test failed after 9 ms. The upstream log review identified the submission assertion at line 893. It precedes both the transfer completion wait and the check for four sessions per peer. The review found reuse of a test RPC port. A separate run reproduced an EOF on a pooled connection, but the original assertion omitted the status needed to verify that cause. Merged PR 4219 added one metadata retry on RPC service error and printed the submission status. It kept the four-session check.",
+    "zh-CN": "未启用 CUDA 的 CI 作业中，4 MiB 分片读取用例在 9 毫秒后失败。上游日志复核定位到第 893 行的传输提交断言，代码还没有等待传输完成，也没有检查每个对端是否用了四条通道。日志显示测试复用了 RPC 端口，另一次独立运行观察到连接池中的连接返回 EOF。原断言只记录成功与否，无法确认这次 CI 失败也由同一原因引起。已合入的 PR #4219 在元数据查询遇到 RPC 服务错误时重试一次，增加了提交错误详情，并保留每个对端四条通道的检查。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/4080",
+  "source_issue_body_sha256": "17ff084c3bd00ce8834377c79f56eb54d302e4f76380cbbb5b819cb76a8dd806",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-08T07:09:00Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The upstream log review and failing revision locate the failure at submission. The two proposals and merged test source distinguish the original log from separate evidence of stale RPC connections.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/28b235565bc7eafc514f92bdc4461d290943d239/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L812-L821",
+      "file_sha256": "aafbba79a31abfa1f0f7264b64a47688e40afd2c8f3ad5d80f03456885d481d5",
+      "scope": "The failing revision configures two peers, four connections per peer and a 4 MiB request for sliced reads."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/28b235565bc7eafc514f92bdc4461d290943d239/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L878-L895",
+      "file_sha256": "aafbba79a31abfa1f0f7264b64a47688e40afd2c8f3ad5d80f03456885d481d5",
+      "scope": "The loop submits one request at a time. The original fatal assertion checks only a boolean before waiting for completion."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/28b235565bc7eafc514f92bdc4461d290943d239/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L902-L906",
+      "file_sha256": "aafbba79a31abfa1f0f7264b64a47688e40afd2c8f3ad5d80f03456885d481d5",
+      "scope": "The strict per-peer session-count check runs only after the submission loops finish."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/802a384714f718ef472d7148f36d1bb318021f26/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L890-L896",
+      "file_sha256": "aafbba79a31abfa1f0f7264b64a47688e40afd2c8f3ad5d80f03456885d481d5",
+      "scope": "The parent of the merged change has the same boolean-only submission assertion."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6d6bf75dff1cdb992065e6da419e59a87d8b71b6/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L867-L879",
+      "file_sha256": "145ad398b24c643caa1c702e946a79c9b0f6feb36938c0b83467f8e155280ffa",
+      "scope": "The merged fixture queries metadata ahead of submission and retries once if that lookup reports an RPC service error."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6d6bf75dff1cdb992065e6da419e59a87d8b71b6/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L903-L909",
+      "file_sha256": "145ad398b24c643caa1c702e946a79c9b0f6feb36938c0b83467f8e155280ffa",
+      "scope": "The merged assertion now prints the failed submission status."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6d6bf75dff1cdb992065e6da419e59a87d8b71b6/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L916-L921",
+      "file_sha256": "145ad398b24c643caa1c702e946a79c9b0f6feb36938c0b83467f8e155280ffa",
+      "scope": "The merged test still requires the active session count to equal the configured count for each peer."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake main CI, CUDA-off TENT job, independently compared with the merged test-only change",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4080",
+          "sample_kind": "Reported individual test result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "sliced read",
+          "test_case_elapsed_ms": 9,
+          "failed_tests_reported": 1,
+          "throughput_measured": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/actions/runs/34746572253",
+          "sample_kind": "Workflow execution",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workflow": "Build & Test (Linux)",
+          "branch": "main",
+          "conclusion": "failure",
+          "revision": "28b235565bc7eafc514f92bdc4461d290943d239"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/actions/runs/34746572253/job/103695672351",
+          "sample_kind": "Failure in TENT test step",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "job": "tent-ci (cuda-off)",
+          "step": "Test (TENT)",
+          "step_elapsed_s": 7,
+          "step_exit_code": 8
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/actions/runs/34745148376/job/103691670240",
+          "sample_kind": "Preceding main-push workflow",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workflow_result": "cancelled",
+          "same_job_result": "success"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/actions/runs/34750250932",
+          "sample_kind": "Following main-push workflow",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workflow_result": "cancelled",
+          "same_job_record_present": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4219#issuecomment-5769983292",
+          "sample_kind": "Review of original CI output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_failed_operation": "submitTransferTasks",
+          "failed_source_line": 893,
+          "session_count_check_reached": false,
+          "submit_error_code_printed": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4219#issuecomment-5769983292",
+          "sample_kind": "Metadata lookup hypothesis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "same_local_rpc_port_reused_as_reported": true,
+          "stale_pooled_connection_confirmed_in_original_run": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4093",
+          "sample_kind": "Independent candidate change test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "observed_error_in_separate_runs": "RPC EOF",
+          "single_case_repetitions": 1000,
+          "suite_filter_repetitions": 200,
+          "all_selected_repetitions_passed_as_reported": true,
+          "merged": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4219",
+          "sample_kind": "Merged test change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "6d6bf75dff1cdb992065e6da419e59a87d8b71b6",
+          "test_only": true,
+          "metadata_retry_limit": 1,
+          "strict_session_count_preserved": true
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4219#issuecomment-5882794596",
+          "sample_kind": "Upstream check of fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ci_gate_passed_as_reported": true
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/28b235565bc7eafc514f92bdc4461d290943d239/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L812-L821",
+          "sample_kind": "Pinned Mooncake test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The failing revision configures two peers, four connections per peer and a 4 MiB request for sliced reads."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/28b235565bc7eafc514f92bdc4461d290943d239/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L878-L895",
+          "sample_kind": "Pinned Mooncake test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The loop submits one request at a time. The original fatal assertion checks only a boolean before waiting for completion."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/28b235565bc7eafc514f92bdc4461d290943d239/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L902-L906",
+          "sample_kind": "Pinned Mooncake test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The strict per-peer session-count check runs only after the submission loops finish."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/802a384714f718ef472d7148f36d1bb318021f26/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L890-L896",
+          "sample_kind": "Pinned Mooncake test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The parent of the merged change has the same boolean-only submission assertion."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/6d6bf75dff1cdb992065e6da419e59a87d8b71b6/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L867-L879",
+          "sample_kind": "Pinned Mooncake test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged fixture queries metadata ahead of submission and retries once if that lookup reports an RPC service error."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/6d6bf75dff1cdb992065e6da419e59a87d8b71b6/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L903-L909",
+          "sample_kind": "Pinned Mooncake test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged assertion now prints the failed submission status."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/6d6bf75dff1cdb992065e6da419e59a87d8b71b6/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L916-L921",
+          "sample_kind": "Pinned Mooncake test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged test still requires the active session count to equal the configured count for each peer."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 17,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The nine milliseconds measure one failed test case. The seven seconds measure the whole failed CI step. No per-lane utilization, latency distribution or transfer throughput was measured. The original error code was unavailable and no local workload or failure scenario was executed.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "Failing CI revision": "28b235565bc7eafc514f92bdc4461d290943d239",
+    "Parent of merged fix": "802a384714f718ef472d7148f36d1bb318021f26",
+    "Merged fix": "6d6bf75dff1cdb992065e6da419e59a87d8b71b6"
+  },
+  "ci_run": {
+    "name": "Build & Test (Linux)",
+    "run_number": 13638,
+    "head_sha": "28b235565bc7eafc514f92bdc4461d290943d239",
+    "created_at": "2026-09-13T07:59:49Z",
+    "conclusion": "failure",
+    "run_attempt": 1,
+    "html_url": "https://github.com/kvcache-ai/Mooncake/actions/runs/34746572253",
+    "head_branch": "main",
+    "path": ".github/workflows/ci.yml",
+    "id": 34746572253,
+    "workflow_id": 151607469
+  },
+  "ci_job": {
+    "name": "tent-ci (cuda-off)",
+    "conclusion": "failure",
+    "html_url": "https://github.com/kvcache-ai/Mooncake/actions/runs/34746572253/job/103695672351",
+    "id": 103695672351,
+    "run_id": 34746572253,
+    "head_sha": "28b235565bc7eafc514f92bdc4461d290943d239",
+    "failed_step": {
+      "name": "Test (TENT)",
+      "status": "completed",
+      "conclusion": "failure",
+      "number": 12,
+      "started_at": "2026-09-13T08:14:12Z",
+      "completed_at": "2026-09-13T08:14:19Z"
+    },
+    "annotation": {
+      "message": "Process completed with exit code 8.",
+      "level": "failure",
+      "url": "https://github.com/kvcache-ai/Mooncake/actions/runs/34746572253/job/103695672351"
+    }
+  },
+  "adjacent_main_push_runs": [
+    {
+      "html_url": "https://github.com/kvcache-ai/Mooncake/actions/runs/34745148376",
+      "id": 34745148376,
+      "head_sha": "5f2a5c6d8b0e6100a09bbd84b02dacc5e5d7c08f",
+      "created_at": "2026-09-13T07:24:21Z",
+      "conclusion": "cancelled",
+      "job_record": {
+        "html_url": "https://github.com/kvcache-ai/Mooncake/actions/runs/34745148376/job/103691670240",
+        "id": 103691670240,
+        "name": "tent-ci (cuda-off)",
+        "conclusion": "success",
+        "run_id": 34745148376
+      }
+    },
+    {
+      "html_url": "https://github.com/kvcache-ai/Mooncake/actions/runs/34750250932",
+      "id": 34750250932,
+      "head_sha": "68484eba55cbac6012d032c2107efd2ef28223f8",
+      "created_at": "2026-09-13T09:46:57Z",
+      "conclusion": "cancelled"
+    }
+  ],
+  "repair_proposals": [
+    {
+      "number": 4093,
+      "url": "https://github.com/kvcache-ai/Mooncake/pull/4093",
+      "merged": false,
+      "closed": true,
+      "merged_at": null,
+      "body_sha256": "c024bc14513e412d5464e55e4bfa8af029b9c1e4324c16dd76b69c5df22b56e5"
+    },
+    {
+      "number": 4219,
+      "url": "https://github.com/kvcache-ai/Mooncake/pull/4219",
+      "merged": true,
+      "closed": true,
+      "merged_at": "2026-10-08T07:08:58Z",
+      "body_sha256": "e1eb094e47af7b16e9e82a49cdd8f2a6b4e551dd4efbd09f0b5c51734e9f33da"
+    }
+  ],
+  "fix_scope": {
+    "changed_paths": [
+      "mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp"
+    ],
+    "merge_commit": "6d6bf75dff1cdb992065e6da419e59a87d8b71b6",
+    "first_parent": "802a384714f718ef472d7148f36d1bb318021f26"
+  },
+  "review_comments": {
+    "https://github.com/kvcache-ai/Mooncake/pull/4219#issuecomment-5769983292": "8050efd450da5f177e46b038917eac96ebe5e907b01af58d0bc435c0b270275f",
+    "https://github.com/kvcache-ai/Mooncake/pull/4219#issuecomment-5882794596": "b1d65dabf8a3c4a4ab84700e474cedfda44c499ddda7c94352abf7855c6851be"
+  },
+  "evidence_access_notes": [
+    "The original test duration comes from the issue and the failure-line attribution from the upstream review. The public raw job-log API returned HTTP 403.",
+    "The immediately adjacent push runs are recorded. An extended search for a later completed job stopped at the GitHub API rate limit."
+  ]
+}
