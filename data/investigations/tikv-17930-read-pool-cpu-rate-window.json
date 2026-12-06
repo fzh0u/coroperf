@@ -1,0 +1,252 @@
+{
+  "checked_at": "2026-12-06T07:04:32.372295+00:00",
+  "discovery_issue_id": "tikv--tikv--17930",
+  "source_discovery_commit": "79436e3af58bcd6e45dcb1149c4dac267305d9c3",
+  "local_application_execution": false,
+  "summary": {
+    "en": "During intermittent heavy scans, read-pool waits rose even though a two-minute CPU rate suggested spare capacity in the 25-thread pool. A displayed worker peaked at 47.6% on the original graph. The reporter switched the rate window to 15 seconds and found the pool was briefly close to saturation. Around 09:24 the follow-up shows a burst of scheduling waits and running tasks. The displayed maximum of 613 for db-tikv-0 is a count of tasks. The shorter window clarified the graph. The report supplies no runtime latency comparison.",
+    "zh-CN": "间歇性重扫描期间，读池调度等待升高，但按 2 分钟窗口计算的 CPU 使用率让这个 25 线程的读池看起来仍有余量。原图中一条工作线程显示的最高值为 47.6%。报告者将窗口缩短至 15 秒后，发现读池曾短时接近满载。细图在约 09:24 同时出现等待和任务数尖峰，db-tikv-0 显示的任务数峰值为 613。该指标统计任务，无法换算为忙碌线程数。更换窗口澄清了图表上的矛盾，上游没有报告运行时延迟改善。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/17930",
+  "source_issue_body_sha256": "8f58303102412c5bc9c0d38e392ac1673fd1f634ebac603e24f1eb7896156eed",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-12-04T08:35:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter identified short-lived read-pool pressure by narrowing the CPU rate window. The attachments show the apparent discrepancy and concurrent task and wait bursts. The reference source explains the measurement units.",
+  "source_lines": [
+    {
+      "url": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/metrics/grafana/tikv_details.json#L11533-L11536",
+      "file_sha256": "e93faab944914bbca21c74daee0223604dd57ba37115c7239d8b707468d5d8db",
+      "scope": "The reference unified read-pool CPU panel computes a rate of cumulative thread CPU time over the dashboard rate interval."
+    },
+    {
+      "url": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/metrics/grafana/tikv_details.json#L51221-L51225",
+      "file_sha256": "e93faab944914bbca21c74daee0223604dd57ba37115c7239d8b707468d5d8db",
+      "scope": "The reference time-used-by-level panel also applies a rate window to elapsed-time counters."
+    },
+    {
+      "url": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/metrics/grafana/tikv_details.json#L51487-L51491",
+      "file_sha256": "e93faab944914bbca21c74daee0223604dd57ba37115c7239d8b707468d5d8db",
+      "scope": "The reference running-tasks panel reads a task gauge, aggregated over time."
+    },
+    {
+      "url": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/metrics/grafana/tikv_details.json#L51601-L51605",
+      "file_sha256": "e93faab944914bbca21c74daee0223604dd57ba37115c7239d8b707468d5d8db",
+      "scope": "The reference wait panel aggregates changes in scheduling-wait histogram buckets."
+    },
+    {
+      "url": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/src/read_pool.rs#L156-L166",
+      "file_sha256": "7069225ea9bf0b947f45e08114bc66e884326fefcfaebe27970e90f72ab8323d",
+      "scope": "The read-pool task count is incremented when an operation is accepted."
+    },
+    {
+      "url": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/src/read_pool.rs#L175-L183",
+      "file_sha256": "7069225ea9bf0b947f45e08114bc66e884326fefcfaebe27970e90f72ab8323d",
+      "scope": "The task completion path decrements the task gauge."
+    },
+    {
+      "url": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/src/read_pool.rs#L796-L801",
+      "file_sha256": "7069225ea9bf0b947f45e08114bc66e884326fefcfaebe27970e90f72ab8323d",
+      "scope": "The metric is a gauge for read-pool tasks, so its peak is not the count of busy threads."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "TiKV unified read pool, reported cluster version unspecified, dashboard and gauge cross-checked against historical master on 2024-12-03",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/17930",
+          "sample_kind": "Original report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_read_pool_threads": 25,
+          "intermittent_heavy_scans_reported": true,
+          "high_read_pool_wait_reported": true,
+          "overall_cpu_reported_as_bottleneck": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tikv/tikv/issues/17930#issuecomment-2516549908",
+          "sample_kind": "Reporter’s shorter-window check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_rate_window_seconds": 120,
+          "rechecked_rate_window_seconds": 15,
+          "window_ratio": 8,
+          "pool_reported_near_saturation": true,
+          "exact_fraction_busy_supplied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/user-attachments/assets/514da446-1bb2-4772-a54c-02a0aea169df",
+          "sample_kind": "Original read-pool overview",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "running_tasks_panel_instance": "db-tikv-0",
+          "running_tasks_displayed_max": 321,
+          "wait_duration_display": "histogram heatmap",
+          "exact_wait_percentile_supplied": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/user-attachments/assets/f590a952-2711-4ec4-8a51-40c56bcb384e",
+          "sample_kind": "Original process CPU panel",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "instance": "db-tikv-0",
+          "displayed_max_percent": 1484.2,
+          "host_cpu_capacity_provided": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/user-attachments/assets/95615db5-3fe3-4d9f-b193-b23d3a0a3e2a",
+          "sample_kind": "Original per-thread CPU panel",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "worker": "unified_read_pool_1",
+          "displayed_max_percent": 47.6,
+          "displayed_current_percent": 9.9
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/user-attachments/assets/51087350-54bc-408e-8e1a-ac9b0022d045",
+          "sample_kind": "Follow-up screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_running_task_maxima": {
+            "db-tikv-0": 613,
+            "db-tikv-1": 564
+          },
+          "wait_heatmap_burst_near_local_chart_time": "09:24",
+          "per_thread_cpu_percent_shown": false
+        },
+        {
+          "id": 7,
+          "source": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/metrics/grafana/tikv_details.json#L11533-L11536",
+          "sample_kind": "Reference TiKV source or dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference unified read-pool CPU panel computes a rate of cumulative thread CPU time over the dashboard rate interval."
+        },
+        {
+          "id": 8,
+          "source": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/metrics/grafana/tikv_details.json#L51221-L51225",
+          "sample_kind": "Reference TiKV source or dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference time-used-by-level panel also applies a rate window to elapsed-time counters."
+        },
+        {
+          "id": 9,
+          "source": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/metrics/grafana/tikv_details.json#L51487-L51491",
+          "sample_kind": "Reference TiKV source or dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference running-tasks panel reads a task gauge, aggregated over time."
+        },
+        {
+          "id": 10,
+          "source": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/metrics/grafana/tikv_details.json#L51601-L51605",
+          "sample_kind": "Reference TiKV source or dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference wait panel aggregates changes in scheduling-wait histogram buckets."
+        },
+        {
+          "id": 11,
+          "source": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/src/read_pool.rs#L156-L166",
+          "sample_kind": "Reference TiKV source or dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The read-pool task count is incremented when an operation is accepted."
+        },
+        {
+          "id": 12,
+          "source": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/src/read_pool.rs#L175-L183",
+          "sample_kind": "Reference TiKV source or dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The task completion path decrements the task gauge."
+        },
+        {
+          "id": 13,
+          "source": "tikv/tikv/blob/81941fc5a0c33423c39781d2bf9e15206de8ce0e/src/read_pool.rs#L796-L801",
+          "sample_kind": "Reference TiKV source or dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The metric is a gauge for read-pool tasks, so its peak is not the count of busy threads."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 13,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The deployed TiKV build, exact panel queries and raw time series were not supplied. The follow-up image has no per-worker CPU percentages or exact wait percentiles. The pool approaching saturation is the reporter’s interpretation of the shorter window. No local workload was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/17930#issuecomment-2516549908": "c3d6ce7130d211fbbb43c8fff615f5c19300469caa205df505ce77765a8fb72d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "TiKV dashboard reference as of report date": "81941fc5a0c33423c39781d2bf9e15206de8ce0e"
+  },
+  "metric_screenshots": [
+    {
+      "name": "Original read-pool overview",
+      "url": "https://github.com/user-attachments/assets/514da446-1bb2-4772-a54c-02a0aea169df",
+      "format": "PNG",
+      "width_pixels": 3260,
+      "height_pixels": 1838,
+      "sha256": "95a52c4ba26e18b020e13736bdf649d89ad4daaf1f127c0e455859f15950f3b2"
+    },
+    {
+      "name": "Original CPU panel",
+      "url": "https://github.com/user-attachments/assets/f590a952-2711-4ec4-8a51-40c56bcb384e",
+      "format": "PNG",
+      "width_pixels": 1644,
+      "height_pixels": 610,
+      "sha256": "03e8a018e335f5d4685df1786c94203bf142c30111921ce527f5bc94e9d7aa0d"
+    },
+    {
+      "name": "Original per-thread read-pool CPU panel",
+      "url": "https://github.com/user-attachments/assets/95615db5-3fe3-4d9f-b193-b23d3a0a3e2a",
+      "format": "PNG",
+      "width_pixels": 1638,
+      "height_pixels": 538,
+      "sha256": "4db939c6c4e8d8def2c3b6d6bb838786774336176da2fcaeff928764a0ff5771"
+    },
+    {
+      "name": "Follow-up read-pool detail",
+      "url": "https://github.com/user-attachments/assets/51087350-54bc-408e-8e1a-ac9b0022d045",
+      "format": "JPEG",
+      "width_pixels": 3250,
+      "height_pixels": 1222,
+      "sha256": "7a5ef70241eb339943aa8851cac16df6ac0db0a2e83b8db55ea1aff0e80fcaf5"
+    }
+  ]
+}
