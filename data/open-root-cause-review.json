@@ -961,14 +961,14 @@
       "reference": "GooseDB #74",
       "language": "Rust",
       "url": "https://github.com/leiysky/GooseDB/issues/74",
-      "stage": "follow_up",
-      "root_cause_confirmed": false,
-      "new_execution": false,
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-12-04T23:52:02Z",
-      "last_source_check": "2026-12-05T04:43:09.934346+00:00",
-      "source_review_path": "data/investigations/goosedb-74-prefetch-get-accounting.json",
+      "last_source_check": "2026-12-06T18:14:39.929487+00:00",
+      "source_review_path": "data/investigations/goosedb-74-prefetch-teardown.json",
       "source_review_result": {
         "en": "After the scan was dropped, the Ubuntu CI snapshot showed 0 in-flight physical I/Os and 10 cumulative GETs against a limit of fewer than 8. The counter starts before planning and increments for each physical GET before the simulated first-byte wait. There was no counter sample at drop, so the record cannot tell how many requests started afterward.",
         "zh-CN": "Ubuntu CI 在丢弃扫描后记录到在途物理 I/O 为 0、累计 GET 为 10，测试要求少于 8。计数器在扫描规划前清零，每次物理 GET 在等待首字节前就计入总数。丢弃扫描的瞬间没有读数，因此无法确定随后又发起了多少次请求。"
@@ -979,38 +979,50 @@
         "zh-CN": "丢弃扫描后又开始了多少次物理 GET？"
       },
       "known": {
-        "en": "The failure was at the cumulative GET assertion on line 514.",
-        "zh-CN": "失败发生在第 514 行累计 GET 数断言。"
+        "en": "The original Ubuntu stable-toolchain job reported 10 cumulative physical GETs and zero in flight at the post-drop assertion. The limit was fewer than 8. The rerun passed. The public report contains only the final counters.",
+        "zh-CN": "上游 Ubuntu CI 在释放扫描后的断言处记录到累计 10 次物理 GET、在途数为 0，断言要求少于 8 次。同一提交重跑通过。原报告只保存了最终计数。"
       },
       "coroperf_addition": {
-        "en": "The final physical-I/O snapshot can be aligned with the test and the counter implementation.",
-        "zh-CN": "将最终 I/O 快照与测试断言、计数器递增位置对照。"
+        "en": "CoroPerf linked all 72 additional GET starts in those 11 failures to active polls of speculative row-group tasks by Tokio runtime ID. In one 10-GET trace the last GET started 1.08 ms after teardown began and the hub set cancellation at 1.21 ms. All 120 task graphs replayed. Zero in-flight physical I/O at the assertion and live task counts in a graph measure different lifetimes.",
+        "zh-CN": "CoroPerf 通过 Tokio 运行时任务 ID，把这 11 次失败中新增的 72 次 GET 全部对应到了预取行组任务正在执行的 poll 区间。一份累计 10 次 GET 的轨迹中，最后一次 GET 在释放开始后 1.08 毫秒发起，管理器在 1.21 毫秒才设置取消标记。120 份任务图均已回放。断言处的在途 I/O 数与任务图中的存活任务数分别反映请求和任务的生命周期。"
       },
       "required_evidence": {
-        "en": "GET start timestamps and the instant at which the scan tickets were dropped.",
-        "zh-CN": "各 GET 的开始时间与扫描票据释放时间。"
+        "en": "A trace of the historical CI failure would establish whether the same interleaving occurred there. For a production change, verify normal scanning, work stealing and partial consumption alongside early whole-scan termination.",
+        "zh-CN": "若要确认原 CI 当时的执行顺序，需要同次失败的释放边界和请求任务轨迹。正式修改还需验证正常扫描、工作窃取、部分消费及整次扫描提前结束时的行为。"
       },
       "first_step": {
-        "en": "Compare the counter at ticket drop with the final snapshot.",
-        "zh-CN": "对照票据释放时与最终快照的计数。"
+        "en": "Locally confirmed that ticket release makes prefetch capacity available before the hub signals cancellation.",
+        "zh-CN": "已在本地确认，逐个释放票据使预取名额在整次扫描发出取消信号前恢复可用。"
       },
       "limits": {
-        "en": "No per-request timing or Tokio task ID is in the failure log.",
-        "zh-CN": "失败记录缺少逐请求时间和 Tokio 任务标识。"
+        "en": "The measurements use the report’s commit 58390753, Linux x86-64, Rust 1.98.1, Tokio 1.54.1 and the test’s local simulated store. The failing CI job supplied no intermediate task trace. The target test body and the prefetch slot/driver/teardown code inspected match default-branch commit 6be887ea byte for byte. No full default-branch test or production cloud workload was run.",
+        "zh-CN": "实测使用报告提交 58390753、Linux x86-64、Rust 1.98.1、Tokio 1.54.1 和测试自带的本地模拟存储。原 CI 缺少中间阶段轨迹。所查默认分支提交 6be887ea 的目标测试函数以及预取槽位、驱动和释放逻辑均与实测提交逐字节一致。本轮执行范围为报告提交的离线用例。"
       },
       "patch": {
-        "en": "The author reports a passing same-commit retry.",
-        "zh-CN": "作者报告同一提交重跑通过。"
+        "en": "Setting the existing scan-cancellation flag at teardown entry blocked further slot admission in the local control. This intervention was limited to the measured fixture; upstream #74 remains open and an upstream repair has not been validated.",
+        "zh-CN": "本地对照在释放入口设置已有的扫描取消标记，阻止了驱动继续分配预取槽位。干预仅用于实测夹具。上游 #74 仍开放，尚无经验证的上游修复。"
       },
       "diagnosis_plan": {
-        "en": "Separate pre-drop reads from later speculative work.",
-        "zh-CN": "区分释放前的读取和后续预取。"
+        "en": "Compare GET counts before and after releasing the vector and join each new request to the prefetch driver or demand reader. Compare matched runs with new admission stopped at teardown entry.",
+        "zh-CN": "对照向量释放前后的 GET 数，把每个新请求对应到预取驱动或按需读取任务，并用释放入口停止派发的同条件运行作对照。"
       },
       "validation": {
-        "en": "Checked the first-attempt job revision and the two final assertions.",
-        "zh-CN": "已核对首次作业关联版本与最终两项断言。"
+        "en": "The unmodified test hit the GET assertion in 2 of 48 launches, including a match for the reported count of 10. Four isolated processes sharing one logical CPU produced 8 failures in 48 count-mode runs. A separate matched binary failed in 3/16 with original teardown and passed 16/16 when it set the existing cancellation flag before releasing the tickets. Spacing ticket drops by 1 ms produced 10 GETs in 8/8 normal-admission controls. With the same spacing, early cancellation passed 8/8. All 24 early-stop controls added zero GETs across teardown.",
+        "zh-CN": "未插桩的原测试运行 48 次，2 次触发 GET 断言，包含与上游一致的累计 10 次。4 个独立进程共用一个逻辑 CPU 时，48 次事件计数采集中有 8 次失败。另用同一对照二进制测试，原释放流程 16 次中失败 3 次，改为先设置已有取消标记再释放票据后 16 次全过。若在各票据释放之间间隔 1 毫秒，保持原派发逻辑的 8 次都达到 10 次 GET，提前取消组 8 次全过。24 次提前取消对照在释放期间均未新增 GET。"
       },
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "original_failure_reproduced_locally": true,
+      "last_status_check": "2026-12-06T18:12:06.458270+00:00",
+      "tested_at": "2026-12-06T18:14:39.929487+00:00",
+      "test_artifacts_path": "data/investigations/goosedb-74-prefetch-teardown.zip",
+      "diagnosis_result": {
+        "en": "Dropping the morsel vector releases its row-group tickets one by one. As each occupied prefetch slot retires, it gives back window capacity. The driver can spend that capacity on an unread group while the remaining tickets still own the hub. The hub sets its cancellation flag on final drop. Those speculative GETs have already incremented the cumulative counter even if they are then aborted. In all 11 traced failures without added teardown delays, the counter rose from 3 to 8–10 during vector destruction and stayed flat from its return to the assertion.",
+        "zh-CN": "释放 morsel 向量时，各行组的预取票据逐个释放。已占用的预取槽位归还名额后，其余票据仍持有预取管理器，驱动任务便能给后面尚未读取的行组发起 GET。管理器在最后一个引用释放时才设置取消标记，此前已发出的 GET 即使随后中止，也已计入累计值。11 次未人为延长释放过程的失败轨迹中，计数均在释放向量期间从 3 增至 8–10，从释放返回到断言再无增长。"
+      },
+      "reproduction_result": {
+        "en": "The stock CI-revision test reproduced the reported 10-GET assertion. The instrumented fixture captured the additional I/O before vector destruction returned.",
+        "zh-CN": "报告提交的原测试复现了累计 10 次 GET 的断言失败，带观测的运行捕获到向量释放返回前新增的请求。"
+      },
+      "prior_candidate_anchor": "unfixed-leiysky--goosedb--74"
     },
     {
       "id": "pingcap--tidb--73964",
