@@ -1,0 +1,395 @@
+{
+  "checked_at": "2026-12-06T05:00:14.252876+00:00",
+  "discovery_issue_id": "lmcache--lmcache--5440",
+  "source_discovery_commit": "6087b8e58db29951fd3e30f80bbad53e686340b6",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For the 69,376-token prefix on four CMP GPUs, the reporter labeled the 256-token chunk runs as inline and shared memory and measured time to first token of 37.8 and 20.4 seconds respectively. At 8,192 tokens per chunk the figures were 8.8 and 2.6 seconds. The server log excludes prepare and covers only one pipeline rank. On an independent A100, the transfer kernel accounted for 521.1 of 548 ms at 153 objects and 102.2 of 117 ms at 30 objects, about 95.1% and 87.4% of submit time. Both transfers ran at 12.3 GB/s. For 30 objects the inline copy took 102.3 ms but the whole inline submission took 8.892 s. The original four-GPU small-chunk result still lacks a verified transport and a GPU trace.",
+    "zh-CN": "原报告在 4 张 CMP GPU 上取回 69,376 个 token 的前缀。按报告标注，分块为 256 token 时，内联传输和共享内存的首 token 延迟分别为 37.8 和 20.4 秒，分块为 8,192 token 时分别为 8.8 和 2.6 秒。服务端日志漏计准备阶段，且只覆盖一个流水线分区。另一台单卡 A100 的共享内存实测中，153 个对象的提交耗时为 548 毫秒，其中从主机向 GPU 搬运数据占 521.1 毫秒（95.1%）。30 个对象的提交耗时为 117 毫秒，其中搬运占 102.2 毫秒（87.4%）。两组带宽均约为 12.3 GB/s。30 个对象改走内联传输后，搬运仅用 102.3 毫秒，整个提交却耗时 8.892 秒。原四卡小分块运行仍缺少实际传输方式的确认和 GPU 时间线。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/5440",
+  "source_issue_body_sha256": "288702d8e8f371d172f0a6aa8e186de4f0b519ff640828b641c480e0f717fb69",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-02T05:34:16Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The A100 timeline locates device-transfer time within synchronous submission. The RTX 4090 and four-GPU experiments measure first-token latency under their own workload and transport settings.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/transfer_context/worker_transfer.py#L978-L992",
+      "file_sha256": "3190cfc878c690875f531b5dd6bed410f9ec5bb45960e5cc5727455a535a7509",
+      "scope": "The worker prepares the buffers and scatters them into the engine cache."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/transfer_context/worker_transfer.py#L1000-L1007",
+      "file_sha256": "3190cfc878c690875f531b5dd6bed410f9ec5bb45960e5cc5727455a535a7509",
+      "scope": "The worker synchronizes device writes before commit and then returns a completed future."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/transfer_context/shm.py#L191-L202",
+      "file_sha256": "0afb4cee5ab689da4ec1183a2cc9dbe8eb07d70d85aa567ead212a382f176a28",
+      "scope": "Shared-memory prepare waits for the response and maps its slots to tensors."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/modules/engine_driven_transfer.py#L477-L485",
+      "file_sha256": "f0e784f89abd9980a52fac66f4d47b5d9faf029e0874baf8e72204f4ecf67acd",
+      "scope": "The tagged server records its per-request start timestamp after strategy preparation."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/modules/engine_driven_transfer.py#L507-L518",
+      "file_sha256": "f0e784f89abd9980a52fac66f4d47b5d9faf029e0874baf8e72204f4ecf67acd",
+      "scope": "The tagged server logs the interval from its stored timestamp during commit."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python/CUDA",
+      "runtime": "Original four-rank CMP 170HX deployment, independent RTX 4090 paired runs, and a single A100 PCIe cross-check on LMCache 0.5.6",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/5440",
+          "sample_kind": "Original four-GPU workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": "4x CMP 170HX",
+          "pipeline_parallel_ranks": 4,
+          "prefix_tokens": 69376,
+          "plain_recompute_seconds_range": [
+            26,
+            30
+          ],
+          "restart": "engine only"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/5440",
+          "sample_kind": "Original inline transport comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "chunk_tokens": 256,
+          "transfer_objects_reported": 68,
+          "retrieve_ttft_s": 37.8,
+          "server_logged_interval_s": 1.6
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/5440",
+          "sample_kind": "Original inline transport comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "chunk_tokens": 4096,
+          "transfer_objects_reported": 17,
+          "retrieve_ttft_s": 9.8,
+          "server_logged_interval_s": 1.17
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/5440",
+          "sample_kind": "Original inline transport comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "chunk_tokens": 8192,
+          "transfer_objects_reported": 9,
+          "retrieve_ttft_s": 8.8,
+          "server_logged_interval_s": 0.28
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-5924345577",
+          "sample_kind": "Four-GPU transport comparison as labeled upstream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "chunk_tokens": 256,
+          "transfer_objects_reported": 68,
+          "inline_ttft_s": 37.8,
+          "shm_labeled_ttft_s": 20.4
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-5924345577",
+          "sample_kind": "Four-GPU transport comparison as labeled upstream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "chunk_tokens": 8192,
+          "transfer_objects_reported": 9,
+          "inline_ttft_s": 8.8,
+          "shm_labeled_ttft_s": 2.6
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-5963728311",
+          "sample_kind": "Four-rank server-log scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prepare_in_server_interval": false,
+          "recorded_rank_windows_per_request": 1,
+          "full_end_to_end_time": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-5963728311",
+          "sample_kind": "Reviewed request structure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "per pipeline rank on the branch reviewed upstream",
+          "prepare_calls_per_retrieve": 1,
+          "device_synchronizations_per_retrieve": 1,
+          "commit_calls_per_retrieve": 1
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6112229772",
+          "sample_kind": "Four-slot server experiment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "worker_slots": 4,
+          "approx_tokens": 1000000,
+          "ttft_s": 4.6,
+          "comparison_approx_tokens": 860000,
+          "comparison_single_slot_ttft_s": 3.27,
+          "matched_input_size": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6113400072",
+          "sample_kind": "Upstream assessment of the original rig",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "small_chunk_phase_attribution_open": true
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6493453173",
+          "sample_kind": "RTX 4090 load comparisons",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": "RTX 4090",
+          "tensor_parallel_size": 1,
+          "chunk_tokens": 256,
+          "chunks_loaded": 5,
+          "loaded_mib": 160,
+          "warmups_per_path": 1,
+          "measured_pairs_per_path": 3
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6493453173",
+          "sample_kind": "RTX 4090 paired timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "LMCache-driven CUDA IPC",
+          "median_load_ttft_ms": 227.6,
+          "load_range_ms": [
+            207.6,
+            257.8
+          ],
+          "median_recompute_ttft_ms": 215.7
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6493453173",
+          "sample_kind": "RTX 4090 paired timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "engine-driven inline",
+          "median_load_ttft_ms": 2038.8,
+          "load_range_ms": [
+            1996.8,
+            2314.2
+          ],
+          "median_recompute_ttft_ms": 216.7
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6493453173",
+          "sample_kind": "RTX 4090 paired timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mode": "engine-driven shared memory",
+          "median_load_ttft_ms": 237.0,
+          "load_range_ms": [
+            216.2,
+            386.8
+          ],
+          "median_recompute_ttft_ms": 211.9
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6493453173",
+          "sample_kind": "RTX 4090 pinning observations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inline_loads_with_unpinned_warning": 3,
+          "shm_loads_with_unpinned_warning": 0,
+          "isolated_pinning_cost_measured": false
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6569909719",
+          "sample_kind": "A100 independent cross-check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": "1x A100 PCIe 80GB",
+          "tensor_parallel_size": 1,
+          "chunk_tokens": 256,
+          "lmcache_version": "0.5.6",
+          "vllm_version": "0.32.0"
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6569909719",
+          "sample_kind": "A100 shared-memory GPU trace",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokens_as_reported": 39321,
+          "objects": 153,
+          "retrieve_ttft_s": 0.992,
+          "submit_ms": 548,
+          "transfer_kernel_ms": 521.1,
+          "transfer_gb": 6.42,
+          "reported_gb_per_s": 12.3,
+          "kernel_share_of_submit_pct": 95.1
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6569909719",
+          "sample_kind": "A100 shared-memory GPU trace",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokens_as_reported": 8192,
+          "objects": 30,
+          "retrieve_ttft_s": 0.365,
+          "submit_ms": 117,
+          "transfer_kernel_ms": 102.2,
+          "transfer_gb": 1.26,
+          "reported_gb_per_s": 12.3,
+          "kernel_share_of_submit_pct": 87.4
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6569909719",
+          "sample_kind": "A100 server phases for 153 objects",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "objects": 153,
+          "prepare_ms": 7.4,
+          "commit_ms": 7.2
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6569909719",
+          "sample_kind": "A100 inline comparison for 30 objects",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "objects": 30,
+          "retrieve_ttft_s": 9.15,
+          "submit_s": 8.892,
+          "host_to_device_copy_ms": 102.3,
+          "transfer_gb": 1.26,
+          "copies": 67
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6569909719",
+          "sample_kind": "Original small-chunk transport needs confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "followup_requested_for_original_transport": true,
+          "original_small_chunk_kernel_trace_available": false
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/transfer_context/worker_transfer.py#L978-L992",
+          "sample_kind": "LMCache 0.5.6 source for the A100 cross-check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker prepares the buffers and scatters them into the engine cache."
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/transfer_context/worker_transfer.py#L1000-L1007",
+          "sample_kind": "LMCache 0.5.6 source for the A100 cross-check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker synchronizes device writes before commit and then returns a completed future."
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/transfer_context/shm.py#L191-L202",
+          "sample_kind": "LMCache 0.5.6 source for the A100 cross-check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Shared-memory prepare waits for the response and maps its slots to tensors."
+        },
+        {
+          "id": 25,
+          "source": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/modules/engine_driven_transfer.py#L477-L485",
+          "sample_kind": "LMCache 0.5.6 source for the A100 cross-check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The tagged server records its per-request start timestamp after strategy preparation."
+        },
+        {
+          "id": 26,
+          "source": "https://github.com/LMCache/LMCache/blob/3e11e10812b448142c6cdb177a3058652bd826fa/lmcache/v1/multiprocess/modules/engine_driven_transfer.py#L507-L518",
+          "sample_kind": "LMCache 0.5.6 source for the A100 cross-check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The tagged server logs the interval from its stored timestamp during commit."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 26,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The A100 runs change bytes and object count together. They do not independently identify a fixed per-object cost. The original four-rank rig has no small-chunk GPU trace or confirmed transport log for the reported shared-memory arm. The three paired samples per RTX 4090 path do not establish tail latency.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/5440#issuecomment-5924345577": "c19a759ced5b063b218f3a4cc5fc61411b59fbb2fde02f066f6f95a11675a8a7",
+    "https://github.com/LMCache/LMCache/issues/5440#issuecomment-5963728311": "60b882988e32691e407e103a42593a1197376a6018cb1457d4fc8184ddf600aa",
+    "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6112229772": "43c70f304f9e883df3bb2f170b22f3d5a06129bd8673263cabb06fc00d2b3756",
+    "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6113400072": "0f0634de066e40958646aa7f0ea21e446e48dd6a8d6a8f749661d0b55506a5a0",
+    "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6493453173": "c73ada11f480f663014edf030dc951a385d0eed0f250c6a629f70ecad6769c41",
+    "https://github.com/LMCache/LMCache/issues/5440#issuecomment-6569909719": "899299de9c29eacc2746a6f270f10f13ac81f1a44e459797dc5d28649ccc61e7"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "LMCache v0.5.6 as reported for the independent A100 run": "3e11e10812b448142c6cdb177a3058652bd826fa"
+  }
+}
