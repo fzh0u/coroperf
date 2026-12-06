@@ -1,0 +1,329 @@
+{
+  "checked_at": "2026-12-06T08:51:45.791772+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--322",
+  "source_discovery_commit": "05dce61251a2bbb04b5a3466a57d6b4f0ee10846",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On PostgreSQL 10.4, both drivers inserted 10,000 rows with four values each in one transaction. asyncpg 0.16.0 prepared the statement once, then awaited each insert before sending the next. The seven-run means were 1.72 s for asyncpg with uvloop and 1.45 s for psycopg2 2.7.5, with standard deviations of 0.248 and 0.125 s. The asyncpg source creates and resolves an event-loop future for each execution. The maintainer attributed the difference to this per-call overhead on a small payload. The 270 ms difference covers the whole run, including connection setup and commit. No component-level timing was published.",
+    "zh-CN": "在 PostgreSQL 10.4 上，两种驱动都在一个事务中插入 10,000 行，每行四个值。asyncpg 0.16.0 只准备一次语句，但每行都要等待执行结果才发送下一行。7 次测试中，使用 uvloop 的 asyncpg 平均耗时 1.72 秒，标准差 0.248 秒。psycopg2 2.7.5 平均耗时 1.45 秒，标准差 0.125 秒。asyncpg 源码显示，每次执行都创建一个 Future，在结果返回时完成它。维护者认为，单行数据量较小时，这项异步调用开销足以影响比较。两组均值相差的 270 毫秒覆盖整次测试，包括建连和提交，各环节没有单独计时。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/322",
+  "source_issue_body_sha256": "c44893a45a56b8eb3a36b40e7f71f319570fd2a1281b263d81706574c09ea520",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-02-16T08:03:41Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The serial wait after each asyncpg execution and the single transaction on each side are directly supported by the original benchmark and tagged sources. The maintainer identified asyncio overhead as the likely explanation for the small-row benchmark.",
+  "source_lines": [
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/prepared_stmt.py#L153-L163",
+      "file_sha256": "5ba3861f4d90d9d991559996d6c3241eb7a04a44ac30cdd5c1d95f02358b80e8",
+      "scope": "PreparedStatement.fetch waits for this execution before returning its rows."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/prepared_stmt.py#L199-L203",
+      "file_sha256": "5ba3861f4d90d9d991559996d6c3241eb7a04a44ac30cdd5c1d95f02358b80e8",
+      "scope": "The prepared statement calls the protocol for the bound arguments."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/protocol.pyx#L188-L198",
+      "file_sha256": "d5f63b8b6bc1f3c2d207d5e41c1550c7530a309fc977508c28029ebd83d2472b",
+      "scope": "The protocol encodes the arguments, creates a waiter, and starts a bind/execute operation."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/protocol.pyx#L200-L208",
+      "file_sha256": "d5f63b8b6bc1f3c2d207d5e41c1550c7530a309fc977508c28029ebd83d2472b",
+      "scope": "The caller awaits the waiter for this submitted operation."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/protocol.pyx#L685-L694",
+      "file_sha256": "d5f63b8b6bc1f3c2d207d5e41c1550c7530a309fc977508c28029ebd83d2472b",
+      "scope": "A waiter is an event-loop future with a completion callback."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/coreproto.pyx#L771-L785",
+      "file_sha256": "2ba01124604a339d189c93da7ee05cbb72b21c7a230e2aea5d9291506f165b71",
+      "scope": "The protocol sends Bind, Execute and Sync for the execution."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/protocol.pyx#L711-L718",
+      "file_sha256": "d5f63b8b6bc1f3c2d207d5e41c1550c7530a309fc977508c28029ebd83d2472b",
+      "scope": "The bind/execute result handler resolves the future."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/transaction.py#L86-L93",
+      "file_sha256": "98a01e1a79e375c6c1e9841c17fffd9567e9a7d570f5b9b975decd190bd154e8",
+      "scope": "A successful transaction context exit commits."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/transaction.py#L173-L179",
+      "file_sha256": "98a01e1a79e375c6c1e9841c17fffd9567e9a7d570f5b9b975decd190bd154e8",
+      "scope": "A top-level transaction commits with a COMMIT command."
+    },
+    {
+      "url": "psycopg/psycopg2/blob/1b07d2e34dc026905c6415fbce8f24d0077170e3/psycopg/cursor_type.c#L422-L430",
+      "file_sha256": "da8f541a23f6ab358423a3237f06e953049f82e0f2468932ea254e9f78e0bf1a",
+      "scope": "The psycopg2 cursor passes its query to the connection execution path."
+    },
+    {
+      "url": "psycopg/psycopg2/blob/1b07d2e34dc026905c6415fbce8f24d0077170e3/psycopg/pqpath.c#L977-L990",
+      "file_sha256": "3fba486a5700a1b26fc61d19c0bed1bdb23b2225b53cea261030fa6537f1a77c",
+      "scope": "The default synchronous psycopg2 path starts a transaction if needed and executes through libpq."
+    },
+    {
+      "url": "psycopg/psycopg2/blob/1b07d2e34dc026905c6415fbce8f24d0077170e3/psycopg/pqpath.c#L549-L556",
+      "file_sha256": "3fba486a5700a1b26fc61d19c0bed1bdb23b2225b53cea261030fa6537f1a77c",
+      "scope": "An explicit commit ends the active transaction."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.16.0 with uvloop 0.11.0 versus psycopg2 2.7.5, Python 3.5.2, local PostgreSQL 10.4",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/322",
+          "sample_kind": "Original benchmark configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rows": 10000,
+          "values_per_row": 4,
+          "transactions_per_run": 1,
+          "connections_per_run": 1,
+          "asyncpg": "0.16.0",
+          "psycopg2": "2.7.5",
+          "uvloop": "0.11.0",
+          "postgresql": "10.4",
+          "python": "3.5.2",
+          "os": "Ubuntu 16.04",
+          "database_host": "localhost",
+          "connection_open_and_close_timed": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/322",
+          "sample_kind": "Original whole-run timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver": "asyncpg",
+          "mean_s": 1.72,
+          "standard_deviation_ms": 248,
+          "timed_runs": 7,
+          "loops_per_run": 1,
+          "rows_per_run": 10000
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/322",
+          "sample_kind": "Original whole-run timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver": "psycopg2",
+          "mean_s": 1.45,
+          "standard_deviation_ms": 125,
+          "timed_runs": 7,
+          "loops_per_run": 1,
+          "rows_per_run": 10000
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/322",
+          "sample_kind": "Difference of published whole-run means",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "difference_ms": 270,
+          "percent_of_psycopg2_mean": 18.6,
+          "measured_asyncio_overhead_ms": null,
+          "per_row_latency_measured": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/322",
+          "sample_kind": "Write loop structure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "asyncpg_preparations_per_run": 1,
+          "asyncpg_awaited_inserts_per_run": 10000,
+          "psycopg2_synchronous_inserts_per_run": 10000,
+          "concurrent_inserts_per_connection": 1,
+          "sql_returns_rows": false,
+          "statement_preparation_in_asyncpg_timing": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/issues/322#issuecomment-402779900",
+          "sample_kind": "Maintainer interpretation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "proposed_explanation": "asyncio bookkeeping cost relative to a single four-value insert",
+          "per_layer_cpu_or_wall_profile_available": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/issues/322#issuecomment-740755900",
+          "sample_kind": "Event loop clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maintainer_discusses_asyncio_overhead": true,
+          "default_loop_timing_supplied": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/MagicStack/asyncpg/issues/322#issuecomment-779540022",
+          "sample_kind": "Scope of later discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "large SELECT",
+          "timing_boundaries_match": false,
+          "included_in_insert_comparison": false
+        },
+        {
+          "id": 9,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/prepared_stmt.py#L153-L163",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "PreparedStatement.fetch waits for this execution before returning its rows."
+        },
+        {
+          "id": 10,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/prepared_stmt.py#L199-L203",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prepared statement calls the protocol for the bound arguments."
+        },
+        {
+          "id": 11,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/protocol.pyx#L188-L198",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The protocol encodes the arguments, creates a waiter, and starts a bind/execute operation."
+        },
+        {
+          "id": 12,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/protocol.pyx#L200-L208",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The caller awaits the waiter for this submitted operation."
+        },
+        {
+          "id": 13,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/protocol.pyx#L685-L694",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A waiter is an event-loop future with a completion callback."
+        },
+        {
+          "id": 14,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/coreproto.pyx#L771-L785",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The protocol sends Bind, Execute and Sync for the execution."
+        },
+        {
+          "id": 15,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/protocol/protocol.pyx#L711-L718",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The bind/execute result handler resolves the future."
+        },
+        {
+          "id": 16,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/transaction.py#L86-L93",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A successful transaction context exit commits."
+        },
+        {
+          "id": 17,
+          "source": "MagicStack/asyncpg/blob/8d6abc1ea6859600a95cd55efa47ade918430e9c/asyncpg/transaction.py#L173-L179",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A top-level transaction commits with a COMMIT command."
+        },
+        {
+          "id": 18,
+          "source": "psycopg/psycopg2/blob/1b07d2e34dc026905c6415fbce8f24d0077170e3/psycopg/cursor_type.c#L422-L430",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The psycopg2 cursor passes its query to the connection execution path."
+        },
+        {
+          "id": 19,
+          "source": "psycopg/psycopg2/blob/1b07d2e34dc026905c6415fbce8f24d0077170e3/psycopg/pqpath.c#L977-L990",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The default synchronous psycopg2 path starts a transaction if needed and executes through libpq."
+        },
+        {
+          "id": 20,
+          "source": "psycopg/psycopg2/blob/1b07d2e34dc026905c6415fbce8f24d0077170e3/psycopg/pqpath.c#L549-L556",
+          "sample_kind": "Reported release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An explicit commit ends the active transaction."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Seven end-to-end timings per implementation are summarized as means and standard deviations. The original report has no default-loop control, per-stage timing, raw sample series, or CPU profile to isolate the 270 ms difference. The later large-SELECT examples use different timing boundaries. No database workload was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/322#issuecomment-402779900": "8bad59a4f9d2cfe7ad571e46f381cae480859009bfe3136a856dbeb5291d6f91",
+    "https://github.com/MagicStack/asyncpg/issues/322#issuecomment-740755900": "9fc23594bab5d88d82d2924ba4aa39d8574a95ceb5f5fcd4a07789b2b7ca4349",
+    "https://github.com/MagicStack/asyncpg/issues/322#issuecomment-779540022": "e30fe1ca7a63b9096a5ad3ad5f0ec3610c69cd2833e509cd8da3f29f5f137016"
+  },
+  "discussion_coverage": {
+    "captured_comments": 13,
+    "upstream_comment_count": 13
+  },
+  "source_versions": {
+    "asyncpg 0.16.0": "8d6abc1ea6859600a95cd55efa47ade918430e9c",
+    "psycopg2 2.7.5": "1b07d2e34dc026905c6415fbce8f24d0077170e3"
+  },
+  "upstream_closure": {
+    "html_url": "https://github.com/MagicStack/asyncpg/issues/322",
+    "state": "closed",
+    "state_reason": "completed",
+    "closed_at": "2018-07-05T16:29:41Z"
+  }
+}
