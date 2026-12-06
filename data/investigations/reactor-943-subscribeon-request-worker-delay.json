@@ -1,0 +1,269 @@
+{
+  "checked_at": "2026-12-06T05:04:35.201522+00:00",
+  "discovery_issue_id": "reactor--reactor-core--943",
+  "source_discovery_commit": "fd4155bedd9366ba797b82ccf3a256646f6526ad",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In Reactor Core 3.1.1 both examples use a one-second timeout and a source that sleeps for ten seconds. The reporter saw the fallback after about one second with subscribeOn before onErrorResume and after about ten seconds with the order reversed. MonoSubscribeOn queued upstream demand on its worker even when already running on that thread. The blocking source occupied the worker before the queued request could run, delaying delivery of the fallback. Fix #949 records the subscription thread and issues same-thread demand directly. Version 3.1.3 includes this change and a timed regression assertion.",
+    "zh-CN": "Reactor Core 3.1.1 的两组对照均设置 1 秒超时，源任务均休眠 10 秒。subscribeOn 位于 onErrorResume 之前时，报告者约 1 秒拿到回退结果。顺序反转后，约 10 秒才拿到。MonoSubscribeOn 即使已经在订阅线程上，也会把上游请求重新排入该线程的队列。源任务随后占住线程，排队的请求无法及时执行，推迟了回退结果的交付。修复 #949 记录订阅线程，并在同一线程直接发出请求。3.1.3 已包含该修复和限时回归断言。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/943",
+  "source_issue_body_sha256": "a80dacf385e3fbf3f07d186c9b4e6e6ad15eab23df9986bf775f86e740be49a6",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2017-11-17T10:12:40Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The timing contrast, reported demand-path check, merged fix, and versioned regression assertion identify a worker-queue delay for this operator order.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L47-L56",
+      "file_sha256": "30732028391773f05f80367eb3d2095d999bf4c4f8433e253cd47805c455b5f3",
+      "scope": "The operator schedules source subscription on its worker."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L105-L117",
+      "file_sha256": "30732028391773f05f80367eb3d2095d999bf4c4f8433e253cd47805c455b5f3",
+      "scope": "The subscription hands pending downstream demand to trySchedule when upstream subscribes."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L166-L172",
+      "file_sha256": "30732028391773f05f80367eb3d2095d999bf4c4f8433e253cd47805c455b5f3",
+      "scope": "Version 3.1.1 queues upstream demand even when already on its subscription worker."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L45-L58",
+      "file_sha256": "e19b75c3856ec38e50d489f40830bd539fb1046f911fac3fc8d2098f10c6b315",
+      "scope": "The source runs the callable during subscription after notifying its subscriber."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/0c67ec5557abd51c6dc54a1ba7d9d9b1bb407e71/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L166-L172",
+      "file_sha256": "30732028391773f05f80367eb3d2095d999bf4c4f8433e253cd47805c455b5f3",
+      "scope": "The same scheduling path is present in version 3.1.2."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/5e3fd544ddb9de4389543352422bacfa1e39a79c/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L112-L117",
+      "file_sha256": "cf6f1cef25e395f12f2ac38dd33f39b800ce19501955300aaa234bd1f23fdce2",
+      "scope": "The merged fix records the thread while subscribing."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/419ea7fdebb844e4ba73357023b680328eda4c5d/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L176-L185",
+      "file_sha256": "cf6f1cef25e395f12f2ac38dd33f39b800ce19501955300aaa234bd1f23fdce2",
+      "scope": "Version 3.1.3 requests directly on the subscription thread and schedules requests from other threads."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/419ea7fdebb844e4ba73357023b680328eda4c5d/reactor-core/src/test/java/reactor/core/publisher/MonoSubscribeOnTest.java#L155-L176",
+      "file_sha256": "fe15701d45f8d907c7eff3830ef2333e0016e60fc6d7a4666c8777ff717e96a0",
+      "scope": "The regression test uses a two-second source sleep and 100 ms timeout. It expects the fallback value and completion within a 400 ms wait."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core 3.1.1 on Windows 10, compared with Reactor Core 3.1.2 and 3.1.3 release source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/943",
+          "sample_kind": "Upstream test settings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_core": "3.1.1",
+          "timeout_seconds": 1,
+          "source_sleep_seconds": 10,
+          "scheduler": "elastic"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/943",
+          "sample_kind": "Reporter timing by operator placement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operator_order": [
+            "timeout",
+            "subscribeOn",
+            "onErrorResume",
+            "block"
+          ],
+          "approx_block_seconds": 1,
+          "returned_value": "fallback"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/943",
+          "sample_kind": "Reporter timing by operator placement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operator_order": [
+            "timeout",
+            "onErrorResume",
+            "subscribeOn",
+            "block"
+          ],
+          "approx_block_seconds": 10,
+          "returned_value": "fallback"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/issues/943#issuecomment-344282226",
+          "sample_kind": "Follow-up observation of timeout and source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cancel_signal_reported": true,
+          "source_sleep_interrupted_as_observed": false,
+          "fallback_visible_after_source_sleep_seconds": 10
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/issues/943#issuecomment-344542527",
+          "sample_kind": "Upstream diagnosis of the demand path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "Subscription.request",
+          "requeue_on_worker": true,
+          "reported_direct_request_cleared_delay": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/reactor/reactor-core/issues/943#issuecomment-344559729",
+          "sample_kind": "Upstream fix proposed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pull_request_number": 949
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/reactor/reactor-core/pull/949",
+          "sample_kind": "Merged fix and issue closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merge_commit": "5e3fd544ddb9de4389543352422bacfa1e39a79c",
+          "issue_closed_by_same_commit": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/reactor/reactor-core/blob/4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L47-L56",
+          "sample_kind": "Versioned Reactor source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The operator schedules source subscription on its worker."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/reactor/reactor-core/blob/4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L105-L117",
+          "sample_kind": "Versioned Reactor source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The subscription hands pending downstream demand to trySchedule when upstream subscribes."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/reactor/reactor-core/blob/4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L166-L172",
+          "sample_kind": "Versioned Reactor source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Version 3.1.1 queues upstream demand even when already on its subscription worker."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/reactor/reactor-core/blob/4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L45-L58",
+          "sample_kind": "Versioned Reactor source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The source runs the callable during subscription after notifying its subscriber."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/reactor/reactor-core/blob/0c67ec5557abd51c6dc54a1ba7d9d9b1bb407e71/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L166-L172",
+          "sample_kind": "Versioned Reactor source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The same scheduling path is present in version 3.1.2."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/reactor/reactor-core/blob/5e3fd544ddb9de4389543352422bacfa1e39a79c/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L112-L117",
+          "sample_kind": "Versioned Reactor source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged fix records the thread while subscribing."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/reactor/reactor-core/blob/419ea7fdebb844e4ba73357023b680328eda4c5d/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOn.java#L176-L185",
+          "sample_kind": "Versioned Reactor source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Version 3.1.3 requests directly on the subscription thread and schedules requests from other threads."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/reactor/reactor-core/blob/419ea7fdebb844e4ba73357023b680328eda4c5d/reactor-core/src/test/java/reactor/core/publisher/MonoSubscribeOnTest.java#L155-L176",
+          "sample_kind": "Versioned Reactor source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The regression test uses a two-second source sleep and 100 ms timeout. It expects the fallback value and completion within a 400 ms wait."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/reactor/reactor-core/blob/419ea7fdebb844e4ba73357023b680328eda4c5d/reactor-core/src/test/java/reactor/core/publisher/MonoSubscribeOnTest.java#L155-L176",
+          "sample_kind": "Regression test constants",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "source_sleep_ms": 2000,
+          "configured_timeout_ms": 100,
+          "assertion_wait_budget_ms": 400,
+          "expected_fallback_value": 1,
+          "wall_clock_measured_here": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The one- and ten-second results are approximate upstream observations. The 400 ms value is an assertion budget in the upstream test. No post-fix latency distribution or local application timings were collected.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/943#issuecomment-344282226": "e9ec30bcc523c8f25a0dba4283771bcf044b68b1da51c6cb8a001f5bfa1bc0c0",
+    "https://github.com/reactor/reactor-core/issues/943#issuecomment-344542527": "9218828ed40adbe77275409fa7bb43f5ec632eecceaf8269c829e7ed64c4d1e4",
+    "https://github.com/reactor/reactor-core/issues/943#issuecomment-344559729": "c8484193e41b485e6128a2bf0b46d4e8e553784c6aecc0d9d5647a7ddc1cc9e0"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "v3.1.1.RELEASE": "4cadfdd3bd0e0aa8b7c8a324f71682f04040d52b",
+    "merged PR 949": "5e3fd544ddb9de4389543352422bacfa1e39a79c",
+    "v3.1.2.RELEASE": "0c67ec5557abd51c6dc54a1ba7d9d9b1bb407e71",
+    "v3.1.3.RELEASE": "419ea7fdebb844e4ba73357023b680328eda4c5d"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/reactor/reactor-core/pull/949",
+    "merged_at": "2017-11-17T10:12:38Z",
+    "merged": true,
+    "merge_commit": "5e3fd544ddb9de4389543352422bacfa1e39a79c",
+    "closed_by": "5e3fd544ddb9de4389543352422bacfa1e39a79c"
+  }
+}
