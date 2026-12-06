@@ -36,6 +36,66 @@
   },
   "candidates": [
     {
+      "id": "3xdevops--cloudfield--2325",
+      "reference": "3xDevOps/cloudfield #2325",
+      "url": "https://github.com/3xDevOps/cloudfield/issues/2325",
+      "language": "Go",
+      "stage": "follow_up",
+      "new_execution": true,
+      "local_comparison_only": true,
+      "upstream_state": "open",
+      "root_cause_confirmed": false,
+      "original_failure_reproduced_locally": false,
+      "last_upstream_activity": "2026-12-06T05:15:31Z",
+      "upstream_comment_count": 0,
+      "last_source_check": "2026-12-06T18:40:01.308142+00:00",
+      "last_status_check": "2026-12-06T18:32:15.552924+00:00",
+      "tested_at": "2026-12-06T18:40:01.308142+00:00",
+      "prior_candidate_anchor": "unfixed-3xdevops--cloudfield--2325",
+      "source_review_path": "data/investigations/cloudfield-2325-linter-wait.json",
+      "test_artifacts_path": "data/investigations/cloudfield-2325-linter-wait.zip",
+      "known": {
+        "en": "The reporter stopped package-scoped lint runs after about 220, 240 and 624 seconds. The final verbose line named the module. The process reportedly used about two seconds of CPU and had no child process. The reporter found no active holder of /tmp/golangci-lint.lock.",
+        "zh-CN": "报告者在约 220、240 和 624 秒后终止了停顿的 lint。最后一行详细日志只打印了模块名。当时进程累计耗用约两秒 CPU，没有子进程，检查 /tmp/golangci-lint.lock 时未发现活跃持有者。"
+      },
+      "question": {
+        "en": "What kept the linter from reaching its next startup message after it printed the module name?",
+        "zh-CN": "打印模块名后，什么等待阻止了 linter 输出下一条启动日志？"
+      },
+      "diagnosis_result": {
+        "en": "On the three referenced PR final heads, all 16 ordinary runs reached the go-env log 22.6–32.7 ms after the module-name log and completed with zero findings. An intentionally held runner lock produced silence at the same log line. Goroutine 1 parked in flock.tryCtx inside acquireFileLock before package analysis. This control required a live holder. The dependency responsible for the original stall remains unidentified.",
+        "zh-CN": "在报告关联的三个 PR 最终提交上，16 次常规运行都在打印模块名后 22.6 至 32.7 毫秒输出了 go-env 日志，并完成 lint，均为零条告警。对照中主动持有运行锁，日志也停在模块名。此时 1 号协程在 acquireFileLock 内的 flock.tryCtx 等待重试，包分析尚未开始。该对照有活跃持锁者，原报告的停顿原因仍待确认。"
+      },
+      "validation": {
+        "en": "In the serial-runner control, the supervisor released the lock about 2.41 s after the module log. Go recorded three roughly one-second parks before lint proceeded. An existing unlocked file yielded the next log in 26.9 ms. At two earlier revisions, the kvm-tagged guest/home runs reported the same unchecked f.Close and fsys.lockRelease calls described by the respective PRs.",
+        "zh-CN": "启用串行等待的对照在打印模块名约 2.41 秒后释放锁。Go 记录到三次各约一秒的等待，随后 lint 继续。只留下未加锁的文件时，下一条日志在 26.9 毫秒后出现。另测两个修复前提交，带 kvm 标签的 guest/home 包分别检出了 PR 记录中的 f.Close 和 fsys.lockRelease 返回值遗漏。"
+      },
+      "coroperf_addition": {
+        "en": "Six native scheduler traces and four independent goroutine dumps were analyzed with CoroPerf. Both held-lock dumps showed the main goroutine in select inside TryLockContext and zero direct children. Both unlocked snapshots taken after the active-linters log showed packages.Load waiting for package-driver work and one direct child. The ready events in the released-lock trace put measured durations on the retries.",
+        "zh-CN": "CoroPerf 分析了六份 Go 调度轨迹和四份独立协程栈。两份持锁快照中，主协程都在 TryLockContext 内等待 select，进程没有直接子进程。两份未加锁快照取自在日志列出启用的检查器之后，主协程均在 packages.Load 等待包加载工作，各有一个直接子进程。释放锁的轨迹记录了每次等待到重新就绪的时间。"
+      },
+      "limits": {
+        "en": "The local host ran Linux x86-64, Go 1.26.11 and golangci-lint 2.10.1 with disk-backed caches and isolated temporary directories. The package pair for #2292 was inferred from the PR. The original session image, exact invocation for every occurrence and goroutine stacks from a spontaneous stall were unavailable. Wall times include cache and launcher effects.",
+        "zh-CN": "本地环境为 Linux x86-64、Go 1.26.11 和 golangci-lint 2.10.1，使用磁盘缓存及独立临时目录。#2292 的两个目标包根据 PR 记录选取。缺少原会话镜像、每次停顿的完整命令及自发停顿时的协程栈。运行总耗时包含缓存和启动器的影响。"
+      },
+      "required_evidence": {
+        "en": "During a spontaneous stall, capture the actual linter PID’s goroutine dump, child process list and the holder of the lock inode under that process’s effective TMPDIR at the same time. Compare the main stack with the two measured phases.",
+        "zh-CN": "若再次自发停顿，应在同一时刻保留实际 linter 进程的协程栈、子进程清单，以及它在实际 TMPDIR 下使用的锁文件 inode 和持有者，再与两种实测调用栈对照。"
+      },
+      "patch": {
+        "en": "The upstream issue is open and the targeted PR searches found no repair for this startup stall. The two pre-fix diagnostics validate the selected lint inputs.",
+        "zh-CN": "上游 issue 仍开放，针对该启动停顿的 PR 检索没有发现修复。两个较早提交的告警验证了所选 lint 输入。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the silent interval before environment discovery with the later package-loader wait, recording the lock owner at the time of each snapshot.",
+        "zh-CN": "用采样时刻的锁持有者区分环境发现前的静默期与后续的包加载等待。"
+      },
+      "first_step": {
+        "en": "Local controls now identify the serial-runner wait stack. A stack from the original environment is still needed to attribute its delay.",
+        "zh-CN": "已在本地对照中识别出串行运行锁的等待栈。原环境仍需同次停顿的栈才能归因。"
+      }
+    },
+    {
       "id": "ourostack--ouroboros--2079",
       "reference": "ourostack/ouroboros #2079",
       "url": "https://github.com/ourostack/ouroboros/issues/2079",
