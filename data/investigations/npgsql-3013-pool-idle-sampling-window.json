@@ -1,0 +1,276 @@
+{
+  "checked_at": "2026-12-06T09:49:47.018403+00:00",
+  "discovery_issue_id": "npgsql--npgsql--3013",
+  "source_discovery_commit": "ec758a972a9b8e13dc5272830d1a6c5fa599e183",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The application returned its connection after each SELECT 1 and waited two seconds between iterations. PostgreSQL logged one physical session lasting 12.605 s. Npgsql 4.1.3.1 sampled the pool-wide idle count every 3 s. With a 10 s idle lifetime it needed four samples, a nominal 12 s window, and used the lower-middle count as its pruning budget. If all four counts were one, the pool could close one idle connector even if it had recently served a query. The maintainer closed the issue as expected behavior. No per-tick counts, per-query timings or reconnection cost were published.",
+    "zh-CN": "应用每轮执行 SELECT 1，归还连接后等待 2 秒。PostgreSQL 记录的一次物理会话持续了 12.605 秒。Npgsql 4.1.3.1 每 3 秒采集一次全池空闲连接数，10 秒的空闲寿命配置需要采满 4 次，名义窗口为 12 秒。回收器将 4 个计数排序，以第 2 个值决定回收数量。若每次都采到 1 个空闲连接，即使它刚服务过查询，也可以在当前空闲时被关闭。维护者确认这是预期行为。上游未提供逐次采样值、查询耗时或重连成本。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/3013",
+  "source_issue_body_sha256": "2ca8d20361945d87b73b533038c35507994df88b53b2aa5c41e66d0ac7ad08b8",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-01-26T13:55:19Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The version-matched pruning schedule and maintainer explanation account for the physical connection closing despite repeated reuse. Only the session lifetime is directly measured.",
+  "source_lines": [
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/NpgsqlConnectionStringBuilder.cs#L675-L681",
+      "file_sha256": "a810fd5b7eeafc62b4baf3707894443043afb502a2eab0400ff0742910da14b7",
+      "scope": "The default minimum pool size is zero. The report did not override it."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L124-L135",
+      "file_sha256": "0a13040a9fd931a45bc317cd805bd1cf43e729e18c933b9bd5310be4bcdb4362",
+      "scope": "The pool rounds up lifetime divided by sample period and sets the lower-middle index for an even sample count."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L611-L614",
+      "file_sha256": "0a13040a9fd931a45bc317cd805bd1cf43e729e18c933b9bd5310be4bcdb4362",
+      "scope": "The helper uses ceiling division for positive arguments."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L264-L267",
+      "file_sha256": "0a13040a9fd931a45bc317cd805bd1cf43e729e18c933b9bd5310be4bcdb4362",
+      "scope": "The timer starts when the open connector count first exceeds the minimum."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L491-L499",
+      "file_sha256": "0a13040a9fd931a45bc317cd805bd1cf43e729e18c933b9bd5310be4bcdb4362",
+      "scope": "The first sample is scheduled one pruning interval after enabling."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L522-L531",
+      "file_sha256": "0a13040a9fd931a45bc317cd805bd1cf43e729e18c933b9bd5310be4bcdb4362",
+      "scope": "Each callback samples the idle count of the whole pool and schedules the next observation."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L533-L538",
+      "file_sha256": "0a13040a9fd931a45bc317cd805bd1cf43e729e18c933b9bd5310be4bcdb4362",
+      "scope": "Once the window is full, the pool sorts the counts and takes the selected count as its pruning budget."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L540-L551",
+      "file_sha256": "0a13040a9fd931a45bc317cd805bd1cf43e729e18c933b9bd5310be4bcdb4362",
+      "scope": "The pool removes currently idle connectors within that budget and stops at the minimum open count."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L473-L477",
+      "file_sha256": "0a13040a9fd931a45bc317cd805bd1cf43e729e18c933b9bd5310be4bcdb4362",
+      "scope": "Reaching the minimum on close disables pruning."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/test/Npgsql.Tests/PoolTests.cs#L260-L268",
+      "file_sha256": "2ac57844f76d8c2b0e1256c837a214a98c0a8ad9f891baa96d5e7fb71ff75577",
+      "scope": "The tagged test starts three connections and returns two to the pool."
+    },
+    {
+      "url": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/test/Npgsql.Tests/PoolTests.cs#L282-L287",
+      "file_sha256": "2ac57844f76d8c2b0e1256c837a214a98c0a8ad9f891baa96d5e7fb71ff75577",
+      "scope": "The test expects the active connector and the configured minimum to be preserved after pruning."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql v4.1.3.1, PostgreSQL 11, Alpine Docker environment as reported",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/3013",
+          "sample_kind": "Reported serial workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_iterations": 15,
+          "sql": "SELECT 1",
+          "delay_after_iteration_ms": 2000,
+          "physical_session_close_timed_by": "PostgreSQL",
+          "npgsql": "4.1.3.1",
+          "postgresql": "11",
+          "environment": "Alpine Docker",
+          "configured_idle_lifetime_s": 10,
+          "configured_sampling_interval_s": 3
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/issues/3013",
+          "sample_kind": "Database disconnection record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_session_ms": 12605,
+          "number_of_displayed_disconnection_records": 1,
+          "last_continuous_idle_duration_ms": null,
+          "query_latency_ms": null,
+          "reconnect_cost_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/issues/3013#issuecomment-761828631",
+          "sample_kind": "Pool pruning schedule",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_lifetime_s": 10,
+          "period_s": 3,
+          "required_samples": 4,
+          "nominal_window_s": 12,
+          "sample_scope": "idle count across the pool",
+          "sorted_sample_index_zero_based": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/issues/3013#issuecomment-761828631",
+          "sample_kind": "Maintainer interpretation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "likely_idle_count_per_sample": 1,
+          "per_tick_values_logged": false,
+          "connectors_to_prune_if_all_samples_are_one": 1,
+          "subject_to_minimum_pool_size": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/npgsql/npgsql/issues/3013#issuecomment-767556248",
+          "sample_kind": "Issue disposition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maintainer_says_expected": true,
+          "upstream_closed": true
+        },
+        {
+          "id": 6,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/NpgsqlConnectionStringBuilder.cs#L675-L681",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The default minimum pool size is zero. The report did not override it."
+        },
+        {
+          "id": 7,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L124-L135",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pool rounds up lifetime divided by sample period and sets the lower-middle index for an even sample count."
+        },
+        {
+          "id": 8,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L611-L614",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The helper uses ceiling division for positive arguments."
+        },
+        {
+          "id": 9,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L264-L267",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The timer starts when the open connector count first exceeds the minimum."
+        },
+        {
+          "id": 10,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L491-L499",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The first sample is scheduled one pruning interval after enabling."
+        },
+        {
+          "id": 11,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L522-L531",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Each callback samples the idle count of the whole pool and schedules the next observation."
+        },
+        {
+          "id": 12,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L533-L538",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Once the window is full, the pool sorts the counts and takes the selected count as its pruning budget."
+        },
+        {
+          "id": 13,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L540-L551",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pool removes currently idle connectors within that budget and stops at the minimum open count."
+        },
+        {
+          "id": 14,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/src/Npgsql/ConnectorPool.cs#L473-L477",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Reaching the minimum on close disables pruning."
+        },
+        {
+          "id": 15,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/test/Npgsql.Tests/PoolTests.cs#L260-L268",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The tagged test starts three connections and returns two to the pool."
+        },
+        {
+          "id": 16,
+          "source": "npgsql/npgsql/blob/9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89/test/Npgsql.Tests/PoolTests.cs#L282-L287",
+          "sample_kind": "Npgsql 4.1.3.1 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The test expects the active connector and the configured minimum to be preserved after pruning."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The four individual pool samples and timer firing timestamps were not logged. The 12 s window is nominal from timer enablement. The 12.605 s is server session lifetime, with no direct measurement of uninterrupted idleness, checkout latency or reconnect overhead. The tagged pool test was inspected as source, not executed locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/npgsql/npgsql/issues/3013#issuecomment-761828631": "b08ab8d4d8d4cc38035c87f28a906c5d16060dac4d8ca6c290c7c110edb4071a",
+    "https://github.com/npgsql/npgsql/issues/3013#issuecomment-767556248": "8347db3c3ce98d7b35bd653f269e2a8558678a88ab2b2ae01fd88c3fdd86f7b1"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "Npgsql v4.1.3.1": "9c96805d52f579ee1cb7d1976a0dadd1d4b2ee89"
+  },
+  "upstream_closure": {
+    "html_url": "https://github.com/npgsql/npgsql/issues/3013",
+    "state": "closed",
+    "state_reason": "completed",
+    "closed_at": "2021-01-26T13:55:18Z",
+    "updated_at": "2021-01-26T13:55:19Z",
+    "comments": 2
+  }
+}
