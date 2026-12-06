@@ -1,0 +1,2584 @@
+{
+  "checked_at": "2026-12-06T10:34:43.542094+00:00",
+  "discovery_issue_id": "dotnet--runtime--72153",
+  "source_discovery_commit": "83931fce842a01edd0d7081c2ff0a899babd671b",
+  "local_application_execution": false,
+  "summary": {
+    "en": "At about 1 Gbit/s, top reported 50–60% process CPU for an asynchronous read loop and 6–8% for synchronous reads. The .NET 6.0.6 Unix completion path queues socket events for workers, which search for more work and can spin before parking. CoroPerf found socket-completion work items on five workers in the asynchronous trace and none in the synchronous trace. With inline completions the reporter measured about 52% to 7% CPU on an Ubuntu VM and 47% to 2% on Rocky Linux bare metal. The thread samples establish where workers ran and waited. They do not measure CPU time spent spinning.",
+    "zh-CN": "在约 1 Gbit/s 的相同流量下，异步读取的进程 CPU 为 50–60%，同步读取为 6–8%。.NET 6.0.6 的 Unix 套接字将待处理的完成事件交给线程池，工作线程会继续寻找任务，休眠前可能自旋。CoroPerf 在异步追踪的 5 个工作线程上找到了处理完成事件的调用栈，同步追踪中为 0。改由 I/O 线程直接处理后，Ubuntu 虚拟机的 CPU 从约 52% 降至 7%，Rocky Linux 物理机从 47% 降至 2%。线程采样可以定位执行和等待路径，无法量出自旋消耗的 CPU 时间。"
+  },
+  "issue": "https://github.com/dotnet/runtime/issues/72153",
+  "source_issue_body_sha256": "dd0a8202cbbdbe721a4b20c6ad4b6bfc897ed57af6039254f9af4b17a4b283b9",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-02-17T09:09:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The completion handoff and worker search explain the extra CPU of the single-connection Linux test. Separate spin and inline controls isolate contributions at different levels.",
+  "source_lines": [
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L22-L25",
+      "file_sha256": "2b4ec10d63cce835df0cbf8cc95f5a19ec1c94664867cff0ec4dcdd746e39e9e",
+      "scope": "Unix socket continuations use the inline path when configured."
+    },
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L304-L316",
+      "file_sha256": "2b4ec10d63cce835df0cbf8cc95f5a19ec1c94664867cff0ec4dcdd746e39e9e",
+      "scope": "With inline completions disabled, residual socket events are queued after speculative synchronous handling."
+    },
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L174-L188",
+      "file_sha256": "2b4ec10d63cce835df0cbf8cc95f5a19ec1c94664867cff0ec4dcdd746e39e9e",
+      "scope": "After receiving socket events the event thread requests processing if needed."
+    },
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L198-L206",
+      "file_sha256": "2b4ec10d63cce835df0cbf8cc95f5a19ec1c94664867cff0ec4dcdd746e39e9e",
+      "scope": "A guard coalesces requests to schedule the engine on the worker pool."
+    },
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L217-L234",
+      "file_sha256": "2b4ec10d63cce835df0cbf8cc95f5a19ec1c94664867cff0ec4dcdd746e39e9e",
+      "scope": "After dequeueing an event the worker schedules further processing before handling the event."
+    },
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Private.CoreLib/src/System/Threading/PortableThreadPool.WorkerThread.cs#L23-L29",
+      "file_sha256": "b78f740b79d814dea3c6c8e87a7af4aab87f0ad8e8e204535907b45302eac3dc",
+      "scope": "The worker semaphore uses a configurable spin limit."
+    },
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Private.CoreLib/src/System/Threading/PortableThreadPool.WorkerThread.cs#L54-L74",
+      "file_sha256": "b78f740b79d814dea3c6c8e87a7af4aab87f0ad8e8e204535907b45302eac3dc",
+      "scope": "Workers wait on the semaphore before servicing requests and dispatch work while requests remain."
+    },
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Private.CoreLib/src/System/Threading/LowLevelLifoSemaphore.cs#L93-L104",
+      "file_sha256": "f2c3cf915285f1322ca331a75b76f458504989139e448c2cca5c6859d64e978a",
+      "scope": "The Unix CoreCLR wait path includes a bounded spin before parking under contention."
+    },
+    {
+      "url": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Private.CoreLib/src/System/Threading/LowLevelLifoSemaphore.cs#L196-L206",
+      "file_sha256": "f2c3cf915285f1322ca331a75b76f458504989139e448c2cca5c6859d64e978a",
+      "scope": "The WaitForSignal branch can park the worker in a native wait."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": ".NET 6.0.6 on Linux (archived EventPipe profiles)",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/dotnet/runtime/issues/72153",
+          "sample_kind": "Matched traffic comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "os": "Ubuntu 20.04",
+          "virtual_cpus": 4,
+          "buffer_bytes": 1048576,
+          "traffic_approx_gbit_s": 1,
+          "top_process_cpu_percent_sync": [
+            6,
+            8
+          ],
+          "top_process_cpu_percent_async": [
+            50,
+            60
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/dotnet/runtime/issues/72153",
+          "sample_kind": "dotnet-counters snapshots",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "units": "completed work items per second",
+          "async_completed": 6132,
+          "sync_completed": 0,
+          "async_queue": 0,
+          "sync_queue": 0,
+          "async_pool_threads": 5,
+          "sync_pool_threads": 4
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/dotnet/core/files/9106253/Traces.zip",
+          "sample_kind": "Archived Linux thread samples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "member": "Async.nettrace",
+          "raw_thread_samples": 142331,
+          "socket_work_item_samples": 892,
+          "semaphore_wait_samples": 86861,
+          "wait_for_signal_samples": 82209,
+          "on_cpu_duration_ms": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/dotnet/core/files/9106253/Traces.zip",
+          "sample_kind": "Archived Linux thread samples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "member": "Synchronous.nettrace",
+          "raw_thread_samples": 36626,
+          "socket_work_item_samples": 0,
+          "semaphore_wait_samples": 0,
+          "wait_for_signal_samples": 0,
+          "on_cpu_duration_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1183986732",
+          "sample_kind": "Reporter inline completion control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ubuntu_vm_process_cpu_percent": [
+            52,
+            7
+          ],
+          "rocky_8_5_bare_metal_process_cpu_percent": [
+            47,
+            2
+          ]
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1216363757",
+          "sample_kind": "Semaphore spin control suggested",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spin_limit": 0
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1216770377",
+          "sample_kind": "Reporter spin control result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_process_cpu_percent": [
+            50,
+            60
+          ],
+          "reduced_spin_process_cpu_percent_approx": 35,
+          "throughput_drop_observed": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1292339306",
+          "sample_kind": "Maintainer diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "finding": "Pool workers searching for work after finding none account for most of the extra CPU in the reported case."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1231197831",
+          "sample_kind": "Maintainer explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inline_completion_bypasses_pool": true
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1183994657",
+          "sample_kind": "Production control limitation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "feed_reconnects_observed": true,
+          "matched_completed_traffic_verified": false
+        },
+        {
+          "id": 11,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L22-L25",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Unix socket continuations use the inline path when configured."
+        },
+        {
+          "id": 12,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L304-L316",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "With inline completions disabled, residual socket events are queued after speculative synchronous handling."
+        },
+        {
+          "id": 13,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L174-L188",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After receiving socket events the event thread requests processing if needed."
+        },
+        {
+          "id": 14,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L198-L206",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A guard coalesces requests to schedule the engine on the worker pool."
+        },
+        {
+          "id": 15,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L217-L234",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After dequeueing an event the worker schedules further processing before handling the event."
+        },
+        {
+          "id": 16,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Private.CoreLib/src/System/Threading/PortableThreadPool.WorkerThread.cs#L23-L29",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker semaphore uses a configurable spin limit."
+        },
+        {
+          "id": 17,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Private.CoreLib/src/System/Threading/PortableThreadPool.WorkerThread.cs#L54-L74",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Workers wait on the semaphore before servicing requests and dispatch work while requests remain."
+        },
+        {
+          "id": 18,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Private.CoreLib/src/System/Threading/LowLevelLifoSemaphore.cs#L93-L104",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The Unix CoreCLR wait path includes a bounded spin before parking under contention."
+        },
+        {
+          "id": 19,
+          "source": "dotnet/runtime/blob/7cca709db2944a09b4db6ca7b20c457ff260fb5a/src/libraries/System.Private.CoreLib/src/System/Threading/LowLevelLifoSemaphore.cs#L196-L206",
+          "sample_kind": "Runtime v6.0.6 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The WaitForSignal branch can park the worker in a native wait."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These are wall-clock thread samples, including parked workers. They provide neither a spin CPU fraction nor per-read latency. In the production inline trial some feeds reconnected and matched delivered volume was not established. No new network workload was executed. The upstream issue is open.",
+  "upstream_comment_sha256": {
+    "https://github.com/dotnet/runtime/issues/72153#issuecomment-1183986732": "2754a9543d3900423d4ac067f7328c27075ea03de884194c3bcb8e2b7319703e",
+    "https://github.com/dotnet/runtime/issues/72153#issuecomment-1183994657": "748ee3fffcd430ea367592aa626a6d263c1bfaa9a09579beefca55b536bb38ac",
+    "https://github.com/dotnet/runtime/issues/72153#issuecomment-1216363757": "2df631018380578155e68b3fe0951652b74c3cd0955ddcb94be22989cffbb3e9",
+    "https://github.com/dotnet/runtime/issues/72153#issuecomment-1216770377": "538ec87af8719a6c1af6370142ea0dbecf2b75137c90e4ee769da965870445ec",
+    "https://github.com/dotnet/runtime/issues/72153#issuecomment-1292339306": "bdcf851dfd459050ced765d00a8cf19b51445d14008a957c857e1be81922dbed",
+    "https://github.com/dotnet/runtime/issues/72153#issuecomment-1231197831": "ef5a1da13876b344e273687c8042bea842a46d817b76eafad73a63de078e3a04"
+  },
+  "discussion_coverage": {
+    "captured_comments": 37,
+    "upstream_comment_count": 37
+  },
+  "source_versions": {
+    "dotnet/runtime v6.0.6": "7cca709db2944a09b4db6ca7b20c457ff260fb5a"
+  },
+  "linux_profiles": {
+    "url": "https://github.com/dotnet/core/files/9106253/Traces.zip",
+    "archive_sha256": "67032570a2aafac9258c626b753e2307b5f3f1a406cf683a064edff7f468d697",
+    "sampling": "Microsoft-DotNETCore-SampleProfiler ThreadSample, physical thread stacks, leaf to root. Each segment groups matching trace, sample type, and stack index. Multiplicities preserve sample counts per OS thread. Categories count a sample once per matching method and may overlap. Samples include parked threads and cannot be interpreted as on-CPU time.",
+    "inclusive_methods": {
+      "pool_worker": "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart",
+      "socket_completion_work_item": "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute",
+      "semaphore_wait": "System.Threading.LowLevelLifoSemaphore.Wait",
+      "semaphore_wait_for_signal": "System.Threading.LowLevelLifoSemaphore.WaitForSignal",
+      "socket_receive": "System.Net.Sockets.SocketPal.SysReceive"
+    },
+    "traces": {
+      "Async": {
+        "file": "Async.nettrace",
+        "file_bytes": 4826134,
+        "sha256": "6528291e50f9e820e1bd1695516d10b192588b77073d07e5e0659ed99a153221",
+        "runtime": "6.0.6",
+        "pid": 1589692,
+        "os_threads": 9,
+        "samples": 142331,
+        "samples_by_type": {
+          "External": 142285,
+          "Managed": 46
+        },
+        "events_lost": 0,
+        "sample_range_ms": [
+          0.235897,
+          20020.861516
+        ],
+        "inclusive": {
+          "pool_worker": {
+            "samples": 88950,
+            "by_type": {
+              "External": 88906,
+              "Managed": 44
+            },
+            "os_threads": 5
+          },
+          "socket_completion_work_item": {
+            "samples": 892,
+            "by_type": {
+              "External": 874,
+              "Managed": 18
+            },
+            "os_threads": 5
+          },
+          "semaphore_wait": {
+            "samples": 86861,
+            "by_type": {
+              "External": 86846,
+              "Managed": 15
+            },
+            "os_threads": 5
+          },
+          "semaphore_wait_for_signal": {
+            "samples": 82209,
+            "by_type": {
+              "External": 82202,
+              "Managed": 7
+            },
+            "os_threads": 5
+          },
+          "socket_receive": {
+            "samples": 0,
+            "by_type": {},
+            "os_threads": 0
+          }
+        }
+      },
+      "Synchronous": {
+        "file": "Synchronous.nettrace",
+        "file_bytes": 1493734,
+        "sha256": "3094ec9c677360e35a12e00ff7e917b99cd9a2942ff2ef4b55feef671b2be04a",
+        "runtime": "6.0.6",
+        "pid": 1587606,
+        "os_threads": 3,
+        "samples": 36626,
+        "samples_by_type": {
+          "External": 36625,
+          "Managed": 1
+        },
+        "events_lost": 0,
+        "sample_range_ms": [
+          0.180597,
+          20014.312035
+        ],
+        "inclusive": {
+          "pool_worker": {
+            "samples": 0,
+            "by_type": {},
+            "os_threads": 0
+          },
+          "socket_completion_work_item": {
+            "samples": 0,
+            "by_type": {},
+            "os_threads": 0
+          },
+          "semaphore_wait": {
+            "samples": 0,
+            "by_type": {},
+            "os_threads": 0
+          },
+          "semaphore_wait_for_signal": {
+            "samples": 0,
+            "by_type": {},
+            "os_threads": 0
+          },
+          "socket_receive": {
+            "samples": 18309,
+            "by_type": {
+              "External": 18309
+            },
+            "os_threads": 1
+          }
+        }
+      }
+    },
+    "native_result": {
+      "observations": 115,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    },
+    "frame_order": "leaf_to_root",
+    "groups": [
+      {
+        "id": 1,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 6,
+        "samples_by_tid": {
+          "1589692": 17790
+        },
+        "frames": [
+          "System.Threading.Monitor.Wait(class System.Object,int32)",
+          "System.Threading.ManualResetEventSlim.Wait(int32,value class System.Threading.CancellationToken)",
+          "System.Threading.Tasks.Task.SpinThenBlockingWait(int32,value class System.Threading.CancellationToken)",
+          "System.Threading.Tasks.Task.InternalWaitCore(int32,value class System.Threading.CancellationToken)",
+          "System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(class System.Threading.Tasks.Task)",
+          "System.Runtime.CompilerServices.TaskAwaiter`1[System.Int32].GetResult()",
+          "SocketTest.SocketTest.<Main>(class System.String[])"
+        ]
+      },
+      {
+        "id": 2,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 10,
+        "samples_by_tid": {
+          "1589701": 16720
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+          "System.Net.Sockets.SocketAsyncEngine+<>c.<.ctor>b__14_0(class System.Object)",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 3,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 15,
+        "samples_by_tid": {
+          "1589736": 16389
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 4,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 18,
+        "samples_by_tid": {
+          "1589737": 17790
+        },
+        "frames": [
+          "System.Threading.WaitHandle.WaitOneNoCheck(int32)",
+          "System.Threading.PortableThreadPool+GateThread.GateThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 5,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 23,
+        "samples_by_tid": {
+          "1589738": 16393
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 6,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 28,
+        "samples_by_tid": {
+          "1589739": 16257
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 7,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 33,
+        "samples_by_tid": {
+          "1589740": 16378
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 8,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 38,
+        "samples_by_tid": {
+          "1589741": 16557
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 9,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 53,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.RuntimeType.GetBaseType()",
+          "System.RuntimeType.IsSubclassOf(class System.Type)",
+          "System.RuntimeType.IsValueTypeImpl()",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].PopulateMethods(value class Filter)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].GetListByName(wchar*,int32,unsigned int8*,int32,value class MemberListType,value class CacheType)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].Populate(class System.String,value class MemberListType,value class CacheType)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].GetMemberList(value class MemberListType,class System.String,value class CacheType)",
+          "System.RuntimeType.GetMethodCandidates(class System.String,int32,value class System.Reflection.BindingFlags,value class System.Reflection.CallingConventions,class System.Type[],bool)",
+          "System.RuntimeType.GetMethods(value class System.Reflection.BindingFlags)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 10,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 55,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.Diagnostics.Tracing.ManifestBuilder..ctor(class System.String,value class System.Guid,class System.String,class System.Resources.ResourceManager,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 11,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 56,
+        "samples_by_tid": {
+          "1589736": 914
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 12,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 59,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.Reflection.MdFieldInfo.GetValue(bool)",
+          "System.Diagnostics.Tracing.EventSource.AddProviderEnumKind(class System.Diagnostics.Tracing.ManifestBuilder,class System.Reflection.FieldInfo,class System.String)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 13,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 60,
+        "samples_by_tid": {
+          "1589738": 38
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 14,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 74,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.Globalization.IcuLocaleData.SearchCultureName(class System.String)",
+          "System.Globalization.IcuLocaleData.GetLocaleDataNumericPart(class System.String,value class System.Globalization.IcuLocaleDataParts)",
+          "System.Globalization.CultureData.IcuLocaleNameToLCID(class System.String)",
+          "System.Globalization.CultureData.get_LCID()",
+          "System.Globalization.CultureData.InitIcuCultureDataCore()",
+          "System.Globalization.CultureData.CreateCultureData(class System.String,bool)",
+          "System.Globalization.CultureData.GetCultureData(class System.String,bool)",
+          "System.Globalization.CultureInfo..ctor(class System.String,bool)",
+          "System.Globalization.CultureInfo.GetCultureByName(class System.String)",
+          "System.Globalization.CultureInfo.GetUserDefaultCulture()",
+          "System.Globalization.CultureInfo.InitializeUserDefaultCulture()",
+          "System.Globalization.CultureInfo.get_CurrentCulture()",
+          "System.String.Compare(class System.String,int32,class System.String,int32,int32,bool)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 15,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 79,
+        "samples_by_tid": {
+          "1589696": 2
+        },
+        "frames": [
+          "System.Runtime.CompilerServices.CastHelpers.StelemRef_Helper(class System.Object&,void*,class System.Object)",
+          "System.Reflection.RuntimeParameterInfo.GetParameters(class System.IRuntimeMethodInfo,class System.Reflection.MemberInfo,class System.Signature,class System.Reflection.ParameterInfo&,bool)",
+          "System.Reflection.RuntimeMethodInfo.FetchNonReturnParameters()",
+          "System.Reflection.RuntimeMethodInfo.GetParameters()",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 16,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 80,
+        "samples_by_tid": {
+          "1589741": 49
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 17,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 81,
+        "samples_by_tid": {
+          "1589741": 811
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 18,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 90,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.Runtime.CompilerServices.CastHelpers.ChkCastAny(void*,class System.Object)",
+          "System.Reflection.CustomAttribute.CreateAttributeArrayHelper(class System.RuntimeType,int32)",
+          "System.Reflection.CustomAttribute.GetCustomAttributes(class System.Reflection.RuntimeModule,int32,int32,class System.RuntimeType)",
+          "System.Reflection.CustomAttribute.GetCustomAttributes(class System.Reflection.RuntimeMethodInfo,class System.RuntimeType,bool)",
+          "System.Reflection.RuntimeMethodInfo.GetCustomAttributes(class System.Type,bool)",
+          "System.Attribute.GetCustomAttributes(class System.Reflection.MemberInfo,class System.Type,bool)",
+          "System.Attribute.GetCustomAttribute(class System.Reflection.MemberInfo,class System.Type,bool)",
+          "System.Diagnostics.Tracing.EventSource.GetCustomAttributeHelper(class System.Reflection.MemberInfo,class System.Type,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 19,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 96,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.Array.Copy(class System.Array,class System.Array,int32)",
+          "System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].Resize(int32,bool)",
+          "System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].TryInsert(!0,!1,value class System.Collections.Generic.InsertionBehavior)",
+          "System.Diagnostics.Tracing.ManifestBuilder.WriteMessageAttrib(class System.Text.StringBuilder,class System.String,class System.String,class System.String)",
+          "System.Diagnostics.Tracing.ManifestBuilder.StartEvent(class System.String,class System.Diagnostics.Tracing.EventAttribute)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 20,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 98,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.Diagnostics.Tracing.ManifestBuilder.CreateManifest()",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 21,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 106,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].PopulateRtFields(value class Filter,class System.RuntimeType,value class ListBuilder`1<class System.Reflection.RuntimeFieldInfo>&)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].PopulateFields(value class Filter)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].GetListByName(wchar*,int32,unsigned int8*,int32,value class MemberListType,value class CacheType)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].Populate(class System.String,value class MemberListType,value class CacheType)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].GetMemberList(value class MemberListType,class System.String,value class CacheType)",
+          "System.RuntimeType.GetFieldCandidates(class System.String,value class System.Reflection.BindingFlags,bool)",
+          "System.RuntimeType.GetFields(value class System.Reflection.BindingFlags)",
+          "System.Diagnostics.Tracing.ManifestBuilder.CreateManifestString()",
+          "System.Diagnostics.Tracing.ManifestBuilder.CreateManifest()",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 22,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 110,
+        "samples_by_tid": {
+          "1589696": 1
+        },
+        "frames": [
+          "System.Diagnostics.Tracing.EventParameterInfo.GetTypeInfoFromType(class System.Type,class System.Diagnostics.Tracing.TraceLoggingTypeInfo&)",
+          "System.Diagnostics.Tracing.EventPipeMetadataGenerator.GenerateEventMetadata(value class EventMetadata)",
+          "System.Diagnostics.Tracing.EventSource.DefineEventPipeEvents()",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 23,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 111,
+        "samples_by_tid": {
+          "1589740": 942
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 24,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 117,
+        "samples_by_tid": {
+          "1589701": 1067
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPool.UnsafeQueueUserWorkItem(class System.Threading.IThreadPoolWorkItem,bool)",
+          "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+          "System.Net.Sockets.SocketAsyncEngine+<>c.<.ctor>b__14_0(class System.Object)",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 25,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 123,
+        "samples_by_tid": {
+          "1589736": 95
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext+BufferMemoryReceiveOperation.DoTryComplete(class System.Net.Sockets.SocketAsyncContext)",
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessQueuedOperation(!0)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 26,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 127,
+        "samples_by_tid": {
+          "1589741": 2
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Diagnostics.Tracing.NativeRuntimeEventSource.ThreadPoolWorkerThreadWait(unsigned int32,unsigned int32,unsigned int16)",
+          "System.Threading.PortableThreadPool+WorkerThread+<>c.<.cctor>b__9_0()",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 27,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 131,
+        "samples_by_tid": {
+          "1589738": 2
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Diagnostics.Tracing.NativeRuntimeEventSource.ThreadPoolWorkerThreadWait(unsigned int32,unsigned int32,unsigned int16)",
+          "System.Threading.PortableThreadPool+WorkerThread+<>c.<.cctor>b__9_0()",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 28,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 132,
+        "samples_by_tid": {
+          "1589738": 933
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 29,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 139,
+        "samples_by_tid": {
+          "1589740": 178
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPoolWorkQueue.EnsureThreadRequested()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 30,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 147,
+        "samples_by_tid": {
+          "1589738": 80
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPool.RequestWorkerThread()",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 31,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 154,
+        "samples_by_tid": {
+          "1589739": 193
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPoolWorkQueue.EnsureThreadRequested()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 32,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 155,
+        "samples_by_tid": {
+          "1589739": 1044
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 33,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 173,
+        "samples_by_tid": {
+          "1589741": 15
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 34,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 174,
+        "samples_by_tid": {
+          "1589740": 53
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 35,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 178,
+        "samples_by_tid": {
+          "1589741": 81
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext+BufferMemoryReceiveOperation.DoTryComplete(class System.Net.Sockets.SocketAsyncContext)",
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessQueuedOperation(!0)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 36,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 183,
+        "samples_by_tid": {
+          "1589739": 97
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext+BufferMemoryReceiveOperation.DoTryComplete(class System.Net.Sockets.SocketAsyncContext)",
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessQueuedOperation(!0)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 37,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 189,
+        "samples_by_tid": {
+          "1589741": 171
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPoolWorkQueue.EnsureThreadRequested()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 38,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 193,
+        "samples_by_tid": {
+          "1589738": 81
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext+BufferMemoryReceiveOperation.DoTryComplete(class System.Net.Sockets.SocketAsyncContext)",
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessQueuedOperation(!0)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 39,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 209,
+        "samples_by_tid": {
+          "1589738": 21
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 40,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 210,
+        "samples_by_tid": {
+          "1589739": 56
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 41,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 215,
+        "samples_by_tid": {
+          "1589740": 92
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext+BufferMemoryReceiveOperation.DoTryComplete(class System.Net.Sockets.SocketAsyncContext)",
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessQueuedOperation(!0)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 42,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 221,
+        "samples_by_tid": {
+          "1589739": 59
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPool.RequestWorkerThread()",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 43,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 227,
+        "samples_by_tid": {
+          "1589740": 81
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPool.RequestWorkerThread()",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 44,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 233,
+        "samples_by_tid": {
+          "1589741": 55
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPool.RequestWorkerThread()",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 45,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 237,
+        "samples_by_tid": {
+          "1589740": 40
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Diagnostics.Tracing.NativeRuntimeEventSource.ThreadPoolWorkerThreadWait(unsigned int32,unsigned int32,unsigned int16)",
+          "System.Threading.PortableThreadPool+WorkerThread+<>c.<.cctor>b__9_0()",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 46,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 243,
+        "samples_by_tid": {
+          "1589738": 191
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPoolWorkQueue.EnsureThreadRequested()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 47,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 247,
+        "samples_by_tid": {
+          "1589736": 46
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Diagnostics.Tracing.NativeRuntimeEventSource.ThreadPoolWorkerThreadWait(unsigned int32,unsigned int32,unsigned int16)",
+          "System.Threading.PortableThreadPool+WorkerThread+<>c.<.cctor>b__9_0()",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 48,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 249,
+        "samples_by_tid": {
+          "1589741": 37
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Diagnostics.Tracing.NativeRuntimeEventSource.ThreadPoolWorkerThreadWait(unsigned int32,unsigned int32,unsigned int16)",
+          "System.Threading.PortableThreadPool+WorkerThread+<>c.<.cctor>b__9_0()",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 49,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 255,
+        "samples_by_tid": {
+          "1589736": 206
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPoolWorkQueue.EnsureThreadRequested()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 50,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 261,
+        "samples_by_tid": {
+          "1589736": 64
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPool.RequestWorkerThread()",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 51,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 263,
+        "samples_by_tid": {
+          "1589738": 47
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Diagnostics.Tracing.NativeRuntimeEventSource.ThreadPoolWorkerThreadWait(unsigned int32,unsigned int32,unsigned int16)",
+          "System.Threading.PortableThreadPool+WorkerThread+<>c.<.cctor>b__9_0()",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 52,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 264,
+        "samples_by_tid": {
+          "1589736": 51
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 53,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 270,
+        "samples_by_tid": {
+          "1589739": 54
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Diagnostics.Tracing.NativeRuntimeEventSource.ThreadPoolWorkerThreadWait(unsigned int32,unsigned int32,unsigned int16)",
+          "System.Threading.PortableThreadPool+WorkerThread+<>c.<.cctor>b__9_0()",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 54,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 286,
+        "samples_by_tid": {
+          "1589740": 15
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 55,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 303,
+        "samples_by_tid": {
+          "1589739": 19
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 56,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 319,
+        "samples_by_tid": {
+          "1589736": 16
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 57,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 327,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessSyncEventOrGetAsyncEvent(class System.Net.Sockets.SocketAsyncContext,bool)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 58,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 336,
+        "samples_by_tid": {
+          "1589701": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncEngine+SocketEventHandler.HandleSocketEvents(int32)",
+          "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+          "System.Net.Sockets.SocketAsyncEngine+<>c.<.ctor>b__14_0(class System.Object)",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 59,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 357,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessQueuedOperation(!0)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 60,
+        "trace": "Async",
+        "sample_kind": "External",
+        "stack_index": 362,
+        "samples_by_tid": {
+          "1589738": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessSyncEventOrGetAsyncEvent(class System.Net.Sockets.SocketAsyncContext,bool)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 61,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 10,
+        "samples_by_tid": {
+          "1589701": 1
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+          "System.Net.Sockets.SocketAsyncEngine+<>c.<.ctor>b__14_0(class System.Object)",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 62,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 15,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 63,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 28,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 64,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 33,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 65,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 38,
+        "samples_by_tid": {
+          "1589741": 1
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 66,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 111,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 67,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 173,
+        "samples_by_tid": {
+          "1589741": 2
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 68,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 209,
+        "samples_by_tid": {
+          "1589738": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 69,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 228,
+        "samples_by_tid": {
+          "1589741": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 70,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 266,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.TakeActiveRequest(class System.Threading.PortableThreadPool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 71,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 286,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 72,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 287,
+        "samples_by_tid": {
+          "1589741": 1
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 73,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 303,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 74,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 320,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 75,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 321,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 76,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 322,
+        "samples_by_tid": {
+          "1589741": 2
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 77,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 323,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncContext+OperationQueue`1[System.__Canon].ProcessQueuedOperation(!0)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 78,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 324,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.TryCompleteReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveAsync(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,int32&,class System.Action`5<int32,unsigned int8[],int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError>,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.SocketAsyncEventArgs.DoOperationReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket.ReceiveAsync(class System.Net.Sockets.SocketAsyncEventArgs,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.ReceiveAsync(class System.Net.Sockets.Socket,value class System.Threading.CancellationToken)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 79,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 325,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 80,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 328,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 81,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 329,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 82,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 330,
+        "samples_by_tid": {
+          "1589738": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 83,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 331,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 84,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 333,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Runtime.CompilerServices.CastHelpers.IsInstanceOfClass(void*,class System.Object)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 85,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 334,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 86,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 337,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 87,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 338,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 88,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 339,
+        "samples_by_tid": {
+          "1589741": 1
+        },
+        "frames": [
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 89,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 342,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 90,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 343,
+        "samples_by_tid": {
+          "1589741": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncEventArgs.FinishOperationAsyncSuccess(int32,value class System.Net.Sockets.SocketFlags)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 91,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 345,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "System.Threading.Tasks.ValueTask`1[System.Int32].GetTaskForValueTaskSource(class System.Threading.Tasks.Sources.IValueTaskSource`1<!0>)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 92,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 346,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 93,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 347,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 94,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 348,
+        "samples_by_tid": {
+          "1589741": 1
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 95,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 350,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Threading.ThreadPoolWorkQueue.MarkThreadRequestSatisfied()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 96,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 352,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Runtime.InteropServices.SafeHandle.InternalRelease(bool)",
+          "[unresolved]",
+          "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 97,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 354,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "System.Threading.ThreadPoolWorkQueue.Dequeue(class System.Threading.ThreadPoolWorkQueueThreadLocals,bool&)",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 98,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 355,
+        "samples_by_tid": {
+          "1589741": 1
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Threading.Semaphore.ReleaseCore(int32)",
+          "System.Threading.LowLevelLifoSemaphore.Release(int32)",
+          "System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)",
+          "System.Threading.ThreadPoolWorkQueue.EnsureThreadRequested()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 99,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 356,
+        "samples_by_tid": {
+          "1589736": 1
+        },
+        "frames": [
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 100,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 358,
+        "samples_by_tid": {
+          "1589701": 1
+        },
+        "frames": [
+          "System.Threading.ThreadPool.UnsafeQueueUserWorkItem(class System.Threading.IThreadPoolWorkItem,bool)",
+          "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+          "System.Net.Sockets.SocketAsyncEngine+<>c.<.ctor>b__14_0(class System.Object)",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 101,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 360,
+        "samples_by_tid": {
+          "1589741": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncEventArgs.SetBuffer(value class System.Memory`1<unsigned int8>)",
+          "System.Net.Sockets.NetworkStream.ReadAsync(unsigned int8[],int32,int32,value class System.Threading.CancellationToken)",
+          "SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2.MoveNext()",
+          "System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,SocketTest.SocketTest+<PerfTestTcpListenerAsync>d__2].MoveNext(class System.Threading.Thread)",
+          "System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)",
+          "System.Threading.Tasks.Task.RunContinuations(class System.Object)",
+          "System.Threading.Tasks.Task`1[System.Int32].TrySetResult(!0)",
+          "System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.InvokeContinuation(class System.Action`1<class System.Object>,class System.Object,bool,bool)",
+          "System.Net.Sockets.Socket+AwaitableSocketAsyncEventArgs.OnCompleted(class System.Net.Sockets.SocketAsyncEventArgs)",
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 102,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 363,
+        "samples_by_tid": {
+          "1589738": 1
+        },
+        "frames": [
+          "System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()",
+          "System.Threading.ThreadPoolWorkQueue.Dispatch()",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 103,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 364,
+        "samples_by_tid": {
+          "1589739": 1
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 104,
+        "trace": "Async",
+        "sample_kind": "Managed",
+        "stack_index": 365,
+        "samples_by_tid": {
+          "1589740": 1
+        },
+        "frames": [
+          "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+          "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 105,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 11,
+        "samples_by_tid": {
+          "1587606": 18309
+        },
+        "frames": [
+          "System.Net.Sockets.SocketPal.SysReceive(class System.Net.Sockets.SafeSocketHandle,value class System.Net.Sockets.SocketFlags,value class System.Span`1<unsigned int8>,unsigned int8[],int32&,value class System.Net.Sockets.SocketFlags&,value class Error&)",
+          "System.Net.Sockets.SocketPal.TryCompleteReceiveFrom(class System.Net.Sockets.SafeSocketHandle,value class System.Span`1<unsigned int8>,class System.Collections.Generic.IList`1<value class System.ArraySegment`1<unsigned int8>>,value class System.Net.Sockets.SocketFlags,unsigned int8[],int32&,int32&,value class System.Net.Sockets.SocketFlags&,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.SocketAsyncContext.ReceiveFrom(value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags&,unsigned int8[],int32&,int32,int32&)",
+          "System.Net.Sockets.SocketPal.Receive(class System.Net.Sockets.SafeSocketHandle,unsigned int8[],int32,int32,value class System.Net.Sockets.SocketFlags,int32&)",
+          "System.Net.Sockets.Socket.Receive(unsigned int8[],int32,int32,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError&)",
+          "System.Net.Sockets.NetworkStream.Read(unsigned int8[],int32,int32)",
+          "SocketTest.SocketTest.PerfTestTcpListener()",
+          "SocketTest.SocketTest+<Main>d__0.MoveNext()",
+          "System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start(!!0&)",
+          "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[System.Int32].Start(!!0&)",
+          "SocketTest.SocketTest.Main(class System.String[])",
+          "SocketTest.SocketTest.<Main>(class System.String[])"
+        ]
+      },
+      {
+        "id": 106,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 15,
+        "samples_by_tid": {
+          "1587615": 18308
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+          "System.Net.Sockets.SocketAsyncEngine+<>c.<.ctor>b__14_0(class System.Object)",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      },
+      {
+        "id": 107,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 27,
+        "samples_by_tid": {
+          "1587610": 1
+        },
+        "frames": [
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].PopulateMethods(value class Filter)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].GetListByName(wchar*,int32,unsigned int8*,int32,value class MemberListType,value class CacheType)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].Populate(class System.String,value class MemberListType,value class CacheType)",
+          "System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].GetMemberList(value class MemberListType,class System.String,value class CacheType)",
+          "System.RuntimeType.GetMethodCandidates(class System.String,int32,value class System.Reflection.BindingFlags,value class System.Reflection.CallingConventions,class System.Type[],bool)",
+          "System.RuntimeType.GetMethods(value class System.Reflection.BindingFlags)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 108,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 29,
+        "samples_by_tid": {
+          "1587610": 1
+        },
+        "frames": [
+          "System.Diagnostics.Tracing.ManifestBuilder..ctor(class System.String,value class System.Guid,class System.String,class System.Resources.ResourceManager,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 109,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 37,
+        "samples_by_tid": {
+          "1587610": 1
+        },
+        "frames": [
+          "System.RuntimeTypeHandle.Instantiate(class System.RuntimeType)",
+          "System.RuntimeType.MakeGenericType(class System.Type[])",
+          "System.Collections.Generic.ComparerHelpers.CreateDefaultEqualityComparer(class System.Type)",
+          "System.Collections.Generic.EqualityComparer`1[System.UInt64]..cctor()",
+          "System.Collections.Generic.Dictionary`2[System.UInt64,System.__Canon].TryInsert(!0,!1,value class System.Collections.Generic.InsertionBehavior)",
+          "System.Diagnostics.Tracing.ManifestBuilder.AddKeyword(class System.String,unsigned int64)",
+          "System.Diagnostics.Tracing.EventSource.AddProviderEnumKind(class System.Diagnostics.Tracing.ManifestBuilder,class System.Reflection.FieldInfo,class System.String)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 110,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 41,
+        "samples_by_tid": {
+          "1587610": 1
+        },
+        "frames": [
+          "System.Collections.Generic.NonRandomizedStringEqualityComparer+OrdinalComparer.GetHashCode(class System.String)",
+          "System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].TryInsert(!0,!1,value class System.Collections.Generic.InsertionBehavior)",
+          "System.Diagnostics.Tracing.EventSource.DebugCheckEvent(class System.Collections.Generic.Dictionary`2<class System.String,class System.String>&,value class EventMetadata[],class System.Reflection.MethodInfo,class System.Diagnostics.Tracing.EventAttribute,class System.Diagnostics.Tracing.ManifestBuilder,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 111,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 46,
+        "samples_by_tid": {
+          "1587610": 1
+        },
+        "frames": [
+          "System.Collections.Generic.Dictionary`2[System.Int32,System.__Canon].FindValue(!0)",
+          "System.Collections.Generic.Dictionary`2[System.Int32,System.__Canon].TryGetValue(!0,!1&)",
+          "System.Diagnostics.Tracing.ManifestBuilder.GetTaskName(value class System.Diagnostics.Tracing.EventTask,class System.String)",
+          "System.Diagnostics.Tracing.ManifestBuilder.StartEvent(class System.String,class System.Diagnostics.Tracing.EventAttribute)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 112,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 58,
+        "samples_by_tid": {
+          "1587610": 1
+        },
+        "frames": [
+          "[unresolved]",
+          "System.ModuleHandle.ResolveTypeHandle(int32,value class System.RuntimeTypeHandle[],value class System.RuntimeTypeHandle[])",
+          "System.Reflection.RuntimeModule.ResolveType(int32,class System.Type[],class System.Type[])",
+          "System.Reflection.CustomAttribute.FilterCustomAttributeRecord(value class System.Reflection.MetadataToken,value class System.Reflection.MetadataImport&,class System.Reflection.RuntimeModule,value class System.Reflection.MetadataToken,class System.RuntimeType,bool,value class ListBuilder`1<class System.Object>&,class System.RuntimeType&,class System.IRuntimeMethodInfo&,bool&)",
+          "System.Reflection.CustomAttribute.AddCustomAttributes(value class ListBuilder`1<class System.Object>&,class System.Reflection.RuntimeModule,int32,class System.RuntimeType,bool,value class ListBuilder`1<class System.Object>)",
+          "System.Reflection.CustomAttribute.GetCustomAttributes(class System.Reflection.RuntimeModule,int32,int32,class System.RuntimeType)",
+          "System.Reflection.CustomAttribute.GetCustomAttributes(class System.Reflection.RuntimeMethodInfo,class System.RuntimeType,bool)",
+          "System.Reflection.RuntimeMethodInfo.GetCustomAttributes(class System.Type,bool)",
+          "System.Attribute.GetCustomAttributes(class System.Reflection.MemberInfo,class System.Type,bool)",
+          "System.Attribute.GetCustomAttribute(class System.Reflection.MemberInfo,class System.Type,bool)",
+          "System.Diagnostics.Tracing.EventSource.GetCustomAttributeHelper(class System.Reflection.MemberInfo,class System.Type,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 113,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 62,
+        "samples_by_tid": {
+          "1587610": 1
+        },
+        "frames": [
+          "System.Collections.Generic.Dictionary`2[System.Int32,System.__Canon].get_Keys()",
+          "System.Diagnostics.Tracing.ManifestBuilder.CreateManifestString()",
+          "System.Diagnostics.Tracing.ManifestBuilder.CreateManifest()",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 114,
+        "trace": "Synchronous",
+        "sample_kind": "External",
+        "stack_index": 65,
+        "samples_by_tid": {
+          "1587610": 1
+        },
+        "frames": [
+          "System.Collections.Generic.ArraySortHelper`1[System.__Canon].get_Default()",
+          "System.Array.Sort(!!0[],int32,int32,class System.Collections.Generic.IComparer`1<!!0>)",
+          "System.Diagnostics.Tracing.ManifestBuilder.CreateManifestString()",
+          "System.Diagnostics.Tracing.ManifestBuilder.CreateManifest()",
+          "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+          "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+          "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+          "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+          "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32,int32)",
+          "System.Diagnostics.Tracing.EventProvider.EtwEnableCallBack(value class System.Guid&,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+        ]
+      },
+      {
+        "id": 115,
+        "trace": "Synchronous",
+        "sample_kind": "Managed",
+        "stack_index": 15,
+        "samples_by_tid": {
+          "1587615": 1
+        },
+        "frames": [
+          "[unresolved]",
+          "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+          "System.Net.Sockets.SocketAsyncEngine+<>c.<.ctor>b__14_0(class System.Object)",
+          "System.Threading.Thread.StartCallback()"
+        ]
+      }
+    ]
+  }
+}

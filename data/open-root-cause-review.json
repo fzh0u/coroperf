@@ -36,6 +36,72 @@
   },
   "candidates": [
     {
+      "id": "dotnet--runtime--72153",
+      "reference": ".NET Runtime #72153",
+      "language": "C# / .NET sockets",
+      "url": "https://github.com/dotnet/runtime/issues/72153",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_cause_identified": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 37,
+      "last_upstream_activity": "2026-02-17T09:09:06Z",
+      "last_source_check": "2026-12-06T10:36:28.160207+00:00",
+      "last_status_check": "2026-12-06T10:36:28.160207+00:00",
+      "status_check_method": "GitHub issue and full public discussion",
+      "source_review_path": "data/investigations/dotnet-72153-linux-async-socket-completion-cpu.json",
+      "upstream_follow_up_url": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1183986732",
+      "question": {
+        "en": "Why did ReadAsync use more CPU than Read on a single Linux TCP connection at the same throughput?",
+        "zh-CN": "相同吞吐量下，为什么 Linux 单个 TCP 连接使用 ReadAsync 比 Read 消耗更多 CPU？"
+      },
+      "known": {
+        "en": "On the Ubuntu 20.04 VM, both loops received about 1 Gbit/s using a 1 MiB buffer. Process CPU in top was 50–60% for asynchronous reads and 6–8% for synchronous reads.",
+        "zh-CN": "Ubuntu 20.04 虚拟机上，两种读循环都用 1 MiB 缓冲区接收约 1 Gbit/s 的流量。top 显示异步读取的进程 CPU 为 50–60%，同步读取为 6–8%。"
+      },
+      "diagnosis_result": {
+        "en": "The Unix socket event thread hands pending completions to the worker pool. A worker can request another worker before handling an event. Workers keep looking for work and can spin before parking. This handoff accounts for most of the extra CPU in the reported single-connection test.",
+        "zh-CN": "Unix 套接字的 I/O 线程把待处理的完成事件交给线程池。工作线程取到事件后，可以先请求另一个工作线程，再处理当前事件。工作线程还会寻找后续任务，并可能在休眠前自旋。这条调度路径解释了该单连接基准中大部分额外 CPU。"
+      },
+      "source_review_result": {
+        "en": "Both traces identify CoreCLR 6.0.6. The matching SocketAsyncEngine code schedules the pool work item and exposes the inline path. The worker semaphore has separate spin and parked-wait paths.",
+        "zh-CN": "两份追踪都记录了 CoreCLR 6.0.6。对应版本的 SocketAsyncEngine 源码给出了线程池投递和 I/O 线程直接处理这两条路径。工作线程使用的信号量分别有自旋和阻塞等待分支。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf analyzed 142,331 asynchronous and 36,626 synchronous thread samples from two roughly 20 s captures. Socket completion work items appeared in 892 samples on five workers in the asynchronous capture and zero samples in the synchronous capture.",
+        "zh-CN": "CoroPerf 分析了两份各约 20 秒的线程追踪，异步 142,331 个样本，同步 36,626 个样本。异步追踪有 892 个样本包含套接字完成任务，分布在 5 个工作线程上。同步追踪中为 0。"
+      },
+      "patch": {
+        "en": "The issue remains open. The reporter tested inline socket completions and a lower worker spin limit separately.",
+        "zh-CN": "上游 issue 仍开放。报告者分别测试了在 I/O 线程直接处理完成事件和降低工作线程自旋上限的效果。"
+      },
+      "validation": {
+        "en": "With inline completions, CPU went from about 52% to 7% on the Ubuntu VM and from 47% to 2% on Rocky Linux bare metal. In a separate single-reader test, disabling semaphore spinning lowered CPU from about 50–60% to roughly 35%.",
+        "zh-CN": "改由 I/O 线程直接处理完成事件后，Ubuntu 虚拟机的 CPU 从约 52% 降至 7%，Rocky Linux 物理机从 47% 降至 2%。在另一组单连接读取对照中，关闭信号量自旋后，CPU 从约 50–60% 降至约 35%。"
+      },
+      "limits": {
+        "en": "82,209 asynchronous samples included WaitForSignal, which can park a worker. These samples cannot quantify on-CPU spinning or per-read latency. The production trial reported reconnects and did not establish equal delivered traffic. No new workload was run.",
+        "zh-CN": "异步追踪中有 82,209 个样本包含 WaitForSignal，工作线程可能正在休眠。凭这些样本无法量出自旋占用的 CPU 时间或单次读取延迟。生产应用的对照出现了重连，交付的数据量是否相同仍待核实。本次使用的是上游已有追踪。"
+      },
+      "required_evidence": {
+        "en": "A breakdown of spin CPU cost needs on-CPU samples matched to completed traffic.",
+        "zh-CN": "若要量化自旋的 CPU 开销，需要在实际完成流量相同的条件下采集占用 CPU 时的调用栈。"
+      },
+      "diagnosis_plan": {
+        "en": "Correlate completion handoffs and pool activity with CPU controls at equal throughput.",
+        "zh-CN": "将完成事件的投递路径、线程池活动与相同吞吐量下的 CPU 对照对应起来。"
+      },
+      "coroperf_addition": {
+        "en": "The evidence record preserves trace hashes, original stack counts by OS thread and sample type, and links to the matching source revision.",
+        "zh-CN": "证据记录保留了原始追踪的哈希值、按线程和采样类型统计的各调用栈样本数，以及对应版本的源码链接。"
+      },
+      "first_step": {
+        "en": "Compare delivered traffic across runs before extending the single-reader result to a multi-stream application.",
+        "zh-CN": "要将单连接结论推广到多路应用，先核对各次运行实际交付的数据量。"
+      }
+    },
+    {
       "id": "netty--netty--7719",
       "reference": "Netty #7719",
       "language": "Java / Netty NIO",
