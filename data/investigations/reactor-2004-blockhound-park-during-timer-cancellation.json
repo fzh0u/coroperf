@@ -1,0 +1,214 @@
+{
+  "checked_at": "2026-12-06T03:24:57.084746+00:00",
+  "discovery_issue_id": "reactor--reactor-core--2004",
+  "source_discovery_commit": "0f41236d641f9f330aa655c6437df215fa020274",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The BlockHound stack shows Reactor cancelling a timeout task. Removing the scheduled future from the JDK delay queue acquired a ReentrantLock and reached Unsafe.park. The reporter saw the warning on Reactor 3.3.1 and confirmed it again on 3.3.2. The upstream change updated the BlockHound integration for this disposal path and the reporter confirmed that the warning disappeared. The sample configures a ten-second operator timeout. It supplies no measurement of lock wait or application latency.",
+    "zh-CN": "BlockHound 调用栈显示，Reactor 在取消超时任务时，从 JDK 延迟队列移除已调度的任务。线程获取队列锁时进入 Unsafe.park，触发告警。报告者在 Reactor 3.3.1 和 3.3.2 均观察到告警，并确认上游调整 BlockHound 对这条取消路径的处理后，告警消失。示例中的 10 秒是算子配置的超时阈值。报告未测量锁等待时长或应用延迟。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/2004",
+  "source_issue_body_sha256": "52c39e8eb1cae0307917e5d1e66b651f37d0904625f68895b87aff17813891a7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-02-14T10:52:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported stack and matching JDK and Reactor sources identify the blocking primitive and its caller. The reporter verified the diagnostic change.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/7fe3ddae31821f04827a835f1ce75aa31b29df87/reactor-core/src/main/java/reactor/core/publisher/MonoDelay.java#L130-L137",
+      "file_sha256": "f23232577a0237552d06089c874e3f9a75992f33d13af37e757be7d21dfe05f4",
+      "scope": "MonoDelay cancellation disposes its scheduled task."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/7fe3ddae31821f04827a835f1ce75aa31b29df87/reactor-core/src/main/java/reactor/core/scheduler/SchedulerTask.java#L118-L128",
+      "file_sha256": "9128ee93d88b0ce9968d00cb727d0015a7e74c36e5effbf39e3b16446ee3d22c",
+      "scope": "Disposing a scheduled Reactor task cancels its underlying Java future."
+    },
+    {
+      "url": "https://github.com/openjdk/jdk/blob/da75f3c4ad5bdf25167a3ed80e51f567ab3dbd01/src/java.base/share/classes/java/util/concurrent/ScheduledThreadPoolExecutor.java#L287-L295",
+      "file_sha256": "89be206be6a36f4d4a64cdd6a41e8549d0134682407f276cf3181917bf9b1274",
+      "scope": "The JDK future removes itself from the delay queue when cancellation and the removal policy call for it."
+    },
+    {
+      "url": "https://github.com/openjdk/jdk/blob/da75f3c4ad5bdf25167a3ed80e51f567ab3dbd01/src/java.base/share/classes/java/util/concurrent/ScheduledThreadPoolExecutor.java#L1044-L1051",
+      "file_sha256": "89be206be6a36f4d4a64cdd6a41e8549d0134682407f276cf3181917bf9b1274",
+      "scope": "The delay queue acquires its ReentrantLock before removing the entry."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/1b83ddc0e4068efd450a57206af4c927a1ba7f8f/reactor-core/src/main/java/reactor/core/scheduler/ReactorBlockHoundIntegration.java#L40-L43",
+      "file_sha256": "77a6b8f577957a282b5fb2f73dca8706acfea54241df06799bd2ed35f6715ff4",
+      "scope": "The tagged Reactor integration recognizes the possible park within SchedulerTask.dispose during cancellation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core 3.3.1 and BlockHound 1.0.1, OpenJDK 11+28, with follow-up on Reactor 3.3.2 and the 3.3.3 integration source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/2004",
+          "sample_kind": "Original BlockHound diagnostic stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "reactor.blockhound.BlockHound$Builder.lambda$new$0",
+            "reactor.blockhound.BlockHound$Builder.lambda$install$6",
+            "reactor.blockhound.BlockHoundRuntime.checkBlocking",
+            "java.base/jdk.internal.misc.Unsafe.park",
+            "java.base/java.util.concurrent.locks.LockSupport.park",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.parkAndCheckInterrupt",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireQueued",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire",
+            "java.base/java.util.concurrent.locks.ReentrantLock.lock",
+            "java.base/java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.remove",
+            "java.base/java.util.concurrent.ThreadPoolExecutor.remove",
+            "java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.cancel",
+            "reactor.core.scheduler.SchedulerTask.dispose",
+            "reactor.core.publisher.MonoDelay$MonoDelayRunnable.cancel",
+            "reactor.core.publisher.Operators$MultiSubscriptionSubscriber.drainLoop",
+            "reactor.core.publisher.Operators$MultiSubscriptionSubscriber.drain",
+            "reactor.core.publisher.Operators$MultiSubscriptionSubscriber.cancel",
+            "reactor.core.publisher.Operators.terminate",
+            "reactor.core.publisher.StrictSubscriber.cancel",
+            "reactor.core.publisher.FluxTimeout$TimeoutTimeoutSubscriber.cancel",
+            "reactor.core.publisher.FluxTimeout$TimeoutMainSubscriber.onNext",
+            "reactor.core.publisher.FluxHide$HideSubscriber.onNext",
+            "reactor.core.publisher.Operators$ScalarSubscription.request",
+            "reactor.core.publisher.FluxHide$HideSubscriber.request",
+            "reactor.core.publisher.Operators$MultiSubscriptionSubscriber.set",
+            "reactor.core.publisher.FluxTimeout$TimeoutMainSubscriber.onSubscribe",
+            "reactor.core.publisher.FluxHide$HideSubscriber.onSubscribe",
+            "reactor.core.publisher.MonoJust.subscribe",
+            "reactor.core.publisher.Mono.subscribe",
+            "reactor.core.publisher.MonoSubscribeOn$SubscribeOnSubscriber.run",
+            "reactor.core.scheduler.WorkerTask.call",
+            "reactor.core.scheduler.WorkerTask.call",
+            "java.base/java.util.concurrent.FutureTask.run",
+            "java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run",
+            "java.base/java.util.concurrent.ThreadPoolExecutor.runWorker",
+            "java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run",
+            "java.base/java.lang.Thread.run"
+          ],
+          "operation": "cancel timeout task",
+          "reported_blocking_call": "Unsafe#park"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/2004",
+          "sample_kind": "Configured timeout in the upstream sample",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operator_timeout_ms": 10000,
+          "lock_wait_measured": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/2004#issuecomment-584799760",
+          "sample_kind": "Reporter dependency check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_core": "3.3.2.RELEASE",
+          "blockhound": "1.0.2.RELEASE",
+          "diagnostic_recurred": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/issues/2004#issuecomment-585816114",
+          "sample_kind": "Maintainer follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_example_reproduced_by_maintainer": false,
+          "isolated_example_reported": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/issues/2004#issuecomment-585837985",
+          "sample_kind": "Reporter after the upstream change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_blocking_warnings": false,
+          "lock_duration_supplied": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/reactor/reactor-core/blob/7fe3ddae31821f04827a835f1ce75aa31b29df87/reactor-core/src/main/java/reactor/core/publisher/MonoDelay.java#L130-L137",
+          "sample_kind": "Timer cancellation in the reported version",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "disposes_scheduled_task": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/reactor/reactor-core/blob/7fe3ddae31821f04827a835f1ce75aa31b29df87/reactor-core/src/main/java/reactor/core/scheduler/SchedulerTask.java#L118-L128",
+          "sample_kind": "Reactor scheduled task disposal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cancels_java_future": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/openjdk/jdk/blob/da75f3c4ad5bdf25167a3ed80e51f567ab3dbd01/src/java.base/share/classes/java/util/concurrent/ScheduledThreadPoolExecutor.java#L287-L295",
+          "sample_kind": "JDK scheduled future cancellation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "remove_on_cancel_path": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/openjdk/jdk/blob/da75f3c4ad5bdf25167a3ed80e51f567ab3dbd01/src/java.base/share/classes/java/util/concurrent/ScheduledThreadPoolExecutor.java#L1044-L1051",
+          "sample_kind": "JDK delay queue removal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "takes_reentrant_lock": true
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/reactor/reactor-core/blob/1b83ddc0e4068efd450a57206af4c927a1ba7f8f/reactor-core/src/main/java/reactor/core/scheduler/ReactorBlockHoundIntegration.java#L40-L43",
+          "sample_kind": "BlockHound integration in the 3.3.3 release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "recognizes_dispose_call": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 10,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The evidence confirms why BlockHound reported the call. It provides no before-and-after lock timing, throughput or user-visible delay.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/2004#issuecomment-584799760": "29fcd80abb455ac7e77e4a0ff2ebb8d8acace7bea4165b4fd9f6f81145c93c57",
+    "https://github.com/reactor/reactor-core/issues/2004#issuecomment-585816114": "8e3b4bdb8fea646e425c9f57a4286c1100f8c5686659cbadd4fbad9970a9ba23",
+    "https://github.com/reactor/reactor-core/issues/2004#issuecomment-585837985": "b5eabcdb719d3c054559ee8532b8370a60de36397ad606b9eb2f93d5fa50d6b6"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "v3.3.1.RELEASE": "7fe3ddae31821f04827a835f1ce75aa31b29df87",
+    "v3.3.3.RELEASE": "1b83ddc0e4068efd450a57206af4c927a1ba7f8f",
+    "jdk-11+28": "da75f3c4ad5bdf25167a3ed80e51f567ab3dbd01"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/reactor/reactor-core/pull/2046",
+    "body_sha256": "8b51ef0d38adb215d89be89013d3ff1a7d538f8f90595970a1ca72dae16f9fe0"
+  }
+}
