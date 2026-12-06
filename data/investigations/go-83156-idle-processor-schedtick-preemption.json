@@ -1,0 +1,263 @@
+{
+  "checked_at": "2026-12-06T04:16:13.030590+00:00",
+  "discovery_issue_id": "golang--go--83156",
+  "source_discovery_commit": "20048244bfaaf91b3dc135b591271c3b25823e94",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In Go 1.27.4, returning from a syscall can take an idle logical processor (P) without advancing its scheduling tick. The runtime monitor can then count time from before P went idle toward the resumed goroutine’s 10 ms slice. The reporter observed early preemption in 48–50 of 50 paced callbacks, typically 10–20 µs after entering Go. A separate 200-call Linux comparison in the proposed fix recorded 197 preemptions before the change and one after it. The time-slice fix is still in review.",
+    "zh-CN": "在 Go 1.27.4 中，系统调用返回时可能取得空闲的逻辑处理器 P，并沿用原来的调度计数。运行时监控线程因此可能从 P 空闲前开始计算当前协程的 10 毫秒时间片。报告者观察到，50 次有间隔的回调中有 48–50 次遭到过早抢占，通常发生在进入 Go 后 10–20 微秒。候选修复另做了 200 次 Linux 调用对照，抢占次数从 197 降到 1。时间片修复仍在评审中。"
+  },
+  "issue": "https://github.com/golang/go/issues/83156",
+  "source_issue_body_sha256": "33e72dfc15b2a4ef7d93fa5397037a36e5eacbaf685dd84eb072874023894f51",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-05T12:40:52Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original measurements, Go 1.27.4 scheduler source, and the two patch-set-specific change records were checked. The Linux patch comparison changed the scheduler tick on the idle-P acquisition path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/proc.go#L3364-L3366",
+      "file_sha256": "40d15ce858cf058cff92606001a29ee1689db88c121a2f0c283163a0d64a7375",
+      "scope": "Starting a new time slice through execute advances the processor’s scheduling tick."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/proc.go#L5083-L5096",
+      "file_sha256": "40d15ce858cf058cff92606001a29ee1689db88c121a2f0c283163a0d64a7375",
+      "scope": "The syscall-return fast path acquires an idle P and can wake sysmon before returning it. This branch does not advance schedtick."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/proc.go#L6677-L6681",
+      "file_sha256": "40d15ce858cf058cff92606001a29ee1689db88c121a2f0c283163a0d64a7375",
+      "scope": "The runtime defines a ten-millisecond time slice for forced preemption."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/proc.go#L6711-L6716",
+      "file_sha256": "40d15ce858cf058cff92606001a29ee1689db88c121a2f0c283163a0d64a7375",
+      "scope": "The monitor refreshes its timestamp on a changed tick. An unchanged tick old enough for the threshold can trigger preemptone."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Go 1.27.4 linux/amd64. The change author also reports a Linux/amd64 and Windows/amd64 comparison.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/golang/go/issues/83156",
+          "sample_kind": "Reported callback workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "platform": "linux/amd64",
+          "cores": 16,
+          "go_version": "go1.27.4",
+          "interval_ms": 20,
+          "approx_cpu_work_ms": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/issues/83156",
+          "sample_kind": "Caller-thread voluntary context switches per call",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "case": "paced C callback",
+          "observed_low": 0.83,
+          "observed_high": 1.0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/issues/83156",
+          "sample_kind": "Caller-thread voluntary context switches per call",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "case": "back-to-back C callback",
+          "observed_low": 0.05,
+          "observed_high": 0.05
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/golang/go/issues/83156",
+          "sample_kind": "Caller-thread voluntary context switches per call",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "case": "paced Go goroutine using time.Sleep",
+          "observed_low": 0.0,
+          "observed_high": 0.0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/golang/go/issues/83156",
+          "sample_kind": "Reporter’s runtime trace summary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "calls": 50,
+          "preempted_low": 48,
+          "preempted_high": 50,
+          "typical_onset_us_low": 10,
+          "typical_onset_us_high": 20
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/golang/go/issues/83156",
+          "sample_kind": "Wall time under CPU oversubscription",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_p50_up_to_ms": 2.0,
+          "cpu_work_ms": 1.0
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/golang/go/issues/83156",
+          "sample_kind": "Reporter’s tick-change diagnostic",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "paced_voluntary_switches_per_call": 0.0,
+          "reported_versions": [
+            "go1.27.4",
+            "tip"
+          ]
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/proc.go#L3364-L3366",
+          "sample_kind": "Fresh scheduling tick through execute",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "advances_tick_on_new_time_slice": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/proc.go#L5083-L5096",
+          "sample_kind": "Idle processor acquired on syscall return",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "advances_tick_in_this_branch": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/proc.go#L6677-L6681",
+          "sample_kind": "Monitor preemption threshold",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "time_slice_ms": 10
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/proc.go#L6711-L6716",
+          "sample_kind": "Monitor uses age of unchanged tick",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preemption_requested_on_expired_observation": true
+        },
+        {
+          "id": 12,
+          "source": "https://go-review.googlesource.com/c/go/+/865802/2",
+          "sample_kind": "Change author’s locked-goroutine benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "platform": "windows/amd64",
+          "calls": 200,
+          "before_preemptions": 192,
+          "after_preemptions": 0
+        },
+        {
+          "id": 13,
+          "source": "https://go-review.googlesource.com/c/go/+/865802/2",
+          "sample_kind": "Change author’s locked-goroutine benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "platform": "linux/amd64",
+          "calls": 200,
+          "before_preemptions": 197,
+          "after_preemptions": 1
+        },
+        {
+          "id": 14,
+          "source": "https://go-review.googlesource.com/c/go/+/865802/2",
+          "sample_kind": "Voluntary switches in the Linux change review benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before_per_call": 0.97,
+          "after_per_call": 0.01,
+          "calls": 200
+        },
+        {
+          "id": 15,
+          "source": "https://go-review.googlesource.com/c/go/+/865802/2",
+          "sample_kind": "Time-slice change for issue 83156",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "status": "NEW",
+          "patchset": 2
+        },
+        {
+          "id": 16,
+          "source": "https://go-review.googlesource.com/c/go/+/866745/2",
+          "sample_kind": "Separate change for a different callback path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "status": "MERGED",
+          "target_issue": 83298
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 50-call runtime trace is reported in aggregate. No raw trace was attached and the application was not run locally. The 200-call comparison is a separate locked-goroutine benchmark. The merged change for issue 83298 addresses a different path. The change for 83156 remains under review.",
+  "upstream_comment_sha256": {
+    "https://github.com/golang/go/issues/83156#issuecomment-7089696003": "a8e73b9edfa15f7410dad92cdc82e85fa1e9435fbf0ba00d0d34f4e642e70c6e",
+    "https://github.com/golang/go/issues/83156#issuecomment-7089739459": "56168a224c2dd5dfbfc59da3fce6f315a5b3dbc0a43ca4ac27f43f04ffa3bc27"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "go1.27.4": "7b2881024c95a11ddb86663a616340aa3a88b67f"
+  },
+  "gerrit_changes": [
+    {
+      "number": 865802,
+      "patchset": 2,
+      "revision": "a4b3ec71c3bf680459ea3865865b3b64a14ae838",
+      "url": "https://go-review.googlesource.com/c/go/+/865802/2",
+      "status": "NEW",
+      "status_updated": "2026-12-05 12:42:43.000000000",
+      "issue_comment": "https://github.com/golang/go/issues/83156#issuecomment-7089696003",
+      "commit_message_sha256": "7a83c485eb1243a6407cc242ffc2598644658fd0c2ae58284f4489ab3b82c056"
+    },
+    {
+      "number": 866745,
+      "patchset": 2,
+      "revision": "a7022b700e5f0ceeeeef843756aeabf22a76e496",
+      "url": "https://go-review.googlesource.com/c/go/+/866745/2",
+      "status": "MERGED",
+      "status_updated": "2026-11-27 10:13:34.000000000",
+      "issue_comment": "https://github.com/golang/go/issues/83156#issuecomment-7089739459",
+      "commit_message_sha256": "9b64be878b13c07001dc8acbe4baa2b6f096c64b5150a0f9ba26e9097a020acc"
+    }
+  ]
+}
