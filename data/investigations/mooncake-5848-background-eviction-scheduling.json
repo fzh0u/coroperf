@@ -1,0 +1,224 @@
+{
+  "checked_at": "2026-12-06T05:19:58.101442+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--5848",
+  "source_discovery_commit": "752d957edc68db1d09ade9c4c5e65463c1717cb1",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The background DRAM eviction worker used to sleep for 10 ms after every round, including a round that had freed memory while usage was still above target. Merged PR 5830 lets such a worker continue immediately and makes idle waits wakeable. In the separate below-watermark benchmark, median goodput rose from 43.65 to 48.81 GB/s over four runs per variant, while p99 latency fell from 1.69 to 1.63 ms. The steady-state throughput ranges overlap. This comparison does not isolate how much of the observed difference came from removing the sleep.",
+    "zh-CN": "旧版后台内存回收线程每轮结束都固定休眠 10 毫秒，上一轮已释放内存而用量仍高于目标时也要等待。已合入的 PR #5830 让线程此时立即开始下一轮，空闲时则等待通知或定时唤醒。另一组低于回收水位的稳态基准中，每个版本测 4 次，有效吞吐中位数从 43.65 升至 48.81 GB/s，P99 延迟从 1.69 降至 1.63 毫秒。两组吞吐范围有重叠，这组对照无法单独量出取消休眠对吞吐变化的贡献。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/5848",
+  "source_issue_body_sha256": "c67932a6c4553a546a6c3d2b6c5f7e74d5c0a24ac326545911a16e1d43c401b7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-30T12:30:15Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The pre-merge source and merged coordinator establish the fixed scheduling delay and the condition that now skips it. The separately reported baseline comparison supplies normal-load goodput and latency.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/92cb15ea419a0c3a491771e3c64b223f6157bfa1/mooncake-store/include/master_service.h#L1669-L1672",
+      "file_sha256": "11dd819ba70cfc92589563f71057cd4f9a17fa221b05c4756dc49172772ba6fd",
+      "scope": "The old source defines the eviction-loop sleep as ten milliseconds."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/92cb15ea419a0c3a491771e3c64b223f6157bfa1/mooncake-store/src/master_service.cpp#L9622-L9629",
+      "file_sha256": "cde5de07dd40f1ecec452f5c1ef358d074d905d955a63af7ff45ab205eca102b",
+      "scope": "The old worker sleeps at the end of the loop before it can check for further work."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/8711b303a21c83a9305f476a019d5593b17cc2e0/mooncake-store/src/master_service.cpp#L9673-L9677",
+      "file_sha256": "b05f60d4d76063c755a49570265244f178d67bd5c1978a0e6e7934375229c36a",
+      "scope": "The merged worker checks whether memory was freed and usage still exceeds its target before scheduling the next round."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/8711b303a21c83a9305f476a019d5593b17cc2e0/mooncake-store/src/eviction/coordinator.cpp#L47-L54",
+      "file_sha256": "4e9728b3dcaed492c940b81728d3c4e167248b96551851e985253a0629d7294a",
+      "scope": "When productive draining should continue, the coordinator returns immediately."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/8711b303a21c83a9305f476a019d5593b17cc2e0/mooncake-store/src/eviction/coordinator.cpp#L83-L86",
+      "file_sha256": "4e9728b3dcaed492c940b81728d3c4e167248b96551851e985253a0629d7294a",
+      "scope": "An idle wait can end on a pending wakeup or its deadline."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/46e3496da0eabd1dd1a354321d1c4c3c2965b17c/mooncake-store/src/eviction/coordinator.cpp#L47-L54",
+      "file_sha256": "e2309dbd4da83fbcf3c656b4871f47148f0e6439ec8d73eeecae58e06399f049",
+      "scope": "The benchmark revision already has the immediate continuation path."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake Store background DRAM eviction and a two-node H200 steady-state comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5848",
+          "sample_kind": "Background eviction scheduling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "unconditional_sleep_per_loop_ms": 10,
+          "issue_reported_needless_wait_between_productive_rounds": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5830",
+          "sample_kind": "Upstream change merged",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "commit": "8711b303a21c83a9305f476a019d5593b17cc2e0",
+          "merged_at": "2026-11-30T11:37:57Z",
+          "benchmark_build": "46e3496da0eabd1dd1a354321d1c4c3c2965b17c"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5848",
+          "sample_kind": "Steady-state comparison design",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "environment": "two H200 nodes",
+          "load_case": "steady_below_hwm_1mb",
+          "interleaving": "ABBA",
+          "blocks": 2,
+          "runs_per_variant": 4
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5830",
+          "sample_kind": "Below-watermark steady-state benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "stock",
+          "goodput_median_gb_s": 43.65,
+          "goodput_min_gb_s": 41.94,
+          "goodput_max_gb_s": 47.09,
+          "p50_ms": 1.46,
+          "p99_ms": 1.69
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5830",
+          "sample_kind": "Below-watermark steady-state benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "PR 46e3496",
+          "goodput_median_gb_s": 48.81,
+          "goodput_min_gb_s": 44.74,
+          "goodput_max_gb_s": 50.65,
+          "p50_ms": 1.38,
+          "p99_ms": 1.63
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5830",
+          "sample_kind": "Descriptive comparison of the reported medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "goodput_change_pct": 11.8,
+          "p99_change_ms": -0.06,
+          "isolated_contribution_of_sleep_removal_measured": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5848",
+          "sample_kind": "Upstream test report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "coordinator_tests_passed": 7,
+          "coordinator_tests_total": 7,
+          "eviction_scenario_tests_passed": 82,
+          "eviction_scenario_tests_total": 82
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/92cb15ea419a0c3a491771e3c64b223f6157bfa1/mooncake-store/include/master_service.h#L1669-L1672",
+          "sample_kind": "Versioned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old source defines the eviction-loop sleep as ten milliseconds."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/92cb15ea419a0c3a491771e3c64b223f6157bfa1/mooncake-store/src/master_service.cpp#L9622-L9629",
+          "sample_kind": "Versioned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old worker sleeps at the end of the loop before it can check for further work."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/8711b303a21c83a9305f476a019d5593b17cc2e0/mooncake-store/src/master_service.cpp#L9673-L9677",
+          "sample_kind": "Versioned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged worker checks whether memory was freed and usage still exceeds its target before scheduling the next round."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/8711b303a21c83a9305f476a019d5593b17cc2e0/mooncake-store/src/eviction/coordinator.cpp#L47-L54",
+          "sample_kind": "Versioned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "When productive draining should continue, the coordinator returns immediately."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/8711b303a21c83a9305f476a019d5593b17cc2e0/mooncake-store/src/eviction/coordinator.cpp#L83-L86",
+          "sample_kind": "Versioned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An idle wait can end on a pending wakeup or its deadline."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/46e3496da0eabd1dd1a354321d1c4c3c2965b17c/mooncake-store/src/eviction/coordinator.cpp#L47-L54",
+          "sample_kind": "Versioned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The benchmark revision already has the immediate continuation path."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 13,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 10 ms value applies to the programmed inter-round sleep. The steady-state table reports aggregate results over four runs per variant, with no confidence interval or isolated attribution to one code change.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "First parent of merged PR 5830": "92cb15ea419a0c3a491771e3c64b223f6157bfa1",
+    "Merged PR 5830": "8711b303a21c83a9305f476a019d5593b17cc2e0",
+    "PR benchmark build 46e3496": "46e3496da0eabd1dd1a354321d1c4c3c2965b17c"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/5830",
+    "merged": true,
+    "merged_at": "2026-11-30T11:37:57Z",
+    "merge_commit": "8711b303a21c83a9305f476a019d5593b17cc2e0",
+    "parent": "92cb15ea419a0c3a491771e3c64b223f6157bfa1",
+    "body_sha256": "4338db6e00340f935bdde6aebc87f64223aad32d1262c21e134b150eeca66b90"
+  }
+}

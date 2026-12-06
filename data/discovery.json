@@ -14,9 +14,9 @@
   "execution_policy": "Read-only metadata collection. No issue code, linked commands or reproductions are executed.",
   "counts": {
     "no_async_signal": 437,
-    "excluded_after_review": 278,
+    "excluded_after_review": 279,
     "external_environment_required": 48,
-    "needs_review": 587,
+    "needs_review": 586,
     "skipped_review": 175,
     "already_catalogued": 10,
     "component_reproduced": 4,
@@ -37202,12 +37202,11 @@
       "async_signal": true,
       "observed_at": "2026-12-06T04:03:17+00:00",
       "heat": 7.2136,
-      "status": "needs_review",
-      "reason": "Search candidate. CoroPerf applicability and reproduction are unverified.",
+      "status": "excluded_after_review",
+      "reason": "Mooncake merged PR 5830. The pre-merge loop slept after each eviction round, while the merged coordinator immediately continues a productive round when memory remains above target.",
       "query_kinds": [
         "discussion-depth"
-      ],
-      "coverage_rank": 582
+      ]
     },
     {
       "id": "kvcache-ai--mooncake--6094",
@@ -37256,7 +37255,7 @@
       "query_kinds": [
         "recent"
       ],
-      "coverage_rank": 585
+      "coverage_rank": 582
     },
     {
       "id": "kvcache-ai--mooncake--6106",
@@ -37283,7 +37282,7 @@
       "query_kinds": [
         "recent"
       ],
-      "coverage_rank": 587
+      "coverage_rank": 585
     },
     {
       "id": "kvcache-ai--mooncake--6116",
@@ -49050,12 +49049,11 @@
     "kvcache-ai--mooncake--5741",
     "npgsql--npgsql--6775",
     "ai-dynamo--dynamo--19686",
-    "kvcache-ai--mooncake--5848",
+    "kvcache-ai--mooncake--6105",
     "npgsql--npgsql--6790",
     "ai-dynamo--dynamo--19952",
-    "kvcache-ai--mooncake--6105",
-    "ai-dynamo--dynamo--20122",
-    "kvcache-ai--mooncake--6106"
+    "kvcache-ai--mooncake--6106",
+    "ai-dynamo--dynamo--20122"
   ],
   "review_decisions": {
     "apache--datafusion--26862": {
@@ -84489,6 +84487,16 @@
         "https://fzh0u.github.io/coroperf/data/investigations/mysqlconnector-1286-async-transaction-round-trips.json"
       ],
       "reviewed_at": "2026-12-06T05:08:30.723941+00:00"
+    },
+    "kvcache-ai--mooncake--5848": {
+      "status": "excluded_after_review",
+      "reason": "Mooncake merged PR 5830. The pre-merge loop slept after each eviction round, while the merged coordinator immediately continues a productive round when memory remains above target.",
+      "reason_zh": "Mooncake 已合入 PR #5830。旧版每轮回收后都休眠，修复后的协调器在已释放内存且用量仍高于目标时会立即继续回收。",
+      "sources": [
+        "https://github.com/kvcache-ai/Mooncake/issues/5848",
+        "https://fzh0u.github.io/coroperf/data/investigations/mooncake-5848-background-eviction-scheduling.json"
+      ],
+      "reviewed_at": "2026-12-06T05:19:58.101442+00:00"
     }
   },
   "supplemental_records": [
@@ -93905,6 +93913,15 @@
       "summary_zh": "上游原型让预填充每次推进一组解码器层，同时允许已有请求通过全部层继续解码。在两张 A100 上，Qwen3-30B-A3B 以双卡张量并行处理每秒 1.3 个 arXiv 请求时，512-token 分块的平均首 token 延迟为 154.18 秒，后续 token 间隔 P99 为 93 毫秒。8,192-token 分块的两项指标为 0.88 秒和 441 毫秒。按层组调度时为 3.20 秒和 56 毫秒，600 个请求全部达到首 token 和逐 token 延迟目标。按已公布的达标率比较，分层方案在 18 组对照中均高于 8,192-token 分块。与 512-token 分块相比，10 组更高、7 组持平、1 组略低。每个配置仅运行一次，专家权重重复加载的耗时尚未单独测量。",
       "path": "data/investigations/vllm-62689-layered-prefill-scheduling-latency.json",
       "checked_at": "2026-12-06T05:14:21.093060+00:00"
+    },
+    {
+      "id": "mooncake-5848-background-eviction-scheduling",
+      "title": "Mooncake #5848 · A fixed sleep delayed the next background eviction round",
+      "title_zh": "Mooncake #5848 · 固定休眠推迟了下一轮后台内存回收",
+      "summary": "The background DRAM eviction worker used to sleep for 10 ms after every round, including a round that had freed memory while usage was still above target. Merged PR 5830 lets such a worker continue immediately and makes idle waits wakeable. In the separate below-watermark benchmark, median goodput rose from 43.65 to 48.81 GB/s over four runs per variant, while p99 latency fell from 1.69 to 1.63 ms. The steady-state throughput ranges overlap. This comparison does not isolate how much of the observed difference came from removing the sleep.",
+      "summary_zh": "旧版后台内存回收线程每轮结束都固定休眠 10 毫秒，上一轮已释放内存而用量仍高于目标时也要等待。已合入的 PR #5830 让线程此时立即开始下一轮，空闲时则等待通知或定时唤醒。另一组低于回收水位的稳态基准中，每个版本测 4 次，有效吞吐中位数从 43.65 升至 48.81 GB/s，P99 延迟从 1.69 降至 1.63 毫秒。两组吞吐范围有重叠，这组对照无法单独量出取消休眠对吞吐变化的贡献。",
+      "path": "data/investigations/mooncake-5848-background-eviction-scheduling.json",
+      "checked_at": "2026-12-06T05:19:58.101442+00:00"
     }
   ],
   "deferred_registry": [
@@ -121345,16 +121362,17 @@
     "previous_observed_at": "2026-12-06T02:12:05+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-06T05:14:59+00:00",
+  "ledger_refreshed_at": "2026-12-06T05:20:38+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-06T05:14:59+00:00",
+    "assembled_at": "2026-12-06T05:20:38+00:00",
     "comparison_reported_at": "2026-12-06T04:14:31+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1399,
+    "review_decisions": 1400,
     "new_review_decision_ids": [
       "apache--datafusion--9148",
+      "kvcache-ai--mooncake--5848",
       "mysql-net--mysqlconnector--1286",
       "psycopg--psycopg--230",
       "reactor--reactor-core--943",
