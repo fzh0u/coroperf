@@ -1,0 +1,257 @@
+{
+  "checked_at": "2026-12-06T07:31:00.025908+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--900",
+  "source_discovery_commit": "c67920b2d64ddffa9af4a656e339d1ab04dc305e",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The Boost 1.77 example pairs a coroutine that throws immediately with a one-second steady timer. The awaitable OR operator waits for the first successful completion. The exception leaves the timer running. When the timer expires normally, its branch supplies the result. The reporter observed the wait; one second is the configured deadline, with no measured elapsed time in the issue. A follow-up example uses wait_for_one to request cancellation of the timer on the first completion, including failure. The upstream API proposal is open.",
+    "zh-CN": "在 Boost 1.77 的原例中，左侧协程立即抛出异常，右侧是设为 1 秒的定时器。协程的 || 运算符等待第一个成功完成的操作，左侧的异常不会取消定时器。定时器正常到期后，组合操作返回右侧的结果。报告者观察到了这段等待；1 秒是配置值，原帖未给出实测耗时。讨论中的另一个示例显式使用 wait_for_one，首个操作结束时即向另一个操作请求取消，包括以异常结束的情况。上游的 API 提案仍然开放。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/900",
+  "source_issue_body_sha256": "fe7d66d48b78836659285ab7c0ca937e19b0be84a6894fe29049e961659fad88",
+  "upstream_state": "open",
+  "upstream_updated_at": "2022-02-07T07:59:40Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original example, the operator’s first-success condition and the group completion source establish why the timer remains pending after the left coroutine throws.",
+  "source_lines": [
+    {
+      "url": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/awaitable_operators.hpp#L252-L265",
+      "file_sha256": "1478782390a94b0a0457de5cc829d30d3c0de2bc2e2a5327be98823f8836799b",
+      "scope": "The operator for two void awaitables spawns both in a parallel group with a first-success cancellation condition."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/impl/co_spawn.hpp#L156-L165",
+      "file_sha256": "fe7a8aa985eb6ae9563e031ad38b4d7c297bfa799b0ad314b82c43b00ef380a8",
+      "scope": "The spawned void operation captures an exception when its coroutine throws."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/impl/co_spawn.hpp#L167-L181",
+      "file_sha256": "fe7a8aa985eb6ae9563e031ad38b4d7c297bfa799b0ad314b82c43b00ef380a8",
+      "scope": "The spawned operation passes its exception pointer to the completion handler."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/cancellation_condition.hpp#L93-L101",
+      "file_sha256": "da95d2bb17e5ba61915a96de6ccd65202120e6da420d0d974edb04b4003b8c3e",
+      "scope": "A nonempty exception pointer requests no cancellation under the first-success condition."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/impl/parallel_group.hpp#L203-L214",
+      "file_sha256": "315abff16e0982291fd127616a49fda9b0ac9c289ddaa2fe38a766be30f78d67",
+      "scope": "The group records completion order and evaluates the cancellation condition on each operation’s result."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/impl/parallel_group.hpp#L217-L228",
+      "file_sha256": "315abff16e0982291fd127616a49fda9b0ac9c289ddaa2fe38a766be30f78d67",
+      "scope": "When requested, cancellation is signalled to the other operations. The group dispatches its completion only after the last outstanding operation completes."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/awaitable_operators.hpp#L267-L275",
+      "file_sha256": "1478782390a94b0a0457de5cc829d30d3c0de2bc2e2a5327be98823f8836799b",
+      "scope": "If the left operand fails first and the timer later succeeds, the operator returns the timer’s alternative."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/cancellation_condition.hpp#L43-L57",
+      "file_sha256": "da95d2bb17e5ba61915a96de6ccd65202120e6da420d0d974edb04b4003b8c3e",
+      "scope": "The first-completion condition requests cancellation on either an error or a success. This differs from the condition used by the operator."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Boost.Asio 1.77; the three linked Compiler Explorer configurations select Boost 1.77 and GCC g112",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/900",
+          "sample_kind": "Reported asynchronous wait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "left_operand": "failing operation",
+          "right_operand": "steady timer",
+          "reported_completion": "after timer expiry",
+          "measured_duration_reported": false
+        },
+        {
+          "id": 2,
+          "source": "https://godbolt.org/z/YYs87vave",
+          "sample_kind": "Upstream Compiler Explorer configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example": "original",
+          "configured_timer_ms": 1000,
+          "boost": "1.77",
+          "compiler_id": "g112",
+          "actual_elapsed_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://godbolt.org/z/6d49591ns",
+          "sample_kind": "Upstream Compiler Explorer configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example": "exception-as-result",
+          "configured_timer_ms": 1000,
+          "boost": "1.77",
+          "compiler_id": "g112",
+          "actual_elapsed_ms": null
+        },
+        {
+          "id": 4,
+          "source": "https://godbolt.org/z/Ga3KrW65K",
+          "sample_kind": "Upstream Compiler Explorer configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example": "first-completion",
+          "configured_timer_ms": 1000,
+          "boost": "1.77",
+          "compiler_id": "g112",
+          "actual_elapsed_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/chriskohlhoff/asio/issues/900#issuecomment-919022867",
+          "sample_kind": "Reporter’s follow-up on representing failure as a value",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "acknowledges_workaround": true,
+          "elapsed_time_supplied": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/chriskohlhoff/asio/issues/900#issuecomment-942628179",
+          "sample_kind": "Alternative suggested upstream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "group_condition": "wait_for_one",
+          "trigger": "first completion",
+          "semantics": "requests cancellation of remaining operations",
+          "elapsed_time_supplied": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/awaitable_operators.hpp#L252-L265",
+          "sample_kind": "Boost.Asio 1.77 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The operator for two void awaitables spawns both in a parallel group with a first-success cancellation condition."
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/impl/co_spawn.hpp#L156-L165",
+          "sample_kind": "Boost.Asio 1.77 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The spawned void operation captures an exception when its coroutine throws."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/impl/co_spawn.hpp#L167-L181",
+          "sample_kind": "Boost.Asio 1.77 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The spawned operation passes its exception pointer to the completion handler."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/cancellation_condition.hpp#L93-L101",
+          "sample_kind": "Boost.Asio 1.77 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A nonempty exception pointer requests no cancellation under the first-success condition."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/impl/parallel_group.hpp#L203-L214",
+          "sample_kind": "Boost.Asio 1.77 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The group records completion order and evaluates the cancellation condition on each operation’s result."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/impl/parallel_group.hpp#L217-L228",
+          "sample_kind": "Boost.Asio 1.77 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "When requested, cancellation is signalled to the other operations. The group dispatches its completion only after the last outstanding operation completes."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/awaitable_operators.hpp#L267-L275",
+          "sample_kind": "Boost.Asio 1.77 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "If the left operand fails first and the timer later succeeds, the operator returns the timer’s alternative."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/boostorg/asio/blob/71431fcedeaf04be372c9d2c357be164c2742c43/include/boost/asio/experimental/cancellation_condition.hpp#L43-L57",
+          "sample_kind": "Boost.Asio 1.77 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The first-completion condition requests cancellation on either an error or a success. This differs from the condition used by the operator."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 14,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The public examples include source code and compiler configuration. They supply no stored elapsed-time output. Asking for cancellation does not establish how long an outstanding operation takes to finish. No workload was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/chriskohlhoff/asio/issues/900#issuecomment-918566888": "16ef94eb920a5d1b5eaec927c1b8edb513b955f0e10cd8e67f938acf4f280c4b",
+    "https://github.com/chriskohlhoff/asio/issues/900#issuecomment-919022867": "de027f4588545170016a877bbf6286bd47341f4e96d120da493ae9cf58d06373",
+    "https://github.com/chriskohlhoff/asio/issues/900#issuecomment-942628179": "f5c29b79c0878f87aa1196afc374f6b150411087dbcd4de11dc8439e7eeebd37"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "Boost.Asio boost-1.77.0": "71431fcedeaf04be372c9d2c357be164c2742c43"
+  },
+  "upstream_examples": [
+    {
+      "url": "https://godbolt.org/z/YYs87vave",
+      "role": "original",
+      "compiler": "g112",
+      "boost": "1.77",
+      "source_sha256": "bb8a90706f615c5439fbfda8e31bda7c424d4855a15ed2d63ac2da59bdde0935"
+    },
+    {
+      "url": "https://godbolt.org/z/6d49591ns",
+      "role": "exception-as-result",
+      "compiler": "g112",
+      "boost": "1.77",
+      "source_sha256": "81972ca334c364b9b9d44af7e7582f868f65c2f73b836b1b43d02a0176c76ac8"
+    },
+    {
+      "url": "https://godbolt.org/z/Ga3KrW65K",
+      "role": "first-completion",
+      "compiler": "g112",
+      "boost": "1.77",
+      "source_sha256": "cf1a1be57fa62395f8f4643ab89afcaac8efc03d66f2f173fe75cee4277c44dc"
+    }
+  ]
+}
