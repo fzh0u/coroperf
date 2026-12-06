@@ -1,0 +1,282 @@
+{
+  "checked_at": "2026-12-06T07:19:23.542140+00:00",
+  "discovery_issue_id": "grpc--grpc-go--4527",
+  "source_discovery_commit": "e7e7ff2c31917db1d5409bd4e330c95406032bd8",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The Go 1.11.13 CI log records dial cancellation at +1.971616 ms, but the subtest failed after 10.04 s. At teardown, goroutine 388 was still in getaddrinfo. The Go source allows a caller to return on cancellation while the native lookup worker continues. The test’s leak checker polls every 50 ms for up to 10 s and then reports the remaining stack. This accounts for the delay after cancellation. Upstream closed the issue after dropping Go 1.11 from its test matrix. The log does not reveal what delayed the native lookup or when it finished.",
+    "zh-CN": "Go 1.11.13 的 CI 日志在 +1.971616 毫秒记录了拨号取消，子测试却直到 10.04 秒才失败。清理时，goroutine 388 仍停在系统名称查询 getaddrinfo。Go 允许调用方在取消后返回，执行本机查询的 goroutine 可以继续运行。测试清理器每 50 毫秒检查一次，最多等待 10 秒，随后报告剩余调用栈。这解释了拨号取消后的停顿。上游移除 Go 1.11 的测试覆盖后关闭了该项。系统查询为何耗时、何时返回，日志均未记录。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/4527",
+  "source_issue_body_sha256": "2821bd3f29ab24dca973ef6d536f1c59b7bd21f053e01adb0a9a3ab4fd433b3c",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-03-01T01:52:58Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The teardown error, single real goroutine stack, cancellation timestamp and ten-second leak checker establish the cause of the subtest delay and failure.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/clientconn_test.go#L628-L635",
+      "file_sha256": "4cd40afaa52facbda60d7475c8195d1bb76746e7b73d12395f9b0fdcfcd92493",
+      "scope": "The test dials a hostname with a one-minute minimum connect timeout and closes the connection when it returns."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/clientconn_test.go#L635-L640",
+      "file_sha256": "4cd40afaa52facbda60d7475c8195d1bb76746e7b73d12395f9b0fdcfcd92493",
+      "scope": "The assertion checks the stored option value without waiting one minute."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/clientconn.go#L1317-L1327",
+      "file_sha256": "f4df891300ea608b3f0e7bb4ad5cec63e8203c0b5c3e153c893b16b624b72e85",
+      "scope": "The transport is opened using a cancellable connection context. The error is logged at the same line cited in CI."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/b2967c0e5c5271bb4469e1f615fb85879ebd8a57/src/net/cgo_unix.go#L200-L203",
+      "file_sha256": "fe05177f55e01f052ce0b2cd54e02c67481e75fefcd941744bc157921f7a91c8",
+      "scope": "The lookup worker calls the native-name lookup wrapper and sends the result when it returns."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/b2967c0e5c5271bb4469e1f615fb85879ebd8a57/src/net/cgo_unix.go#L205-L216",
+      "file_sha256": "fe05177f55e01f052ce0b2cd54e02c67481e75fefcd941744bc157921f7a91c8",
+      "scope": "With a cancellable context the caller can return on cancellation while its worker is still inside the native lookup."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/b2967c0e5c5271bb4469e1f615fb85879ebd8a57/src/net/cgo_unix.go#L138-L150",
+      "file_sha256": "fe05177f55e01f052ce0b2cd54e02c67481e75fefcd941744bc157921f7a91c8",
+      "scope": "The worker enters the operating-system resolver through cgo."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/internal/grpctest/grpctest.go#L53-L62",
+      "file_sha256": "14ee600866c3e84aabe7629169968db12144ae9f7d84a3a254392753f1bcae3a",
+      "scope": "Test teardown runs the goroutine check and logs when a failure disables later checks."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/internal/leakcheck/leakcheck.go#L80-L88",
+      "file_sha256": "9072e78090b71491698bace4496a7059af18173a05af181aedfa88cb9f092326",
+      "scope": "The checker filters a snapshot of all running goroutines."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/internal/leakcheck/leakcheck.go#L98-L110",
+      "file_sha256": "9072e78090b71491698bace4496a7059af18173a05af181aedfa88cb9f092326",
+      "scope": "While goroutines remain, the checker polls every 50 ms. At the deadline it reports the remaining stacks."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/internal/leakcheck/leakcheck.go#L114-L119",
+      "file_sha256": "9072e78090b71491698bace4496a7059af18173a05af181aedfa88cb9f092326",
+      "scope": "The default teardown grace period is ten seconds."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "gRPC-Go CI on Go 1.11.13; Go release source and matching source files on both sides of gRPC-Go PR 4507",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/issues/4527",
+          "sample_kind": "Separate elapsed-time scopes from the failing CI log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "subtest_seconds": 10.04,
+          "parent_test_seconds": 24.91,
+          "package_seconds": 39.556,
+          "go_version": "1.11.13"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/issues/4527",
+          "sample_kind": "Channel shut down",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "elapsed_since_log_origin": 118.601,
+          "unit": "µs"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/issues/4527",
+          "sample_kind": "Subchannel shut down",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "elapsed_since_log_origin": 1.398511,
+          "unit": "ms"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/issues/4527",
+          "sample_kind": "Dial returned cancellation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "elapsed_since_log_origin": 1.971616,
+          "unit": "ms"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/issues/4527",
+          "sample_kind": "Remaining goroutine in the teardown stack sample",
+          "capture_reason": "sample",
+          "coroutine_id": "388",
+          "frames": [
+            "net._C2func_getaddrinfo",
+            "net.cgoLookupIPCNAME.func1",
+            "net.cgoLookupIPCNAME",
+            "net.cgoIPLookup"
+          ],
+          "reported_state": "syscall",
+          "creator_function": "net.cgoLookupIP",
+          "creator_goroutine_id_supplied": false,
+          "lookup_completion_time_known": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/grpc/grpc-go/issues/4527#issuecomment-897222093",
+          "sample_kind": "Maintainer follow-up on runtime coverage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "flakiness_observed_by_maintainer_on": "Go 1.11",
+          "later_go_version_specified": false,
+          "timings_supplied": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/grpc/grpc-go/issues/4527#issuecomment-910517463",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "go_1_11_tests_removed": true,
+          "resolver_change_verified": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/clientconn_test.go#L628-L635",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The test dials a hostname with a one-minute minimum connect timeout and closes the connection when it returns."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/clientconn_test.go#L635-L640",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The assertion checks the stored option value without waiting one minute."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/clientconn.go#L1317-L1327",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The transport is opened using a cancellable connection context. The error is logged at the same line cited in CI."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/golang/go/blob/b2967c0e5c5271bb4469e1f615fb85879ebd8a57/src/net/cgo_unix.go#L200-L203",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The lookup worker calls the native-name lookup wrapper and sends the result when it returns."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/golang/go/blob/b2967c0e5c5271bb4469e1f615fb85879ebd8a57/src/net/cgo_unix.go#L205-L216",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "With a cancellable context the caller can return on cancellation while its worker is still inside the native lookup."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/golang/go/blob/b2967c0e5c5271bb4469e1f615fb85879ebd8a57/src/net/cgo_unix.go#L138-L150",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker enters the operating-system resolver through cgo."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/internal/grpctest/grpctest.go#L53-L62",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Test teardown runs the goroutine check and logs when a failure disables later checks."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/internal/leakcheck/leakcheck.go#L80-L88",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The checker filters a snapshot of all running goroutines."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/internal/leakcheck/leakcheck.go#L98-L110",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "While goroutines remain, the checker polls every 50 ms. At the deadline it reports the remaining stacks."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/grpc/grpc-go/blob/d436c6156f0a2127586f4dbff45b0780ee5614b3/internal/leakcheck/leakcheck.go#L114-L119",
+          "sample_kind": "Pinned Go or gRPC-Go source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The default teardown grace period is ten seconds."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 17,
+      "attributed_observations": 1,
+      "instances": 1,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The API for the original check run returned HTTP 404, so the copied CI log supplies the runtime evidence. The gRPC-Go reference files match on the PR head and base; the exact tested SHA is unavailable. The log supplies no resolver completion, name-service configuration, or parent goroutine ID. The closure changed CI coverage. No local CI workload or hostname lookup was executed.",
+  "upstream_comment_sha256": {
+    "https://github.com/grpc/grpc-go/issues/4527#issuecomment-897222093": "0c5d1c182a15c0ae428c8249c8cc90b71628fe76868948b3f7f0ed3018852b6f",
+    "https://github.com/grpc/grpc-go/issues/4527#issuecomment-910517463": "df691cf5db828159e9c3c77ec67466826cb6501127f82069f38d1028962604de"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "gRPC-Go PR 4507 head reference": "d436c6156f0a2127586f4dbff45b0780ee5614b3",
+    "gRPC-Go PR 4507 base reference": "5c164e2b8f227a29f4aa6b2de3afb2afa38880ba",
+    "Go go1.11.13": "b2967c0e5c5271bb4469e1f615fb85879ebd8a57"
+  },
+  "source_reference": {
+    "pr": "https://github.com/grpc/grpc-go/pull/4507",
+    "original_check_run_id": 2776598792,
+    "check_run_api_status": 404,
+    "exact_ci_sha_verified": false,
+    "identical_pr_head_and_base_files": [
+      "clientconn_test.go",
+      "clientconn.go",
+      "internal/grpctest/grpctest.go",
+      "internal/leakcheck/leakcheck.go"
+    ]
+  }
+}
