@@ -1,0 +1,129 @@
+{
+  "checked_at": "2026-12-06T00:12:52.911790+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--370",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The script completed its SELECT and released the borrowed connection, but the process stayed alive. The pool keeps the socket open so another borrower can reuse it. The historical source puts an idle connection on the free list and takes it back on the next checkout. Pool shutdown ends the underlying connections. The thread identifies an idle open connection, with no measurement of query duration or CPU use.",
+    "zh-CN": "定时任务中的 SELECT 已完成，回调也归还了连接，但进程仍在运行。维护者指出，连接池会保留打开的套接字供下次借用。当时的源码显示，没有等待者时，release() 将连接放入空闲列表，下一次获取连接时可直接取出。pool.end() 才会结束池中持有的连接。上游没有报告查询耗时或 CPU 占用。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/370",
+  "source_issue_body_sha256": "d39ace7e09005d45919a1f9a39e420f33429e46c420b7f3885cb3f42bd647011",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2016-08-15T15:54:09Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter’s callback, the maintainer’s explanation and the pool release and shutdown paths identify what kept the process alive.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/26748034feef277d56f5d97907c4790591f307ec/lib/pool_connection.js#L20-L26",
+      "file_sha256": "6f47d9b22c8e537e94d4c01fe3da08be295a395799cf1a5b98c41ab1792d76fc",
+      "scope": "A pooled connection delegates release to the owning pool."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/26748034feef277d56f5d97907c4790591f307ec/lib/pool.js#L82-L88",
+      "file_sha256": "6c0f66cadb06becd11c18455388268a9ab58aa9b0b41e3aa9d635af53153c679",
+      "scope": "Release hands the connection to a waiter or stores it on the free list."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/26748034feef277d56f5d97907c4790591f307ec/lib/pool.js#L30-L38",
+      "file_sha256": "6c0f66cadb06becd11c18455388268a9ab58aa9b0b41e3aa9d635af53153c679",
+      "scope": "The next checkout may take the existing idle connection."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/26748034feef277d56f5d97907c4790591f307ec/lib/pool.js#L117-L124",
+      "file_sha256": "6c0f66cadb06becd11c18455388268a9ab58aa9b0b41e3aa9d635af53153c679",
+      "scope": "Ending the pool calls the physical end operation for its connections."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "Node.js cron script and mysql2 default branch at report creation in August 2016",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/370",
+          "sample_kind": "Cron script report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example_queries": 1,
+          "query_callback_completed": true,
+          "release_called": true,
+          "process_exit_observed_after_release": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/issues/370#issuecomment-239018787",
+          "sample_kind": "Maintainer diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_keeps_released_connection_open": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/26748034feef277d56f5d97907c4790591f307ec/lib/pool_connection.js#L20-L26",
+          "sample_kind": "Pooled connection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release_delegates_to_pool": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/26748034feef277d56f5d97907c4790591f307ec/lib/pool.js#L82-L88",
+          "sample_kind": "Release without waiter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connection_added_to_free_list": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/blob/26748034feef277d56f5d97907c4790591f307ec/lib/pool.js#L30-L38",
+          "sample_kind": "Subsequent checkout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reuses_idle_connection": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sidorares/node-mysql2/blob/26748034feef277d56f5d97907c4790591f307ec/lib/pool.js#L117-L124",
+          "sample_kind": "Pool shutdown",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ends_underlying_connections": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report does not name the installed version. Source was matched to the default branch at report creation. No wall time or handle profile was supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/sidorares/node-mysql2/issues/370#issuecomment-239018787": "0f6d1942b26525580f870702e9864ad231623f1a99f5f5b4efbb0231e711c944"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "default branch at report creation": "26748034feef277d56f5d97907c4790591f307ec"
+  },
+  "source_snapshot": {
+    "report_created_at": "2016-08-10T15:04:59Z",
+    "commit_date": "2016-08-10T13:38:42+10:00",
+    "commit": "26748034feef277d56f5d97907c4790591f307ec"
+  }
+}

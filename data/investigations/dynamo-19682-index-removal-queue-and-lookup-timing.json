@@ -1,0 +1,126 @@
+{
+  "checked_at": "2026-12-06T00:13:35.003448+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--19682",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the inspected Concurrent indexer, with approximate LRU disabled, removing one non-final data-parallel rank queues work and returns before the worker lane confirms completion. Overlap lookups read the index on the caller’s thread. A lookup can therefore still see the removed rank in the interval between enqueue and execution. Whole-worker removal waits for lane replies. The contributor proposed the same completion guarantee for rank removal. The report supplies code-level ordering and no measured delay, frequency or throughput impact.",
+    "zh-CN": "报告检查了关闭近似 LRU 的 Concurrent 索引器。如果一个 worker 还有其他数据并行 rank，注销其中一个 rank 只会将移除任务加入队列。查询直接在调用线程读取索引，因此在工作线程执行移除前，仍可能读到已注销的 rank。注销整个 worker 则等待工作线程确认完成。贡献者随后提出让单个 rank 的移除也等待确认。上游仅给出了执行顺序，没有测量这段间隔的时长、出现频率或吞吐影响。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/19682",
+  "source_issue_body_sha256": "7b18225b51df8671b1137ffc93b26451b82dd79184ce5696412aedd43ee79575",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-02T09:37:50Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Pinned source establishes the completion gap for the specified backend configuration. The issue presents code inspection and the contributor’s proposed scope.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/registry.rs#L571-L578",
+      "file_sha256": "88d6e8af2a1bb32dd9eabbde8bdc13a4d09bd95ea07a20abacfa66e743f0b995",
+      "scope": "The remaining-ranks branch awaits the indexer’s rank-specific removal call."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-indexer/src/thread_pool.rs#L1406-L1416",
+      "file_sha256": "6624de88cadf09bac882cf930cc331ccdd5be553b26041e150a13ac33722dcdc",
+      "scope": "With approximate LRU disabled, this method queues the removal and returns without a lane completion reply."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-indexer/src/thread_pool.rs#L1380-L1388",
+      "file_sha256": "6624de88cadf09bac882cf930cc331ccdd5be553b26041e150a13ac33722dcdc",
+      "scope": "Whole-worker removal waits across mutation lanes."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-indexer/src/thread_pool.rs#L925-L938",
+      "file_sha256": "6624de88cadf09bac882cf930cc331ccdd5be553b26041e150a13ac33722dcdc",
+      "scope": "The whole-worker path collects and waits for individual lane replies."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-indexer/src/thread_pool.rs#L1346-L1352",
+      "file_sha256": "6624de88cadf09bac882cf930cc331ccdd5be553b26041e150a13ac33722dcdc",
+      "scope": "Lookup reads the overlap index inline on the caller’s thread."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Dynamo standalone Concurrent indexer at 5e30d6dd0e, non-final rank with approximate LRU disabled",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/registry.rs#L571-L578",
+          "sample_kind": "Non-final rank deregistration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_rank_specific_call": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-indexer/src/thread_pool.rs#L1406-L1416",
+          "sample_kind": "Concurrent indexer with approximate LRU disabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waits_for_rank_removal_to_be_applied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-indexer/src/thread_pool.rs#L1380-L1388",
+          "sample_kind": "Whole-worker path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waits_for_lane_completion": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-indexer/src/thread_pool.rs#L925-L938",
+          "sample_kind": "Whole-worker acknowledgement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "collects_lane_replies": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-indexer/src/thread_pool.rs#L1346-L1352",
+          "sample_kind": "Lookup path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runs_on_caller_thread": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/19682#issuecomment-7341072236",
+          "sample_kind": "Contributor follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "proposes_waiting_for_rank_lane": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Elapsed time depends on the worker lane. No deployment trace, timing benchmark or measured post-change result was supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/ai-dynamo/dynamo/issues/19682#issuecomment-7341072236": "77e2fbfd20ba973903554b80e476f192512e792d8124348d443cf2eba5cd6801"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "issue-inspected main revision": "5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0"
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "checked_at": "2026-12-06T00:12:53.550911+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--1679",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On Linux 5.0.0-31, the reporter’s local datagram receive stayed pending after read shutdown. Their blocking standard-library socket returned zero bytes, while the nonblocking socket returned WouldBlock. Tokio delegated shutdown to the underlying socket and mapped WouldBlock to Pending after clearing its cached readiness. A FreeBSD comparison returned zero bytes. The issue gives no duration or CPU samples for the pending receive.",
+    "zh-CN": "报告者在 Linux 5.0.0-31 上关闭本地域数据报套接字的读方向后，异步接收一直等待。其标准库对照中，阻塞读取返回 0 字节，非阻塞读取返回 WouldBlock。所引 Tokio 版本将关闭操作交给底层套接字，遇到 WouldBlock 就清除已缓存的可读状态并返回 Pending。另一位参与者在 FreeBSD 上读到了 0 字节。讨论没有给出等待时长或 CPU 采样。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/1679",
+  "source_issue_body_sha256": "5540b4c900fa53e7e8c5c06952dd12c006616c4764c9d2f56070c8abcf0c79a4",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-10-14T15:31:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The operating-system comparison and the revision-matched Tokio poll path account for why this local Linux receive can remain pending.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/cfc15617a5247ea780c32c85b7134b88b6de5845/tokio-net/src/uds/datagram.rs#L109-L122",
+      "file_sha256": "865801e3f16c3449343ebb27582754a99888b139e9587ae37c423058bd3a04fd",
+      "scope": "A would-block receive clears cached read readiness and returns Pending."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/cfc15617a5247ea780c32c85b7134b88b6de5845/tokio-net/src/uds/datagram.rs#L191-L195",
+      "file_sha256": "865801e3f16c3449343ebb27582754a99888b139e9587ae37c423058bd3a04fd",
+      "scope": "At the reported revision, shutdown delegates to the underlying socket."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Issue-linked Tokio revision cfc15617, Linux 5.0.0-31 and participant FreeBSD comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/1679",
+          "sample_kind": "Reported Linux behavior",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "os": "linux 5.0.0-31-generic",
+          "async_receive_completed_after_read_shutdown": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/1679#issuecomment-546070222",
+          "sample_kind": "Reporter’s standard-library comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "linux_blocking_result_bytes": 0,
+          "linux_nonblocking_result": "WouldBlock"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/1679#issuecomment-547119366",
+          "sample_kind": "Reporter’s syscall clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "linux_nonblocking_errno": "EAGAIN"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/1679#issuecomment-552544186",
+          "sample_kind": "Participant’s FreeBSD comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "recv_result_bytes": 0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/blob/cfc15617a5247ea780c32c85b7134b88b6de5845/tokio-net/src/uds/datagram.rs#L109-L122",
+          "sample_kind": "Tokio nonblocking receive path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clears_readiness_on_would_block": true,
+          "poll_result": "Pending"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/blob/cfc15617a5247ea780c32c85b7134b88b6de5845/tokio-net/src/uds/datagram.rs#L191-L195",
+          "sample_kind": "Historical shutdown path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "delegates_to_underlying_socket": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/1679#issuecomment-3402440877",
+          "sample_kind": "Maintainer’s October 2025 API note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokio_exposes_shutdown_method_at_comment_time": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The cases concern local Unix datagram sockets. Zero bytes is the returned byte count in the cited comparisons. No duration or CPU profile quantifies the pending operation.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/1679#issuecomment-546070222": "17b8e4e4ab87f9ffd3e6173f5cfcb39f48155d3d7782dd4e83445441d2922e79",
+    "https://github.com/tokio-rs/tokio/issues/1679#issuecomment-547119366": "73013b93cd4c44f4b22fb7d73fc19cd64002e211f9627060d0f4167761c052c1",
+    "https://github.com/tokio-rs/tokio/issues/1679#issuecomment-552544186": "993273f3398ba95717f4f17d832a6bea62061ddd39e47e0a08b660cc3bdfccfc",
+    "https://github.com/tokio-rs/tokio/issues/1679#issuecomment-3402440877": "e1518df2090c9860dfcbf05e18604c578b03a7b790258d4df6d939d6372562b9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 23,
+    "upstream_comment_count": 23
+  },
+  "source_versions": {
+    "report-linked master revision": "cfc15617a5247ea780c32c85b7134b88b6de5845"
+  }
+}

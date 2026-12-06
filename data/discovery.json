@@ -84630,6 +84630,26 @@
         "https://fzh0u.github.io/coroperf/data/investigations/asyncpg-1357-connection-setup-and-event-loop-cpu.json"
       ],
       "reviewed_at": "2026-12-06T00:02:35.069497+00:00"
+    },
+    "tokio-rs--tokio--1679": {
+      "status": "excluded_after_review",
+      "reason": "The historical Unix datagram receive clears readiness and returns Pending for WouldBlock. The upstream comparisons establish why the result differs by platform and blocking mode.",
+      "reason_zh": "当时的 Unix 数据报接收在遇到 WouldBlock 时会清除可读状态并返回 Pending。上游对照记录了不同平台及阻塞模式下的返回值。",
+      "sources": [
+        "https://github.com/tokio-rs/tokio/issues/1679",
+        "https://fzh0u.github.io/coroperf/data/investigations/tokio-1679-local-datagram-readiness-after-shutdown.json"
+      ],
+      "reviewed_at": "2026-12-06T00:12:53.550911+00:00"
+    },
+    "sidorares--node-mysql2--370": {
+      "status": "excluded_after_review",
+      "reason": "The application returned the connection to a reusable pool after the query. The maintainer and historical source distinguish release from pool shutdown.",
+      "reason_zh": "查询完成后，应用将连接归还给可复用的连接池。维护者和当时的源码均确认，归还连接会保留套接字，关闭整个池才结束池中连接。",
+      "sources": [
+        "https://github.com/sidorares/node-mysql2/issues/370",
+        "https://fzh0u.github.io/coroperf/data/investigations/mysql2-370-idle-pool-connection-and-process-exit.json"
+      ],
+      "reviewed_at": "2026-12-06T00:12:52.911790+00:00"
     }
   },
   "supplemental_records": [
@@ -93254,6 +93274,42 @@
       "summary_zh": "该部署使用 Mooncake 0.3.14，共两个节点，每个节点保留 160 GB 内存段。主控端的存活超时和疑似离线等待期均配置为 300 秒。走超时清理路径时，第一段到期后才开始计算第二段，客户端转为离线后才安排卸载。报告给出的两条日志时间是 08:01:45 标记疑似离线，08:06:45 转为离线并卸载，两者实测相隔 300 秒。从上次存活记录算起，两个配置值合计约 10 分钟，实际完成时间还取决于监控轮询和清理任务调度。PR #5640 仍未合并，报告没有给出采用该改动后的端到端耗时。",
       "path": "data/investigations/mooncake-5601-segment-unmount-and-liveness-intervals.json",
       "checked_at": "2026-12-06T00:04:51.104355+00:00"
+    },
+    {
+      "id": "tokio-1679-local-datagram-readiness-after-shutdown",
+      "title": "Tokio #1679 · A pending local datagram receive on Linux",
+      "title_zh": "Tokio #1679 · Linux 本地域数据报接收为何一直等待",
+      "summary": "On Linux 5.0.0-31, the reporter’s local datagram receive stayed pending after read shutdown. Their blocking standard-library socket returned zero bytes, while the nonblocking socket returned WouldBlock. Tokio delegated shutdown to the underlying socket and mapped WouldBlock to Pending after clearing its cached readiness. A FreeBSD comparison returned zero bytes. The issue gives no duration or CPU samples for the pending receive.",
+      "summary_zh": "报告者在 Linux 5.0.0-31 上关闭本地域数据报套接字的读方向后，异步接收一直等待。其标准库对照中，阻塞读取返回 0 字节，非阻塞读取返回 WouldBlock。所引 Tokio 版本将关闭操作交给底层套接字，遇到 WouldBlock 就清除已缓存的可读状态并返回 Pending。另一位参与者在 FreeBSD 上读到了 0 字节。讨论没有给出等待时长或 CPU 采样。",
+      "path": "data/investigations/tokio-1679-local-datagram-readiness-after-shutdown.json",
+      "checked_at": "2026-12-06T00:12:53.550911+00:00"
+    },
+    {
+      "id": "dynamo-19682-index-removal-queue-and-lookup-timing",
+      "title": "Dynamo #19682 · When rank removal becomes visible to a lookup",
+      "title_zh": "Dynamo #19682 · 注销返回后，索引查询何时看见变化",
+      "summary": "In the inspected Concurrent indexer, with approximate LRU disabled, removing one non-final data-parallel rank queues work and returns before the worker lane confirms completion. Overlap lookups read the index on the caller’s thread. A lookup can therefore still see the removed rank in the interval between enqueue and execution. Whole-worker removal waits for lane replies. The contributor proposed the same completion guarantee for rank removal. The report supplies code-level ordering and no measured delay, frequency or throughput impact.",
+      "summary_zh": "报告检查了关闭近似 LRU 的 Concurrent 索引器。如果一个 worker 还有其他数据并行 rank，注销其中一个 rank 只会将移除任务加入队列。查询直接在调用线程读取索引，因此在工作线程执行移除前，仍可能读到已注销的 rank。注销整个 worker 则等待工作线程确认完成。贡献者随后提出让单个 rank 的移除也等待确认。上游仅给出了执行顺序，没有测量这段间隔的时长、出现频率或吞吐影响。",
+      "path": "data/investigations/dynamo-19682-index-removal-queue-and-lookup-timing.json",
+      "checked_at": "2026-12-06T00:13:35.003448+00:00"
+    },
+    {
+      "id": "mysql2-370-idle-pool-connection-and-process-exit",
+      "title": "mysql2 #370 · Why a completed cron job stayed alive",
+      "title_zh": "mysql2 #370 · 定时任务的查询已完成，进程为何还在",
+      "summary": "The script completed its SELECT and released the borrowed connection, but the process stayed alive. The pool keeps the socket open so another borrower can reuse it. The historical source puts an idle connection on the free list and takes it back on the next checkout. Pool shutdown ends the underlying connections. The thread identifies an idle open connection, with no measurement of query duration or CPU use.",
+      "summary_zh": "定时任务中的 SELECT 已完成，回调也归还了连接，但进程仍在运行。维护者指出，连接池会保留打开的套接字供下次借用。当时的源码显示，没有等待者时，release() 将连接放入空闲列表，下一次获取连接时可直接取出。pool.end() 才会结束池中持有的连接。上游没有报告查询耗时或 CPU 占用。",
+      "path": "data/investigations/mysql2-370-idle-pool-connection-and-process-exit.json",
+      "checked_at": "2026-12-06T00:12:52.911790+00:00"
+    },
+    {
+      "id": "mysql2-1271-connection-timer-and-query-latency",
+      "title": "mysql2 #1271 · Which wait can report connect ETIMEDOUT?",
+      "title_zh": "mysql2 #1271 · connect ETIMEDOUT 对应哪一段等待",
+      "summary": "The reporter got connect ETIMEDOUT using both a pool and a direct connection. The sample pool limit of 10 is a connection count. At the time of the report, mysql2 had a separate 10,000 ms connection timer, cleared by the first incoming stream data before packet parsing. That timer could emit the reported error. The issue contains no elapsed time, stack or server trace to establish whether the timer fired or what delayed connection setup.",
+      "summary_zh": "报告者通过连接池和直接建连两种方式都看到了 connect ETIMEDOUT。示例中的连接池上限 10 是连接数。当时 mysql2 另有默认 10,000 毫秒的建连定时器，收到首批数据后即清除，然后才解析数据包。该定时器可以发出报告中的错误。原帖没有实测耗时、调用栈或服务端记录，无法判定本次是否触发了该定时器，也无法定位具体延迟原因。",
+      "path": "data/investigations/mysql2-1271-connection-timer-and-query-latency.json",
+      "checked_at": "2026-12-06T00:12:53.233366+00:00"
     }
   ],
   "deferred_registry": [
@@ -120682,58 +120738,17 @@
     "previous_observed_at": "2026-12-05T22:11:30+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-06T00:11:43+00:00",
+  "ledger_refreshed_at": "2026-12-06T00:15:44+00:00",
   "progress_summary": {
-    "source": "scheduled_search",
-    "assembled_at": "2026-12-06T00:11:43+00:00",
-    "comparison_reported_at": "2026-12-05T22:11:31+00:00",
+    "source": "report_update",
+    "assembled_at": "2026-12-06T00:15:44+00:00",
+    "comparison_reported_at": "2026-12-06T00:11:43+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1355,
+    "review_decisions": 1357,
     "new_review_decision_ids": [
-      "ai-dynamo--dynamo--15688",
-      "ai-dynamo--dynamo--19858",
-      "ai-dynamo--dynamo--19946",
-      "chriskohlhoff--asio--710",
-      "dotnet--runtime--115611",
-      "etcd-io--etcd--11256",
-      "golang--go--83065",
-      "grpc--grpc-go--2355",
-      "kvcache-ai--mooncake--4004",
-      "lmcache--lmcache--2306",
-      "lmcache--lmcache--4160",
-      "magicstack--asyncpg--1300",
-      "magicstack--asyncpg--1357",
-      "magicstack--asyncpg--56",
-      "magicstack--asyncpg--863",
-      "mysql-net--mysqlconnector--285",
-      "mysql-net--mysqlconnector--509",
-      "mysql-net--mysqlconnector--565",
-      "mysql-net--mysqlconnector--729",
-      "mysql-net--mysqlconnector--941",
-      "netty--netty--4205",
-      "netty--netty--8507",
-      "netty--netty--8513",
-      "npgsql--npgsql--2366",
-      "npgsql--npgsql--3352",
-      "npgsql--npgsql--6785",
-      "pgjdbc--pgjdbc--368",
-      "psycopg--psycopg--679",
-      "ray-project--ray--11309",
-      "reactor--reactor-core--2562",
-      "reactor--reactor-core--777",
-      "sgl-project--sglang--4547",
-      "sidorares--node-mysql2--4521",
-      "sidorares--node-mysql2--782",
-      "sqlalchemy--sqlalchemy--13563",
-      "sqlalchemy--sqlalchemy--13738",
-      "sqlalchemy--sqlalchemy--13772",
-      "stackexchange--stackexchange.redis--2932",
-      "tikv--tikv--15153",
-      "tokio-rs--tokio--2435",
-      "tokio-rs--tokio--2723",
-      "tokio-rs--tokio--3493",
-      "tokio-rs--tokio--3789"
+      "sidorares--node-mysql2--370",
+      "tokio-rs--tokio--1679"
     ],
     "manual_holds": 93,
     "automatic_signal_holds": 2199,

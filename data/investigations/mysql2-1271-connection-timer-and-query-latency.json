@@ -1,0 +1,120 @@
+{
+  "checked_at": "2026-12-06T00:12:53.233366+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--1271",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter got connect ETIMEDOUT using both a pool and a direct connection. The sample pool limit of 10 is a connection count. At the time of the report, mysql2 had a separate 10,000 ms connection timer, cleared by the first incoming stream data before packet parsing. That timer could emit the reported error. The issue contains no elapsed time, stack or server trace to establish whether the timer fired or what delayed connection setup.",
+    "zh-CN": "报告者通过连接池和直接建连两种方式都看到了 connect ETIMEDOUT。示例中的连接池上限 10 是连接数。当时 mysql2 另有默认 10,000 毫秒的建连定时器，收到首批数据后即清除，然后才解析数据包。该定时器可以发出报告中的错误。原帖没有实测耗时、调用栈或服务端记录，无法判定本次是否触发了该定时器，也无法定位具体延迟原因。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/1271",
+  "source_issue_body_sha256": "3e51442861042b25d17680be527c079a5558ad8eb55f55ab694d13e802ca3a4a",
+  "upstream_state": "open",
+  "upstream_updated_at": "2021-01-04T23:22:32Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The historical source establishes the meaning and bounds of the driver timer. The reporter supplied only the error text for two access paths.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/a640d471f043eb078c09ab0d6016030c315bd879/lib/connection_config.js#L86-L89",
+      "file_sha256": "d1039024db2f9981b1763302f82d490a4ff96ee15b78e5a9ca2ec92884f77326",
+      "scope": "Historical code assigns a 10,000 ms default when no connect timeout is specified."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/a640d471f043eb078c09ab0d6016030c315bd879/lib/connection.js#L122-L128",
+      "file_sha256": "d7841a6c13a2c04ab8910f94ebd333104c1634143e541aa74e28addd144bacbb",
+      "scope": "The driver arms its connection timer using the configured duration."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/a640d471f043eb078c09ab0d6016030c315bd879/lib/connection.js#L77-L83",
+      "file_sha256": "d7841a6c13a2c04ab8910f94ebd333104c1634143e541aa74e28addd144bacbb",
+      "scope": "The first incoming stream data cancels the connection timer before packet parsing."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/a640d471f043eb078c09ab0d6016030c315bd879/lib/connection.js#L172-L183",
+      "file_sha256": "d7841a6c13a2c04ab8910f94ebd333104c1634143e541aa74e28addd144bacbb",
+      "scope": "The timer handler can report connect ETIMEDOUT."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 default branch at report creation in January 2021",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/1271",
+          "sample_kind": "Reporter’s examples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "same_reported_error_for": [
+            "pool query",
+            "direct connection"
+          ],
+          "pool_connection_limit": 10,
+          "explicit_connect_timeout_in_examples": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/blob/a640d471f043eb078c09ab0d6016030c315bd879/lib/connection_config.js#L86-L89",
+          "sample_kind": "Historical default",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connect_timeout_ms": 10000
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/a640d471f043eb078c09ab0d6016030c315bd879/lib/connection.js#L122-L128",
+          "sample_kind": "Timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_connection_timeout": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/a640d471f043eb078c09ab0d6016030c315bd879/lib/connection.js#L77-L83",
+          "sample_kind": "First incoming data",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clears_driver_timeout_before_parsing": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/blob/a640d471f043eb078c09ab0d6016030c315bd879/lib/connection.js#L172-L183",
+          "sample_kind": "Local timeout handler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_code": "ETIMEDOUT"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The installed version and effective connection options are unknown. The default is not an observed duration and the report has no query-execution timing.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "default branch at report creation": "a640d471f043eb078c09ab0d6016030c315bd879"
+  },
+  "source_snapshot": {
+    "report_created_at": "2021-01-04T23:14:55Z",
+    "commit_date": "2020-12-02T14:54:44+11:00",
+    "commit": "a640d471f043eb078c09ab0d6016030c315bd879"
+  }
+}
