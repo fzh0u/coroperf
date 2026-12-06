@@ -1,0 +1,304 @@
+{
+  "checked_at": "2026-12-06T10:04:58.841123+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--4734",
+  "source_discovery_commit": "87d7c952bbc62c7d2adae6d77b821484b1730c09",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reported output ends at receipt of the shutdown command. In each linked example, the sender waits 1 s between the request and the command, while the local child sleeps for 10 s. In the final example the worker waits for the completion channel to close. The child holds a sender until it wakes. The contemporary Rust Playground source gives the whole command a 10 s budget, so the child’s 10 s timer, started after program launch, can explain the missing completion output. The reporter also suspected a Playground timeout. No exit status, poll timings or application trace were supplied to identify a Tokio scheduling fault or explain the separate WSL2 symptom.",
+    "zh-CN": "报告的输出止于收到关闭命令。三个示例均在发出工作请求 1 秒后发送关闭命令，子任务则休眠 10 秒。最终示例中，工作线程等待完成通道关闭，子任务醒来后才释放自己持有的发送端。同期 Rust Playground 源码给整条命令 10 秒，子任务进入休眠更晚，这足以解释示例为何缺少完成输出。报告者也判断 Playground 运行超时。上游未给出退出状态、逐次轮询计时或应用追踪，WSL2 上停顿的根因仍待确定。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/4734",
+  "source_issue_body_sha256": "26a088ef04cfcc90d2ba501c7dab96fdbb5b5681c473e74d922b0e125f7f8816",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-06-02T14:37:37Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The shutdown condition and the configured child and runner intervals are identifiable. For the Playground run the timeout explanation matches the source and reporter follow-up. The application cause is unconfirmed.",
+  "source_lines": [
+    {
+      "url": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/task/local.rs#L469-L474",
+      "file_sha256": "79d392dba5665f58bff4a1434001ebb7c7d43581d7b30e81d815c4071034d970",
+      "scope": "LocalSet::block_on drives the local set together with the supplied future."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/task/local.rs#L476-L484",
+      "file_sha256": "79d392dba5665f58bff4a1434001ebb7c7d43581d7b30e81d815c4071034d970",
+      "scope": "Local tasks continue to be driven while the enclosing future waits for completion."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/time/driver/sleep.rs#L127-L133",
+      "file_sha256": "6513f9db9b1347206069b77377443aa9587e0a875977aa742115cd0643534562",
+      "scope": "The child sleep sets a deadline relative to the instant the sleep is created."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/sync/mpsc/bounded.rs#L128-L139",
+      "file_sha256": "69e63335f55717a1e396f39893c74e5404f97a852ecceb5e76ca98613664bacb",
+      "scope": "An empty open completion channel waits. With all senders gone and no buffered messages recv returns None."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/macros/select.rs#L40-L46",
+      "file_sha256": "97e1516bcfa7f9dd22ac24dcdc4a205ca65947495a77c4a8656fbf2c985d582b",
+      "scope": "A select pattern mismatch disables that branch for this call. The later examples match Some in the branch pattern."
+    },
+    {
+      "url": "rust-lang/rust-playground/blob/45be55287d696b1b0e4c768d96da25ad4e965263/ui/src/sandbox.rs#L6-L7",
+      "file_sha256": "de6866df4305776fa605de3151baee38dfb00d59cd49f002364abc7dd116175d",
+      "scope": "The contemporary Playground source sets a ten-second inner limit and a twelve-second outer limit."
+    },
+    {
+      "url": "rust-lang/rust-playground/blob/45be55287d696b1b0e4c768d96da25ad4e965263/ui/src/sandbox.rs#L124-L129",
+      "file_sha256": "de6866df4305776fa605de3151baee38dfb00d59cd49f002364abc7dd116175d",
+      "scope": "The runner passes the inner limit to the command environment."
+    },
+    {
+      "url": "rust-lang/rust-playground/blob/45be55287d696b1b0e4c768d96da25ad4e965263/compiler/base/entrypoint.sh#L5-L11",
+      "file_sha256": "58f34779112f2b7a6c4d4f20df6f4d3e360052203c009b572f46d89dd6812f33",
+      "scope": "The entrypoint applies the configured timeout to the whole supplied command."
+    },
+    {
+      "url": "rust-lang/rust-playground/blob/45be55287d696b1b0e4c768d96da25ad4e965263/ui/src/sandbox.rs#L352-L362",
+      "file_sha256": "de6866df4305776fa605de3151baee38dfb00d59cd49f002364abc7dd116175d",
+      "scope": "The execution endpoint collects the command exit status and streams. No such status was attached to this issue."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 1.18.2 as reported. Rust Playground source from 2022-05-27 preceding the linked 2022-06-02 examples. Production deployment revision unknown.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/4734",
+          "sample_kind": "Reporter output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_version": "1.18.2",
+          "reported_environments": [
+            "WSL2",
+            "Rust Playground"
+          ],
+          "published_lines": [
+            "Request received!",
+            "Falling asleep...",
+            "Cmd received!"
+          ],
+          "expected_lines": [
+            "Request received!",
+            "Falling asleep...",
+            "Cmd received!",
+            "Waken up",
+            "All tasks finished!"
+          ],
+          "per_line_timestamps": null,
+          "task_ids": null
+        },
+        {
+          "id": 2,
+          "source": "https://gist.github.com/rust-play/0e92c8f5f348a1f4bbcd7f291cea9525/c41bc74560311ac4b14ad27088f92dce81c1327c",
+          "sample_kind": "Published example wait configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example": 1,
+          "child_sleep_s": 10,
+          "delay_between_request_and_shutdown_s": 1,
+          "finish_signal": "unit message from child",
+          "elapsed_runtime_s": null
+        },
+        {
+          "id": 3,
+          "source": "https://gist.github.com/rust-play/4bd30d38469cdff540dab86378a54f62/d15b04c1f7f14d666b0e47feb2b0e1487849f519",
+          "sample_kind": "Published example wait configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example": 2,
+          "child_sleep_s": 10,
+          "delay_between_request_and_shutdown_s": 1,
+          "finish_signal": "unit message from child",
+          "elapsed_runtime_s": null
+        },
+        {
+          "id": 4,
+          "source": "https://gist.github.com/rust-play/9af32a5cf6ce573e39babe3c1a5714f3/b0fb1eaaa5b5cde41918e03d821e0d58a202d908",
+          "sample_kind": "Published example wait configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example": 3,
+          "child_sleep_s": 10,
+          "delay_between_request_and_shutdown_s": 1,
+          "finish_signal": "sender drop on child exit",
+          "elapsed_runtime_s": null
+        },
+        {
+          "id": 5,
+          "source": "https://gist.github.com/rust-play/9af32a5cf6ce573e39babe3c1a5714f3/b0fb1eaaa5b5cde41918e03d821e0d58a202d908",
+          "sample_kind": "Final example shutdown wait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "completion_channel_capacity": 1,
+          "completion_messages_sent": 0,
+          "condition": "Worker loop has exited and all completion senders, including the child clone, have dropped",
+          "worker_runtime": "current-thread LocalSet"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/4734#issuecomment-1144808614",
+          "sample_kind": "Intermediate hypothesis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "immediately_ready_receiver_suggested": true,
+          "observed_ready_poll_loop": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/4734#issuecomment-1144943209",
+          "sample_kind": "Reporter conclusion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "playground_timeout_suspected": true,
+          "production_cause_identified": false,
+          "exit_status_supplied": false
+        },
+        {
+          "id": 8,
+          "source": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/task/local.rs#L469-L474",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "LocalSet::block_on drives the local set together with the supplied future."
+        },
+        {
+          "id": 9,
+          "source": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/task/local.rs#L476-L484",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Local tasks continue to be driven while the enclosing future waits for completion."
+        },
+        {
+          "id": 10,
+          "source": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/time/driver/sleep.rs#L127-L133",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The child sleep sets a deadline relative to the instant the sleep is created."
+        },
+        {
+          "id": 11,
+          "source": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/sync/mpsc/bounded.rs#L128-L139",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An empty open completion channel waits. With all senders gone and no buffered messages recv returns None."
+        },
+        {
+          "id": 12,
+          "source": "tokio-rs/tokio/blob/7aa1566cde7e04cebe60711ed6ce2f8b277158e9/tokio/src/macros/select.rs#L40-L46",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A select pattern mismatch disables that branch for this call. The later examples match Some in the branch pattern."
+        },
+        {
+          "id": 13,
+          "source": "rust-lang/rust-playground/blob/45be55287d696b1b0e4c768d96da25ad4e965263/ui/src/sandbox.rs#L6-L7",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The contemporary Playground source sets a ten-second inner limit and a twelve-second outer limit."
+        },
+        {
+          "id": 14,
+          "source": "rust-lang/rust-playground/blob/45be55287d696b1b0e4c768d96da25ad4e965263/ui/src/sandbox.rs#L124-L129",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The runner passes the inner limit to the command environment."
+        },
+        {
+          "id": 15,
+          "source": "rust-lang/rust-playground/blob/45be55287d696b1b0e4c768d96da25ad4e965263/compiler/base/entrypoint.sh#L5-L11",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The entrypoint applies the configured timeout to the whole supplied command."
+        },
+        {
+          "id": 16,
+          "source": "rust-lang/rust-playground/blob/45be55287d696b1b0e4c768d96da25ad4e965263/ui/src/sandbox.rs#L352-L362",
+          "sample_kind": "Pinned reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The execution endpoint collects the command exit status and streams. No such status was attached to this issue."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The one- and ten-second intervals are settings, not latency samples. The two runs were reported without separate timestamped logs or an exit code. The exact Playground deployment and application behavior are unknown. The early closed-stream busy-loop suggestion has no poll measurements. No local workload was executed.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/4734#issuecomment-1144794531": "b0550aeac2f23b2f504d0676565d19872e18e11926ec2a436f6e340aa2fe3a22",
+    "https://github.com/tokio-rs/tokio/issues/4734#issuecomment-1144916447": "29c15393bb3ee7073fe1b1907196c605ac75efd3c08dac1d385f411d29388707",
+    "https://github.com/tokio-rs/tokio/issues/4734#issuecomment-1144808614": "952bb8222ac87f51b6b1a4580c1719e5bf7e6e7da07dfffc20a84149ce15ee55",
+    "https://github.com/tokio-rs/tokio/issues/4734#issuecomment-1144943209": "5e74f9edf220efebbcb2f545f1925fbf569d3a28c3f0836d3365184f2bfd64cc"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "Tokio 1.18.2": "7aa1566cde7e04cebe60711ed6ce2f8b277158e9",
+    "Rust Playground reference preceding final gist": "45be55287d696b1b0e4c768d96da25ad4e965263"
+  },
+  "upstream_closure": {
+    "state": "closed",
+    "state_reason": "completed",
+    "closed_at": "2022-06-02T14:37:37Z"
+  },
+  "published_examples": [
+    {
+      "url": "https://gist.github.com/rust-play/0e92c8f5f348a1f4bbcd7f291cea9525/c41bc74560311ac4b14ad27088f92dce81c1327c",
+      "revision": "c41bc74560311ac4b14ad27088f92dce81c1327c",
+      "source_issue_or_comment": "https://github.com/tokio-rs/tokio/issues/4734",
+      "playground_link": "https://play.rust-lang.org/?version=stable&mode=release&edition=2021&gist=0e92c8f5f348a1f4bbcd7f291cea9525",
+      "sha256": "7d0aa410c418e21572764e5e019b6dd506bc5e4e97f9a24561caa1bbed2795ea"
+    },
+    {
+      "url": "https://gist.github.com/rust-play/4bd30d38469cdff540dab86378a54f62/d15b04c1f7f14d666b0e47feb2b0e1487849f519",
+      "revision": "d15b04c1f7f14d666b0e47feb2b0e1487849f519",
+      "source_issue_or_comment": "https://github.com/tokio-rs/tokio/issues/4734#issuecomment-1144794531",
+      "playground_link": "https://play.rust-lang.org/?version=stable&mode=release&edition=2021&gist=4bd30d38469cdff540dab86378a54f62",
+      "sha256": "f176753bd92712a5ff4d483734d60b0b1fe9a2125959f9b366ed589b330725c1"
+    },
+    {
+      "url": "https://gist.github.com/rust-play/9af32a5cf6ce573e39babe3c1a5714f3/b0fb1eaaa5b5cde41918e03d821e0d58a202d908",
+      "revision": "b0fb1eaaa5b5cde41918e03d821e0d58a202d908",
+      "source_issue_or_comment": "https://github.com/tokio-rs/tokio/issues/4734#issuecomment-1144916447",
+      "playground_link": "https://play.rust-lang.org/?version=stable&mode=release&edition=2021&gist=9af32a5cf6ce573e39babe3c1a5714f3",
+      "sha256": "30432ec0601451829d37a0cf7a6b9581e01907ef3c90e50bd0b382694baff658"
+    }
+  ]
+}
