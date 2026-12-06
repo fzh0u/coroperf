@@ -1,0 +1,250 @@
+{
+  "checked_at": "2026-12-06T04:20:43.540014+00:00",
+  "discovery_issue_id": "apache--datafusion--9148",
+  "source_discovery_commit": "c2a2da7ea928c3c6f61c08188c4c3f6f2dbf832f",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter used Cargo’s default development build for a sum over a roughly 400 MB Parquet file. On an M3 Mac, elapsed time from program startup in async main through collect fell from 1,822 ms in dev to 144 ms in release. On Linux it fell from 2,758 to 185 ms. All four runs returned 20,227,776,240. The reporter confirmed the build profile and upstream closed the issue. The stopwatch includes query planning and execution. It excludes compilation and does not isolate scheduler wait.",
+    "zh-CN": "报告者用 Cargo 默认的开发构建对约 400 MB 的 Parquet 文件求和。从进入异步 main 到 collect 完成，M3 Mac 上开发构建耗时 1,822 毫秒，发布构建为 144 毫秒。Linux 上分别为 2,758 和 185 毫秒。四次结果均为 20,227,776,240。报告者确认了构建配置，上游据此关闭了该项。计时涵盖查询规划与执行，未计入编译时间，也没有单独测量调度等待。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/9148",
+  "source_issue_body_sha256": "6a77386386e1cb92901a18eebfb006784af28ae9b8edccdfc39e857712ffbe48",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-02-07T15:12:26Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The four elapsed-time triples and output values were read from the two upstream comments. The interval from read_parquet returning to collect completing is derived by subtraction. The dev/release ratios compare runs on the same machine.",
+  "source_lines": [
+    {
+      "url": "https://github.com/rust-lang/cargo/blob/1d8b05cdd1287c64467306cf3ca2c8ac60c11eb0/src/doc/src/reference/profiles.md#L378-L388",
+      "file_sha256": "1a5c2d52038240856954a1dc15a92670478d325c6560ad53d04358643ae4d025",
+      "scope": "Cargo selects dev for cargo run by default and maps --release to the release profile."
+    },
+    {
+      "url": "https://github.com/rust-lang/cargo/blob/1d8b05cdd1287c64467306cf3ca2c8ac60c11eb0/src/doc/src/reference/profiles.md#L263-L271",
+      "file_sha256": "1a5c2d52038240856954a1dc15a92670478d325c6560ad53d04358643ae4d025",
+      "scope": "Cargo documents optimization level 0 as the default for dev."
+    },
+    {
+      "url": "https://github.com/rust-lang/cargo/blob/1d8b05cdd1287c64467306cf3ca2c8ac60c11eb0/src/doc/src/reference/profiles.md#L285-L294",
+      "file_sha256": "1a5c2d52038240856954a1dc15a92670478d325c6560ad53d04358643ae4d025",
+      "scope": "Release artifacts default to optimization level 3."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/26933842e48d69f510f9461a1f2c87af587d5986/datafusion/core/src/dataframe/mod.rs#L284-L292",
+      "file_sha256": "8492ecb0061eb1212103165af1b697fefc2771360019c1d5c53fd530e48cc413",
+      "scope": "DataFrame aggregation constructs a logical plan."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/26933842e48d69f510f9461a1f2c87af587d5986/datafusion/core/src/dataframe/mod.rs#L756-L760",
+      "file_sha256": "8492ecb0061eb1212103165af1b697fefc2771360019c1d5c53fd530e48cc413",
+      "scope": "Collect creates the physical plan and executes it to return record batches."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion major version 34 and Tokio 1 from the report. The 34.0.0 source and Cargo 0.76.0 documentation are reference versions, as the exact dependency lockfile and toolchain were not posted.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/9148",
+          "sample_kind": "Original Parquet workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "file_size_as_reported": "about 400 MB",
+          "reported_wall_s_approx": 2,
+          "aggregation": "SUM(trip_time)",
+          "grouping_columns": 0,
+          "datafusion_manifest_major": 34
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/9148",
+          "sample_kind": "Program stopwatch boundaries",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "starts_in": "async main",
+          "elapsed_markers_ms": [
+            "before DataFrame",
+            "after read_parquet",
+            "after aggregate and awaited collect"
+          ],
+          "includes_cargo_build": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/issues/9148#issuecomment-1932235668",
+          "sample_kind": "Reported timing and aggregate result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "machine": "M3 Mac",
+          "profile": "release",
+          "before_dataframe_ms": 1,
+          "after_read_parquet_ms": 6,
+          "after_collect_ms": 144,
+          "after_read_parquet_to_after_collect_ms": 138,
+          "sum_trip_time": 20227776240
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/issues/9148#issuecomment-1932235668",
+          "sample_kind": "Reported timing and aggregate result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "machine": "M3 Mac",
+          "profile": "dev",
+          "before_dataframe_ms": 6,
+          "after_read_parquet_ms": 17,
+          "after_collect_ms": 1822,
+          "after_read_parquet_to_after_collect_ms": 1805,
+          "sum_trip_time": 20227776240
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/issues/9148#issuecomment-1932255023",
+          "sample_kind": "Reported timing and aggregate result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "machine": "Linux",
+          "profile": "dev",
+          "before_dataframe_ms": 0,
+          "after_read_parquet_ms": 2,
+          "after_collect_ms": 2758,
+          "after_read_parquet_to_after_collect_ms": 2756,
+          "sum_trip_time": 20227776240
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion/issues/9148#issuecomment-1932255023",
+          "sample_kind": "Reported timing and aggregate result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "machine": "Linux",
+          "profile": "release",
+          "before_dataframe_ms": 0,
+          "after_read_parquet_ms": 0,
+          "after_collect_ms": 185,
+          "after_read_parquet_to_after_collect_ms": 185,
+          "sum_trip_time": 20227776240
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/apache/datafusion/issues/9148#issuecomment-1932235668",
+          "sample_kind": "Elapsed-time ratio through collect",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "machine": "M3 Mac",
+          "dev_over_release": 12.65
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/apache/datafusion/issues/9148#issuecomment-1932255023",
+          "sample_kind": "Elapsed-time ratio through collect",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "machine": "Linux",
+          "dev_over_release": 14.91
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/apache/datafusion/issues/9148#issuecomment-1932245426",
+          "sample_kind": "Reporter confirmed original build mode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_command": "cargo run",
+          "profile_flag_supplied": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/apache/datafusion/issues/9148#issuecomment-1932247556",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "accepted_cause": "unoptimized build profile"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/rust-lang/cargo/blob/1d8b05cdd1287c64467306cf3ca2c8ac60c11eb0/src/doc/src/reference/profiles.md#L378-L388",
+          "sample_kind": "Cargo profile selection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_for_run": "dev",
+          "with_release_flag": "release"
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/rust-lang/cargo/blob/1d8b05cdd1287c64467306cf3ca2c8ac60c11eb0/src/doc/src/reference/profiles.md#L263-L271",
+          "sample_kind": "Default development optimization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "opt_level": 0
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/rust-lang/cargo/blob/1d8b05cdd1287c64467306cf3ca2c8ac60c11eb0/src/doc/src/reference/profiles.md#L285-L294",
+          "sample_kind": "Default release optimization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "opt_level": 3
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/apache/datafusion/blob/26933842e48d69f510f9461a1f2c87af587d5986/datafusion/core/src/dataframe/mod.rs#L284-L292",
+          "sample_kind": "DataFrame aggregate stage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "builds_logical_plan": true
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/apache/datafusion/blob/26933842e48d69f510f9461a1f2c87af587d5986/datafusion/core/src/dataframe/mod.rs#L756-L760",
+          "sample_kind": "DataFrame collect stage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "creates_physical_plan": true,
+          "executes_plan": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 15,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These are reported example runs without repeated-trial variance or a cache-state breakdown. The measurements do not isolate Parquet decode, SUM computation, I/O or Tokio scheduling.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/9148#issuecomment-1932235668": "6d33d5ec67c38b6bc5b4a429966841b64fa873790a91fd15ad59372e783e1217",
+    "https://github.com/apache/datafusion/issues/9148#issuecomment-1932255023": "48e79360bfa6139752b6453a17a4f5d02aca9562ce232267aa8106c2e32be6e3",
+    "https://github.com/apache/datafusion/issues/9148#issuecomment-1932245426": "5f229d0cde3e4f9b4a0d31df7d3c9303d3f99a016a7cdb4ddefa809ef35378ff",
+    "https://github.com/apache/datafusion/issues/9148#issuecomment-1932247556": "fc0d8243b3350344e4854cd574fa87b374b15e41f53100865b3bc4fb6f1ed0f2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "apache/datafusion 34.0.0": "26933842e48d69f510f9461a1f2c87af587d5986",
+    "rust-lang/cargo 0.76.0": "1d8b05cdd1287c64467306cf3ca2c8ac60c11eb0"
+  }
+}
