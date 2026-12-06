@@ -1,0 +1,112 @@
+{
+  "checked_at": "2026-12-06T00:40:04.315838+00:00",
+  "discovery_issue_id": "duckdb--duckdb--18225",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In a DuckDB 1.3.2 Python Arrow workload, the upstream thread stacks showed a circular wait. One thread held the write-ahead-log lock and needed Python’s global interpreter lock (GIL) during cleanup. The second held the GIL and waited for the first thread’s log lock while committing view creation. Neither could advance. The tagged query and transaction paths match the reported stacks. The discussion contains no measured wait duration or verified fix.",
+    "zh-CN": "在 DuckDB 1.3.2 的 Python Arrow 工作负载中，上游的两个线程栈显示了循环等待。一个线程在清理时持有预写日志锁，等待重新获得 Python 全局解释器锁（GIL）。另一个线程持有 GIL，在提交视图创建时等待前者的日志锁。两个线程因此都无法继续。对应版本的查询和事务源码与线程栈吻合。上游没有给出等待时长或已验证的修复。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/18225",
+  "source_issue_body_sha256": "6dc18e2a6239c621c6af3339e8d837e7565638406dad7453650a14e52d9f3251",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-08-18T00:27:19Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream stack analysis identifies both owners and both waits. Tagged source corroborates the view creation, GIL release and transaction lock paths.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/0b83e5d2f68bc02dfefde74b846bd039f078affa/tools/pythonpkg/src/pyrelation.cpp#L1441-L1446",
+      "file_sha256": "53813bef05da8863c5f21382b3887ecb0039d82bbc04fb58538353a72d26ace4",
+      "scope": "The Python relation query creates its view on entry."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/0b83e5d2f68bc02dfefde74b846bd039f078affa/tools/pythonpkg/src/pyrelation.cpp#L1460-L1465",
+      "file_sha256": "53813bef05da8863c5f21382b3887ecb0039d82bbc04fb58538353a72d26ace4",
+      "scope": "The query execution block releases the GIL after the earlier view creation step."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/0b83e5d2f68bc02dfefde74b846bd039f078affa/src/transaction/duck_transaction_manager.cpp#L255-L263",
+      "file_sha256": "7111d7b24e33cf776489fece09009662822c00753201cedc68ce588b4715997f",
+      "scope": "The tagged transaction commit code can acquire the write-ahead-log lock."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++ / Python",
+      "runtime": "DuckDB 1.3.2 Python client on macOS, threaded Arrow operations",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/18225#issuecomment-3065737927",
+          "sample_kind": "Upstream confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "locally_observed_by_upstream": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/issues/18225#issuecomment-3083948829",
+          "sample_kind": "Two reported native thread stacks",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "threads_in_wait_cycle": 2,
+          "first_thread_holds_wal_lock": true,
+          "first_thread_waits_for_gil": true,
+          "second_thread_holds_gil": true,
+          "second_thread_waits_for_wal_lock": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/blob/0b83e5d2f68bc02dfefde74b846bd039f078affa/tools/pythonpkg/src/pyrelation.cpp#L1441-L1446",
+          "sample_kind": "Python relation entry",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "creates_view_before_query_execution": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/blob/0b83e5d2f68bc02dfefde74b846bd039f078affa/tools/pythonpkg/src/pyrelation.cpp#L1460-L1465",
+          "sample_kind": "Python query execution block",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "releases_gil_for_execution": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/duckdb/duckdb/blob/0b83e5d2f68bc02dfefde74b846bd039f078affa/src/transaction/duck_transaction_manager.cpp#L255-L263",
+          "sample_kind": "Transaction commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "can_acquire_wal_lock": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The result covers the reported wait cycle. No stall duration, incidence estimate or verified fixing release was supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/duckdb/duckdb/issues/18225#issuecomment-3065737927": "38bb40df662ac89a880a7b7c00d5a555d1417e226bfea6cad71cef2e87644470",
+    "https://github.com/duckdb/duckdb/issues/18225#issuecomment-3083948829": "904f9304e1686794608c6a53d9dbac08dc7c8a3528cb3950c572cae1855724b1"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "DuckDB v1.3.2": "0b83e5d2f68bc02dfefde74b846bd039f078affa"
+  }
+}

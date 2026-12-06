@@ -1,0 +1,139 @@
+{
+  "checked_at": "2026-12-06T00:40:03.992705+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--1242",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter inspected the number of entries in the scheduler’s session map. Creating a session stored a strong reference to its context. JobDataClean cleaned executor data for a job, while removing a session required a separate operation keyed by session ID. That explains why the reported count did not fall when a job was cleaned. Merged PR 1226 removed the context cache from that path. The report supplies no absolute session counts or before-and-after heap measurements.",
+    "zh-CN": "报告者查看的是调度器会话表中的条目数。创建会话时，调度器按会话 ID 保存上下文的强引用。JobDataClean 按作业 ID 清理执行器数据，而移除会话需要单独操作，因此清理作业后会话计数没有下降。已合并的 PR #1226 移除了这条路径上的上下文缓存。上游未给出具体会话数或改动前后的堆内存读数。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/1242",
+  "source_issue_body_sha256": "ba2dcd006d9c50199a7833db21484d53db72ae45b689d0572294a05cb8b30512",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-04-17T06:28:19Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter’s counter, the original event handler and session map, and the merged change establish the scope of retention.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/a244f1ce8c482af49bfcc7a500f9b4a5dddd0056/ballista/scheduler/src/cluster/memory.rs#L344-L351",
+      "file_sha256": "f9df7b0bbafd7c4dafa0b95f2f293be961d045c3981c45df592415cc53f8493d",
+      "scope": "The original scheduler stored a strong reference to each cached session context."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/a244f1ce8c482af49bfcc7a500f9b4a5dddd0056/ballista/scheduler/src/cluster/memory.rs#L472-L479",
+      "file_sha256": "f9df7b0bbafd7c4dafa0b95f2f293be961d045c3981c45df592415cc53f8493d",
+      "scope": "Creating a session inserted an additional reference into the session map."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/a244f1ce8c482af49bfcc7a500f9b4a5dddd0056/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L326-L328",
+      "file_sha256": "e1950530fd1dc642f202164ecb985d1f899faa3d5fee9aefd59e7bd3f4781407",
+      "scope": "The job-data cleanup event targets executor job data by job ID."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/a244f1ce8c482af49bfcc7a500f9b4a5dddd0056/ballista/scheduler/src/cluster/memory.rs#L494-L499",
+      "file_sha256": "f9df7b0bbafd7c4dafa0b95f2f293be961d045c3981c45df592415cc53f8493d",
+      "scope": "Session removal had its own operation keyed by session ID."
+    },
+    {
+      "url": "https://github.com/apache/datafusion-ballista/blob/cee1510cfb10f10e62b274a96990a5a9cf500a4f/ballista/scheduler/src/cluster/memory.rs#L461-L474",
+      "file_sha256": "d63b837302ebc098991fe92c353aacb758f1a70d50249ea747b8fb25ae3b20b7",
+      "scope": "The merged scheduler builds and returns a context from configuration without retaining it in the original session map."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Ballista in-memory scheduler before and after merged PR 1226",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/issues/1242",
+          "sample_kind": "Reporter’s session map observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inspected_counter": "sessions.len()",
+          "entry_count_fell_after_job_data_cleanup": false,
+          "absolute_count_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/blob/a244f1ce8c482af49bfcc7a500f9b4a5dddd0056/ballista/scheduler/src/cluster/memory.rs#L344-L351",
+          "sample_kind": "Old session store",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "retains_strong_session_context_references": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion-ballista/blob/a244f1ce8c482af49bfcc7a500f9b4a5dddd0056/ballista/scheduler/src/cluster/memory.rs#L472-L479",
+          "sample_kind": "Session creation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "caches_context_by_session_id": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion-ballista/blob/a244f1ce8c482af49bfcc7a500f9b4a5dddd0056/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L326-L328",
+          "sample_kind": "Job-data cleanup event",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "calls_executor_job_cleanup": true,
+          "removes_session_cache_entry": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion-ballista/blob/a244f1ce8c482af49bfcc7a500f9b4a5dddd0056/ballista/scheduler/src/cluster/memory.rs#L494-L499",
+          "sample_kind": "Separate session removal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "keyed_by_session_id": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion-ballista/issues/1242#issuecomment-2808749061",
+          "sample_kind": "Upstream follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "identifies_context_cache_removal_pr": 1226
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/apache/datafusion-ballista/blob/cee1510cfb10f10e62b274a96990a5a9cf500a4f/ballista/scheduler/src/cluster/memory.rs#L461-L474",
+          "sample_kind": "Merged code in PR 1226",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "context_inserted_in_old_cache": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The observation concerns cached session entries. No per-session size, heap growth rate or measured post-change saving was reported.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion-ballista/issues/1242#issuecomment-2808749061": "5b714d3597259974a5551eda33c3ab3dace5246c482fe013a81263e89602ad87"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "parent of the first PR 1226 commit": "a244f1ce8c482af49bfcc7a500f9b4a5dddd0056",
+    "merged PR 1226 head": "cee1510cfb10f10e62b274a96990a5a9cf500a4f"
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "checked_at": "2026-12-06T00:40:04.636012+00:00",
+  "discovery_issue_id": "duckdb--duckdb--20569",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the Python 1.4.3 report, process memory read 239.7 MiB after loading a CSV table and again after dropping it. DuckDB releases storage to its allocator. The allocator and operating system determine when pages leave the process footprint. In a separate Python tracemalloc check, large-result fetches gave a net delta of 3,484.23 KiB for one fetch and 3,484.35 KiB for 100. The checks did not establish a per-query leak. No native allocation profile explains the precise 239.7 MiB footprint.",
+    "zh-CN": "报告者使用 DuckDB 1.4.3 的 Python 客户端，加载 CSV 表后和删表后的进程内存读数均为 239.7 MiB。DuckDB 会把释放的内存交还分配器，分配器和操作系统决定何时将内存页移出进程占用。另一项 Python tracemalloc 对照中，获取一次大结果的净分配为 3,484.23 KiB，获取 100 次为 3,484.35 KiB。这些测量没有证实内存随每次查询持续泄漏，也没有原生分配轨迹可以解释全部 239.7 MiB 的去向。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/20569",
+  "source_issue_body_sha256": "d3c28a2344bcab67bb4d73caf7d793830508ab2ef39e30b8f370901841f06598",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-01-25T17:52:09Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "Upstream measurements distinguish resident process memory from Python-tracked allocations. Tagged code and the maintainer explain the allocator boundary.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/d1dc88f950d456d72493df452dabdcd13aa413dd/src/common/allocator.cpp#L149-L161",
+      "file_sha256": "f77b21831c70987bcc3ad4d1704ba63139919cd6b7d95eb9616e615920144527",
+      "scope": "DuckDB hands released storage to the configured allocator."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/d1dc88f950d456d72493df452dabdcd13aa413dd/src/common/allocator.cpp#L198-L204",
+      "file_sha256": "f77b21831c70987bcc3ad4d1704ba63139919cd6b7d95eb9616e615920144527",
+      "scope": "Depending on the build, the default free calls jemalloc or the C library."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++ / Python",
+      "runtime": "DuckDB v1.4.3, Python line memory profile and separate Python allocation comparison",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/20569",
+          "sample_kind": "Python line memory profile on DuckDB 1.4.3",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "after_connect_mib": 44.8,
+          "after_csv_table_creation_mib": 239.7,
+          "after_drop_table_mib": 239.7,
+          "after_connection_close_mib": 239.8
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/issues/20569#issuecomment-3777331838",
+          "sample_kind": "Independent Python control without DuckDB",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before_dataframe_mib": 124.7,
+          "after_dataframe_creation_mib": 135.0,
+          "after_del_and_gc_mib": 135.0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/issues/20569#issuecomment-3779337139",
+          "sample_kind": "Python tracemalloc large-result comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "single_fetch_count": 1,
+          "single_fetch_net_kib": 3484.23,
+          "repeated_fetch_count": 100,
+          "repeated_fetch_net_kib": 3484.35
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/issues/20569#issuecomment-3797014033",
+          "sample_kind": "Maintainer explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "drop_returns_storage_to_allocator": true,
+          "returning_pages_to_os_depends_on_allocator_and_os": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/duckdb/duckdb/blob/d1dc88f950d456d72493df452dabdcd13aa413dd/src/common/allocator.cpp#L149-L161",
+          "sample_kind": "Release path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "delegates_to_configured_allocator": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/duckdb/duckdb/blob/d1dc88f950d456d72493df452dabdcd13aa413dd/src/common/allocator.cpp#L198-L204",
+          "sample_kind": "Default allocator",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "free_implementation_depends_on_build": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The comparisons are separate workloads. Tracemalloc excludes allocations outside its tracking scope. The allocator and native live-byte count for the reported CSV run were not measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/duckdb/duckdb/issues/20569#issuecomment-3777331838": "a7f64945283b80e616effca00986900ac4083e4548f14a4306c8baf50cfb0125",
+    "https://github.com/duckdb/duckdb/issues/20569#issuecomment-3779337139": "4d2463b049fad444aee29e59e32412cae7c351eaeae1019d51fe6258cce4080d",
+    "https://github.com/duckdb/duckdb/issues/20569#issuecomment-3797014033": "5b00076d284a58024a016a247e38dce7d20e900ff12571f172e57e2c51a9f7eb"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "DuckDB v1.4.3": "d1dc88f950d456d72493df452dabdcd13aa413dd"
+  }
+}

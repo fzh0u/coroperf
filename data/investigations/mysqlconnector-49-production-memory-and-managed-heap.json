@@ -1,0 +1,130 @@
+{
+  "checked_at": "2026-12-06T00:40:03.672057+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--49",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "After testing 0.20.2, the reporter saw the process grow from 3% to 17% of machine memory overnight. A managed dump did not identify the retaining object. The update corrected TLS stream disposal. In a separate 900,000-request benchmark on Ubuntu, the process used 0.4% of system memory before the run, peaked at 1.1%, and ended at 0.6%. The two workloads provide no common heap or native allocation trace that identifies the cause of the production growth.",
+    "zh-CN": "报告者测试 0.20.2 后，生产进程占整机内存的比例一夜间从 3% 增至 17%。托管内存转储没有定位到持续占用内存的对象。该版本修正了 TLS 流的释放。另一项 Ubuntu 基准执行了 90 万次请求，进程占整机内存的比例从 0.4% 起步，峰值 1.1%，结束时为 0.6%。两次测量的负载不同，现有证据无法确定生产进程增长的原因。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/49",
+  "source_issue_body_sha256": "e0f5d5d7cf47ae3fe8efe6a3a0a425e6c4c4eff507aa9182023c6cb1a0176f9d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-12-23T22:58:32Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The reporter tested a concrete disposal change and still observed the production growth. The benchmark and managed dump constrain the diagnosis.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7761106d040d99e3a4aca629f60e5ddaa66ee392/src/MySqlConnector/Serialization/MySqlSession.cs#L595-L597",
+      "file_sha256": "bc2f71540e2515be6edd06c9538f0fd8047468cc4eaa06a5e656efb68f8afb72",
+      "scope": "In 0.20.2 the session wraps its TLS stream in a stream byte handler."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/7761106d040d99e3a4aca629f60e5ddaa66ee392/src/MySqlConnector/Protocol/Serialization/StreamByteHandler.cs#L9-L14",
+      "file_sha256": "3e005714a2b116894cccd918214ee84774c9ffa946e6c86b2d011b401cd7d655",
+      "scope": "The byte handler disposes its underlying stream."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector on Linux, reporter follow-up on 0.20.2 and separate Ubuntu 16.04 benchmark",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-251513966",
+          "sample_kind": "Separate Ubuntu performance run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requests": 900000,
+          "system_memory_pct_before": 0.4,
+          "system_memory_pct_peak": 1.1,
+          "system_memory_pct_average": 0.8,
+          "system_memory_pct_after": 0.6
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-309749133",
+          "sample_kind": "Reporter inspected a managed dump",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "identifies_managed_leak": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-309926484",
+          "sample_kind": "Released stream disposal change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connector_version": "0.20.2"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/7761106d040d99e3a4aca629f60e5ddaa66ee392/src/MySqlConnector/Serialization/MySqlSession.cs#L595-L597",
+          "sample_kind": "Version-matched session source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "wraps_tls_stream_in_byte_handler": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/7761106d040d99e3a4aca629f60e5ddaa66ee392/src/MySqlConnector/Protocol/Serialization/StreamByteHandler.cs#L9-L14",
+          "sample_kind": "Version-matched stream cleanup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "disposes_underlying_stream": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-310326150",
+          "sample_kind": "Reporter after testing the update",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_machine_memory_pct_start": 3,
+          "reported_machine_memory_pct_end": 17,
+          "observation_window": "overnight"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-354710061",
+          "sample_kind": "Maintainer at closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attribution_to_connector_established": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No unmanaged allocation profile, retained byte count or matched production control was supplied. Each percentage uses the memory of its own machine as the denominator.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-251513966": "1da4f9f9a4c55b66d92a6d524ab10c59b14cd6c6d08a9f5755b1471a9845c08d",
+    "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-309749133": "af18fdb0e2938e71a8455ac6be35eab3ebda4b59b60a96fbc12fa554ae113baa",
+    "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-309926484": "77a5bcbc27260031365832d08e51b90402f2aa99dbad377a65bbab10feba64a4",
+    "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-310326150": "8ce41655906642790dfd1a4ad3f3d2f464c963bd818b4583f4b467080ab17aa7",
+    "https://github.com/mysql-net/MySqlConnector/issues/49#issuecomment-354710061": "00287de635ce79dfd9569cce2f90a9e811c06ce73f7a27b7181a43e544f1c253"
+  },
+  "discussion_coverage": {
+    "captured_comments": 20,
+    "upstream_comment_count": 20
+  },
+  "source_versions": {
+    "MySqlConnector 0.20.2": "7761106d040d99e3a4aca629f60e5ddaa66ee392"
+  }
+}
