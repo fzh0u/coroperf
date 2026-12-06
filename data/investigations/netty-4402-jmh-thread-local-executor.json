@@ -1,0 +1,360 @@
+{
+  "checked_at": "2026-12-06T06:33:39.887040+00:00",
+  "discovery_issue_id": "netty--netty--4402",
+  "source_discovery_commit": "cf322587482fdaa2c5f56916f6d1142f1998371b",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Two Java 8 benchmark runs showed Netty’s FastThreadLocal behind JDK ThreadLocal. The runner used the wrong JMH executor properties, so ordinary worker threads took Netty’s fallback path. The closing commit selected Netty’s worker factory using the correct properties and the fully qualified executor class name. The reported OpenJDK 1.8u60 run then measured 55,452 versus 35,482 benchmark invocations per second, a 56.3% advantage for Netty in that run. Each invocation reads 128 thread-local values. These runs did not measure application latency.",
+    "zh-CN": "两次 Java 8 微基准都测得 Netty FastThreadLocal 吞吐低于 JDK ThreadLocal。基准程序用错了 JMH 执行器的配置项，实际运行的普通工作线程只能走 Netty 的回退路径。修复改用正确的配置项和完整类名，让基准启用 Netty 的线程工厂。在修正后的 OpenJDK 1.8u60 测试中，Netty 每秒完成 55,452 次基准调用，JDK 为 35,482 次，前者高 56.3%。每次调用读取 128 个线程局部变量。上游未测量应用延迟。"
+  },
+  "issue": "https://github.com/netty/netty/issues/4402",
+  "source_issue_body_sha256": "6c272b3a6a4963f8311009822b1c973f5fda770230f43f46ba5b4daf2ca35da1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2015-10-29T20:48:23Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer reproduced the initial finding. The closing commit changed only the benchmark harness, identified the executor mismatch, and reported the comparison on the intended worker type. The JMH and Netty source confirm how the worker and lookup path were selected.",
+  "source_lines": [
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/src/main/java/io/netty/microbench/util/AbstractMicrobenchmark.java#L37-L44",
+      "file_sha256": "6c6aa9b7e748c8a26344b69a46b403a10e908f1892c728c1bdb1e18e290d5070",
+      "scope": "The old harness passed a property JMH 1.11.1 does not use, and the class name lacked its package."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/pom.xml#L92-L96",
+      "file_sha256": "f90afafff310365939c4b516533408dfa3809532d6829247eaf824f72be69b6e",
+      "scope": "This microbenchmark depends on JMH core 1.11.1."
+    },
+    {
+      "url": "openjdk/jmh/blob/e6ab2428531853d6afbce1492780854cb15831f6/jmh-core/src/main/java/org/openjdk/jmh/runner/BenchmarkHandler.java#L177-L181",
+      "file_sha256": "b8b1757835c568c9b8f6fb3c309d674190b65ce942055365383580046f38bace",
+      "scope": "JMH reads jmh.executor and defaults to a fixed thread pool."
+    },
+    {
+      "url": "openjdk/jmh/blob/e6ab2428531853d6afbce1492780854cb15831f6/jmh-core/src/main/java/org/openjdk/jmh/runner/BenchmarkHandler.java#L194-L201",
+      "file_sha256": "b8b1757835c568c9b8f6fb3c309d674190b65ce942055365383580046f38bace",
+      "scope": "The default fixed pool uses the JMH worker factory."
+    },
+    {
+      "url": "openjdk/jmh/blob/e6ab2428531853d6afbce1492780854cb15831f6/jmh-core/src/main/java/org/openjdk/jmh/runner/BenchmarkHandler.java#L235-L244",
+      "file_sha256": "b8b1757835c568c9b8f6fb3c309d674190b65ce942055365383580046f38bace",
+      "scope": "For a custom executor, JMH loads the class named by jmh.executor.class."
+    },
+    {
+      "url": "netty/netty/blob/2c69dccb3cf92b5b73fbc579914b522e604f46f5/microbench/src/main/java/io/netty/microbench/util/AbstractMicrobenchmark.java#L37-L44",
+      "file_sha256": "da548f58c7d2f2915ccabe507481a14a8385d2c957f30d89e44ee635d4cd4c65",
+      "scope": "The closing commit sets the two JMH properties and supplies the fully qualified custom executor class."
+    },
+    {
+      "url": "netty/netty/blob/2c69dccb3cf92b5b73fbc579914b522e604f46f5/microbench/src/main/java/io/netty/microbench/util/AbstractMicrobenchmark.java#L47-L52",
+      "file_sha256": "da548f58c7d2f2915ccabe507481a14a8385d2c957f30d89e44ee635d4cd4c65",
+      "scope": "The configured harness creates its workers with the Netty thread factory."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/concurrent/DefaultThreadFactory.java#L122-L125",
+      "file_sha256": "3a9bae4701a42f7fa8bf754bd8461ea59bff12e3e41e2c491dff5b0f590b2652",
+      "scope": "The Netty factory constructs a FastThreadLocalThread."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/concurrent/FastThreadLocalThread.java#L21-L26",
+      "file_sha256": "c088daef36871e5f399dd161934c6e0b1b15a0ab7e58a20c9a8db48327166b19",
+      "scope": "This specialized worker exposes direct thread-local access."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/internal/InternalThreadLocalMap.java#L55-L62",
+      "file_sha256": "7e113950861feaae0a67601caa49815522f5a793fee605a244aacf5619c23985",
+      "scope": "The lookup checks the running thread type and falls back when direct access is unavailable."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/internal/InternalThreadLocalMap.java#L64-L70",
+      "file_sha256": "7e113950861feaae0a67601caa49815522f5a793fee605a244aacf5619c23985",
+      "scope": "The fast branch obtains the map directly from the cooperating thread."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/internal/InternalThreadLocalMap.java#L72-L83",
+      "file_sha256": "7e113950861feaae0a67601caa49815522f5a793fee605a244aacf5619c23985",
+      "scope": "The fallback uses a JDK ThreadLocal to find Netty’s map."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/src/main/java/io/netty/microbench/concurrent/FastThreadLocalBenchmark.java#L35-L38",
+      "file_sha256": "bac369ff5a3c9900ae5e6ebf990b4e63551ce52acfc2194ca45258148fe5372e",
+      "scope": "Both benchmark arrays contain 128 elements."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/src/main/java/io/netty/microbench/concurrent/FastThreadLocalBenchmark.java#L60-L67",
+      "file_sha256": "bac369ff5a3c9900ae5e6ebf990b4e63551ce52acfc2194ca45258148fe5372e",
+      "scope": "The JDK benchmark performs a lookup on every element each invocation."
+    },
+    {
+      "url": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/src/main/java/io/netty/microbench/concurrent/FastThreadLocalBenchmark.java#L69-L76",
+      "file_sha256": "bac369ff5a3c9900ae5e6ebf990b4e63551ce52acfc2194ca45258148fe5372e",
+      "scope": "The Netty benchmark likewise looks up every element each invocation."
+    },
+    {
+      "url": "netty/netty/blob/69b5aefd09eaedf08c12d6bdb70a75ba900de76f/microbench/src/test/java/io/netty/microbench/util/AbstractMicrobenchmark.java#L61-L65",
+      "file_sha256": "0d5b99c5872c7f2357f351f850605342cd9229b0f38cb644d085602231648cfa",
+      "scope": "Netty 4.0.33.Final includes the corrected benchmark executor configuration."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty and JMH 1.11.1 benchmark harness, corrected comparison on OS X El Capitan and OpenJDK 1.8u60",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/4402",
+          "sample_kind": "Initial run 1",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "count_per_method": 20,
+          "unit": "benchmark invocations/s",
+          "netty_rate": 50264.632,
+          "jdk_rate": 83866.71,
+          "netty_reported_error": 6021.328,
+          "jdk_reported_error": 6483.523
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/issues/4402",
+          "sample_kind": "Initial run 2",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "count_per_method": 20,
+          "unit": "benchmark invocations/s",
+          "netty_rate": 33525.425,
+          "jdk_rate": 65947.751,
+          "netty_reported_error": 2633.724,
+          "jdk_reported_error": 4391.956
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/commit/2c69dccb3cf92b5b73fbc579914b522e604f46f5",
+          "sample_kind": "Corrected harness",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "count_per_method": 20,
+          "unit": "benchmark invocations/s",
+          "netty_rate": 55452.027,
+          "jdk_rate": 35481.888,
+          "netty_reported_error": 725.713,
+          "jdk_reported_error": 1471.647
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/issues/4402#issuecomment-152122006",
+          "sample_kind": "Maintainer’s independent observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_benchmark_regression_reproduced": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/commit/2c69dccb3cf92b5b73fbc579914b522e604f46f5",
+          "sample_kind": "Upstream diagnosis and comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "platform": "OS X El Capitan",
+          "jdk": "OpenJDK 1.8u60",
+          "reason": "JMH did not select the specialized worker executor",
+          "netty_relative_to_jdk_percent": 56.28,
+          "workload": "microbenchmark",
+          "production_latency_measured": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/commit/2c69dccb3cf92b5b73fbc579914b522e604f46f5",
+          "sample_kind": "Closing change scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "files_changed": 1,
+          "change": "Microbenchmark runner properties and fully qualified executor class name"
+        },
+        {
+          "id": 7,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/src/main/java/io/netty/microbench/util/AbstractMicrobenchmark.java#L37-L44",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old harness passed a property JMH 1.11.1 does not use, and the class name lacked its package."
+        },
+        {
+          "id": 8,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/pom.xml#L92-L96",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "This microbenchmark depends on JMH core 1.11.1."
+        },
+        {
+          "id": 9,
+          "source": "openjdk/jmh/blob/e6ab2428531853d6afbce1492780854cb15831f6/jmh-core/src/main/java/org/openjdk/jmh/runner/BenchmarkHandler.java#L177-L181",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "JMH reads jmh.executor and defaults to a fixed thread pool."
+        },
+        {
+          "id": 10,
+          "source": "openjdk/jmh/blob/e6ab2428531853d6afbce1492780854cb15831f6/jmh-core/src/main/java/org/openjdk/jmh/runner/BenchmarkHandler.java#L194-L201",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The default fixed pool uses the JMH worker factory."
+        },
+        {
+          "id": 11,
+          "source": "openjdk/jmh/blob/e6ab2428531853d6afbce1492780854cb15831f6/jmh-core/src/main/java/org/openjdk/jmh/runner/BenchmarkHandler.java#L235-L244",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "For a custom executor, JMH loads the class named by jmh.executor.class."
+        },
+        {
+          "id": 12,
+          "source": "netty/netty/blob/2c69dccb3cf92b5b73fbc579914b522e604f46f5/microbench/src/main/java/io/netty/microbench/util/AbstractMicrobenchmark.java#L37-L44",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The closing commit sets the two JMH properties and supplies the fully qualified custom executor class."
+        },
+        {
+          "id": 13,
+          "source": "netty/netty/blob/2c69dccb3cf92b5b73fbc579914b522e604f46f5/microbench/src/main/java/io/netty/microbench/util/AbstractMicrobenchmark.java#L47-L52",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The configured harness creates its workers with the Netty thread factory."
+        },
+        {
+          "id": 14,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/concurrent/DefaultThreadFactory.java#L122-L125",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The Netty factory constructs a FastThreadLocalThread."
+        },
+        {
+          "id": 15,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/concurrent/FastThreadLocalThread.java#L21-L26",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "This specialized worker exposes direct thread-local access."
+        },
+        {
+          "id": 16,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/internal/InternalThreadLocalMap.java#L55-L62",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The lookup checks the running thread type and falls back when direct access is unavailable."
+        },
+        {
+          "id": 17,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/internal/InternalThreadLocalMap.java#L64-L70",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The fast branch obtains the map directly from the cooperating thread."
+        },
+        {
+          "id": 18,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/common/src/main/java/io/netty/util/internal/InternalThreadLocalMap.java#L72-L83",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The fallback uses a JDK ThreadLocal to find Netty’s map."
+        },
+        {
+          "id": 19,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/src/main/java/io/netty/microbench/concurrent/FastThreadLocalBenchmark.java#L35-L38",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Both benchmark arrays contain 128 elements."
+        },
+        {
+          "id": 20,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/src/main/java/io/netty/microbench/concurrent/FastThreadLocalBenchmark.java#L60-L67",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The JDK benchmark performs a lookup on every element each invocation."
+        },
+        {
+          "id": 21,
+          "source": "netty/netty/blob/48a3ba86cf9a76609bd26535afe3392ddf85c4d2/microbench/src/main/java/io/netty/microbench/concurrent/FastThreadLocalBenchmark.java#L69-L76",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The Netty benchmark likewise looks up every element each invocation."
+        },
+        {
+          "id": 22,
+          "source": "netty/netty/blob/69b5aefd09eaedf08c12d6bdb70a75ba900de76f/microbench/src/test/java/io/netty/microbench/util/AbstractMicrobenchmark.java#L61-L65",
+          "sample_kind": "Pinned Netty or JMH source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Netty 4.0.33.Final includes the corrected benchmark executor configuration."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 22,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The throughput ratio compares the two methods within the corrected run. The reports do not provide matched machine settings for a cross-run speedup, an application latency measurement, or a local application trace.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/4402#issuecomment-152122006": "2d445f69e970849125dfd2bf20df093c3c6fc5fcd841125c99e868b946989961"
+  },
+  "discussion_coverage": {
+    "captured_comments": 14,
+    "upstream_comment_count": 14
+  },
+  "source_versions": {
+    "Parent of closing commit": "48a3ba86cf9a76609bd26535afe3392ddf85c4d2",
+    "Closing commit": "2c69dccb3cf92b5b73fbc579914b522e604f46f5",
+    "Netty 4.0.33.Final": "69b5aefd09eaedf08c12d6bdb70a75ba900de76f",
+    "JMH 1.11.1": "e6ab2428531853d6afbce1492780854cb15831f6"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/netty/netty/commit/2c69dccb3cf92b5b73fbc579914b522e604f46f5",
+    "commit": "2c69dccb3cf92b5b73fbc579914b522e604f46f5",
+    "parent": "48a3ba86cf9a76609bd26535afe3392ddf85c4d2",
+    "closed_at": "2015-10-29T20:40:10Z",
+    "changed_paths": [
+      "microbench/src/main/java/io/netty/microbench/util/AbstractMicrobenchmark.java"
+    ],
+    "commit_message_sha256": "5edb7c04c71955d72b72e9709c67734ff6429c8c1bf0e25ef52126925b5fa653",
+    "review_url": "https://github.com/netty/netty/pull/4417"
+  }
+}
