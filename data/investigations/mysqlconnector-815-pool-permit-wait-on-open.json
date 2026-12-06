@@ -1,0 +1,244 @@
+{
+  "checked_at": "2026-12-06T04:30:03.635558+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--815",
+  "source_discovery_commit": "d04a045881ce977860aaac4f0c996700602d453a",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The application reported repeated connection-open errors over roughly two minutes with a five-second connection timeout. The inner stack reaches SemaphoreSlim.Wait in ConnectionPool.GetSessionAsync. In version 0.65.0, checkout waits for a permit before selecting a session. The exception adds the all-in-use message when no permits are free at the time of the check. The reporter also saw the error without cloud storage. There are no checkout counts, connection hold times or post-change measurements to explain why permits stayed unavailable long enough for the timeout.",
+    "zh-CN": "应用配置的连接超时为 5 秒，并报告在约 2 分钟内反复出现打开连接超时。内层异常栈显示 ConnectionPool.GetSessionAsync 正在 SemaphoreSlim.Wait 等待连接池名额。0.65.0 版在选择会话前先取得名额，构造超时异常时若没有可用名额，就附上连接全部占用的提示。报告者停用云存储后仍遇到同一错误。上游没有提供连接借用数量、持有时长或调整池容量后的测量，无法确定名额持续紧张的原因。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/815",
+  "source_issue_body_sha256": "0370164e2b9f0fb4ae2b9b7ca613b1985d6b80d338cffe65de813e51f4d5a51a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-06-27T04:42:08Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The posted inner stack and the version-matched pool and timeout source establish the wait site. The two-minute incident window and five-second configured deadline have separate scopes.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L640-L646",
+      "file_sha256": "a7a5b6ee5bfc298e949b851948ef21a3d403d644862bcb5568b2d8f38b891bde",
+      "scope": "The timeout token uses the remaining connection-open budget."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L648-L653",
+      "file_sha256": "a7a5b6ee5bfc298e949b851948ef21a3d403d644862bcb5568b2d8f38b891bde",
+      "scope": "Pooled Open passes that token to the session acquisition method."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/Core/ConnectionPool.cs#L38-L52",
+      "file_sha256": "692c8bc214e45128e0d0f2fd1d97043048ad78ce8d0d76b9b9da47afe0c3b305",
+      "scope": "Both acquisition modes wait for a permit before selecting a session. The synchronous path calls SemaphoreSlim.Wait."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/Core/ConnectionPool.cs#L446-L451",
+      "file_sha256": "692c8bc214e45128e0d0f2fd1d97043048ad78ce8d0d76b9b9da47afe0c3b305",
+      "scope": "The pool initializes its session permits from the configured maximum."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/Core/ConnectionPool.cs#L144-L149",
+      "file_sha256": "692c8bc214e45128e0d0f2fd1d97043048ad78ce8d0d76b9b9da47afe0c3b305",
+      "scope": "IsEmpty reads the current number of available permits. The code notes that a concurrent observation may be stale."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L667-L671",
+      "file_sha256": "a7a5b6ee5bfc298e949b851948ef21a3d403d644862bcb5568b2d8f38b891bde",
+      "scope": "On connection timeout the connector appends the all-in-use text if the pool reports zero free permits."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/Core/ConnectionPool.cs#L190-L195",
+      "file_sha256": "692c8bc214e45128e0d0f2fd1d97043048ad78ce8d0d76b9b9da47afe0c3b305",
+      "scope": "The pool releases a semaphore permit when returning a session."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnectionStringBuilder.cs#L604-L606",
+      "file_sha256": "ef5246e3a6990149764ff970004fb5bc5c62ddb87c96c904ec566e68abe75f12",
+      "scope": "The tagged client defines 100 as the default maximum pool size."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 0.65.0.0, synchronous .NET Framework 4.7.2 application",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/815",
+          "sample_kind": "Original incident and configured deadline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "api": "synchronous Open",
+          "connector_assembly": "0.65.0.0",
+          "framework": ".NET Framework 4.7.2",
+          "connect_timeout_seconds": 5,
+          "approx_repeated_error_window_minutes": 2,
+          "individual_wait_duration_measured": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/815",
+          "sample_kind": "Original inner cancellation stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "System.Threading.SemaphoreSlim.Wait",
+            "System.Threading.SemaphoreSlim.Wait",
+            "MySqlConnector.Core.ConnectionPool+<GetSessionAsync>d__10.MoveNext",
+            "System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess",
+            "System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification",
+            "System.Threading.Tasks.ValueTask`1.get_Result",
+            "MySql.Data.MySqlClient.MySqlConnection+<CreateSessionAsync>d__109.MoveNext"
+          ],
+          "observed_stage": "waiting for a session permit during connection open"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-629905920",
+          "sample_kind": "Follow-up pool stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_wait_file_line": 42,
+          "pooled_open_file_line": 652
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-629937835",
+          "sample_kind": "Reporter’s isolation check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "error_recurred_without_cloud_storage": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-629942635",
+          "sample_kind": "Maintainer noted default capacity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_maximum_pool_size": 100
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-629943127",
+          "sample_kind": "Reporter discussed raising pool limit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "proposed_max_pool_size": 500,
+          "peak_simultaneous_connections_measured": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-630225086",
+          "sample_kind": "Reporter’s follow-up on configuration change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "change_attempted": true,
+          "post_change_result_supplied": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L640-L646",
+          "sample_kind": "Connection timeout budget",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_wait_uses_remaining_open_budget": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L648-L653",
+          "sample_kind": "Pooled session checkout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "receives_connection_timeout_token": true
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/Core/ConnectionPool.cs#L38-L52",
+          "sample_kind": "Pool acquisition stage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "synchronous_wait": "SemaphoreSlim.Wait",
+          "asynchronous_wait": "SemaphoreSlim.WaitAsync",
+          "before_session_selection": true
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/Core/ConnectionPool.cs#L446-L451",
+          "sample_kind": "Pool permit capacity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initialized_from": "MaximumPoolSize"
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/Core/ConnectionPool.cs#L144-L149",
+          "sample_kind": "Pool availability check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "all_in_use_condition": "zero free permits at observation"
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L667-L671",
+          "sample_kind": "Connection timeout exception detail",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "message_suffix": "All pooled connections are in use."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/Core/ConnectionPool.cs#L190-L195",
+          "sample_kind": "Session return",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "releases_pool_permit": true
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnectionStringBuilder.cs#L604-L606",
+          "sample_kind": "Default configuration in 0.65.0",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maximum_pool_size": 100
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 15,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Neither the exact elapsed duration of one checkout nor pool occupancy over time was logged. The discussion names a default and a proposed larger limit but no verified production occupancy, cause of prolonged holds, or before-and-after result.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-629905920": "155f129a246bd774287274d67500a77bfe5595af05ac514c6ac49728551ac0b8",
+    "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-629937835": "2d36a0f039331be713172c5e096bfbb5ffa29570e607d93e37586f644d4fbcb3",
+    "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-629942635": "53a3f5743e22ac6915b3f128f32380ebd25e66f3fa0ed417a25d808ac7466679",
+    "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-629943127": "6dd3f2687e982633aad563703e7732477448b032e56d2ea2f9cd64fcc1025041",
+    "https://github.com/mysql-net/MySqlConnector/issues/815#issuecomment-630225086": "bde05a2eb18bd7308ab4ecfdf45df8517b447a5f6be2d277d997d674b5ec372c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  },
+  "source_versions": {
+    "0.65.0": "bdddd2643cbf76da3a5d4d51b8b405f8f16c6db9"
+  }
+}
