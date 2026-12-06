@@ -1,0 +1,312 @@
+{
+  "checked_at": "2026-12-06T07:15:17.496987+00:00",
+  "discovery_issue_id": "reactor--reactor-core--104",
+  "source_discovery_commit": "fae979aa4c2305a1a9ee517d08bbba0e97dde1a7",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the reported burst test, drops began after about 880 messages even though fewer than 15 of 128 queue slots were reported pending. The old request thread could wake after 100 messages had been consumed, move its cursor by 100, but request just 96 more. Repeating the four-message shortfall exhausted upstream demand and triggered the drop operator. Reactor 3.0.0 replenishes the actual number consumed, including progress beyond the wakeup threshold. The upstream regression test expects zero drops. No post-fix measurement from the reporter was provided.",
+    "zh-CN": "上游的突发流量测试中，约到第 880 条消息开始丢弃，当时报告的待处理消息始终少于 15 条，队列容量为 128。旧版请求线程可能在消费了 100 条后才醒来。它把消费位置前移 100 条，却只向上游再请求 96 条。每轮少补的 4 条累积后，上游请求额度耗尽，触发丢弃。Reactor 3.0.0 按实际消费进度补足额度，把超出唤醒阈值的部分也计入。上游回归测试要求零丢弃，报告者未提供修复后实测值。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/104",
+  "source_issue_body_sha256": "8c9fffcc1bdca67ff61552368f033bdde761862a11e14240357e6147432d5628",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2016-07-30T23:50:18Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The tested refill logic loses demand when the observed read sequence advances past its target. The drop operator, the issue-closing change, the tagged release and regression coverage agree with the reporter’s account.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/publisher/WorkQueueProcessor.java#L613-L628",
+      "file_sha256": "d6d4da3f9d8f8b780678574ff5bd81eb7045d47cb1fce55c7af820a6f9adeb7b",
+      "scope": "The processor starts a request thread that watches the ring’s minimum gating sequence."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/publisher/WorkQueueProcessor.java#L801-L805",
+      "file_sha256": "d6d4da3f9d8f8b780678574ff5bd81eb7045d47cb1fce55c7af820a6f9adeb7b",
+      "scope": "While the cached range covers the next item, a worker reads it directly."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/publisher/WorkQueueProcessor.java#L812-L822",
+      "file_sha256": "d6d4da3f9d8f8b780678574ff5bd81eb7045d47cb1fce55c7af820a6f9adeb7b",
+      "scope": "After draining the available range, the worker signals the waiting request thread and refreshes its cached sequence."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/queue/RingBuffer.java#L858-L865",
+      "file_sha256": "47a582b9dbf54b8fb33df1f687a4796a5fe28bb45288ce88b1e60336a0d88092",
+      "scope": "The tested revision initially requests capacity minus one and sets the refill threshold to three quarters for this ring size."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/queue/RingBuffer.java#L867-L874",
+      "file_sha256": "47a582b9dbf54b8fb33df1f687a4796a5fe28bb45288ce88b1e60336a0d88092",
+      "scope": "The observed sequence becomes the new cursor, but the refill is always the fixed threshold."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/publisher/FluxDrop.java#L127-L138",
+      "file_sha256": "e6eb919570537974150ce8b9beafa4705a7be5c2ed64e846e7247813b756fd14",
+      "scope": "FluxDrop forwards a value and consumes one request when demand exists. With zero requested it calls the drop callback."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/add70ed0a8abfce2d073ab85049d31431c6527cc/src/main/java/reactor/core/publisher/EventLoopProcessor.java#L553-L562",
+      "file_sha256": "b0e1145c6c8d54a9b1408c3bdf8f82a445d69e27fce25ea89daf3c396425582a",
+      "scope": "The closing change advances the target by a fixed interval, preserving the previous interval’s overshoot toward the next threshold."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/add70ed0a8abfce2d073ab85049d31431c6527cc/src/test/java/reactor/core/publisher/scenarios/BurstyWorkQueueProcessorTests.java#L60-L75",
+      "file_sha256": "7e3c819ca49054d0d504866f3cca64cf29b5de4232c29d874dc3a9a33bdadcd5",
+      "scope": "The closing change includes a burst-producer regression test that expects zero drops."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/43fb98022a528f5cd6417f58e3a578d77a74d68b/src/main/java/reactor/core/publisher/EventLoopProcessor.java#L559-L566",
+      "file_sha256": "4292be1deb2e060c8ea9fd656a6f958803050753c93f0af8d7b7d327384b7ffa",
+      "scope": "A later intermediate revision uses the returned sequence in its request formula."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/0cb9fad6ce9bad9cb736f88d50efc75aa0e6deaa/src/main/java/reactor/core/publisher/EventLoopProcessor.java#L545-L551",
+      "file_sha256": "3ed31afa98395fc290348b8196d7a012ff46b4983d60cdf5efbf4c660572456f",
+      "scope": "Reactor 3.0.0 requests the full buffer capacity at startup."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/0cb9fad6ce9bad9cb736f88d50efc75aa0e6deaa/src/main/java/reactor/core/publisher/EventLoopProcessor.java#L552-L561",
+      "file_sha256": "3ed31afa98395fc290348b8196d7a012ff46b4983d60cdf5efbf4c660572456f",
+      "scope": "The released formula replenishes the threshold plus any overshoot, equal to the actual progress since the previous cursor."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/0cb9fad6ce9bad9cb736f88d50efc75aa0e6deaa/src/test/java/reactor/core/publisher/scenarios/BurstyWorkQueueProcessorTests.java#L64-L78",
+      "file_sha256": "f6d3da27cd901db976ea1e8ba3220df2ac06de1a3ee01fd57c5dcce17067f9e4",
+      "scope": "The release keeps the burst regression test and its zero-drop expectation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor WorkQueueProcessor with Flux.onBackpressureDrop; reporter revision and Reactor 3.0.0.RELEASE source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/104",
+          "sample_kind": "Reporter’s burst workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ring_capacity": 128,
+          "initial_burst_messages": 10,
+          "steady_burst_messages": 5,
+          "steady_burst_interval_ms": 25,
+          "nominal_producer_messages_per_s": 200,
+          "configured_consumer_sleep_ms": 4,
+          "nominal_consumer_messages_per_s": 250
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/104",
+          "sample_kind": "Reporter’s observed drop onset",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approximate_messages_before_regular_drops": 880,
+          "reported_pending_exclusive_upper_bound": 15,
+          "exact_drop_count_supplied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/104",
+          "sample_kind": "Reporter’s explanation of one replenishment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_request": 127,
+          "target_progress": 96,
+          "described_progress_at_wakeup": 100,
+          "requests_replenished": 96,
+          "implied_credit_shortfall": 4
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/issues/104#issuecomment-226525905",
+          "sample_kind": "Revision used by the reporter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tested_revision": "49b899b57673ad4ea97f79517113010157113b62"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/issues/104#issuecomment-236394319",
+          "sample_kind": "Maintainer added reporter-derived regression coverage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "test_added_to_ci": true,
+          "reporter_retest_confirmed": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/reactor/reactor-core/issues/104#issuecomment-236397018",
+          "sample_kind": "Maintainer identified a follow-up change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "followup_sha": "43fb98022a528f5cd6417f58e3a578d77a74d68b",
+          "adjusts_requested_amount": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/reactor/reactor-core/commit/add70ed0a8abfce2d073ab85049d31431c6527cc",
+          "sample_kind": "Issue-closing commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "add70ed0a8abfce2d073ab85049d31431c6527cc",
+          "regression_test_added": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/publisher/WorkQueueProcessor.java#L613-L628",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The processor starts a request thread that watches the ring’s minimum gating sequence."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/publisher/WorkQueueProcessor.java#L801-L805",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "While the cached range covers the next item, a worker reads it directly."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/publisher/WorkQueueProcessor.java#L812-L822",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After draining the available range, the worker signals the waiting request thread and refreshes its cached sequence."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/queue/RingBuffer.java#L858-L865",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The tested revision initially requests capacity minus one and sets the refill threshold to three quarters for this ring size."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/queue/RingBuffer.java#L867-L874",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The observed sequence becomes the new cursor, but the refill is always the fixed threshold."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/reactor/reactor-core/blob/49b899b57673ad4ea97f79517113010157113b62/src/main/java/reactor/core/publisher/FluxDrop.java#L127-L138",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "FluxDrop forwards a value and consumes one request when demand exists. With zero requested it calls the drop callback."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/reactor/reactor-core/blob/add70ed0a8abfce2d073ab85049d31431c6527cc/src/main/java/reactor/core/publisher/EventLoopProcessor.java#L553-L562",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The closing change advances the target by a fixed interval, preserving the previous interval’s overshoot toward the next threshold."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/reactor/reactor-core/blob/add70ed0a8abfce2d073ab85049d31431c6527cc/src/test/java/reactor/core/publisher/scenarios/BurstyWorkQueueProcessorTests.java#L60-L75",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The closing change includes a burst-producer regression test that expects zero drops."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/reactor/reactor-core/blob/43fb98022a528f5cd6417f58e3a578d77a74d68b/src/main/java/reactor/core/publisher/EventLoopProcessor.java#L559-L566",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A later intermediate revision uses the returned sequence in its request formula."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/reactor/reactor-core/blob/0cb9fad6ce9bad9cb736f88d50efc75aa0e6deaa/src/main/java/reactor/core/publisher/EventLoopProcessor.java#L545-L551",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Reactor 3.0.0 requests the full buffer capacity at startup."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/reactor/reactor-core/blob/0cb9fad6ce9bad9cb736f88d50efc75aa0e6deaa/src/main/java/reactor/core/publisher/EventLoopProcessor.java#L552-L561",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The released formula replenishes the threshold plus any overshoot, equal to the actual progress since the previous cursor."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/reactor/reactor-core/blob/0cb9fad6ce9bad9cb736f88d50efc75aa0e6deaa/src/test/java/reactor/core/publisher/scenarios/BurstyWorkQueueProcessorTests.java#L64-L78",
+          "sample_kind": "Pinned Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release keeps the burst regression test and its zero-drop expectation."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The rates are nominal from the workload pacing. The roughly 880-message onset and queue occupancy are reporter observations, and 100 versus 96 describes their example refill. The issue gives no complete per-wakeup trace, exact drop total or post-fix measurement. No Reactor workload was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/104#issuecomment-226525905": "0f2a89c13e82bd49927fff292aefb9672ad7c962fe41944cb76e9fe18bd922ee",
+    "https://github.com/reactor/reactor-core/issues/104#issuecomment-236394319": "68d65461abadb96b7ae89923a694e1dc865656113b3c0e0e80066299d88b80a6",
+    "https://github.com/reactor/reactor-core/issues/104#issuecomment-236397018": "4e10f2c22db09f8b181de0efc792f22d7a583abda74e36e220272c65ce3a2887"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "reporter-tested master": "49b899b57673ad4ea97f79517113010157113b62",
+    "issue-closing commit": "add70ed0a8abfce2d073ab85049d31431c6527cc",
+    "maintainer follow-up": "43fb98022a528f5cd6417f58e3a578d77a74d68b",
+    "Reactor v3.0.0.RELEASE": "0cb9fad6ce9bad9cb736f88d50efc75aa0e6deaa"
+  },
+  "upstream_changes": {
+    "issue_closure": {
+      "url": "https://github.com/reactor/reactor-core/commit/add70ed0a8abfce2d073ab85049d31431c6527cc",
+      "sha": "add70ed0a8abfce2d073ab85049d31431c6527cc",
+      "parent": "4240e9941335d090b6bd53ad992680bbc426f83f",
+      "subject": "fix #104 : use a constant slot position to request regularly"
+    },
+    "maintainer_followup": {
+      "url": "https://github.com/reactor/reactor-core/commit/43fb98022a528f5cd6417f58e3a578d77a74d68b",
+      "sha": "43fb98022a528f5cd6417f58e3a578d77a74d68b",
+      "parent": "d9d9ef2e34aee150f1f7e84c1c38e26b48278c62",
+      "subject": "tweaks event loop processor request task"
+    }
+  }
+}
