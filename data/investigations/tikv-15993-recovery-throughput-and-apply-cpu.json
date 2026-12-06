@@ -1,0 +1,458 @@
+{
+  "checked_at": "2026-12-06T05:38:51.528176+00:00",
+  "discovery_issue_id": "tikv--tikv--15993",
+  "source_discovery_commit": "08ee7a6ce088ac4297848272a33617faf546440b",
+  "local_application_execution": false,
+  "summary": {
+    "en": "After more than two hours in async mode, the TiKV 6.5.4 report describes a throughput drop on entering sync_recover. The total QPS curve fell from around 7,800, showed 790 at 22:05, and was back near its earlier level by 22:10. The author reports zero QPS at the trough. The screenshot does not give an exact minimum. At 22:02 async apply CPU was 169.0–248.6% on three nodes and 24.2–27.9% on the other three. The same three nodes reached RocksDB CPU maxima of 460.6–505.7% in the displayed window. The release code tracks Raft log catch-up during recovery. The report includes no log backlog measurements or controlled rate-limit comparison to establish that catch-up caused the throughput drop.",
+    "zh-CN": "TiKV 6.5.4 在 async 模式运行超过两小时后切换到 sync_recover。总 QPS 从约 7,800 下跌，22:05 的图上读数为 790，到 22:10 已回到接近先前的水平。报告者称最低降至零，截图未标出精确最低值。22:02，三台节点的异步 apply 线程 CPU 为 169.0% 至 248.6%，其余三台为 24.2% 至 27.9%。在图示窗口内，前三台节点的 RocksDB 线程 CPU 峰值为 460.6% 至 505.7%。该版本源码显示恢复期间会检查 Raft 日志追赶进度。上游没有提供日志积压量或限速对照，尚无法确认日志追赶导致了这次吞吐下降。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/15993",
+  "source_issue_body_sha256": "d2e8a6a29926bd237c9900c0413a188814e1a5ede78584917fd8ecc2e338e309",
+  "upstream_state": "open",
+  "upstream_updated_at": "2023-11-15T08:23:49Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The dated QPS and CPU panels localize the throughput dip and elevated CPU to the recovery window and identify the affected thread groups on three nodes. The source describes how the release handles the recovery transition.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/metrics/grafana/tikv_details.json#L735-L742",
+      "file_sha256": "1e2801be01f7d511a32f6eca065ccd4565fd739873850b04682ddca3b6f5f9ad",
+      "scope": "The release CPU panel groups the one-minute process CPU rate by instance."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/metrics/grafana/tikv_details.json#L6940-L6948",
+      "file_sha256": "1e2801be01f7d511a32f6eca065ccd4565fd739873850b04682ddca3b6f5f9ad",
+      "scope": "The release RocksDB CPU panel sums the one-minute CPU rate across matching RocksDB threads by instance."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/metrics/grafana/tikv_details.json#L6041-L6049",
+      "file_sha256": "1e2801be01f7d511a32f6eca065ccd4565fd739873850b04682ddca3b6f5f9ad",
+      "scope": "The release Async apply CPU panel sums the one-minute CPU rate of apply threads by instance."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/components/raftstore/src/store/peer.rs#L1251-L1260",
+      "file_sha256": "a0c757955d4243c38a867c29b0488cee3984e84e9cf479414207d14e6e6c0ec5",
+      "scope": "The mode-switch path initially leaves group commit disabled in SyncRecover."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/components/raftstore/src/store/peer.rs#L5309-L5316",
+      "file_sha256": "a0c757955d4243c38a867c29b0488cee3984e84e9cf479414207d14e6e6c0ec5",
+      "scope": "A peer in SyncRecover enables group commit after the log catch-up check succeeds."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "TiKV 6.5.4 DR Auto-Sync transition, upstream November 2023 monitoring window",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/15993",
+          "sample_kind": "Reported recovery transition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tikv": "6.5.4",
+          "previous_state": "async",
+          "reported_duration_hours_greater_than": 2,
+          "next_state": "sync_recover",
+          "reported_qps": 0,
+          "raw_qps_series_attached": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tikv/tikv/assets/9443637/d62b7b60-0af9-4ca7-ba3a-df813516cb20",
+          "sample_kind": "QPS tooltip",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "chart_time": "2023-11-14 22:05:00",
+          "series": "total",
+          "queries_per_second": 790,
+          "window_minimum": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tikv/tikv/assets/9443637/d62b7b60-0af9-4ca7-ba3a-df813516cb20",
+          "sample_kind": "Total QPS graph",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_near_axis_tick_qps": 7780,
+          "baseline_approximate": true,
+          "back_near_baseline_by_chart_time": "22:10",
+          "exact_trough_qps_available": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tikv/tikv/assets/9443637/434ae232-f357-47fc-b08e-e687335b3d09",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 1,
+          "series": "TiKV process",
+          "window_max_pct": 633.3
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tikv/tikv/assets/9443637/434ae232-f357-47fc-b08e-e687335b3d09",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 2,
+          "series": "TiKV process",
+          "window_max_pct": 471.1
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tikv/tikv/assets/9443637/434ae232-f357-47fc-b08e-e687335b3d09",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 3,
+          "series": "TiKV process",
+          "window_max_pct": 475.6
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tikv/tikv/assets/9443637/434ae232-f357-47fc-b08e-e687335b3d09",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 4,
+          "series": "TiKV process",
+          "window_max_pct": 777.8
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tikv/tikv/assets/9443637/434ae232-f357-47fc-b08e-e687335b3d09",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 5,
+          "series": "TiKV process",
+          "window_max_pct": 777.8
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tikv/tikv/assets/9443637/434ae232-f357-47fc-b08e-e687335b3d09",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 6,
+          "series": "TiKV process",
+          "window_max_pct": 742.2
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tikv/tikv/assets/9443637/7f1b2f99-e2fa-4b51-be52-4087b866f3c3",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 1,
+          "series": "RocksDB threads",
+          "window_max_pct": 157.8
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tikv/tikv/assets/9443637/7f1b2f99-e2fa-4b51-be52-4087b866f3c3",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 2,
+          "series": "RocksDB threads",
+          "window_max_pct": 132.5
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tikv/tikv/assets/9443637/7f1b2f99-e2fa-4b51-be52-4087b866f3c3",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 3,
+          "series": "RocksDB threads",
+          "window_max_pct": 133.9
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tikv/tikv/assets/9443637/7f1b2f99-e2fa-4b51-be52-4087b866f3c3",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 4,
+          "series": "RocksDB threads",
+          "window_max_pct": 475.0
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tikv/tikv/assets/9443637/7f1b2f99-e2fa-4b51-be52-4087b866f3c3",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 5,
+          "series": "RocksDB threads",
+          "window_max_pct": 505.7
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tikv/tikv/assets/9443637/7f1b2f99-e2fa-4b51-be52-4087b866f3c3",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 6,
+          "series": "RocksDB threads",
+          "window_max_pct": 460.6
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 1,
+          "series": "Async apply threads",
+          "window_max_pct": 76.5
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 2,
+          "series": "Async apply threads",
+          "window_max_pct": 62.2
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 3,
+          "series": "Async apply threads",
+          "window_max_pct": 65.8
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 4,
+          "series": "Async apply threads",
+          "window_max_pct": 246.6
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 5,
+          "series": "Async apply threads",
+          "window_max_pct": 309.9
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "CPU panel legend maximum",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 6,
+          "series": "Async apply threads",
+          "window_max_pct": 282.5
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "Async apply CPU tooltip",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 1,
+          "chart_time": "2023-11-14 22:02:00",
+          "cpu_pct": 27.9
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "Async apply CPU tooltip",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 2,
+          "chart_time": "2023-11-14 22:02:00",
+          "cpu_pct": 24.2
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "Async apply CPU tooltip",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 3,
+          "chart_time": "2023-11-14 22:02:00",
+          "cpu_pct": 24.3
+        },
+        {
+          "id": 25,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "Async apply CPU tooltip",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 4,
+          "chart_time": "2023-11-14 22:02:00",
+          "cpu_pct": 192.0
+        },
+        {
+          "id": 26,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "Async apply CPU tooltip",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 5,
+          "chart_time": "2023-11-14 22:02:00",
+          "cpu_pct": 248.6
+        },
+        {
+          "id": 27,
+          "source": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+          "sample_kind": "Async apply CPU tooltip",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node_ordinal": 6,
+          "chart_time": "2023-11-14 22:02:00",
+          "cpu_pct": 169.0
+        },
+        {
+          "id": 28,
+          "source": "https://github.com/tikv/tikv/issues/15993#issuecomment-1812000380",
+          "sample_kind": "Upstream follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "assignment_only": true
+        },
+        {
+          "id": 29,
+          "source": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/metrics/grafana/tikv_details.json#L735-L742",
+          "sample_kind": "TiKV 6.5.4 source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release CPU panel groups the one-minute process CPU rate by instance."
+        },
+        {
+          "id": 30,
+          "source": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/metrics/grafana/tikv_details.json#L6940-L6948",
+          "sample_kind": "TiKV 6.5.4 source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release RocksDB CPU panel sums the one-minute CPU rate across matching RocksDB threads by instance."
+        },
+        {
+          "id": 31,
+          "source": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/metrics/grafana/tikv_details.json#L6041-L6049",
+          "sample_kind": "TiKV 6.5.4 source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release Async apply CPU panel sums the one-minute CPU rate of apply threads by instance."
+        },
+        {
+          "id": 32,
+          "source": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/components/raftstore/src/store/peer.rs#L1251-L1260",
+          "sample_kind": "TiKV 6.5.4 source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The mode-switch path initially leaves group commit disabled in SyncRecover."
+        },
+        {
+          "id": 33,
+          "source": "https://github.com/tikv/tikv/blob/f1349113c1465d06fef974ecf95da653a3e3cb8b/components/raftstore/src/store/peer.rs#L5309-L5316",
+          "sample_kind": "TiKV 6.5.4 source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A peer in SyncRecover enables group commit after the log catch-up check succeeds."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 33,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The QPS tooltip is one sample and the CPU maxima are separate window statistics. The report includes no request latency distribution, per-region log backlog or controlled run with a different catch-up rate. No workload or recovery transition was executed locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/15993#issuecomment-1812000380": "fa10d460c54123e8801a3acb4d73f5aaa6268ee88ea694d256ae991871624868"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "TiKV v6.5.4": "f1349113c1465d06fef974ecf95da653a3e3cb8b"
+  },
+  "metric_screenshots": [
+    {
+      "panel": "QPS",
+      "url": "https://github.com/tikv/tikv/assets/9443637/d62b7b60-0af9-4ca7-ba3a-df813516cb20",
+      "sha256": "520708ec83aa51bdc82c145781c3020e5a67d44acdc90b16bbf2a8b2c89a1634",
+      "width_pixels": 1280,
+      "height_pixels": 321
+    },
+    {
+      "panel": "CPU",
+      "url": "https://github.com/tikv/tikv/assets/9443637/434ae232-f357-47fc-b08e-e687335b3d09",
+      "sha256": "a374f136bf2533a8fa3a2a7a5373c77f8b3daf96dd36fe51164c14897c387780",
+      "width_pixels": 1280,
+      "height_pixels": 425
+    },
+    {
+      "panel": "RocksDB CPU",
+      "url": "https://github.com/tikv/tikv/assets/9443637/7f1b2f99-e2fa-4b51-be52-4087b866f3c3",
+      "sha256": "32ad90e6c3f7598ccd19962be47ae4cdb8cad4c4854e1e8f4754c320e5302938",
+      "width_pixels": 1280,
+      "height_pixels": 368
+    },
+    {
+      "panel": "Async apply CPU",
+      "url": "https://github.com/tikv/tikv/assets/9443637/c1b21aed-5a23-4fd7-b7f2-566e36bc1eaa",
+      "sha256": "ff9fb65ce8e6146260d5b15aac8fae1ff86fd7824bf2765c2b23505fba4665ed",
+      "width_pixels": 1280,
+      "height_pixels": 391
+    }
+  ]
+}
