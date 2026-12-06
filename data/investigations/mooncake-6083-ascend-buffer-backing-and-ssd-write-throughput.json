@@ -1,0 +1,153 @@
+{
+  "checked_at": "2026-12-06T02:05:53.861244+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--6083",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On Ascend 910B, all 601 minute summaries for one prefill pod recorded zero buckets successfully written in aligned direct mode. Buffered writes on the same node and filesystem reached about 45 GiB/h per prefill pod. The aligned path forwarded the original value buffers to direct I/O. The driver-backed pages could not be pinned for that write, which returned EFAULT. The reporter’s heap-buffer comparison and maintainer response support this diagnosis. The three related error messages each appeared 1,673 times.",
+    "zh-CN": "在 Ascend 910B 上，一个预填充 Pod 的 601 条分钟记录均显示，对齐直接写入模式下成功落盘的桶数为零。同节点、同文件系统的缓冲写入约为每个预填充 Pod 每小时 45 GiB。直接写入路径复用了值所在的缓冲区，这些驱动映射页无法供本次直接 I/O 固定，写入返回 EFAULT。报告者的堆缓冲区对照与维护者的说明支持这一定位。写入、清理和桶级报错三种日志各出现 1,673 次。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/6083",
+  "source_issue_body_sha256": "165f6ab32b7a757fb98f0a4e56d51a97cbea18a4bca05d32ceda32f9008d9f48",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T08:14:32Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The counters, backing-memory control, matching branch source and maintainer analysis explain the direct-write failure in this environment.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/f19e6fdc6e81aba4762c670270bec1044aad18d6/mooncake-store/src/storage_backend.cpp#L3007-L3020",
+      "file_sha256": "f298ebdd504355fc50aedc5ca9a85ae4906a1c42ff6914ffe21ee612b79c8359",
+      "scope": "The direct bucket builder passes aligned value slices into the write vector using their existing memory."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/f19e6fdc6e81aba4762c670270bec1044aad18d6/mooncake-store/src/storage_backend.cpp#L3028-L3038",
+      "file_sha256": "f298ebdd504355fc50aedc5ca9a85ae4906a1c42ff6914ffe21ee612b79c8359",
+      "scope": "For other values the builder copies the slices into its staging buffer."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/f19e6fdc6e81aba4762c670270bec1044aad18d6/mooncake-store/src/storage_backend.cpp#L3078-L3091",
+      "file_sha256": "f298ebdd504355fc50aedc5ca9a85ae4906a1c42ff6914ffe21ee612b79c8359",
+      "scope": "The direct write path sends the vector to the file."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/f19e6fdc6e81aba4762c670270bec1044aad18d6/mooncake-store/src/posix_file.cpp#L138-L146",
+      "file_sha256": "904ade1a21bd07d2596eaa55d6521440fa47375497611d2649d7dd3907088cfc",
+      "scope": "The POSIX backend uses a positioned vector write and checks for an error."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake npu-v0.3.14.post1 on Ascend 910B, as reported upstream",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/6083",
+          "sample_kind": "One prefill pod, minute summaries for aligned direct writes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "minute_records": 601,
+          "records_with_zero_successful_buckets": 601,
+          "successful_buckets": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/6083",
+          "sample_kind": "Three messages emitted along the failed write path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "vector_write_error_records": 1673,
+          "file_cleanup_records": 1673,
+          "bucket_write_error_records": 1673
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/6083",
+          "sample_kind": "Buffered writes in the same environment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_gib_per_hour_per_prefill_pod": 45
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/6083",
+          "sample_kind": "Reporter’s memory-backing comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ordinary_heap_write_succeeded": true,
+          "driver_allocated_host_memory_direct_write_failed": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/f19e6fdc6e81aba4762c670270bec1044aad18d6/mooncake-store/src/storage_backend.cpp#L3007-L3020",
+          "sample_kind": "Aligned value path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_original_value_buffer": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/f19e6fdc6e81aba4762c670270bec1044aad18d6/mooncake-store/src/storage_backend.cpp#L3028-L3038",
+          "sample_kind": "Staged value path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "copies_value_into_staging_buffer": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/f19e6fdc6e81aba4762c670270bec1044aad18d6/mooncake-store/src/storage_backend.cpp#L3078-L3091",
+          "sample_kind": "Direct write dispatch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sends_vector_to_file": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/f19e6fdc6e81aba4762c670270bec1044aad18d6/mooncake-store/src/posix_file.cpp#L138-L146",
+          "sample_kind": "POSIX backend",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "pwritev"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/6083#issuecomment-7405686711",
+          "sample_kind": "Maintainer assessment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver_mapping_not_pinnable_for_direct_write": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 9,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The source is pinned to the reported branch. No exact reporter build hash or post-fix benchmark was supplied. The buffered rate is approximate and per prefill pod.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/6083#issuecomment-7405686711": "485db8867a3a7bf6834ae690f08e9c28198bc8abe4af27c3830d7391b1a33308"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "npu-v0.3.14.post1": "f19e6fdc6e81aba4762c670270bec1044aad18d6"
+  }
+}

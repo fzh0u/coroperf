@@ -1,0 +1,131 @@
+{
+  "checked_at": "2026-12-06T02:05:53.861246+00:00",
+  "discovery_issue_id": "tikv--tikv--8589",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The issue identified read-ordering gaps when async transactions could return before their primary lock committed. For cross-node ordering, TiDB PR #20276 added an option to obtain a fresh timestamp bound before prewrite. In that revision the option defaulted to off. The maintainer explained that success can return after prewrite while the primary commit continues in the background. That removes one RPC wait from the client-visible path. The discussion contains no measured latency or percentage speedup.",
+    "zh-CN": "条目讨论了异步事务在主锁提交前返回所带来的读取顺序问题。针对跨节点顺序，TiDB PR #20276 增加了在预写前取得新时间戳下界的选项，当时默认关闭。维护者解释，客户端可在预写完成后收到成功响应，主锁提交在后台继续。客户端少等一次 RPC，总 RPC 数未减少。上游未给出延迟实测或提速百分比。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/8589",
+  "source_issue_body_sha256": "1b61de9a941bef431d5adf42a68f9ea914ffc69f883a1a75e9124a36ac883128",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-12-09T02:53:12Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The cited change and maintainer explanation establish where the client stops waiting and how the optional timestamp bound is acquired.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pingcap/tidb/blob/9af236c1b7f8f8050e9c163a78b83ec4564b9e2e/store/tikv/2pc.go#L1012-L1025",
+      "file_sha256": "fa39df703345e0eed88e8a21d4d6e849a5efb9231db5b6058a58468ae2c0b085",
+      "scope": "With external consistency enabled, the prewrite path gets a fresh lower bound for the commit timestamp."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/9af236c1b7f8f8050e9c163a78b83ec4564b9e2e/store/tikv/2pc.go#L1175-L1189",
+      "file_sha256": "fa39df703345e0eed88e8a21d4d6e849a5efb9231db5b6058a58468ae2c0b085",
+      "scope": "The async branch returns to the caller after launching the background commit."
+    },
+    {
+      "url": "https://github.com/pingcap/tidb/blob/9af236c1b7f8f8050e9c163a78b83ec4564b9e2e/config/config.go#L736-L743",
+      "file_sha256": "b122d7d430736e86010e02c2a9db641934aa6e62baacb0cc879a2d42686414c5",
+      "scope": "The option defaulted to false in this historical merge."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "TiKV async commit with the TiDB client at PR 20276",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/8589",
+          "sample_kind": "Consistency cases described in the original issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "same_session_read_discussed": true,
+          "cross_node_ordering_discussed": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tikv/tikv/issues/8589#issuecomment-741492301",
+          "sample_kind": "Client-visible critical path described by the maintainer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "primary_commit_waits_removed_from_reply_path": 1,
+          "total_rpc_count_reported_reduced": false,
+          "elapsed_time_sample_supplied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tikv/tikv/issues/8589#issuecomment-686889081",
+          "sample_kind": "Author discussion of timestamp-oracle cost",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timestamp_requests_can_be_batched": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tikv/tikv/issues/8589#issuecomment-722076095",
+          "sample_kind": "Related merged TiDB change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pull_request": 20276
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/pingcap/tidb/blob/9af236c1b7f8f8050e9c163a78b83ec4564b9e2e/store/tikv/2pc.go#L1012-L1025",
+          "sample_kind": "Order-preserving timestamp bound",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "obtained_before_prewrite": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/pingcap/tidb/blob/9af236c1b7f8f8050e9c163a78b83ec4564b9e2e/store/tikv/2pc.go#L1175-L1189",
+          "sample_kind": "Async commit return path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "primary_commit_work_continues_after_launch": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/pingcap/tidb/blob/9af236c1b7f8f8050e9c163a78b83ec4564b9e2e/config/config.go#L736-L743",
+          "sample_kind": "Historical default for the consistency option",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_enabled": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This describes the cross-node ordering option and the reply path in the cited revision. No benchmark was reported.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/8589#issuecomment-722076095": "15556a0de2492b29c69f03bfb29f1a410b51942a596883bba5be7412339cc96d",
+    "https://github.com/tikv/tikv/issues/8589#issuecomment-741492301": "2ac2603dc43734073b7655347dc1f8e5b54009c61dad150509f930b10ad35551",
+    "https://github.com/tikv/tikv/issues/8589#issuecomment-686889081": "46eaee61af38038d81b73b2a1807d5e893bf29e6f5560dd1eee0ecec23aa4985"
+  },
+  "discussion_coverage": {
+    "captured_comments": 31,
+    "upstream_comment_count": 31
+  },
+  "source_versions": {
+    "merged TiDB PR 20276": "9af236c1b7f8f8050e9c163a78b83ec4564b9e2e"
+  },
+  "upstream_related_pr": "https://github.com/pingcap/tidb/pull/20276"
+}
