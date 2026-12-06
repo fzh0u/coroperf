@@ -1,0 +1,378 @@
+{
+  "checked_at": "2026-12-06T10:00:43.213292+00:00",
+  "discovery_issue_id": "psycopg--psycopg--219",
+  "source_discovery_commit": "d4a0f9fa039a7feb07a199c7cbc71294257009f6",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the later report, replacement tasks stopped running after connections expired. The maintainer set a 10 s connection lifetime and saw the idle count start falling after about 10 s and remain at zero. Creating the pool inside the running loop restored replenishment. In psycopg_pool 3.1.3, constructing a closed pool could bind its maintenance state to the wrong loop. Pool 3.1.4 creates the queue, scheduler and lock when opening the pool. The first reporter separately recorded 0 idle connections, 8 checkout errors and 240.030 s of cumulative wait. Their standalone test ran for hours without the symptom, so the cause of that first report remains open.",
+    "zh-CN": "后续报告中，连接到期归还后，后台任务未能补充新连接。维护者将连接寿命设为 10 秒，约 10 秒后空闲连接数开始下降，最终持续为零。改为在运行中的事件循环内创建池后，连接能正常补充。psycopg_pool 3.1.3 在构造尚未打开的池时就创建维护队列等对象，可能将其绑定到错误的事件循环。3.1.4 将队列、调度器和锁的创建推迟到开池时。首位报告者另行记录了 0 个空闲连接、8 次借连接错误和累计 240.030 秒等待，但独立脚本运行数小时未再出现症状，首份报告的根因仍未确定。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/219",
+  "source_issue_body_sha256": "6d1dd327f041ac12f12a21fb3ca6df8a962fcf4c99eb66cd0ceb700731334a07",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-11-04T17:39:56Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Confirmed for the later pre-loop construction and expiry case by the upstream placement control, queue workaround, closing commit and tagged fix. The earlier report establishes only checkout waiting.",
+  "source_lines": [
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L44-L58",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "In pool 3.1.3 the constructor creates the lock, scheduler and maintenance queue before checking the open option."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/base.py#L177-L186",
+      "file_sha256": "91ea52c54124c377544d1cadabc835c3f63e95b187d46f3f5d2e32e5e98389f1",
+      "scope": "Pool size reports the internal slot count. Available counts currently idle connections."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L577-L580",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "The waiting gauge counts entries in the pool waiting deque."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L105-L115",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "When there is no ready connection, checkout enqueues a waiter and considers pool growth."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L117-L129",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "Checkout waits for assignment and accumulates elapsed time on success or failure."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L155-L163",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "Growth increments the size before queueing the single connection creation task."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L372-L382",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "The connection counter increases on entering the connection attempt."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L470-L477",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "Returning an expired connection queues its replacement and closes the old connection."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L337-L340",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "Replacement work goes to the maintenance task queue."
+    },
+    {
+      "url": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L350-L364",
+      "file_sha256": "25c94e8efdc3afd1bc2969ae963e226be88382e9c2309184b30f2492740a6f9b",
+      "scope": "The worker waits for queue entries before running maintenance."
+    },
+    {
+      "url": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L190-L198",
+      "file_sha256": "2e6f35dcdd61e4c2fff5f633c0e34b474fba25ac623a0e8f1001dbc206bbd7fa",
+      "scope": "Pool 3.1.4 creates the lock in async open when needed."
+    },
+    {
+      "url": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L203-L226",
+      "file_sha256": "2e6f35dcdd61e4c2fff5f633c0e34b474fba25ac623a0e8f1001dbc206bbd7fa",
+      "scope": "Opening verifies a running loop, creates the queue and scheduler, ensures a lock, and starts workers."
+    },
+    {
+      "url": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L228-L237",
+      "file_sha256": "2e6f35dcdd61e4c2fff5f633c0e34b474fba25ac623a0e8f1001dbc206bbd7fa",
+      "scope": "The workers start on the opening loop using that queue."
+    },
+    {
+      "url": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/tests/pool/test_pool_async_noasyncio.py#L15-L33",
+      "file_sha256": "e7fbbfc0cd48dc20a87addc41697f0a0a54a8b8904a8996af3d20f5936f0fbed",
+      "scope": "The released regression test creates a closed pool outside the loop and expects five queries across a 0.2 s lifetime within a configured 2 s bound."
+    },
+    {
+      "url": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/docs/news_pool.rst#L13-L17",
+      "file_sha256": "224157dfd35a46d83756466615f13824b07df9f32bc2fa5bed382d168860e434",
+      "scope": "The pool 3.1.4 changelog identifies exhaustion after pre-loop construction as fixed."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "psycopg AsyncConnectionPool. Original installed pool versions not verified. Sources from pool-3.1.3 and pool-3.1.4.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/219",
+          "sample_kind": "First report pool counters and gauges",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requests_num": 74,
+          "requests_queued": 9,
+          "connections_num": 9,
+          "connections_ms": 130,
+          "requests_wait_ms": 240030,
+          "usage_ms": 1249,
+          "requests_errors": 8,
+          "pool_min": 32,
+          "pool_max": 512,
+          "pool_size": 33,
+          "pool_available": 0,
+          "requests_waiting": 8,
+          "timeout_s": 30.0,
+          "reported_version": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/issues/219",
+          "sample_kind": "First report aggregate wait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "aggregate_wait_s": 240.03,
+          "errors_times_configured_timeout_s": 240.0,
+          "individual_wait_intervals_available": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/issues/219#issuecomment-1029753584",
+          "sample_kind": "First reporter follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "standalone_test_reproduced": false,
+          "original_cause_established": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/issues/219#issuecomment-1302197466",
+          "sample_kind": "Separate FastAPI report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_constructed_at_module_scope": true,
+          "pool_opened_during_async_startup": true,
+          "connections_num": 4,
+          "pool_size_after_growth": 5,
+          "expired_connections_discarded": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/psycopg/psycopg/issues/219#issuecomment-1302316575",
+          "sample_kind": "Maintenance queue control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maintenance_queue_created_again_during_async_startup": true,
+          "configured_lifetime_s": 30,
+          "maintenance_tasks_ran": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/psycopg/psycopg/issues/219#issuecomment-1302319747",
+          "sample_kind": "Maintainer comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "max_lifetime_s": 10,
+          "requested_interval_between_checkouts_s": 1,
+          "checkouts_planned": 30,
+          "approx_time_to_start_losing_available_connections_s": 10,
+          "pre_loop_construction_result": "Available count decreased and stayed at zero",
+          "construction_inside_main_result": "Worked as expected"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/psycopg/psycopg/issues/219#issuecomment-1303930822",
+          "sample_kind": "Version clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fixed_pool_release": "3.1.4",
+          "suspected_pre_fix_pool_version": "3.1.3",
+          "exact_affected_version_verified": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/psycopg/psycopg/commit/11e0401dea4f167ba764a5a4f230435d22053971",
+          "sample_kind": "Closing commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "11e0401dea4f167ba764a5a4f230435d22053971",
+          "changed_files": [
+            "psycopg_pool/psycopg_pool/pool_async.py",
+            "tests/pool/test_pool_async_noasyncio.py"
+          ]
+        },
+        {
+          "id": 9,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L44-L58",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In pool 3.1.3 the constructor creates the lock, scheduler and maintenance queue before checking the open option."
+        },
+        {
+          "id": 10,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/base.py#L177-L186",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Pool size reports the internal slot count. Available counts currently idle connections."
+        },
+        {
+          "id": 11,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L577-L580",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The waiting gauge counts entries in the pool waiting deque."
+        },
+        {
+          "id": 12,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L105-L115",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "When there is no ready connection, checkout enqueues a waiter and considers pool growth."
+        },
+        {
+          "id": 13,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L117-L129",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Checkout waits for assignment and accumulates elapsed time on success or failure."
+        },
+        {
+          "id": 14,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L155-L163",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Growth increments the size before queueing the single connection creation task."
+        },
+        {
+          "id": 15,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L372-L382",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The connection counter increases on entering the connection attempt."
+        },
+        {
+          "id": 16,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L470-L477",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Returning an expired connection queues its replacement and closes the old connection."
+        },
+        {
+          "id": 17,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L337-L340",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Replacement work goes to the maintenance task queue."
+        },
+        {
+          "id": 18,
+          "source": "psycopg/psycopg/blob/080d0a75c0cd40c3f2a8abb4bea537fb1b2413de/psycopg_pool/psycopg_pool/pool_async.py#L350-L364",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker waits for queue entries before running maintenance."
+        },
+        {
+          "id": 19,
+          "source": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L190-L198",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Pool 3.1.4 creates the lock in async open when needed."
+        },
+        {
+          "id": 20,
+          "source": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L203-L226",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Opening verifies a running loop, creates the queue and scheduler, ensures a lock, and starts workers."
+        },
+        {
+          "id": 21,
+          "source": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/psycopg_pool/psycopg_pool/pool_async.py#L228-L237",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The workers start on the opening loop using that queue."
+        },
+        {
+          "id": 22,
+          "source": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/tests/pool/test_pool_async_noasyncio.py#L15-L33",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The released regression test creates a closed pool outside the loop and expects five queries across a 0.2 s lifetime within a configured 2 s bound."
+        },
+        {
+          "id": 23,
+          "source": "psycopg/psycopg/blob/8892e35409791a9318744be0965c4cea956b3fa6/docs/news_pool.rst#L13-L17",
+          "sample_kind": "Pinned pool source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pool 3.1.4 changelog identifies exhaustion after pre-loop construction as fixed."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 23,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The first reporter constructed the pool inside an async function. Their counters do not identify a failed maintenance worker or prove the same cause as the later report. Per-checkout latencies and a post-fix latency distribution are unavailable. The upstream regression test was inspected as source, and no local database workload was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/219#issuecomment-1029753584": "f978fc43d5a57602c0c5ec4f12bf79706ac922d5bad233a2e81f586a340d23c3",
+    "https://github.com/psycopg/psycopg/issues/219#issuecomment-1302197466": "89fe26e3d521c9d1415019eb70b234e89475c685fe525e5e45104b6c8b3f2598",
+    "https://github.com/psycopg/psycopg/issues/219#issuecomment-1302316575": "1544a3cc5655b4922ff70c97f91705cda4bd156c9d381c48b5593071182afbb6",
+    "https://github.com/psycopg/psycopg/issues/219#issuecomment-1302319747": "f74e2708e5460a388b896386c2a93337b7a27414fe16f26f9238d220d642a69a",
+    "https://github.com/psycopg/psycopg/issues/219#issuecomment-1303930822": "ca36ff2cba4438a094daee95895850b1236dba443ca6b061f9bc5614ce216b63"
+  },
+  "discussion_coverage": {
+    "captured_comments": 13,
+    "upstream_comment_count": 13
+  },
+  "source_versions": {
+    "psycopg_pool 3.1.3": "080d0a75c0cd40c3f2a8abb4bea537fb1b2413de",
+    "psycopg_pool 3.1.4": "8892e35409791a9318744be0965c4cea956b3fa6",
+    "Issue closing commit": "11e0401dea4f167ba764a5a4f230435d22053971"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/psycopg/psycopg/commit/11e0401dea4f167ba764a5a4f230435d22053971",
+    "revision": "11e0401dea4f167ba764a5a4f230435d22053971",
+    "parent": "ed915d2a7a8c13964e08d12faa4d53106e16d944",
+    "closed_at": "2022-11-04T16:32:19Z",
+    "changed_files": [
+      "psycopg_pool/psycopg_pool/pool_async.py",
+      "tests/pool/test_pool_async_noasyncio.py"
+    ]
+  }
+}
