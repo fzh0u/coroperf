@@ -1,0 +1,334 @@
+{
+  "checked_at": "2026-12-06T09:56:33.945942+00:00",
+  "discovery_issue_id": "ray-project--ray--55473",
+  "source_discovery_commit": "723eb69e3d2ed401a190031daa3519fa1c203d61",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the maintainer’s single-replica JSON benchmark, a 64-process client sent 6,400 requests at total concurrency 512. Enabling HAProxy and throughput mode together reduced mean client latency from 1,602 to 80 ms and median latency from 1,685 to 46 ms. Peak throughput across the sweep rose from about 297 to 4,108 requests/s. Ray 2.55.0 source shows that HAProxy enables direct ingress and that throughput mode also changes event-loop and transport defaults. The nightly run supplied neither individual switch comparisons nor stage timings to establish proxy event-loop saturation. In the original single-process run, the text gives about 230 ms at concurrency 512 while its attached figure shows a mean around 920 ms.",
+    "zh-CN": "维护者在单副本 JSON 服务上使用 64 个客户端进程，以总并发 512 发送 6,400 个请求。同时启用 HAProxy 和吞吐优化后，客户端平均延迟从 1,602 降至 80 毫秒，中位数从 1,685 降至 46 毫秒。各并发档位中的峰值吞吐从约 297 升至 4,108 请求/秒。Ray 2.55.0 源码显示，HAProxy 启用直达副本的入口，吞吐优化还改变事件循环和传输方式的默认设置。上游 nightly 对照缺少单开关实验和分阶段计时，原报告推测的代理事件循环饱和仍待证实。原单进程测试在 512 并发时，正文写约 230 毫秒，附图的平均值约为 920 毫秒。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/55473",
+  "source_issue_body_sha256": "c68f47956dc216a764d29ff6f7fb6f9368d9164fbb51754cf902df272b69e11e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-04-06T18:38:32Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The combined ingress and throughput configuration improves measured client latency and throughput. Proxy event-loop saturation is unconfirmed.",
+  "source_lines": [
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/default_impl.py#L262-L272",
+      "file_sha256": "66422afde4759ad620d471a8ed75317d07832f7b064d3ede4bbec81ccfa8577b",
+      "scope": "The HAProxy switch selects the proxy manager class. The default selects ProxyActor."
+    },
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/proxy.py#L1327-L1332",
+      "file_sha256": "fd027a78ba182d7194cd8f22470ede8b5d4143e63c438e4bd452d2d3258c9301",
+      "scope": "The standard HTTP proxy serializes the Python replica argument and configures response decoding."
+    },
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/proxy.py#L1338-L1348",
+      "file_sha256": "fd027a78ba182d7194cd8f22470ede8b5d4143e63c438e4bd452d2d3258c9301",
+      "scope": "The proxy starts an ASGI receive task and forwards through the deployment handle."
+    },
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/proxy.py#L1353-L1359",
+      "file_sha256": "fd027a78ba182d7194cd8f22470ede8b5d4143e63c438e4bd452d2d3258c9301",
+      "scope": "The proxy consumes response messages from the replica path."
+    },
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/constants.py#L786-L801",
+      "file_sha256": "68d9176cf3d1c9a7d70eab7b49d3b1dc3970fb855a274c7dfd642647d0d123ba",
+      "scope": "Throughput mode changes several defaults together, including event-loop placement, logging, transport and direct ingress."
+    },
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/constants.py#L803-L805",
+      "file_sha256": "68d9176cf3d1c9a7d70eab7b49d3b1dc3970fb855a274c7dfd642647d0d123ba",
+      "scope": "HAProxy forces direct ingress on."
+    },
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/haproxy.py#L942-L949",
+      "file_sha256": "9e671160fa03e72614381d20f561dc3c9d1767685c3118595dfd10ab7031407a",
+      "scope": "The manager configures HAProxy outside the individual request path."
+    },
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/haproxy_templates.py#L80-L86",
+      "file_sha256": "b64fb11e2a7c21b3f64496d0bf70651c33ddcde06baf7852a2a4f04b68704d66",
+      "scope": "HAProxy matches the incoming path to the backend."
+    },
+    {
+      "url": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/haproxy_templates.py#L125-L132",
+      "file_sha256": "b64fb11e2a7c21b3f64496d0bf70651c33ddcde06baf7852a2a4f04b68704d66",
+      "scope": "The template lists backend server addresses and provides a fallback when no ingress replicas are available."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray Serve HTTP JSON benchmark, original Ray constraint >=2.9.0, maintainer nightly of unspecified revision, implementation checked against ray-2.55.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/55473",
+          "sample_kind": "Original single-process client",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "replicas": 1,
+          "max_ongoing_requests": 1000,
+          "requests_per_concurrency": 1000,
+          "concurrency_range": [
+            1,
+            512
+          ],
+          "reported_approx_avg_ms_at_endpoints": [
+            5,
+            230
+          ],
+          "installed_version": null,
+          "package_constraint": "ray[serve]>=2.9.0",
+          "workload": "localhost HTTP JSON ping-pong"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/user-attachments/assets/692aa6e6-53ef-4248-9801-f603cea76b5d",
+          "sample_kind": "Original figure versus issue text",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 512,
+          "approx_avg_ms_visual_range": [
+            900,
+            950
+          ],
+          "reported_text_ms": 230,
+          "underlying_per_request_data_available": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/issues/55473#issuecomment-4114859457",
+          "sample_kind": "Maintainer comparison workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "machine": "AWS g6.12xlarge",
+          "vcpus": 48,
+          "replicas": 1,
+          "async_slots_per_process": 8,
+          "requests_per_process": 100,
+          "client_processes_at_512": 64,
+          "attempts_at_512": 6400,
+          "flags_enabled_together": [
+            "RAY_SERVE_ENABLE_HA_PROXY",
+            "RAY_SERVE_THROUGHPUT_OPTIMIZED"
+          ],
+          "nightly_revision": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/issues/55473#issuecomment-4114859457",
+          "sample_kind": "Client measurement scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "per_request_clock": "After semaphore acquisition through response JSON decoding, or to exception",
+          "latencies_include_exception_paths": true,
+          "throughput": "Attempt count divided by wall time including the client process pool lifetime"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/issues/55473#issuecomment-4114859457",
+          "sample_kind": "Peak throughput across concurrency sweep",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_approx_requests_per_s": 297,
+          "both_flags_approx_requests_per_s": 4108,
+          "ratio": 13.8
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ray-project/ray/issues/55473#issuecomment-4114859457",
+          "sample_kind": "Mean request latency",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 512,
+          "baseline_ms": 1602,
+          "both_flags_ms": 80,
+          "ratio": 20.0
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/ray-project/ray/issues/55473#issuecomment-4114859457",
+          "sample_kind": "Median request latency",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrency": 512,
+          "baseline_ms": 1685,
+          "both_flags_ms": 46,
+          "ratio": 36.6
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/user-attachments/assets/76cec8c5-9cc0-4c2e-86f8-ed07016c6100",
+          "sample_kind": "Maintainer comparison figure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "optimized_peak_rps_at_concurrency": 64,
+          "mean_and_median_at_512_lower_with_both_flags": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/ray-project/ray/issues/55473#issuecomment-4141590634",
+          "sample_kind": "User retest",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "improvement_reported": true,
+          "numerical_retest": null
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/ray-project/ray/issues/55473#issuecomment-4194249398",
+          "sample_kind": "Release follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release_branch_cut": true,
+          "benchmark_revision_supplied": false
+        },
+        {
+          "id": 11,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/default_impl.py#L262-L272",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The HAProxy switch selects the proxy manager class. The default selects ProxyActor."
+        },
+        {
+          "id": 12,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/proxy.py#L1327-L1332",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The standard HTTP proxy serializes the Python replica argument and configures response decoding."
+        },
+        {
+          "id": 13,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/proxy.py#L1338-L1348",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The proxy starts an ASGI receive task and forwards through the deployment handle."
+        },
+        {
+          "id": 14,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/proxy.py#L1353-L1359",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The proxy consumes response messages from the replica path."
+        },
+        {
+          "id": 15,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/constants.py#L786-L801",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Throughput mode changes several defaults together, including event-loop placement, logging, transport and direct ingress."
+        },
+        {
+          "id": 16,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/constants.py#L803-L805",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "HAProxy forces direct ingress on."
+        },
+        {
+          "id": 17,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/haproxy.py#L942-L949",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The manager configures HAProxy outside the individual request path."
+        },
+        {
+          "id": 18,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/haproxy_templates.py#L80-L86",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "HAProxy matches the incoming path to the backend."
+        },
+        {
+          "id": 19,
+          "source": "ray-project/ray/blob/58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb/python/ray/serve/_private/haproxy_templates.py#L125-L132",
+          "sample_kind": "Ray 2.55.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The template lists backend server addresses and provides a fallback when no ingress replicas are available."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The exact benchmark revisions and individual flag effects are unknown. Neither client timed the proxy queue, replica or event loop separately. The original issue text and its plot disagree at concurrency 512 and its single-process result belongs to a different client workload. No local Ray run was performed.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/55473#issuecomment-4114859457": "d2f3ceca5585e4a6695fc5ea14e19be374da4ab8a16805293e1324a884bba30f",
+    "https://github.com/ray-project/ray/issues/55473#issuecomment-4141590634": "cd29bcdefe50a1f9e9045a640ffb16a161fc4502fc7f24723a125949edef8168",
+    "https://github.com/ray-project/ray/issues/55473#issuecomment-4194249398": "730447fec66f2e1ad14ec8d28f8d28b6ddc92cca405c81f3d3dc7580e2a1e17c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "Ray 2.55.0 release reference": "58af3fc5cad7e74001b3f89bffd9052a9e7aa2bb"
+  },
+  "upstream_closure": {
+    "html_url": "https://github.com/ray-project/ray/issues/55473",
+    "state": "closed",
+    "state_reason": "completed",
+    "closed_at": "2026-03-24T01:59:17Z",
+    "comments": 8,
+    "updated_at": "2026-04-06T18:38:32Z"
+  },
+  "metric_screenshots": [
+    {
+      "url": "https://github.com/user-attachments/assets/692aa6e6-53ef-4248-9801-f603cea76b5d",
+      "linked_from": "https://github.com/ray-project/ray/issues/55473",
+      "sha256": "c21807e734f1f5c2b1754bc005af7f687563f6880d72593afc97c40e70551935",
+      "width_pixels": 2586,
+      "height_pixels": 1018,
+      "format": "PNG"
+    },
+    {
+      "url": "https://github.com/user-attachments/assets/76cec8c5-9cc0-4c2e-86f8-ed07016c6100",
+      "linked_from": "https://github.com/ray-project/ray/issues/55473#issuecomment-4114859457",
+      "sha256": "8e50fd7ed15f44d912ee0e8f39acee9f133079f35125a112bf87701ce6214ef6",
+      "width_pixels": 2384,
+      "height_pixels": 1769,
+      "format": "PNG"
+    }
+  ]
+}
