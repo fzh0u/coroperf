@@ -1,0 +1,177 @@
+{
+  "checked_at": "2026-12-06T03:00:25.701271+00:00",
+  "discovery_issue_id": "psycopg--psycopg--843",
+  "source_discovery_commit": "0155964f3be006e418c6b62e2a34da5e1dd59ecc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The application opened its asynchronous pool inside a standalone asyncio.run() and later tried to borrow a connection in a web request. The pool’s background tasks belonged to the initialization loop, which closed when the call returned. The reporter saw a pool size of 5 with 0 connections available. Pool size includes connections being prepared. The reporter confirmed normal operation after moving the pool to the application lifespan and waiting for readiness at startup. The issue gives no checkout duration or post-change latency.",
+    "zh-CN": "应用先在独立的 asyncio.run() 中打开异步连接池，再在 Web 请求中借用连接。打开连接池时启动的后台任务属于初始化事件循环，该循环在调用返回时已经关闭。报告中的池大小为 5，可借连接为 0。池大小包含正在准备的连接。报告者确认，在应用启动阶段打开池并等待就绪、在关闭阶段释放池后，借用连接恢复正常。上游未提供超时前的实际等待时长或改动后的延迟。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/843",
+  "source_issue_body_sha256": "61a933cedccc11352a6a5da902f92d98f6a2e7c652dd3ee34be254e62a65ef24",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-06-25T11:38:38Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The application code fixes the lifetime of the initialization loop. Upstream identified the mismatch and the reporter confirmed the combined application-lifespan and readiness correction.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/pool_async.py#L363-L369",
+      "file_sha256": "2fba58abc1079b6ef743d0bd35076dc0922316407252d477397f8b229587328d",
+      "scope": "In the reference release open() can return while background workers are filling the pool."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/pool_async.py#L423-L428",
+      "file_sha256": "2fba58abc1079b6ef743d0bd35076dc0922316407252d477397f8b229587328d",
+      "scope": "The pool launches its scheduler and connection workers from the loop running open()."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/_acompat.py#L109-L117",
+      "file_sha256": "d82c4a717c978daab2f49da21bd0fe2096f7c987547b805558c8175a8bb54ac5",
+      "scope": "Pool worker spawning creates a task on the running event loop."
+    },
+    {
+      "url": "https://github.com/python/cpython/blob/8e8a4baf652f6e1cee7acde9d78c4b6154539748/Lib/asyncio/runners.py#L65-L78",
+      "file_sha256": "005535b70acf976133dda890b7c7f9076401fd7b532afeb27a1a68e863219072",
+      "scope": "The reference asyncio runner cancels pending tasks and closes its loop on exit."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/base.py#L79-L81",
+      "file_sha256": "286b0c0b81f82c306f412574b1e346ad1997b9e3cb6be919d0e209bdc2c8c4cb",
+      "scope": "The pool initializes the size counter from the configured minimum while the available collection starts empty."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/base.py#L181-L186",
+      "file_sha256": "286b0c0b81f82c306f412574b1e346ad1997b9e3cb6be919d0e209bdc2c8c4cb",
+      "scope": "Size and available count are read from distinct pieces of state."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Psycopg asynchronous pool and an ASGI application, with psycopg_pool 3.2.2 and CPython 3.12.4 as source references",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/843",
+          "sample_kind": "Reported pool statistics after open",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_size": 5,
+          "pool_available": 0,
+          "min_size": 5,
+          "max_size": 10
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/issues/843",
+          "sample_kind": "Original pool lifecycle and symptom",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "opened_with_standalone_asyncio_run": true,
+          "request_checkout_raised": "PoolTimeout"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/issues/843#issuecomment-2185272930",
+          "sample_kind": "Upstream lifecycle correction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "open_during_application_startup": true,
+          "wait_for_ready": true,
+          "close_during_application_shutdown": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/issues/843#issuecomment-2188708100",
+          "sample_kind": "Reporter follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "correction_worked": true,
+          "post_change_latency_supplied": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/pool_async.py#L363-L369",
+          "sample_kind": "Reference pool opening semantics",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_wait_for_ready": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/pool_async.py#L423-L428",
+          "sample_kind": "Reference pool worker launch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "launches_scheduler_and_workers": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/_acompat.py#L109-L117",
+          "sample_kind": "Reference pool task creation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_current_event_loop": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/python/cpython/blob/8e8a4baf652f6e1cee7acde9d78c4b6154539748/Lib/asyncio/runners.py#L65-L78",
+          "sample_kind": "Runner exit in reference CPython implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cancels_remaining_tasks": true,
+          "closes_loop": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/base.py#L79-L81",
+          "sample_kind": "Reference pool initialization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "size_initialized_from_minimum": true
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/psycopg/psycopg/blob/a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1/psycopg_pool/psycopg_pool/base.py#L181-L186",
+          "sample_kind": "Availability statistic",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "counts_available_connections": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 10,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The installed package and Python versions were not reported. The tagged sources illustrate the mechanism. The application-lifespan change and readiness wait were not measured separately, and the single statistics snapshot gives no time series.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/843#issuecomment-2185272930": "34fca78714f557d289735f88614bcb82d929726b967086bc59d907de9650c1be",
+    "https://github.com/psycopg/psycopg/issues/843#issuecomment-2188708100": "39a1c3b07e355a7cb58327a4db66e2b7021891a0827c94f58e362f3a73deb901"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "psycopg_pool_3.2.2_reference": "a7f632eaef6205e7a39cf3d1ec036e2704d7d1a1",
+    "cpython_3.12.4_reference": "8e8a4baf652f6e1cee7acde9d78c4b6154539748"
+  }
+}
