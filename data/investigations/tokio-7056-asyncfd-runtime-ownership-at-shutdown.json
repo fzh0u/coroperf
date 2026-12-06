@@ -1,0 +1,321 @@
+{
+  "checked_at": "2026-12-06T08:11:58.251988+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--7056",
+  "source_discovery_commit": "8e08ed983dff87fc5acf76afe07cfdcf58581250",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Firezone registered an AsyncFd on one Tokio runtime and polled it on another. When the first runtime’s I/O driver shut down, reads on that registration returned a shutdown error. The worker runtime remained active and the application logged the error and retried. The downstream report described one busy CPU core and 100 GB of logs in a few minutes. Its excerpt has 35 identical warnings across two adjacent millisecond timestamps. Firezone PR 7605 moved registration into the worker runtime and changed channel polling order. No post-fix CPU or log-volume measurement was supplied.",
+    "zh-CN": "Firezone 在一个 Tokio 运行时创建 AsyncFd，又在另一个运行时轮询它。前者的 I/O 驱动关闭后，这个描述符的就绪检查就返回关闭错误。执行任务的运行时仍在运行，应用每次收到错误都记日志并重试。现场报告称一个 CPU 核心被占满，几分钟内产生了 100 GB 日志。公开片段中有 35 条相同告警，分布在相邻的两个毫秒时间戳。Firezone 合入 #7605，在执行任务的运行时内注册描述符，并调整了通道轮询顺序。上游未提供修复后的 CPU 或日志量对照。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/7056",
+  "source_issue_body_sha256": "d7a0a407b8e6853bf02895fff11030ec57b3c8b116880ebb490d08e03eb13c71",
+  "upstream_state": "open",
+  "upstream_updated_at": "2024-12-30T14:22:05Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The linked caller code, runtime registration path and maintainer explanation establish why polling returned a persistent shutdown error. The retry branch and downstream timestamps corroborate the repeated logging.",
+  "source_lines": [
+    {
+      "url": "https://github.com/firezone/firezone/blob/90bac881945ebe4f91f812672da2633cfe3c1079/rust/Cargo.lock#L6796-L6801",
+      "file_sha256": "fe52ab89678ede4ac3e20644a28ce371f1eae53f97a43707501193d27e2275d6",
+      "scope": "The linked application revision locks Tokio to 1.42.0."
+    },
+    {
+      "url": "https://github.com/firezone/firezone/blob/90bac881945ebe4f91f812672da2633cfe3c1079/rust/connlib/clients/apple/src/tun.rs#L22-L29",
+      "file_sha256": "aff6d0994a5bd4510e06415688d637838d7cf1d03cfc3b955cac4e859c2d4588",
+      "scope": "The linked Apple implementation registered the descriptor in the caller’s current runtime."
+    },
+    {
+      "url": "https://github.com/firezone/firezone/blob/90bac881945ebe4f91f812672da2633cfe3c1079/rust/connlib/clients/apple/src/tun.rs#L33-L44",
+      "file_sha256": "aff6d0994a5bd4510e06415688d637838d7cf1d03cfc3b955cac4e859c2d4588",
+      "scope": "The worker subsequently created a separate runtime and passed the already-registered descriptor into the task."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/io/async_fd.rs#L226-L231",
+      "file_sha256": "6023857627d44a47d94ec1e78e49476456321be9a1af49ef41db3bedea8b2ae9",
+      "scope": "Tokio AsyncFd construction requests registration for readiness notifications."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/io/async_fd.rs#L243-L248",
+      "file_sha256": "6023857627d44a47d94ec1e78e49476456321be9a1af49ef41db3bedea8b2ae9",
+      "scope": "Registration selects the runtime current at construction."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/registration.rs#L73-L81",
+      "file_sha256": "a92d8ba2be71cd4fbe3611a5128ae3e69acced5c3a8772019d5fb03e23eea126",
+      "scope": "The registration is added to that handle’s I/O driver and retains its associated state."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/driver.rs#L130-L137",
+      "file_sha256": "c25a8eaf3849462fabd92739dfdbf1ffb998be23929d51ecfa9e73116ebeaa16",
+      "scope": "Runtime driver shutdown marks each of its registrations shut down."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/scheduled_io.rs#L193-L202",
+      "file_sha256": "e837444b343d56d81231da2fe01663e01278dcd5c64b87a429795417e7b6776b",
+      "scope": "The driver marks the registration permanently shut down and wakes its waiters."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/registration.rs#L204-L212",
+      "file_sha256": "a92d8ba2be71cd4fbe3611a5128ae3e69acced5c3a8772019d5fb03e23eea126",
+      "scope": "Readiness returns an I/O error on a shut-down registration."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/registration.rs#L214-L225",
+      "file_sha256": "a92d8ba2be71cd4fbe3611a5128ae3e69acced5c3a8772019d5fb03e23eea126",
+      "scope": "An async I/O operation propagates this readiness error before calling the actual I/O callback."
+    },
+    {
+      "url": "https://github.com/firezone/firezone/blob/90bac881945ebe4f91f812672da2633cfe3c1079/rust/tun/src/unix.rs#L85-L88",
+      "file_sha256": "e0eb5adfdf3e56e26746e99863fe486b7fa4edbdee7a835312c016a7e11f0d50",
+      "scope": "The old read error branch logged the error and retried the task loop."
+    },
+    {
+      "url": "https://github.com/firezone/firezone/blob/037a2e64b6b49f335a32c6fd30a12afe45d967e9/rust/tun/src/unix.rs#L59-L67",
+      "file_sha256": "42f853581046c5497ef3c97021fa35729fbc40bf112f3621bd33c864805f78a7",
+      "scope": "The merged code registers AsyncFd inside block_on on the worker runtime that will use it."
+    },
+    {
+      "url": "https://github.com/firezone/firezone/blob/037a2e64b6b49f335a32c6fd30a12afe45d967e9/rust/tun/src/unix.rs#L82-L86",
+      "file_sha256": "42f853581046c5497ef3c97021fa35729fbc40bf112f3621bd33c864805f78a7",
+      "scope": "The merged loop also polls its outbound channel first."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 1.42.0 per the Firezone lockfile at the linked revision. The original source and the Firezone PR 7605 merge are compared.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/7056",
+          "sample_kind": "Reported local shutdown behavior",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runtime_for_worker": "current-thread",
+          "reported_worker_tasks": 1,
+          "observed_behavior": "shutdown errors repeatedly returned while a separate runtime kept polling"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/firezone/firezone/issues/7601",
+          "sample_kind": "Reporter’s field observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_busy_cpu_cores": 1,
+          "reported_log_volume_gb": 100,
+          "reported_time_window": "a few minutes",
+          "exact_window_s": null,
+          "cpu_time_series_available": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/firezone/firezone/issues/7601",
+          "sample_kind": "Published log excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "matching_warning_lines": 35,
+          "warning_lines_by_timestamp": {
+            "2024-12-30T02:51:14.205Z": 10,
+            "2024-12-30T02:51:14.206Z": 25
+          },
+          "timestamp_resolution": "millisecond",
+          "sustained_rate_inferred": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/7056#issuecomment-2565471850",
+          "sample_kind": "Reporter clarified the failure mode",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "result": "returned I/O error"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/7056#issuecomment-2565487745",
+          "sample_kind": "Maintainer identified the two runtime roles",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registration": "creation runtime owns I/O registration",
+          "execution": "separate current-thread runtime polls the future"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/7056#issuecomment-2565525089",
+          "sample_kind": "Reporter acknowledged the runtime ownership explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "acknowledged": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/firezone/firezone/pull/7605",
+          "sample_kind": "Merged application correction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merge_commit": "037a2e64b6b49f335a32c6fd30a12afe45d967e9",
+          "registration_moved_into_worker_runtime": true,
+          "channel_poll_order_also_changed": true,
+          "post_change_performance_measurement_supplied": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/firezone/firezone/blob/90bac881945ebe4f91f812672da2633cfe3c1079/rust/Cargo.lock#L6796-L6801",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The linked application revision locks Tokio to 1.42.0."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/firezone/firezone/blob/90bac881945ebe4f91f812672da2633cfe3c1079/rust/connlib/clients/apple/src/tun.rs#L22-L29",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The linked Apple implementation registered the descriptor in the caller’s current runtime."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/firezone/firezone/blob/90bac881945ebe4f91f812672da2633cfe3c1079/rust/connlib/clients/apple/src/tun.rs#L33-L44",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker subsequently created a separate runtime and passed the already-registered descriptor into the task."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/io/async_fd.rs#L226-L231",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Tokio AsyncFd construction requests registration for readiness notifications."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/io/async_fd.rs#L243-L248",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Registration selects the runtime current at construction."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/registration.rs#L73-L81",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The registration is added to that handle’s I/O driver and retains its associated state."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/driver.rs#L130-L137",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Runtime driver shutdown marks each of its registrations shut down."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/scheduled_io.rs#L193-L202",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The driver marks the registration permanently shut down and wakes its waiters."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/registration.rs#L204-L212",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Readiness returns an I/O error on a shut-down registration."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tokio-rs/tokio/blob/bb9d57017e100985f86d8ca41ac105ee9140423e/tokio/src/runtime/io/registration.rs#L214-L225",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An async I/O operation propagates this readiness error before calling the actual I/O callback."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/firezone/firezone/blob/90bac881945ebe4f91f812672da2633cfe3c1079/rust/tun/src/unix.rs#L85-L88",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old read error branch logged the error and retried the task loop."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/firezone/firezone/blob/037a2e64b6b49f335a32c6fd30a12afe45d967e9/rust/tun/src/unix.rs#L59-L67",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged code registers AsyncFd inside block_on on the worker runtime that will use it."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/firezone/firezone/blob/037a2e64b6b49f335a32c6fd30a12afe45d967e9/rust/tun/src/unix.rs#L82-L86",
+          "sample_kind": "Pinned application or Tokio source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged loop also polls its outbound channel first."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The CPU and volume figures are reported by the downstream user, without an exact measurement window. The warning excerpt has millisecond timestamps and cannot establish a sustained event rate. The deployed application binary was not independently identified. No local workload or before/after performance test was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/7056#issuecomment-2565487745": "d891234730a05a5f4a2186957b0bae6c56cd5377c47c73b74b0927c497c56b2b",
+    "https://github.com/tokio-rs/tokio/issues/7056#issuecomment-2565525089": "2b3bd9eb758a0228ebabf920e99ffbb641d75ac8c821137b678cb24809cd79f4",
+    "https://github.com/tokio-rs/tokio/issues/7056#issuecomment-2565471850": "a95584edc06f6582fa4a5cccdf0f111437ea569131e6ba0a525dc906b5f5fa31"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "Linked Firezone revision": "90bac881945ebe4f91f812672da2633cfe3c1079",
+    "tokio-1.42.0": "bb9d57017e100985f86d8ca41ac105ee9140423e",
+    "Firezone PR 7605 merge": "037a2e64b6b49f335a32c6fd30a12afe45d967e9"
+  },
+  "downstream_incident": {
+    "url": "https://github.com/firezone/firezone/issues/7601",
+    "issue_body_sha256": "9a24bab747f166a4b58e9c08f7ac6266c33e3e0679d792e304fa4314cbd29f8b"
+  },
+  "downstream_change": {
+    "url": "https://github.com/firezone/firezone/pull/7605",
+    "merge_commit": "037a2e64b6b49f335a32c6fd30a12afe45d967e9",
+    "merged": true
+  }
+}
