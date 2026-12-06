@@ -1,0 +1,338 @@
+{
+  "checked_at": "2026-12-06T06:41:41.563929+00:00",
+  "discovery_issue_id": "reactor--reactor-core--3844",
+  "source_discovery_commit": "a1544992703a450317552b36da9871d1e50fb5b5",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In Reactor Core 3.6.8, a timed worker shut down its delegate without disposing the wrappers for tasks that had not run. Those tasks had already started their pending timers, so Micrometer continued to count their samples as active. PR 3856 made the worker track and dispose its wrappers. The 3.6.9 regression test expects zero pending samples after worker disposal. The reporter deployed the fix with the metric enabled and observed stable production CPU for more than 24 hours. No CPU percentages or per-method profile were published.",
+    "zh-CN": "在 Reactor Core 3.6.8 中，TimedWorker 关闭时只释放底层 Worker，尚未执行的任务包装对象没有收到释放通知。这些任务从提交时就已开始计时，Micrometer 因此继续将样本计入待执行任务数。修复 #3856 让 Worker 跟踪并释放这些包装对象。3.6.9 的回归测试要求关闭 Worker 后待执行样本数归零。报告者在生产环境部署修复并保留该指标，观察到 CPU 超过 24 小时保持稳定。上游没有给出 CPU 百分比或函数级性能剖析。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/3844",
+  "source_issue_body_sha256": "1350447f592abf0f600e8a2579d83de8c2334a5d7c6c313827bd77d54a73b8be",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-08-02T08:57:10Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer identified worker disposal as the supported cancellation path. Pinned source and the upstream regression test establish why pending samples could survive that path and how the fix removes them. The reporter separately confirmed stable CPU after deployment.",
+  "source_lines": [
+    {
+      "url": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L203-L209",
+      "file_sha256": "a3f40058f52044c8ea550f9b1635f52edd3123bdff8946e668534ad8139e2d8b",
+      "scope": "A non-periodic task starts its pending timer when the wrapper is created."
+    },
+    {
+      "url": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L212-L217",
+      "file_sha256": "a3f40058f52044c8ea550f9b1635f52edd3123bdff8946e668534ad8139e2d8b",
+      "scope": "Starting the wrapper ends its pending sample."
+    },
+    {
+      "url": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L260-L269",
+      "file_sha256": "a3f40058f52044c8ea550f9b1635f52edd3123bdff8946e668534ad8139e2d8b",
+      "scope": "Explicit disposal of the wrapper also ends the pending sample."
+    },
+    {
+      "url": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L152-L155",
+      "file_sha256": "a3f40058f52044c8ea550f9b1635f52edd3123bdff8946e668534ad8139e2d8b",
+      "scope": "Worker shutdown in 3.6.8 only disposes the underlying worker."
+    },
+    {
+      "url": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L162-L167",
+      "file_sha256": "a3f40058f52044c8ea550f9b1635f52edd3123bdff8946e668534ad8139e2d8b",
+      "scope": "The old worker creates the wrapper and submits it without registering it for worker cleanup."
+    },
+    {
+      "url": "micrometer-metrics/micrometer/blob/083f12e2a09e081567807f1be6273acf4da39dc5/micrometer-core/src/main/java/io/micrometer/core/instrument/internal/DefaultLongTaskTimer.java#L93-L97",
+      "file_sha256": "e10029d453ae3a30de4af162fb20e2574133f0e500784e218c393ae588cbacff",
+      "scope": "Micrometer stores each started sample in its active collection."
+    },
+    {
+      "url": "micrometer-metrics/micrometer/blob/083f12e2a09e081567807f1be6273acf4da39dc5/micrometer-core/src/main/java/io/micrometer/core/instrument/internal/DefaultLongTaskTimer.java#L115-L119",
+      "file_sha256": "e10029d453ae3a30de4af162fb20e2574133f0e500784e218c393ae588cbacff",
+      "scope": "The pending metric reports the size of the active-sample collection."
+    },
+    {
+      "url": "micrometer-metrics/micrometer/blob/083f12e2a09e081567807f1be6273acf4da39dc5/micrometer-core/src/main/java/io/micrometer/core/instrument/internal/DefaultLongTaskTimer.java#L227-L234",
+      "file_sha256": "e10029d453ae3a30de4af162fb20e2574133f0e500784e218c393ae588cbacff",
+      "scope": "Stopping a sample removes it from that collection."
+    },
+    {
+      "url": "reactor/reactor-core/blob/d85b90953f871818db2ad34b51c1b1e5737dcb5d/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L148-L154",
+      "file_sha256": "1fb191d06f3f91b2dedb71b191d29563c0b5d08e6170d79564c931eaf5e9e7f7",
+      "scope": "The fix creates a collection of task wrappers owned by each timed worker."
+    },
+    {
+      "url": "reactor/reactor-core/blob/d85b90953f871818db2ad34b51c1b1e5737dcb5d/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L177-L183",
+      "file_sha256": "1fb191d06f3f91b2dedb71b191d29563c0b5d08e6170d79564c931eaf5e9e7f7",
+      "scope": "The worker registers the immediate task wrapper with this collection before submitting it."
+    },
+    {
+      "url": "reactor/reactor-core/blob/d85b90953f871818db2ad34b51c1b1e5737dcb5d/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L166-L170",
+      "file_sha256": "1fb191d06f3f91b2dedb71b191d29563c0b5d08e6170d79564c931eaf5e9e7f7",
+      "scope": "Worker shutdown now disposes the registered wrappers before the underlying worker."
+    },
+    {
+      "url": "reactor/reactor-core/blob/d85b90953f871818db2ad34b51c1b1e5737dcb5d/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L299-L306",
+      "file_sha256": "1fb191d06f3f91b2dedb71b191d29563c0b5d08e6170d79564c931eaf5e9e7f7",
+      "scope": "Disposing an unfinished wrapper ends its pending timer."
+    },
+    {
+      "url": "reactor/reactor-core/blob/f33604e97ae807c85a9b1b6615aea0ff58f976c3/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L166-L170",
+      "file_sha256": "1fb191d06f3f91b2dedb71b191d29563c0b5d08e6170d79564c931eaf5e9e7f7",
+      "scope": "The 3.6.9 tag includes wrapper cleanup on worker disposal."
+    },
+    {
+      "url": "reactor/reactor-core/blob/f33604e97ae807c85a9b1b6615aea0ff58f976c3/reactor-core-micrometer/src/test/java/reactor/core/observability/micrometer/TimedSchedulerTest.java#L153-L157",
+      "file_sha256": "7ae6e7c4b860b81036b7f3ec2fc0a020d806b5157441d9e595bf1fee3a7dd589",
+      "scope": "The 3.6.9 regression test expects zero pending samples after disposing the worker."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core 3.6.8 with reactor-core-micrometer 1.1.8 and Micrometer 1.13.2, compared with the upstream fix and Reactor Core 3.6.9",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/3844",
+          "sample_kind": "Reporter environment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_core": "3.6.8",
+          "reactor_core_micrometer": "1.1.8",
+          "micrometer_core": "1.13.2",
+          "java": 17
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/3844",
+          "sample_kind": "Reported metric state",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_pending_samples_after_test": 0,
+          "sometimes_observed_nonzero": true,
+          "exact_residual_count_provided": false,
+          "production_cpu_reported_high": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/3844#issuecomment-2249666057",
+          "sample_kind": "Maintainer clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fix_scope": "cancellation of wrappers on worker disposal",
+          "applies_to_direct_scheduler_disposal_assertion": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/issues/3844#issuecomment-2264529282",
+          "sample_kind": "Production observation without pending metric",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pending_metric_enabled": false,
+          "cpu_reported_stable": true,
+          "cpu_percent_supplied": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/issues/3844#issuecomment-2264529282",
+          "sample_kind": "Reporter follow-up with fix and metric enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pending_metric_enabled": true,
+          "cpu_reported_stable": true,
+          "stable_hours_exclusive_lower_bound": 24,
+          "cpu_percent_supplied": false,
+          "exact_production_revision_supplied": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/reactor/reactor-core/pull/3856",
+          "sample_kind": "Merged Reactor repair",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merged": true,
+          "revision": "d85b90953f871818db2ad34b51c1b1e5737dcb5d",
+          "tracks_worker_tasks_for_disposal": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/reactor/reactor-core/issues/3844#issuecomment-2264902414",
+          "sample_kind": "Upstream release announcement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "announced_versions": [
+            "3.5.20",
+            "3.6.9",
+            "3.7.0-M5"
+          ]
+        },
+        {
+          "id": 8,
+          "source": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L203-L209",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A non-periodic task starts its pending timer when the wrapper is created."
+        },
+        {
+          "id": 9,
+          "source": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L212-L217",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Starting the wrapper ends its pending sample."
+        },
+        {
+          "id": 10,
+          "source": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L260-L269",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Explicit disposal of the wrapper also ends the pending sample."
+        },
+        {
+          "id": 11,
+          "source": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L152-L155",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Worker shutdown in 3.6.8 only disposes the underlying worker."
+        },
+        {
+          "id": 12,
+          "source": "reactor/reactor-core/blob/5caf58aff4c53998dd7aef60a1ee6d7f68d51859/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L162-L167",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old worker creates the wrapper and submits it without registering it for worker cleanup."
+        },
+        {
+          "id": 13,
+          "source": "micrometer-metrics/micrometer/blob/083f12e2a09e081567807f1be6273acf4da39dc5/micrometer-core/src/main/java/io/micrometer/core/instrument/internal/DefaultLongTaskTimer.java#L93-L97",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Micrometer stores each started sample in its active collection."
+        },
+        {
+          "id": 14,
+          "source": "micrometer-metrics/micrometer/blob/083f12e2a09e081567807f1be6273acf4da39dc5/micrometer-core/src/main/java/io/micrometer/core/instrument/internal/DefaultLongTaskTimer.java#L115-L119",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pending metric reports the size of the active-sample collection."
+        },
+        {
+          "id": 15,
+          "source": "micrometer-metrics/micrometer/blob/083f12e2a09e081567807f1be6273acf4da39dc5/micrometer-core/src/main/java/io/micrometer/core/instrument/internal/DefaultLongTaskTimer.java#L227-L234",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Stopping a sample removes it from that collection."
+        },
+        {
+          "id": 16,
+          "source": "reactor/reactor-core/blob/d85b90953f871818db2ad34b51c1b1e5737dcb5d/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L148-L154",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The fix creates a collection of task wrappers owned by each timed worker."
+        },
+        {
+          "id": 17,
+          "source": "reactor/reactor-core/blob/d85b90953f871818db2ad34b51c1b1e5737dcb5d/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L177-L183",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker registers the immediate task wrapper with this collection before submitting it."
+        },
+        {
+          "id": 18,
+          "source": "reactor/reactor-core/blob/d85b90953f871818db2ad34b51c1b1e5737dcb5d/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L166-L170",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Worker shutdown now disposes the registered wrappers before the underlying worker."
+        },
+        {
+          "id": 19,
+          "source": "reactor/reactor-core/blob/d85b90953f871818db2ad34b51c1b1e5737dcb5d/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L299-L306",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Disposing an unfinished wrapper ends its pending timer."
+        },
+        {
+          "id": 20,
+          "source": "reactor/reactor-core/blob/f33604e97ae807c85a9b1b6615aea0ff58f976c3/reactor-core-micrometer/src/main/java/reactor/core/observability/micrometer/TimedScheduler.java#L166-L170",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.6.9 tag includes wrapper cleanup on worker disposal."
+        },
+        {
+          "id": 21,
+          "source": "reactor/reactor-core/blob/f33604e97ae807c85a9b1b6615aea0ff58f976c3/reactor-core-micrometer/src/test/java/reactor/core/observability/micrometer/TimedSchedulerTest.java#L153-L157",
+          "sample_kind": "Pinned Reactor or Micrometer source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.6.9 regression test expects zero pending samples after disposing the worker."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 21,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original report includes direct scheduler disposal, which the maintainer distinguished from worker disposal. No exact residual count, production CPU percentages, per-method CPU samples, or production build hash were supplied. No application ran locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/3844#issuecomment-2249666057": "6ce0145cba8168ec727395d582a6ce388295e73711853a786ac169a7cc127d02",
+    "https://github.com/reactor/reactor-core/issues/3844#issuecomment-2264529282": "62e9937e6cd8bf3ff1b2d880b93589a2493286572ec52090d4ea9f68d7699cdd",
+    "https://github.com/reactor/reactor-core/issues/3844#issuecomment-2264902414": "ee3e755121cd6372812d88b2efee183d15d3af1a348c71a41bc0becd9dae138b"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "Reactor Core 3.6.8": "5caf58aff4c53998dd7aef60a1ee6d7f68d51859",
+    "Merged PR 3856": "d85b90953f871818db2ad34b51c1b1e5737dcb5d",
+    "Reactor Core 3.6.9": "f33604e97ae807c85a9b1b6615aea0ff58f976c3",
+    "Micrometer 1.13.2": "083f12e2a09e081567807f1be6273acf4da39dc5"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/reactor/reactor-core/pull/3856",
+    "merged": true,
+    "merged_at": "2024-07-25T07:33:42Z",
+    "revision": "d85b90953f871818db2ad34b51c1b1e5737dcb5d",
+    "parent": "f1119e5ca5390dd1adde2bbdc362f1703b2f4c12",
+    "pr_body_sha256": "1edfb2c532a1e6f51527b068423be2b5eb8c14ec599c5e8f4739a0aa89780301"
+  }
+}
