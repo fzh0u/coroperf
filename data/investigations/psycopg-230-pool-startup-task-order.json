@@ -1,0 +1,254 @@
+{
+  "checked_at": "2026-12-06T04:42:28.095766+00:00",
+  "discovery_issue_id": "psycopg--psycopg--230",
+  "source_discovery_commit": "97e0c4f09d59f120a5705c54687c35efda2b6e30",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In psycopg_pool 3.1, workers could process initial connection tasks while the pool was still marked closed and discard them. Both published logs show four tasks created and a two-second readiness timeout. The first logs no connection additions. The second logs three additions and nine milliseconds of cumulative connection time, leaving the pool short of its four-connection target. Version 3.1.1 marks the pool open before starting the workers. Upstream identifies this startup race in its release notes.",
+    "zh-CN": "psycopg_pool 3.1 先启动工作线程并提交建连任务，随后才将连接池标记为已打开。过早领取任务的线程看到池仍关闭，就会丢弃任务。两份日志均记录了 4 个任务被创建，等待池就绪均在 2 秒后超时。第一份没有连接加入记录，第二份记录了 3 个连接加入，累计建连耗时为 9 毫秒，距离 4 个连接的就绪门槛还差 1 个。3.1.1 将标记池已打开的步骤移到启动工作线程之前，发布说明确认此项修复。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/230",
+  "source_issue_body_sha256": "52cf078dd0670bb415e660092de02e2c58d92b8c9ace29d39114b247070d5d5d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-02-19T17:32:14Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Upstream diagnosed the startup race. The maintenance guard and the opening sequence in the two releases explain both reported outcomes.",
+  "source_lines": [
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L254-L264",
+      "file_sha256": "a43adeb24065dfd1a296817abeaeab8c2bdd4136d11f88f987188fee871f7c2f",
+      "scope": "In 3.1, worker startup and initial task submission precede the transition to open."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L282-L290",
+      "file_sha256": "a43adeb24065dfd1a296817abeaeab8c2bdd4136d11f88f987188fee871f7c2f",
+      "scope": "Pool startup starts its workers and submits one add-connection task for each target connection."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L750-L762",
+      "file_sha256": "a43adeb24065dfd1a296817abeaeab8c2bdd4136d11f88f987188fee871f7c2f",
+      "scope": "A maintenance worker discards a task if the pool still appears closed."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L595-L601",
+      "file_sha256": "a43adeb24065dfd1a296817abeaeab8c2bdd4136d11f88f987188fee871f7c2f",
+      "scope": "A returned connection signals the readiness event once the pool reaches its target."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L84-L93",
+      "file_sha256": "a43adeb24065dfd1a296817abeaeab8c2bdd4136d11f88f987188fee871f7c2f",
+      "scope": "The readiness wait closes the pool before reporting the timeout."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L472-L486",
+      "file_sha256": "a43adeb24065dfd1a296817abeaeab8c2bdd4136d11f88f987188fee871f7c2f",
+      "scope": "The pool counts connection attempts and accumulates elapsed milliseconds for successful connects."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/fe5d33d573724fc80945fca1d1c7da22d822dab5/psycopg_pool/psycopg_pool/pool.py#L254-L264",
+      "file_sha256": "4e765a0f146956adf2d60a83da64d4dd17c561baf2b4ed2c7e9f6fff691fa904",
+      "scope": "Version 3.1.1 marks the pool open before starting workers and submitting initial tasks."
+    },
+    {
+      "url": "https://github.com/psycopg/psycopg/blob/fe5d33d573724fc80945fca1d1c7da22d822dab5/docs/news_pool.rst#L13-L17",
+      "file_sha256": "220390138ea0f6959f067f89a4332438344842ce99cc4c5f60af06a98aa5da6a",
+      "scope": "The 3.1.1 release notes identify issue 230 as a fix for a pool that can fail to fill during creation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "psycopg_pool 3.1 synchronous connection pool and its background worker threads, compared with release 3.1.1",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/230",
+          "sample_kind": "Initial readiness requirement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "minimum_connections": 4,
+          "initialization_timeout_seconds": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/issues/230",
+          "sample_kind": "Initial maintenance task log counts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "excerpt": 1,
+          "creation_messages": 4,
+          "running_messages": 0,
+          "connection_added_messages": 0
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/issues/230",
+          "sample_kind": "Readiness wait outcome",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "excerpt": 1,
+          "exception": "PoolTimeout",
+          "reported_timeout_seconds": 2
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/issues/230",
+          "sample_kind": "Counters printed after timeout closed the pool",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "excerpt": 1,
+          "pool_target_size": 4,
+          "available_when_sampled": 0,
+          "waiting_requests": 0,
+          "connection_attempts_counter": null,
+          "cumulative_connection_time_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/psycopg/psycopg/issues/230",
+          "sample_kind": "Initial maintenance task log counts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "excerpt": 2,
+          "creation_messages": 4,
+          "running_messages": 3,
+          "connection_added_messages": 3
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/psycopg/psycopg/issues/230",
+          "sample_kind": "Readiness wait outcome",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "excerpt": 2,
+          "exception": "PoolTimeout",
+          "reported_timeout_seconds": 2
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/psycopg/psycopg/issues/230",
+          "sample_kind": "Counters printed after timeout closed the pool",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "excerpt": 2,
+          "pool_target_size": 4,
+          "available_when_sampled": 0,
+          "waiting_requests": 0,
+          "connection_attempts_counter": 3,
+          "cumulative_connection_time_ms": 9
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/psycopg/psycopg/issues/230#issuecomment-1046060772",
+          "sample_kind": "Upstream diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cause": "connection pool startup race",
+          "introduced_in_pool_version": "3.1"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L254-L264",
+          "sample_kind": "Release source or notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 3.1, worker startup and initial task submission precede the transition to open."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L282-L290",
+          "sample_kind": "Release source or notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Pool startup starts its workers and submits one add-connection task for each target connection."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L750-L762",
+          "sample_kind": "Release source or notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A maintenance worker discards a task if the pool still appears closed."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L595-L601",
+          "sample_kind": "Release source or notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A returned connection signals the readiness event once the pool reaches its target."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L84-L93",
+          "sample_kind": "Release source or notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The readiness wait closes the pool before reporting the timeout."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/psycopg/psycopg/blob/fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7/psycopg_pool/psycopg_pool/pool.py#L472-L486",
+          "sample_kind": "Release source or notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pool counts connection attempts and accumulates elapsed milliseconds for successful connects."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/psycopg/psycopg/blob/fe5d33d573724fc80945fca1d1c7da22d822dab5/psycopg_pool/psycopg_pool/pool.py#L254-L264",
+          "sample_kind": "Release source or notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Version 3.1.1 marks the pool open before starting workers and submitting initial tasks."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/psycopg/psycopg/blob/fe5d33d573724fc80945fca1d1c7da22d822dab5/docs/news_pool.rst#L13-L17",
+          "sample_kind": "Release source or notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.1.1 release notes identify issue 230 as a fix for a pool that can fail to fill during creation."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The published logs supply task counts and a cumulative connection counter in the second excerpt. They do not time individual task dispatch or report post-fix latency. The final available-connection counters were read after timeout cleanup.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/230#issuecomment-1046060772": "8c2c87c1479e8bd879f4a953ea67285354a57ac84ef31efa451252c8d38dfeb1"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "pool-3.1": "fe9aa0622ab2c22ca5d5ccec041f16cec42df1c7",
+    "pool-3.1.1": "fe5d33d573724fc80945fca1d1c7da22d822dab5"
+  }
+}
