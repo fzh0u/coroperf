@@ -1,0 +1,303 @@
+{
+  "checked_at": "2026-12-06T07:27:09.935898+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--3663",
+  "source_discovery_commit": "e75f889b14cda0d053f5d18d77b138088fc01c69",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the two-node MI350X startup path, setting the registration worker limit to one had no effect. EFA read the setting, but the affected RDMA branch launched a separate async task for every buffer. PR 3664 moved RDMA registration and unregistration to the shared bounded executor. The PR reports all 11 selected tests passed. The helper tests cover 8 items with peak concurrency of one and 24 items with a peak of at most three. The original integration job failed; the fix PR supplies no post-fix MI350X startup time or end-to-end result.",
+    "zh-CN": "在双节点 MI350X 环境中，注册工作线程上限设为 1，RDMA 批量注册仍为每个缓冲区启动独立的异步任务。EFA 路径读取了该配置，受影响的 RDMA 路径没有使用它。修复 #3664 让 RDMA 的注册和注销共用受限的工作线程。上游报告 11 项所选测试全部通过，其中 8 个任务在上限为 1 时串行执行，24 个任务在上限为 3 时并发峰值不超过 3。原集成作业失败，修复 PR 未提供 MI350X 修复后的启动耗时或端到端结果。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/3663",
+  "source_issue_body_sha256": "48f7906f50a303e1b3fa0ceb218db3ae4ef65b90fa3eae90771c680c5017db38",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-08-27T06:18:07Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original source and the merged change establish why the RDMA batch scheduler ignored the existing worker limit. The reported test results validate the shared executor’s concurrency contract.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/05f566d2a1f7650102287a4bf06fcfe0489efad6/mooncake-transfer-engine/src/transport/efa_transport/efa_transport.cpp#L685-L688",
+      "file_sha256": "b0144bb9bd5b862e60d735d077c75c12acf8e07d140c5048686a1831047a28d7",
+      "scope": "The old EFA helper reads the concurrency setting."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/05f566d2a1f7650102287a4bf06fcfe0489efad6/mooncake-transfer-engine/src/transport/efa_transport/efa_transport.cpp#L770-L780",
+      "file_sha256": "b0144bb9bd5b862e60d735d077c75c12acf8e07d140c5048686a1831047a28d7",
+      "scope": "The original EFA registration path already calls its bounded executor."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/05f566d2a1f7650102287a4bf06fcfe0489efad6/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L740-L749",
+      "file_sha256": "050fe4a106454c0aaf8ca26af1b201c2ff7aaa507a0eff5b10a096fcc873e8eb",
+      "scope": "The affected RDMA registration branch starts one async task per buffer. The per-buffer operation is told to avoid nested parallelism."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/05f566d2a1f7650102287a4bf06fcfe0489efad6/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L770-L779",
+      "file_sha256": "050fe4a106454c0aaf8ca26af1b201c2ff7aaa507a0eff5b10a096fcc873e8eb",
+      "scope": "The original RDMA unregistration path also starts one async operation per address."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L740-L746",
+      "file_sha256": "cc955e498f1ef3b4a5688811514645e95e54e32a7451f4d796c2d7cf421f6f06",
+      "scope": "The merged RDMA batch registration passes buffers to the bounded executor."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L771-L780",
+      "file_sha256": "cc955e498f1ef3b4a5688811514645e95e54e32a7451f4d796c2d7cf421f6f06",
+      "scope": "RDMA unregistration uses the same executor and limit."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L755-L763",
+      "file_sha256": "cc955e498f1ef3b4a5688811514645e95e54e32a7451f4d796c2d7cf421f6f06",
+      "scope": "The merged registration summary logs buffer count, worker count and elapsed milliseconds."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/include/transport/batch_registration.h#L28-L41",
+      "file_sha256": "d25963be8325b9a80b4cf78e35f499ccd03bbf8698e18e3183e27eacee240310",
+      "scope": "The worker count for a nonempty batch is the smaller of item count and positive configured limit. Zero keeps one worker per item."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/include/transport/batch_registration.h#L44-L51",
+      "file_sha256": "d25963be8325b9a80b4cf78e35f499ccd03bbf8698e18e3183e27eacee240310",
+      "scope": "Each worker takes successive items from a common counter."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/include/transport/batch_registration.h#L54-L60",
+      "file_sha256": "d25963be8325b9a80b4cf78e35f499ccd03bbf8698e18e3183e27eacee240310",
+      "scope": "The calling thread participates, so a one-worker batch runs serially without an extra worker thread."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/tests/config_test.cpp#L347-L351",
+      "file_sha256": "fc436d18c8d70a1c270a4989d9f8da5925f3c777833acee67b3cb70701fb05b9",
+      "scope": "The configuration test expects zero when the setting is absent."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/tests/config_test.cpp#L430-L448",
+      "file_sha256": "fc436d18c8d70a1c270a4989d9f8da5925f3c777833acee67b3cb70701fb05b9",
+      "scope": "Parallel-limit test"
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/tests/config_test.cpp#L450-L465",
+      "file_sha256": "fc436d18c8d70a1c270a4989d9f8da5925f3c777833acee67b3cb70701fb05b9",
+      "scope": "Serial-limit test"
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/tests/config_test.cpp#L467-L478",
+      "file_sha256": "fc436d18c8d70a1c270a4989d9f8da5925f3c777833acee67b3cb70701fb05b9",
+      "scope": "Error-handling test"
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake Transfer Engine on AMD MI350X, two-node RoCE; reported revision and PR 3664 merge",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/3663",
+          "sample_kind": "Reported ROCm startup environment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": "AMD MI350X",
+          "transport": "RDMA over RoCE",
+          "node_count": 2,
+          "provider": "Ionic",
+          "configured_registration_workers": 1,
+          "exact_original_buffer_count_supplied": false,
+          "measured_peak_worker_count_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/actions/runs/32549880429/job/96976839785",
+          "sample_kind": "Linked integration job",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "job_name": "ROCm MI350X external PD",
+          "exit_code": 1,
+          "registration_duration_supplied": false,
+          "driver_failure_cause_confirmed": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/3664",
+          "sample_kind": "Merged fix and unit-test report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merged_commit": "cfafbfb74be4da7240ea635d719e69f440b630b8",
+          "selected_config_and_batch_tests": 11,
+          "reported_passed": 11,
+          "rocm_e2e_pass_claimed_in_pr": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/05f566d2a1f7650102287a4bf06fcfe0489efad6/mooncake-transfer-engine/src/transport/efa_transport/efa_transport.cpp#L685-L688",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old EFA helper reads the concurrency setting."
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/05f566d2a1f7650102287a4bf06fcfe0489efad6/mooncake-transfer-engine/src/transport/efa_transport/efa_transport.cpp#L770-L780",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The original EFA registration path already calls its bounded executor."
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/05f566d2a1f7650102287a4bf06fcfe0489efad6/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L740-L749",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The affected RDMA registration branch starts one async task per buffer. The per-buffer operation is told to avoid nested parallelism."
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/05f566d2a1f7650102287a4bf06fcfe0489efad6/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L770-L779",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The original RDMA unregistration path also starts one async operation per address."
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L740-L746",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged RDMA batch registration passes buffers to the bounded executor."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L771-L780",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "RDMA unregistration uses the same executor and limit."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/src/transport/rdma_transport/rdma_transport.cpp#L755-L763",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged registration summary logs buffer count, worker count and elapsed milliseconds."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/include/transport/batch_registration.h#L28-L41",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker count for a nonempty batch is the smaller of item count and positive configured limit. Zero keeps one worker per item."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/include/transport/batch_registration.h#L44-L51",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Each worker takes successive items from a common counter."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/include/transport/batch_registration.h#L54-L60",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The calling thread participates, so a one-worker batch runs serially without an extra worker thread."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/tests/config_test.cpp#L347-L351",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The configuration test expects zero when the setting is absent."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/tests/config_test.cpp#L430-L448",
+          "sample_kind": "Parallel-limit test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "items": 24,
+          "configured_workers": 3,
+          "expected_completed": 24,
+          "concurrent_peak_upper_bound": 3,
+          "exact_peak_reported": false
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/tests/config_test.cpp#L450-L465",
+          "sample_kind": "Serial-limit test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "items": 8,
+          "configured_workers": 1,
+          "expected_peak": 1
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/cfafbfb74be4da7240ea635d719e69f440b630b8/mooncake-transfer-engine/tests/config_test.cpp#L467-L478",
+          "sample_kind": "Error-handling test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "items": 12,
+          "configured_workers": 4,
+          "expected_completed": 12,
+          "injected_error": -7,
+          "expected_return": -7
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 17,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The CI page records an exit code. It supplies no lower-level driver diagnosis or peak-worker trace. The PR reports software tests and leaves ROCm end-to-end validation on a separate branch. No local GPU or RDMA workload ran and no startup speedup was measured here.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "issue-reported Mooncake main": "05f566d2a1f7650102287a4bf06fcfe0489efad6",
+    "Mooncake PR 3664 merge": "cfafbfb74be4da7240ea635d719e69f440b630b8"
+  },
+  "upstream_fix": {
+    "pr_url": "https://github.com/kvcache-ai/Mooncake/pull/3664",
+    "merge_commit": "cfafbfb74be4da7240ea635d719e69f440b630b8",
+    "issue_closed_at": "2026-08-27T06:18:08Z",
+    "pr_body_sha256": "abf874ca23311ea5f239f38b60f61a31eeef6898e505793e0ed94bded2b6a132"
+  },
+  "upstream_job": {
+    "url": "https://github.com/kvcache-ai/Mooncake/actions/runs/32549880429/job/96976839785",
+    "short_revision": "e51d137",
+    "name": "ROCm MI350X external PD",
+    "exit_code": 1
+  }
+}
