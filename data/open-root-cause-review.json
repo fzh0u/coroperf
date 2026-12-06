@@ -2144,14 +2144,14 @@
       "reference": "keepia/archive #32",
       "url": "https://github.com/keepia/archive/issues/32",
       "language": "Go",
-      "stage": "follow_up",
-      "root_cause_confirmed": false,
-      "new_execution": false,
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-11-29T21:35:36Z",
-      "last_source_check": "2026-12-05T00:36:52.740334+00:00",
-      "source_review_path": "data/investigations/archive-32-list-result-wait.json",
+      "last_source_check": "2026-12-06T19:51:29.610421+00:00",
+      "source_review_path": "data/investigations/archive-32-spy-deadline-order.json",
       "upstream_follow_up_url": "https://github.com/keepia/archive/pull/1#issuecomment-7263139249",
       "question": {
         "en": "Where did the reported 60 s elapse in the ListFolders test?",
@@ -2162,8 +2162,8 @@
         "zh-CN": "上游报告 11 月 29 日出现一次 60 秒超时。PR 记录将该测试的失败对应到提交 9aaad00，并确认测试作业重跑通过。"
       },
       "diagnosis_result": {
-        "en": "The timeout was in the test waiting for the ListFolders result. By then its server had observed LIST, the fixture had observed the idle setting, and its expiry helper had returned. The timer branch ran before the test received the result. The subsequent assertions about the returned error and connection state were never reached.",
-        "zh-CN": "超时发生在测试等待 ListFolders 返回结果时。此时测试服务端已收到 LIST，夹具已观察到空闲期限，到期调用也已返回。测试在收到结果前选中了计时器分支，后续对返回错误和连接状态的断言均未执行。"
+        "en": "The test spy records the seven-minute idle deadline and snapshots its expired flag under a mutex. It releases the mutex before applying the corresponding deadline to the socket. The test can then observe the idle arm and have Expire successfully set a past deadline. The decoder still holds the earlier false flag, so its pending setter clears that deadline. The decoder waits in the socket read and ListFolders waits for the decoder on the LIST result channel until the test guard fires.",
+        "zh-CN": "测试夹具持锁记录 7 分钟的空闲期限并读取到期标志，却在写入底层套接字之前解锁。测试协程这时能看到期限已经设置，调用 Expire 并成功将套接字期限设为过去。读协程仍沿用先前读到的“未到期”，随后清除了这个期限。解码器于是阻塞在套接字读取，ListFolders 则等在 LIST 结果通道，直到测试等待超时。"
       },
       "source_review_result": {
         "en": "The fixture uses a seven-minute idle setting to identify its deadline. After the expiry helper returns, the test starts a separate result timer, capped at 60 s. The helper returns no confirmation from the underlying connection. The failing assertion gives no socket-read duration.",
@@ -2174,36 +2174,43 @@
         "zh-CN": "CoroPerf 核对了上游超时记录和同一提交的两次 CI 时间戳。覆盖所有 Go 包的测试步骤首次用时 9 分 56 秒并失败，重跑用时 9 分 42 秒并通过。所查记录没有给出重跑时 ListFolders 的单项耗时。"
       },
       "validation": {
-        "en": "The exact failure text occurs in the result timer branch. At the tested revision, the other branch receives from a one-slot result channel with one sender.",
-        "zh-CN": "失败提交中，这条报错只出现在结果计时器分支。另一个分支从容量为 1 的结果通道接收，只有一个发送者。"
+        "en": "With the decoder held until the server received LIST and no setter sleep, the original synchronization hit the short guard in 2/8 runs and the same-lock control in 0/8. Waiting for the new idle arm and adding a 20 ms setter pause gave 8/8 guard failures on the original synchronization and 0/8 on the control. With the original 60 s guard the same pair failed and passed respectively. The control returned the expected LIST timeout 0.421 ms after Expire returned. Three adjacent deadline tests also passed all nine control runs.",
+        "zh-CN": "让解码器在服务端收到 LIST 后继续，不给期限设置操作加延迟，原同步方式 8 次中有 2 次触发短超时，同锁对照 8 次全部通过。再让测试等待读协程记录新的空闲期限，并把底层写入推迟 20 毫秒，原同步方式 8 次全部超时，对照 8 次全部通过。保留原有 60 秒等待上限各测一次，原同步方式超时，对照在 Expire 返回后 0.421 毫秒返回了预期的 LIST 超时错误。另三个相关期限测试在对照版本上共运行 9 次，全部通过。"
       },
       "patch": {
-        "en": "The issue remains open. Both recorded CI attempts used the same commit.",
-        "zh-CN": "此 issue 仍开放，两次 CI 使用的是同一提交。"
+        "en": "The local control keeps the spy mutex through the underlying deadline update in both SetReadDeadline and Expire. The issue was open at review. The spy, target test and wait helper matched the reported revision byte for byte on the default branch. PR #34 changed CI settings and the flaky-test document.",
+        "zh-CN": "本地对照让 SetReadDeadline 和 Expire 都持有测试夹具的锁，直到底层期限写入结束。核查时 issue 仍开放，默认分支上的夹具、目标测试和等待函数与报告提交逐字节一致。PR #34 修改了 CI 设置和不稳定测试文档。"
       },
       "required_evidence": {
-        "en": "A goroutine stack or timestamps for the reader return, command completion and result handoff from the original failing interval.",
-        "zh-CN": "需要失败区间内的 goroutine 栈，或读取返回、命令完成、结果交付这三个时点的记录。"
+        "en": "Attributing the historical CI event would require a trace of both socket deadline writes, the decoder read and command completion from that failing run.",
+        "zh-CN": "要确认历史 CI 是否走过这条路径，需要该次运行中两次底层期限写入、解码器读取和 LIST 完成的轨迹。"
       },
       "coroperf_addition": {
-        "en": "Align the test timer with the reader return and the ListFolders result in a single recorded run.",
-        "zh-CN": "把同一次运行中的测试计时器、读取返回和 ListFolders 结果交付对齐。"
+        "en": "CoroPerf linked Go creation stacks to the actual network and channel waits. In the full-budget failing run the clear began 20.158 ms after the past deadline write completed. The decoder then spent 59.981 s parked in the network read. ListCommand.Next spent an overlapping 60.001 s waiting for the result. Both were still parked when the test guard fired. Cleanup applied another past deadline and the socket read returned a timeout.",
+        "zh-CN": "CoroPerf 根据 Go 协程创建栈对齐了网络读取和通道等待。在保留 60 秒等待上限的失败运行中，第一次写入过期期限成功后 20.158 毫秒，读协程开始清除期限。解码器随后在网络读取上等待 59.981 秒，同期 ListCommand.Next 在结果通道上等待 60.001 秒。测试超时时两个协程仍在等待，清理阶段再次写入过期期限才让读取返回超时。"
       },
       "diagnosis_plan": {
-        "en": "Find the last observed completion between the deadline update, the reader and the waiting test.",
-        "zh-CN": "沿底层期限设置、读取返回和测试收到结果的顺序，找出最后一项有记录的事件。"
+        "en": "Align each successful socket deadline change with the goroutines waiting in the decoder and LIST result channel.",
+        "zh-CN": "对齐每次成功的套接字期限写入与解码器、LIST 结果通道的协程等待。"
       },
       "limits": {
-        "en": "Source and CI records identify the waiting test. Neither a goroutine stack nor reader-completion timestamps identify which internal operation consumed the wait.",
-        "zh-CN": "源码和 CI 记录能定位到等待结果的测试。缺少 goroutine 栈和读取完成时间戳，尚无法确定哪个内部操作占用了这段时间。"
+        "en": "All 76 unmodified runs of the target test passed. The traced failures used a local loopback fixture and a controlled reader schedule on Linux with Go 1.27.4 and -race. The original CI failed once and passed on retry. It recorded neither the socket deadline operations nor goroutine waits, so its precise ordering and natural failure rate remain unknown.",
+        "zh-CN": "目标测试未经修改时，本地 76 次全部通过。带轨迹的失败来自 Linux、Go 1.27.4 和竞态检测器下的本地回环测试，并控制了读协程的调度。上游 CI 失败一次，重跑通过。当时没有记录套接字期限操作或协程等待，因此历史现场的确切顺序和自然发生率仍未知。"
       },
       "first_step": {
-        "en": "Check whether the failing interval contains a reader completion or a ListFolders return timestamp.",
-        "zh-CN": "核对失败区间是否有读取完成或 ListFolders 返回的时间戳。"
+        "en": "Verified locally that a stale clear can undo a successful test-triggered expiry.",
+        "zh-CN": "本地已验证，读协程可以清除测试协程刚刚成功写入的过期期限。"
       },
-      "last_status_check": "2026-12-05T01:00:04+00:00",
+      "last_status_check": "2026-12-06T19:39:54.771291+00:00",
       "status_check_method": "GitHub issue API",
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "original_failure_reproduced_locally": true,
+      "tested_at": "2026-12-06T19:51:29.610421+00:00",
+      "test_artifacts_path": "data/investigations/archive-32-spy-deadline-order.zip",
+      "prior_candidate_anchor": "unfixed-keepia--archive--32",
+      "reproduction_result": {
+        "en": "On the reported revision, the instrumented test with controlled scheduling reached the original assertion 60.001 s after Expire returned. Both underlying deadline writes had succeeded.",
+        "zh-CN": "在报告提交上加入追踪并控制调度后，Expire 返回 60.001 秒后触发上游同一条超时断言，两次底层期限写入均成功。"
+      }
     },
     {
       "id": "fedibtc--manifold--467",
