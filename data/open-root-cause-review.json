@@ -36,6 +36,72 @@
   },
   "candidates": [
     {
+      "id": "netty--netty--7719",
+      "reference": "Netty #7719",
+      "language": "Java / Netty NIO",
+      "url": "https://github.com/netty/netty/issues/7719",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "new_execution": false,
+      "upstream_cause_identified": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 12,
+      "last_upstream_activity": "2019-10-16T01:41:27Z",
+      "last_source_check": "2026-12-06T10:26:12.908961+00:00",
+      "last_status_check": "2026-12-06T10:26:12.908961+00:00",
+      "status_check_method": "GitHub issue and full public discussion",
+      "source_review_path": "data/investigations/netty-7719-cross-executor-write-selector-wakeup.json",
+      "upstream_follow_up_url": "https://github.com/netty/netty/issues/7719#issuecomment-383830446",
+      "question": {
+        "en": "Why can a write wait for the idle timer before reaching the next outbound handler?",
+        "zh-CN": "普通写请求为何有时要等到空闲定时器到期，才能到达下一个出站处理器？"
+      },
+      "known": {
+        "en": "With the idle timer at 10 s, the reporter saw roughly 10 s between outbound handlers. At 30 s, the intermittent delay also moved to 30 s. The handlers ran on different executors.",
+        "zh-CN": "空闲定时器设为 10 秒时，两个出站处理器之间偶尔出现约 10 秒延迟。改为 30 秒后，延迟也随之变为约 30 秒。两个处理器使用不同的执行器。"
+      },
+      "diagnosis_result": {
+        "en": "Netty 4.1.17.Final marks the queued plain WriteTask as NonWakeupRunnable. When the target NIO selector is already blocked, adding this task does not signal it. A scheduled timer, I/O readiness or another wakeup lets the loop continue and drain the queue.",
+        "zh-CN": "Netty 4.1.17.Final 将入队的普通 WriteTask 标记为 NonWakeupRunnable。目标 NIO 选择器若已阻塞，新任务入队时不会唤醒它。直到定时器到期、I/O 就绪或发生其他唤醒，事件循环才有机会处理队列。"
+      },
+      "source_review_result": {
+        "en": "The tagged source checks for queued tasks before calling select. A later cross-executor write can arrive while select is already waiting. WriteAndFlushTask follows the wakeup path.",
+        "zh-CN": "对应版本源码在进入 select 前检查任务队列。跨执行器的普通写可以在 select 已经开始等待后才入队。WriteAndFlushTask 则会走唤醒路径。"
+      },
+      "offline_review_result": {
+        "en": "CoroPerf recorded 20 observations from the environment, reported controls, maintainer comments and pinned source. The 10 s and 30 s observations measure handler propagation.",
+        "zh-CN": "CoroPerf 整理了环境、定时器对照、维护者说明和固定版本源码中的 20 条观测。报告中的 10 秒和 30 秒都指处理器之间的传递延迟。"
+      },
+      "patch": {
+        "en": "The maintainer described this as intentional and discussed a configurable option. The issue remains open.",
+        "zh-CN": "维护者确认这是该版本的设计行为，并讨论了可配置选项。该 issue 仍开放。"
+      },
+      "validation": {
+        "en": "The reporter observed relief with writeAndFlush or a separate executor for the idle handler. Neither control included post-change latency samples.",
+        "zh-CN": "报告者观察到使用 writeAndFlush 或将空闲处理器移至独立执行器后延迟缓解。这两个对照均未给出变更后的逐次延迟。"
+      },
+      "limits": {
+        "en": "The original application published no per-write trace, latency distribution or socket completion time. No local Netty benchmark was run.",
+        "zh-CN": "原应用未公布逐次写入轨迹、延迟分布或套接字写入完成时间。本次未在本地运行 Netty 基准。"
+      },
+      "required_evidence": {
+        "en": "For the exact duration of an individual wait, the enqueue, selector return and handler invocation need timestamps from the same event loop.",
+        "zh-CN": "若要量化单次等待，需要同一事件循环上的入队、选择器返回和处理器调用时间戳。"
+      },
+      "diagnosis_plan": {
+        "en": "Use the handler-to-handler measurement to identify queued dispatch before considering socket flush timing.",
+        "zh-CN": "先按处理器间计时核对队列调度，再分析套接字刷出时间。"
+      },
+      "coroperf_addition": {
+        "en": "Correlate the two reported timer settings with task type and selector wakeup branches in 4.1.17.Final.",
+        "zh-CN": "把两组定时器对照与 4.1.17.Final 中的任务类型、选择器唤醒分支对应起来。"
+      },
+      "first_step": {
+        "en": "Record per-write queue residence if the same delay is observed on a newer version.",
+        "zh-CN": "若新版本出现相同现象，可记录单次写任务在队列中的停留时间。"
+      }
+    },
+    {
       "id": "cubbit--dittofs--7564",
       "reference": "DittoFS #7564",
       "language": "Go",

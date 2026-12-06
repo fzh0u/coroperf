@@ -1,0 +1,311 @@
+{
+  "checked_at": "2026-12-06T10:24:57.266332+00:00",
+  "discovery_issue_id": "netty--netty--7719",
+  "source_discovery_commit": "9b7dda0a1205fca726640f17d237574f21e6273b",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter saw a plain write reach the next outbound handler about 10 s late with a 10 s all-idle timer and about 30 s late with a 30 s timer. In 4.1.17.Final a write submitted from another executor enqueues a WriteTask marked NonWakeupRunnable. If the selector is already blocked, this task cannot wake it. The next timer or another I/O or wakeup event lets the loop drain the queue. The write-and-flush task can wake the selector, matching the reported mitigation and maintainer explanation. The observations time propagation between handlers. No per-write trace or delay distribution was published.",
+    "zh-CN": "报告者把全空闲定时器设为 10 秒时，普通写请求到达下一个出站处理器有时晚约 10 秒。改为 30 秒后，延迟也变为约 30 秒。在 4.1.17.Final 中，从其他执行器提交的普通写任务带有 NonWakeupRunnable 标记。若选择器已阻塞，新入队的写任务不会唤醒它，要等定时器到期、I/O 就绪或其他唤醒事件后才会继续传递。writeAndFlush 提交的任务可以唤醒选择器，与报告者的对照和维护者的解释相符。上游记录的是处理器之间的延迟，未提供逐次写入轨迹或延迟分布。"
+  },
+  "issue": "https://github.com/netty/netty/issues/7719",
+  "source_issue_body_sha256": "10c9f69d845ca9f016a0fb52dc747f6f69da27c71ecbd0670de349632e9a0476",
+  "upstream_state": "open",
+  "upstream_updated_at": "2019-10-16T01:41:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source and upstream timing control identify propagation delay across executors when a plain write arrives while the target selector is waiting.",
+  "source_lines": [
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L808-L825",
+      "file_sha256": "c90a84c7fab9199eb167ea3a3990eba4675b5071f39282e9210ca83e4814da6b",
+      "scope": "A write crossing into the next outbound executor queues a plain or write-and-flush task. Calls already on the target executor invoke the handler inline."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L1085-L1088",
+      "file_sha256": "c90a84c7fab9199eb167ea3a3990eba4675b5071f39282e9210ca83e4814da6b",
+      "scope": "Plain WriteTask carries the non-wakeup marker."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L1106-L1110",
+      "file_sha256": "c90a84c7fab9199eb167ea3a3990eba4675b5071f39282e9210ca83e4814da6b",
+      "scope": "The combined write-and-flush task does not carry that marker."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L131-L135",
+      "file_sha256": "64052870d92a368e3ca2943ca82214dc16c46804a1e37ed8d066dd9813a0ef99",
+      "scope": "The event loop excludes marked tasks from the wakeup path."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L137-L144",
+      "file_sha256": "318465aa27eda0620d6a1ad27eaee7bf936de67721eed6ce4a0e38865a36d2be",
+      "scope": "The NIO event loop configures queue insertion without automatic wakeup."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L741-L754",
+      "file_sha256": "304272ae4cc473de87561c3b7f973cd51861f0faa6b5e361b5fcfeb21e8c422a",
+      "scope": "An external caller enqueues the work and requests a wakeup only for eligible tasks."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L705-L710",
+      "file_sha256": "318465aa27eda0620d6a1ad27eaee7bf936de67721eed6ce4a0e38865a36d2be",
+      "scope": "An eligible external wakeup signals the selector when no wakeup is already pending."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L435-L443",
+      "file_sha256": "304272ae4cc473de87561c3b7f973cd51861f0faa6b5e361b5fcfeb21e8c422a",
+      "scope": "The next scheduled task determines the delay when the schedule is nonempty."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L730-L750",
+      "file_sha256": "318465aa27eda0620d6a1ad27eaee7bf936de67721eed6ce4a0e38865a36d2be",
+      "scope": "The selector deadline uses the scheduled delay and the loop checks for queued work before blocking."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L753-L759",
+      "file_sha256": "318465aa27eda0620d6a1ad27eaee7bf936de67721eed6ce4a0e38865a36d2be",
+      "scope": "A task enqueued after the last queue check may remain queued until selection returns."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L450-L464",
+      "file_sha256": "318465aa27eda0620d6a1ad27eaee7bf936de67721eed6ce4a0e38865a36d2be",
+      "scope": "The loop drains tasks after processing selection."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/handler/src/main/java/io/netty/handler/timeout/IdleStateHandler.java#L329-L334",
+      "file_sha256": "7f27bf624205ddc3d037d1bbc354c7114f52e77ccb4595ce98c5c3bcc6936f11",
+      "scope": "The idle handler schedules its all-idle timer."
+    },
+    {
+      "url": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/handler/src/main/java/io/netty/handler/timeout/IdleStateHandler.java#L344-L347",
+      "file_sha256": "7f27bf624205ddc3d037d1bbc354c7114f52e77ccb4595ce98c5c3bcc6936f11",
+      "scope": "This timer is scheduled on the handler context executor."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Netty 4.1.17.Final on Java 8u144, Amazon Linux, as reported",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/7719",
+          "sample_kind": "Reported environment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "netty": "4.1.17.Final",
+          "jvm": "1.8.0_144",
+          "os": "Amazon Linux 2012",
+          "application_threads_outside_pipeline": 800
+        },
+        {
+          "id": 2,
+          "source": "https://stackoverflow.com/questions/48713193/write-in-netty-not-working-huge-delay-before-making-it-to-handlers",
+          "sample_kind": "Reported handler delay",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "all_idle_timer_s": 10,
+          "reported_approx_delay_s": 10,
+          "worker_group_threads": 10,
+          "exception_handler_executor_threads": 5,
+          "measured_boundary": "between outbound handlers",
+          "per_write_timestamps": null
+        },
+        {
+          "id": 3,
+          "source": "https://stackoverflow.com/questions/48713193/write-in-netty-not-working-huge-delay-before-making-it-to-handlers",
+          "sample_kind": "Changed timer comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "all_idle_timer_s": 30,
+          "reported_approx_delay_s": 30,
+          "sample_count": null
+        },
+        {
+          "id": 4,
+          "source": "https://stackoverflow.com/questions/48713193/write-in-netty-not-working-huge-delay-before-making-it-to-handlers",
+          "sample_kind": "Reporter operation comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "write_and_flush_mitigated": true,
+          "controlled_post_change_latency_s": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/issues/7719#issuecomment-368334874",
+          "sample_kind": "Reporter executor comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "idle_handler_on_own_executor_mitigated": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/issues/7719#issuecomment-383830446",
+          "sample_kind": "Maintainer explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cross_executor_plain_write_wakes_selector": false,
+          "flush_can_wake_selector": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/netty/netty/issues/7719#issuecomment-540976059",
+          "sample_kind": "Maintainer follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior_intentional": true
+        },
+        {
+          "id": 8,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L808-L825",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A write crossing into the next outbound executor queues a plain or write-and-flush task. Calls already on the target executor invoke the handler inline."
+        },
+        {
+          "id": 9,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L1085-L1088",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Plain WriteTask carries the non-wakeup marker."
+        },
+        {
+          "id": 10,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L1106-L1110",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The combined write-and-flush task does not carry that marker."
+        },
+        {
+          "id": 11,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L131-L135",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The event loop excludes marked tasks from the wakeup path."
+        },
+        {
+          "id": 12,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L137-L144",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The NIO event loop configures queue insertion without automatic wakeup."
+        },
+        {
+          "id": 13,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L741-L754",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An external caller enqueues the work and requests a wakeup only for eligible tasks."
+        },
+        {
+          "id": 14,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L705-L710",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An eligible external wakeup signals the selector when no wakeup is already pending."
+        },
+        {
+          "id": 15,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L435-L443",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The next scheduled task determines the delay when the schedule is nonempty."
+        },
+        {
+          "id": 16,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L730-L750",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The selector deadline uses the scheduled delay and the loop checks for queued work before blocking."
+        },
+        {
+          "id": 17,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L753-L759",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A task enqueued after the last queue check may remain queued until selection returns."
+        },
+        {
+          "id": 18,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L450-L464",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The loop drains tasks after processing selection."
+        },
+        {
+          "id": 19,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/handler/src/main/java/io/netty/handler/timeout/IdleStateHandler.java#L329-L334",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The idle handler schedules its all-idle timer."
+        },
+        {
+          "id": 20,
+          "source": "netty/netty/blob/812354cf1f5835d9c2627a48c4c50e18daa43f61/handler/src/main/java/io/netty/handler/timeout/IdleStateHandler.java#L344-L347",
+          "sample_kind": "Netty 4.1.17.Final source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "This timer is scheduled on the handler context executor."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reporter did not provide per-event timestamps, direct selector samples, socket write completion times or post-mitigation measurements. The linked example repository was unavailable during this review. No local Netty workload was run. Upstream remains open.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/7719#issuecomment-383830446": "7b0c2940b68f90f5345fed561d611ed2596ff4d1fb2c01e3a8c7f3562619ff71",
+    "https://github.com/netty/netty/issues/7719#issuecomment-368334874": "206f14b1393f044030f419f3af4bad3e33df3a9f41d6500a3b72f79488124ed2",
+    "https://github.com/netty/netty/issues/7719#issuecomment-540976059": "5d2dd06ffb99482cb6dc350f105cf2ead068f4baded1efeb81539f67d4e27027"
+  },
+  "discussion_coverage": {
+    "captured_comments": 12,
+    "upstream_comment_count": 12
+  },
+  "source_versions": {
+    "Netty 4.1.17.Final": "812354cf1f5835d9c2627a48c4c50e18daa43f61"
+  },
+  "linked_timing_report": {
+    "url": "https://stackoverflow.com/questions/48713193/write-in-netty-not-working-huge-delay-before-making-it-to-handlers",
+    "question_id": 48713193,
+    "body_sha256": "088b8f6ff86e7edb55fcc09203c50a9e194675fe2c44ad43803cb4f22b085f38"
+  }
+}
