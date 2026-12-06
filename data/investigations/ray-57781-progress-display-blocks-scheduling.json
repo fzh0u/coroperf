@@ -1,0 +1,448 @@
+{
+  "checked_at": "2026-12-06T07:39:38.789772+00:00",
+  "discovery_issue_id": "ray-project--ray--57781",
+  "source_discovery_commit": "7a68e3065398ccf38384d523921c8f3700650407",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A Python 3.11.11 stack sample shows streaming executor thread 6224 inside a tqdm output write while executing a scheduling step. The synchronous call runs from the progress manager through a bar-description refresh to terminal cursor movement. The next scheduling step must wait for it to return. A separate tqdm monitor thread was acquiring the display lock. Ray 2.54.0 and tqdm 4.67.1 match the reported call sites; the installed versions are unknown. The 999-second sleep belongs to the proposed test. The incident has no measured stall duration or post-fix timing.",
+    "zh-CN": "Python 3.11.11 的现场栈显示，流式调度线程 6224 在一个调度步骤中刷新进度条，从更新描述一路调用到 tqdm 的输出流写入，用来移动终端光标。这次写入返回前，线程无法执行下一轮调度。另一个 tqdm 监控线程同时停在获取显示锁的位置。现场行号与 Ray 2.54.0 和 tqdm 4.67.1 的源码吻合，实际安装版本未报告。999 秒是测试中为模拟慢输出而设置的休眠时间。现场记录未给出实际停顿时长或修复后计时。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/57781",
+  "source_issue_body_sha256": "14b04d033c483ee5ec80e8606e4404ed81c5dbca29cc0db31d2f9254491b7795",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-02-12T06:11:38Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The field stack and matching call sites identify synchronous display output in the scheduling thread as the wait that prevented further scheduling in the sample.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/execution/streaming_executor.py#L343-L353",
+      "file_sha256": "c0c09890619981a79a611b81dadd5e9573c0746f90beab5fe038c4d227a82630",
+      "scope": "The streaming executor runs scheduling steps serially; step timing ends after the call returns."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/execution/streaming_executor.py#L500-L508",
+      "file_sha256": "c0c09890619981a79a611b81dadd5e9573c0746f90beab5fe038c4d227a82630",
+      "scope": "The scheduling step synchronously refreshes progress just after updating operator states."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/execution/streaming_executor.py#L532-L539",
+      "file_sha256": "c0c09890619981a79a611b81dadd5e9573c0746f90beab5fe038c4d227a82630",
+      "scope": "The executor calls the selected manager directly on the scheduling thread."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/progress/tqdm_progress.py#L132-L135",
+      "file_sha256": "c43ae8b594bc9b633b8c6118410b61d90914568c4fd54524b2c5102666979937",
+      "scope": "The tqdm manager refreshes sub-bars in a loop on its caller."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/progress/progress_bar.py#L80-L82",
+      "file_sha256": "52241dd73fa1acf9c443d5d311557a19677a391072d71548478df04a4cbf401b",
+      "scope": "The progress bar passes refresh to its underlying bar."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/experimental/tqdm_ray.py#L142-L149",
+      "file_sha256": "ca411508335c70a0f95410f78d73d1ca8cffe48cad0d974cb6d7695887b4fcdc",
+      "scope": "The driver path processes the current bar state locally."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/experimental/tqdm_ray.py#L309-L315",
+      "file_sha256": "ca411508335c70a0f95410f78d73d1ca8cffe48cad0d974cb6d7695887b4fcdc",
+      "scope": "The local manager applies the update while holding its own lock."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/experimental/tqdm_ray.py#L199-L205",
+      "file_sha256": "ca411508335c70a0f95410f78d73d1ca8cffe48cad0d974cb6d7695887b4fcdc",
+      "scope": "A changed description invokes the local tqdm bar."
+    },
+    {
+      "url": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/std.py#L1388-L1395",
+      "file_sha256": "b568f3ebe4026bdd9aa988f3ecf21d90b50201f8b2fa525985e06d672208c8ed",
+      "scope": "Setting a description requests an immediate redraw by default."
+    },
+    {
+      "url": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/std.py#L1340-L1350",
+      "file_sha256": "b568f3ebe4026bdd9aa988f3ecf21d90b50201f8b2fa525985e06d672208c8ed",
+      "scope": "A standard refresh holds the tqdm display lock while displaying the bar."
+    },
+    {
+      "url": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/std.py#L1493-L1498",
+      "file_sha256": "b568f3ebe4026bdd9aa988f3ecf21d90b50201f8b2fa525985e06d672208c8ed",
+      "scope": "The sampled display frame moves the cursor back after painting at the assigned position."
+    },
+    {
+      "url": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/std.py#L1442-L1445",
+      "file_sha256": "b568f3ebe4026bdd9aa988f3ecf21d90b50201f8b2fa525985e06d672208c8ed",
+      "scope": "The stack’s moveto line writes cursor-control text to the output stream."
+    },
+    {
+      "url": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/utils.py#L194-L199",
+      "file_sha256": "e84d01430dd283bb8658a04cfdc0e7dcfe36b57b30461ce48206e10602c38e5f",
+      "scope": "The top Python frame calls the wrapped stream function. The dump provides no underlying system-call frame."
+    },
+    {
+      "url": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/_monitor.py#L62-L69",
+      "file_sha256": "524bbe0cf5a0cc9edd3b908ad3cc4a24af84fc5eaa43e241de4b2e5dccd2611d",
+      "scope": "The separate monitor thread acquires the tqdm lock before inspecting bars."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray Data streaming executor, published Python 3.11.11 thread snapshot, compared with Ray 2.54.0 and tqdm 4.67.1",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/57781",
+          "sample_kind": "Proposed slow-output test parameters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dataset_rows": 100,
+          "blocks": 10,
+          "test_timeout_s": 20,
+          "mocked_update_sleep_s": 999,
+          "incident_elapsed_time_from_test": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/issues/57781#issuecomment-3888812867",
+          "sample_kind": "Thread in the published Python stack sample",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_thread_id": 5821,
+          "reported_thread_name": "MainThread",
+          "reported_thread_state": "idle",
+          "captured_frames": 0,
+          "python_version": "3.11.11"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/issues/57781#issuecomment-3888812867",
+          "sample_kind": "Thread in the published Python stack sample",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "acquire (tqdm/std.py:104)",
+            "__enter__ (tqdm/std.py:111)",
+            "run (tqdm/_monitor.py:66)",
+            "_bootstrap_inner (threading.py:1045)",
+            "_bootstrap (threading.py:1002)"
+          ],
+          "reported_thread_id": 5882,
+          "reported_thread_name": "Thread-1",
+          "reported_thread_state": "idle",
+          "captured_frames": 5,
+          "python_version": "3.11.11"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/issues/57781#issuecomment-3888812867",
+          "sample_kind": "Thread in the published Python stack sample",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "wait (threading.py:327)",
+            "wait (threading.py:629)",
+            "run (ray/_private/gc_collect_manager.py:29)",
+            "_bootstrap_inner (threading.py:1045)",
+            "_bootstrap (threading.py:1002)"
+          ],
+          "reported_thread_id": 5915,
+          "reported_thread_name": "PythonGCThread",
+          "reported_thread_state": "idle",
+          "captured_frames": 5,
+          "python_version": "3.11.11"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/issues/57781#issuecomment-3888812867",
+          "sample_kind": "Thread in the published Python stack sample",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "listen_error_messages (ray/_private/worker.py:2448)",
+            "run (threading.py:982)",
+            "_bootstrap_inner (threading.py:1045)",
+            "_bootstrap (threading.py:1002)"
+          ],
+          "reported_thread_id": 5916,
+          "reported_thread_name": "ray_listen_error_messages",
+          "reported_thread_state": "idle",
+          "captured_frames": 4,
+          "python_version": "3.11.11"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ray-project/ray/issues/57781#issuecomment-3888812867",
+          "sample_kind": "Thread in the published Python stack sample",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "print_logs (ray/_private/worker.py:1050)",
+            "run (threading.py:982)",
+            "_bootstrap_inner (threading.py:1045)",
+            "_bootstrap (threading.py:1002)"
+          ],
+          "reported_thread_id": 5917,
+          "reported_thread_name": "ray_print_logs",
+          "reported_thread_state": "idle",
+          "captured_frames": 4,
+          "python_version": "3.11.11"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/ray-project/ray/issues/57781#issuecomment-3888812867",
+          "sample_kind": "Thread in the published Python stack sample",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "inner (tqdm/utils.py:196)",
+            "moveto (tqdm/std.py:1443)",
+            "display (tqdm/std.py:1497)",
+            "refresh (tqdm/std.py:1347)",
+            "set_description (tqdm/std.py:1394)",
+            "update (ray/experimental/tqdm_ray.py:202)",
+            "update_bar (ray/experimental/tqdm_ray.py:249)",
+            "_process_state_update_locked (ray/experimental/tqdm_ray.py:352)",
+            "process_state_update (ray/experimental/tqdm_ray.py:314)",
+            "_dump_state (ray/experimental/tqdm_ray.py:148)",
+            "refresh (ray/experimental/tqdm_ray.py:120)",
+            "refresh (ray/data/_internal/progress/progress_bar.py:82)",
+            "refresh (ray/data/_internal/progress/tqdm_progress.py:135)",
+            "_refresh_progress_manager (ray/data/_internal/execution/streaming_executor.py:539)",
+            "_scheduling_loop_step (ray/data/_internal/execution/streaming_executor.py:505)",
+            "run (ray/data/_internal/execution/streaming_executor.py:349)",
+            "_bootstrap_inner (threading.py:1045)",
+            "_bootstrap (threading.py:1002)"
+          ],
+          "reported_thread_id": 6224,
+          "reported_thread_name": "StreamingExecutor-dataset_2_0",
+          "reported_thread_state": "idle",
+          "captured_frames": 18,
+          "python_version": "3.11.11"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/ray-project/ray/issues/57781#issuecomment-3888812867",
+          "sample_kind": "Thread in the published Python stack sample",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_thread_id": 5904,
+          "reported_thread_name": null,
+          "reported_thread_state": "idle",
+          "captured_frames": 0,
+          "python_version": "3.11.11"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/execution/streaming_executor.py#L343-L353",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The streaming executor runs scheduling steps serially; step timing ends after the call returns."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/execution/streaming_executor.py#L500-L508",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The scheduling step synchronously refreshes progress just after updating operator states."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/execution/streaming_executor.py#L532-L539",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The executor calls the selected manager directly on the scheduling thread."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/progress/tqdm_progress.py#L132-L135",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The tqdm manager refreshes sub-bars in a loop on its caller."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/data/_internal/progress/progress_bar.py#L80-L82",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The progress bar passes refresh to its underlying bar."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/experimental/tqdm_ray.py#L142-L149",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The driver path processes the current bar state locally."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/experimental/tqdm_ray.py#L309-L315",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The local manager applies the update while holding its own lock."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/ray-project/ray/blob/48bd1f8fa43d0e8222b0f57357b99b48c7437ed3/python/ray/experimental/tqdm_ray.py#L199-L205",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A changed description invokes the local tqdm bar."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/std.py#L1388-L1395",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Setting a description requests an immediate redraw by default."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/std.py#L1340-L1350",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A standard refresh holds the tqdm display lock while displaying the bar."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/std.py#L1493-L1498",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The sampled display frame moves the cursor back after painting at the assigned position."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/std.py#L1442-L1445",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The stack’s moveto line writes cursor-control text to the output stream."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/utils.py#L194-L199",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The top Python frame calls the wrapped stream function. The dump provides no underlying system-call frame."
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/tqdm/tqdm/blob/0ed5d7f18fa3153834cbac0aa57e8092b217cc16/tqdm/_monitor.py#L62-L69",
+          "sample_kind": "Line-matched source reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The separate monitor thread acquires the tqdm lock before inspecting bars."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 22,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "This is a single thread snapshot with no elapsed-time series, throughput or syscall trace. The reason the underlying stream write had not returned and the length of the wait are unknown. Thread identifiers are operating-system thread samples, without coroutine identities. The three linked async-rendering proposals were not merged. No Ray workload ran locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/57781#issuecomment-3888812867": "63a107090cc45194fb693b1933b8f6f1efe974fcd8aacf89c7e30d0800cc8bd9"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "ray-project/ray ray-2.54.0": "48bd1f8fa43d0e8222b0f57357b99b48c7437ed3",
+    "tqdm/tqdm v4.67.1": "0ed5d7f18fa3153834cbac0aa57e8092b217cc16"
+  },
+  "source_scope": "Python 3.11.11 is printed in the runtime snapshot. Ray 2.54.0 and tqdm 4.67.1 are source references that match the shown call sites; the installed package versions are not reported.",
+  "source_line_matches": {
+    "exec": [
+      349,
+      505,
+      539
+    ],
+    "tqray": [
+      120,
+      148,
+      202,
+      249,
+      314,
+      352
+    ],
+    "bar": [
+      82
+    ],
+    "mgr": [
+      135
+    ],
+    "std": [
+      104,
+      111,
+      1347,
+      1394,
+      1443,
+      1497
+    ],
+    "utils": [
+      196
+    ],
+    "monitor": [
+      66
+    ]
+  },
+  "related_proposals": [
+    {
+      "number": 54793,
+      "url": "https://github.com/ray-project/ray/pull/54793",
+      "state": "closed",
+      "merged": false,
+      "closed_at": "2025-07-24T19:13:35Z"
+    },
+    {
+      "number": 61051,
+      "url": "https://github.com/ray-project/ray/pull/61051",
+      "state": "closed",
+      "merged": false,
+      "closed_at": "2026-04-02T00:53:40Z"
+    },
+    {
+      "number": 64668,
+      "url": "https://github.com/ray-project/ray/pull/64668",
+      "state": "closed",
+      "merged": false,
+      "closed_at": "2026-11-28T21:36:46Z"
+    }
+  ]
+}
