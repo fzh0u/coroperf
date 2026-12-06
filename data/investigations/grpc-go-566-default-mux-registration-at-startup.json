@@ -1,0 +1,112 @@
+{
+  "checked_at": "2026-12-06T01:10:32.456741+00:00",
+  "discovery_issue_id": "grpc--grpc-go--566",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Nine frames in goroutine 1 run from main package initialization through gRPC tracing to the HTTP multiplexer. A second registration for /debug/requests stopped startup before the application served requests. The three reported HTTP line numbers match Go 1.5.3. Another user traced the same failure to two import paths for the trace package. The original report did not establish which dependency registered first or measure startup time.",
+    "zh-CN": "主 goroutine 的 9 帧调用栈从 main 包初始化，经 gRPC 的跟踪包，指向 HTTP 多路复用器。再次注册 /debug/requests 时，程序尚未开始处理请求。栈中 3 个 HTTP 源码行号与 Go 1.5.3 一致。另一位用户在自己的项目中查到了同一跟踪包的两条导入路径。原报告没有记录首次注册的来源或启动耗时。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/566",
+  "source_issue_body_sha256": "84a922a744f85ac31923d383f4bfdf0340e5ecd20323051fd511ea6d880f999b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-10-06T16:34:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The stack and duplicate-registration check establish the immediate startup cause. The two-path dependency diagnosis is from another application.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/27d5c0ede5b4411089f4bf52a41dd2f4eed36123/src/net/http/server.go#L1714-L1718",
+      "file_sha256": "b26274cd966474a3edc0eb9cbe52216df491d20d46e2c673bc8f5264cfb2cb2c",
+      "scope": "Go 1.5.3 rejects a second explicit registration for the same pattern. All three ServeMux source lines match the report."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/27d5c0ede5b4411089f4bf52a41dd2f4eed36123/src/net/http/server.go#L1752-L1757",
+      "file_sha256": "b26274cd966474a3edc0eb9cbe52216df491d20d46e2c673bc8f5264cfb2cb2c",
+      "scope": "The package-level function forwards the pattern to the default process-local HTTP multiplexer."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Original application startup dump with Go 1.5.3 net/http source as a line-matched reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/issues/566",
+          "sample_kind": "Running goroutine in the original startup dump",
+          "capture_reason": "sample",
+          "coroutine_id": "1",
+          "frames": [
+            "net/http.(*ServeMux).Handle",
+            "net/http.(*ServeMux).HandleFunc",
+            "net/http.HandleFunc",
+            "golang.org/x/net/trace.init.1",
+            "golang.org/x/net/trace.init",
+            "google.golang.org/grpc.init",
+            "github.com/osrg/gobgp/api.init",
+            "github.com/osrg/gobgp/openswitch.init",
+            "main.init"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/blob/27d5c0ede5b4411089f4bf52a41dd2f4eed36123/src/net/http/server.go#L1714-L1718",
+          "sample_kind": "Duplicate registration guard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "existing_explicit_registration": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/blob/27d5c0ede5b4411089f4bf52a41dd2f4eed36123/src/net/http/server.go#L1752-L1757",
+          "sample_kind": "Registration target",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "process_default_http_mux": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/issues/566#issuecomment-187922047",
+          "sample_kind": "Different application in the discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "vendored_and_nonvendored_trace_imports": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/issues/566#issuecomment-367861533",
+          "sample_kind": "Upstream assessment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dependency_management": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 1,
+      "instances": 1,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No exact compiler build, original dependency graph or start-to-failure duration was supplied. Only the reporting goroutine is attributed.",
+  "upstream_comment_sha256": {
+    "https://github.com/grpc/grpc-go/issues/566#issuecomment-367861533": "6d1843aa2914966cfe76b53354640a06d74f03c8180f5047b4b55f48362395b4",
+    "https://github.com/grpc/grpc-go/issues/566#issuecomment-187922047": "28dfac77a4a91b28ef8fc941b1a6f47e84738d89b590e97153805d5009a0787d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "golang/go go1.5.3": "27d5c0ede5b4411089f4bf52a41dd2f4eed36123"
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "checked_at": "2026-12-06T01:10:33.094543+00:00",
+  "discovery_issue_id": "etcd-io--etcd--11766",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In a program linking etcd 3.3.19 and Dragonboat 3.2.0, both generated initializers register raftpb.MessageType in the same process-wide protobuf registry. Its duplicate check stopped goroutine 1 in the Dragonboat initializer. The two-frame startup dump locates the failure before Raft work began. The thread gives no initialization time or verified fix.",
+    "zh-CN": "同一程序引入 etcd 3.3.19 和 Dragonboat 3.2.0 后，两套生成代码都向同一个进程级 protobuf 注册表登记 raftpb.MessageType。主 goroutine 的两帧调用栈显示，Dragonboat 包初始化时触发了重复名称检查，此时尚未开始处理 Raft 工作。上游没有记录初始化耗时或验证修复。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/11766",
+  "source_issue_body_sha256": "173f058914d43ed4bb750296abe42af1649dc7be8b2125f9420588f817e43095",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-07-27T09:04:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The versions named in the dump pin both generated registrations, the shared import and the global name check.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/protobuf/blob/d23c5127dc24889085f8ccea5c9d560a57a879d8/proto/properties.go#L449-L461",
+      "file_sha256": "392d420aad688c1afa544dee4a276895151d3c2e788f5b92d0908a43f8491868",
+      "scope": "The protobuf library indexes enum registrations by their type name in one process-global map."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/67da93f739e33ee9b34792fccba2d0c100264ea4/raft/raftpb/raft.pb.go#L506-L512",
+      "file_sha256": "2554246872772cc98cc66555e1f4a7b0b1f32ccd0788a62d12475292083a72cf",
+      "scope": "etcd v3.3.19 registers the Raft message type from generated initialization code."
+    },
+    {
+      "url": "https://github.com/lni/dragonboat/blob/6ed6529c136a7cea1ff4765ee2ddf8549fd3be9f/raftpb/raft.pb.go#L1644-L1649",
+      "file_sha256": "40f1dec5788e785dcc43586705613ea0752d98f26794cde77d9ef336a7d81116",
+      "scope": "Dragonboat v3.2.0 registers the same protobuf name in its package initializer."
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/67da93f739e33ee9b34792fccba2d0c100264ea4/raft/raftpb/raft.pb.go#L10-L15",
+      "file_sha256": "2554246872772cc98cc66555e1f4a7b0b1f32ccd0788a62d12475292083a72cf",
+      "scope": "The generated etcd package imports the same protobuf registry implementation."
+    },
+    {
+      "url": "https://github.com/lni/dragonboat/blob/6ed6529c136a7cea1ff4765ee2ddf8549fd3be9f/raftpb/raft.pb.go#L10-L15",
+      "file_sha256": "40f1dec5788e785dcc43586705613ea0752d98f26794cde77d9ef336a7d81116",
+      "scope": "The generated Dragonboat package imports that registry implementation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd v3.3.19, Dragonboat v3.2.0 and github.com/golang/protobuf v1.3.3",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/11766",
+          "sample_kind": "The full reported goroutine 1 stack at startup",
+          "capture_reason": "sample",
+          "coroutine_id": "1",
+          "frames": [
+            "github.com/golang/protobuf/proto.RegisterEnum",
+            "github.com/lni/dragonboat/v3/raftpb.init.0"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/blob/67da93f739e33ee9b34792fccba2d0c100264ea4/raft/raftpb/raft.pb.go#L506-L512",
+          "sample_kind": "etcd package initializer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registered_enum": "raftpb.MessageType"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/lni/dragonboat/blob/6ed6529c136a7cea1ff4765ee2ddf8549fd3be9f/raftpb/raft.pb.go#L1644-L1649",
+          "sample_kind": "Dragonboat package initializer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registered_enum": "raftpb.MessageType"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/golang/protobuf/blob/d23c5127dc24889085f8ccea5c9d560a57a879d8/proto/properties.go#L449-L461",
+          "sample_kind": "Registry scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "process_global_registry": true,
+          "rejects_duplicate_name": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/etcd-io/etcd/blob/67da93f739e33ee9b34792fccba2d0c100264ea4/raft/raftpb/raft.pb.go#L10-L15",
+          "sample_kind": "etcd protobuf registry package",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "import_path": "github.com/golang/protobuf/proto"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/lni/dragonboat/blob/6ed6529c136a7cea1ff4765ee2ddf8549fd3be9f/raftpb/raft.pb.go#L10-L15",
+          "sample_kind": "Dragonboat protobuf registry package",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "import_path": "github.com/golang/protobuf/proto"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 1,
+      "instances": 1,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No steady-state Raft or startup latency measurements are available. The stale-issue closure supplies no verified fix.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "etcd-io/etcd v3.3.19": "67da93f739e33ee9b34792fccba2d0c100264ea4",
+    "lni/dragonboat v3.2.0": "6ed6529c136a7cea1ff4765ee2ddf8549fd3be9f",
+    "golang/protobuf v1.3.3": "d23c5127dc24889085f8ccea5c9d560a57a879d8"
+  }
+}
