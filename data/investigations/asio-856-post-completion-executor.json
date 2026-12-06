@@ -1,0 +1,231 @@
+{
+  "checked_at": "2026-12-06T03:43:20.996205+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--856",
+  "source_discovery_commit": "f1314722c4c521d644a3527cff691ecc1a130284",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Coroutine B printed the same thread ID before and after awaiting a post to context A. Coroutine A printed a different ID. Asio submits a dispatcher to A, then dispatches the completion on the awaiting coroutine’s associated executor, B. The reporter accepted this explanation. The three thread samples establish where the continuation ran. They contain no timestamps for measuring queue delay.",
+    "zh-CN": "协程 B 向上下文 A 投递后，在等待前后打印了相同的线程 ID。协程 A 打印的 ID 不同。Asio 将调度任务投递到 A，该任务通过等待方协程关联的执行器 B 分派完成处理，因此协程 B 在原线程恢复。报告者接受了这一解释。三条实测输出能定位恢复线程，未记录排队耗时。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/856",
+  "source_issue_body_sha256": "0d47c3a4b55a0c0390aefbb52f8dcc09ee39ef400a6bd6c05c047d27277d3c77",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-10-03T05:45:31Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The three actual thread-ID samples were separated from the reporter’s hypothetical output. The reporter’s accepted explanation agrees with the executor contract and the Boost.Asio 1.76.0 implementation.",
+  "source_lines": [
+    {
+      "url": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/post.hpp#L78-L90",
+      "file_sha256": "c66c73bf8e47b2d8ece0693946999c4d9e9cc012abb10680e6ce1136497e83b2",
+      "scope": "The executor overload posts a wrapper on its argument executor. The wrapper dispatches the completion handler through its associated executor."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/impl/post.hpp#L144-L157",
+      "file_sha256": "43b759856ed3179aab56a4f524bafb2119adbad6c7b9a1cd887fb682818140d4",
+      "scope": "The implementation obtains the associated executor and places the dispatcher on the explicit target executor."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/detail/work_dispatcher.hpp#L56-L62",
+      "file_sha256": "ec313775565dce961f325e8d2cfb482879b16a591829862394d46b50dc1a6858",
+      "scope": "The dispatcher stores the completion handler’s executor with outstanding work tracked."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/detail/work_dispatcher.hpp#L79-L85",
+      "file_sha256": "ec313775565dce961f325e8d2cfb482879b16a591829862394d46b50dc1a6858",
+      "scope": "When the dispatcher is invoked, it executes the handler on the stored executor."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/impl/use_awaitable.hpp#L27-L32",
+      "file_sha256": "3675a5c9900dbc7dc9f1f516747c4336ff23ec4c9c31771f36a5f4c3c8ac46ff",
+      "scope": "The awaitable completion handler inherits the coroutine executor interface."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/impl/awaitable.hpp#L372-L375",
+      "file_sha256": "2ac6cb8f6f8e3638ed897ec617a36f0e6473ab479505cecdef0316eb64224c02",
+      "scope": "The awaitable thread returns its stored executor."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/impl/use_awaitable.hpp#L64-L69",
+      "file_sha256": "3675a5c9900dbc7dc9f1f516747c4336ff23ec4c9c31771f36a5f4c3c8ac46ff",
+      "scope": "The void completion handler reattaches the coroutine and resumes processing its frames."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Boost.Asio with C++20 awaitables. Boost 1.76.0 is a historical reference. The issue does not identify the exact build.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/856",
+          "sample_kind": "Reported test layout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "coroutine_to_context": {
+            "coro_a": "ioc_a",
+            "coro_b": "ioc_b"
+          },
+          "one_run_thread_per_context": true,
+          "post_target": "ioc_a",
+          "awaiting_coroutine": "coro_b"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/issues/856",
+          "sample_kind": "Reported execution thread",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": "A before post",
+          "printed_thread_id": "140623832897408"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/chriskohlhoff/asio/issues/856",
+          "sample_kind": "Reported execution thread",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": "B before post",
+          "printed_thread_id": "140623727048448"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/chriskohlhoff/asio/issues/856",
+          "sample_kind": "Reported execution thread",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": "B after awaiting post",
+          "printed_thread_id": "140623727048448"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/chriskohlhoff/asio/issues/856",
+          "sample_kind": "Thread comparison from the actual output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "after_matches_b_before": true,
+          "after_matches_a": false,
+          "elapsed_time_reported": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/post.hpp#L78-L90",
+          "sample_kind": "Executor contract for post",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_submission": "explicit target executor",
+          "completion_dispatch": "handler-associated executor"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/impl/post.hpp#L144-L157",
+          "sample_kind": "Work dispatcher submitted",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "target_context_in_example": "ioc_a"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/detail/work_dispatcher.hpp#L56-L62",
+          "sample_kind": "Completion executor retained by dispatcher",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "handler_context_in_example": "ioc_b"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/detail/work_dispatcher.hpp#L79-L85",
+          "sample_kind": "Completion dispatched",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dispatch_destination": "stored handler executor"
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/impl/use_awaitable.hpp#L27-L32",
+          "sample_kind": "Awaitable handler inherits executor interface",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "inherited_from": "awaitable_thread"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/impl/awaitable.hpp#L372-L375",
+          "sample_kind": "Coroutine executor lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns": "stored coroutine executor"
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/boostorg/asio/blob/d7af83e348f5ce616084cfc9738c09503fd70883/include/boost/asio/impl/use_awaitable.hpp#L64-L69",
+          "sample_kind": "Awaitable completion continues coroutine",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "completion_kind": "void"
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/chriskohlhoff/asio/issues/856#issuecomment-2367032057",
+          "sample_kind": "Upstream source-level diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "diagnosis": "work dispatcher sends the completion back to ioc_b"
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/chriskohlhoff/asio/issues/856#issuecomment-2379369981",
+          "sample_kind": "Upstream clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "completion_context": "executor of the awaiting coroutine"
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/chriskohlhoff/asio/issues/856#issuecomment-2390573185",
+          "sample_kind": "Reporter accepted the scheduling explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "accepted": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 15,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The output contains no timestamp or log inside the dispatcher on A. The intermediate executor path is established from the documented semantics, source and upstream discussion. The configured timers are separate operations and provide no measurement of post latency.",
+  "upstream_comment_sha256": {
+    "https://github.com/chriskohlhoff/asio/issues/856#issuecomment-2367032057": "3c56ca40b705075a09c4479a4e8dc5b2570706ea4676e5bac458eea25a91993c",
+    "https://github.com/chriskohlhoff/asio/issues/856#issuecomment-2379369981": "4470649c68e4424a5296281f69ae4b95b3e4f591bdc29a3c402e8a3de878c938",
+    "https://github.com/chriskohlhoff/asio/issues/856#issuecomment-2390573185": "a350c5abd9455a304985dfccc9e0e1319c075078e23547069ca0da0e97b02062"
+  },
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  },
+  "source_versions": {
+    "boost-1.76.0": "d7af83e348f5ce616084cfc9738c09503fd70883"
+  }
+}
