@@ -1,0 +1,320 @@
+{
+  "checked_at": "2026-12-06T08:48:08.152239+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--1102",
+  "source_discovery_commit": "ef65a444e65583800559d1818cfff01339e667e3",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In a .NET 5 port on MySQL 5.7.24, reusing one open connection cut the reported request time from about 1,400 to 1,200 ms. With reuse, the large query took about 45 ms in C# and 40 ms in PHP. The roughly 300 small queries took 1,050 and 775 ms respectively, a 275 ms gap across the batch. MySql.Data took about 1,060 ms on the same phase. The port consumed and closed each reader before continuing. Source from MySqlConnector 2.1.0 shows that repeated pooled opens can incur checkout and reset work. The report gives no pool timings or matched client/server traces to identify the remaining cost.",
+    "zh-CN": "在 MySQL 5.7.24 上，报告者将接口迁移到 .NET 5 后，把每条查询各开连接改为整个请求复用一个连接，总耗时从约 1,400 毫秒降到 1,200 毫秒。复用后，C# 和 PHP 的大查询分别约 45 和 40 毫秒。约 300 条小查询合计分别为 1,050 和 775 毫秒，相差约 275 毫秒。换用 MySql.Data，这一阶段约为 1,060 毫秒。C# 代码在每步读完并关闭结果读取器，再执行下一步。同期 MySqlConnector 2.1.0 源码显示，重复打开池化连接可能需要重新借用和重置会话。上游没有连接池计时或客户端与服务器的对应跟踪，剩余差值的原因仍待确认。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/1102",
+  "source_issue_body_sha256": "0fe20f27e3a1151553f9ab9e88f984fe429b8a24c99f0c97764507827e54f67d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-09-17T06:30:49Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The reporter observed a roughly 200 ms request reduction after reusing one connection. The phase timings place most of the remaining measured difference in the batch of small queries.",
+  "source_lines": [
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnection.cs#L903-L912",
+      "file_sha256": "d5ff6e3318c17d45d80aaa6dc8740a49c95b5ae4a911ac8be949176a18b7034b",
+      "scope": "A pooled open requests a session from the pool."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/Core/ConnectionPool.cs#L33-L39",
+      "file_sha256": "e3a114eaf0e4483723da38d4a85b3d5882d9ceb47358e8981a954bb6b83eab75",
+      "scope": "The pooled open acquires a session slot. The source supplies no waiting time for this incident."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/Core/ConnectionPool.cs#L62-L68",
+      "file_sha256": "e3a114eaf0e4483723da38d4a85b3d5882d9ceb47358e8981a954bb6b83eab75",
+      "scope": "A reusable session is reset on checkout when configured or when the database was changed."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/Core/ConnectionPool.cs#L88-L95",
+      "file_sha256": "e3a114eaf0e4483723da38d4a85b3d5882d9ceb47358e8981a954bb6b83eab75",
+      "scope": "The pool can return a reusable session or establish a new one."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnection.cs#L983-L992",
+      "file_sha256": "d5ff6e3318c17d45d80aaa6dc8740a49c95b5ae4a911ac8be949176a18b7034b",
+      "scope": "On the pooled close fast path the session goes back to the pool."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnectionStringBuilder.cs#L1072-L1074",
+      "file_sha256": "8cb039e6baea3057f7f477f79baf17a310314ec15b363980ba1e1b9d4aa5e981",
+      "scope": "Pooling is enabled by default in this reference release."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnectionStringBuilder.cs#L1080-L1082",
+      "file_sha256": "8cb039e6baea3057f7f477f79baf17a310314ec15b363980ba1e1b9d4aa5e981",
+      "scope": "The reference release enables connection reset by default."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnection.cs#L859-L866",
+      "file_sha256": "d5ff6e3318c17d45d80aaa6dc8740a49c95b5ae4a911ac8be949176a18b7034b",
+      "scope": "A second active reader cannot replace the first."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlDataReader.cs#L589-L597",
+      "file_sha256": "1fca9b7d716dde7efe1277ff5f62a3627824df8a875191f8ada28c9661b1529c",
+      "scope": "Reader disposal advances through remaining results before finishing."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlDataReader.cs#L605-L610",
+      "file_sha256": "1fca9b7d716dde7efe1277ff5f62a3627824df8a875191f8ada28c9661b1529c",
+      "scope": "Closing the reader releases its active query state."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C# / PHP",
+      "runtime": "Ubuntu x64, .NET 5, PHP 7.0.32, MySQL 5.7.24 as reported. MySqlConnector 2.1.0 is a contemporary source reference.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102",
+          "sample_kind": "Reported phase timings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client": "PHP mysqli",
+          "large_query_ms": 40,
+          "small_queries_ms": 775,
+          "request_ms": 850,
+          "small_query_count_approx": 300,
+          "reported_total_scope": "request fetch time",
+          "approximate": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102",
+          "sample_kind": "Reported phase timings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client": "C# MySqlConnector",
+          "large_query_ms": 45,
+          "small_queries_ms": 1050,
+          "request_ms": 1200,
+          "small_query_count_approx": 300,
+          "reported_total_scope": "total request time",
+          "approximate": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102",
+          "sample_kind": "Connection lifetime comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before_ms": 1400,
+          "after_ms": 1200,
+          "saved_ms": 200,
+          "before": "new connection per query",
+          "after": "one open connection for request",
+          "approximate": true,
+          "physical_connect_count": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102",
+          "sample_kind": "Difference between client phase timings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "large_query_difference_ms": 5,
+          "small_queries_difference_ms": 275,
+          "individual_query_latencies_supplied": false,
+          "approximate": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102#issuecomment-996909863",
+          "sample_kind": "Execution order in the port",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "organization": "nested loops",
+          "processing": "consume and close the current reader before the next step"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102#issuecomment-996909863",
+          "sample_kind": "Second .NET provider",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "provider": "MySql.Data",
+          "small_queries_ms": 1060,
+          "approximate": true,
+          "per_query_profile_available": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102",
+          "sample_kind": "After idle",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_request_time_up_to_ms": 2000,
+          "included_in_steady_state_phase_comparison": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102",
+          "sample_kind": "Transport comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_noticeable_improvement_from_unix_socket": false,
+          "paired_transport_timings_ms": null
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102#issuecomment-996863877",
+          "sample_kind": "Maintainer follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "proposed_causes": [
+            "additional client-side work",
+            "async call overhead",
+            "connection reset defaults"
+          ],
+          "measured_attribution": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1102#issuecomment-997116227",
+          "sample_kind": "Maintainer question",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_connection_lifetime_detail": true
+        },
+        {
+          "id": 11,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnection.cs#L903-L912",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A pooled open requests a session from the pool."
+        },
+        {
+          "id": 12,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/Core/ConnectionPool.cs#L33-L39",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pooled open acquires a session slot. The source supplies no waiting time for this incident."
+        },
+        {
+          "id": 13,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/Core/ConnectionPool.cs#L62-L68",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A reusable session is reset on checkout when configured or when the database was changed."
+        },
+        {
+          "id": 14,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/Core/ConnectionPool.cs#L88-L95",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pool can return a reusable session or establish a new one."
+        },
+        {
+          "id": 15,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnection.cs#L983-L992",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "On the pooled close fast path the session goes back to the pool."
+        },
+        {
+          "id": 16,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnectionStringBuilder.cs#L1072-L1074",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Pooling is enabled by default in this reference release."
+        },
+        {
+          "id": 17,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnectionStringBuilder.cs#L1080-L1082",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference release enables connection reset by default."
+        },
+        {
+          "id": 18,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlConnection.cs#L859-L866",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A second active reader cannot replace the first."
+        },
+        {
+          "id": 19,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlDataReader.cs#L589-L597",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Reader disposal advances through remaining results before finishing."
+        },
+        {
+          "id": 20,
+          "source": "mysql-net/MySqlConnector/blob/dbadd126bb13b19f1371b200017e88ee1f9ce4da/src/MySqlConnector/MySqlDataReader.cs#L605-L610",
+          "sample_kind": "MySqlConnector 2.1.0 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Closing the reader releases its active query state."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The installed connector version, exact query count, pool configuration, and matched timing boundaries for both clients were not supplied. The report provides no per-query timings, pool wait or reset duration, or profile that splits server execution, transport and client result processing. The cold request after an idle period is a separate observation. No application or database was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/1102#issuecomment-996909863": "85dc5025b39fbc30235ac7d831591395c5c96662e0953200753c31059719ee83",
+    "https://github.com/mysql-net/MySqlConnector/issues/1102#issuecomment-996863877": "6a0d2a93044278c09fc52b6a60fc0eda8275b5ceda76eb9f5db70d0ac65deb54",
+    "https://github.com/mysql-net/MySqlConnector/issues/1102#issuecomment-997116227": "91ae19bbaab81c08f12b7aeb95d2afb735ab35d74246666491225079ea3f383a"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "MySqlConnector 2.1.0": "dbadd126bb13b19f1371b200017e88ee1f9ce4da"
+  },
+  "reference_release": {
+    "tag": "2.1.0",
+    "url": "https://github.com/mysql-net/MySqlConnector/releases/tag/2.1.0",
+    "published": "2021-11-28T07:31:41Z"
+  },
+  "upstream_closure": {
+    "reason": "not_planned",
+    "utc": "2022-09-17T06:30:49Z"
+  }
+}
