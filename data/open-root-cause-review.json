@@ -36,6 +36,64 @@
   },
   "candidates": [
     {
+      "id": "python--cpython--133112",
+      "reference": "python/cpython #133112",
+      "language": "Python / asyncio / TLS",
+      "url": "https://github.com/python/cpython/issues/133112",
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2025-05-21T11:11:42Z",
+      "last_source_check": "2026-12-06T15:10:41.410252+00:00",
+      "last_status_check": "2026-12-06T15:06:27.233317+00:00",
+      "tested_at": "2026-12-06T15:10:41.410252+00:00",
+      "prior_candidate_anchor": "unfixed-python--cpython--133112",
+      "source_review_path": "data/investigations/cpython-133112-asyncio-tls-write.json",
+      "test_artifacts_path": "data/investigations/cpython-133112-asyncio-tls-write.zip",
+      "question": {
+        "en": "What makes the single BufferedProtocol write slower than the direct TLS socket in this bulk echo benchmark?",
+        "zh-CN": "在这组大块回显基准里，为什么 BufferedProtocol 一次写完整条消息比直接使用 TLS socket 慢？"
+      },
+      "known": {
+        "en": "The reporter timed 100 loopback round trips per client with a 100,000,000-byte request and reply on Python 3.13.0. Direct TLS sockets took 10.36 s and BufferedProtocol took 17.50 s. The thread includes both programs and profiles but gives no confirmed explanation.",
+        "zh-CN": "报告者在 Python 3.13.0 上用两种客户端各做了 100 次回环请求，每次发送并收回 1 亿字节。直接使用 TLS socket 耗时 10.36 秒，BufferedProtocol 耗时 17.50 秒。上游提供了程序和性能剖析图，尚未确认成因。"
+      },
+      "diagnosis_result": {
+        "en": "One synchronous transport.write hands all 100 MB to TLS before the event loop can drain the output. At entry to _process_outgoing the outgoing MemoryBIO held 100,134,288 encrypted bytes. In six instrumented trials the median SSLObject.write time was 248 ms. With 256 KiB writes paced by the transport, the observed peak fell to 524,992 bytes and cumulative SSLObject.write time to 36 ms. This identifies bulk output buffering on the local send path as the main cost.",
+        "zh-CN": "一次同步 transport.write 把整条 100 MB 消息交给 TLS，事件循环要等调用返回才能继续调度。进入 _process_outgoing 时，出站 MemoryBIO 已积累 100,134,288 字节密文。6 次计时中，SSLObject.write 耗时中位数为 248 毫秒。改为每次写 256 KiB，并在传输层要求暂停时等待恢复，观测峰值降至 524,992 字节，每次往返累计花在 SSLObject.write 上的时间降至 36 毫秒。本地主要开销来自发送侧的大块缓冲。"
+      },
+      "coroperf_addition": {
+        "en": "Four CoroPerf captures completed with balanced task lifecycles. In the reporter client, 94 task snapshots found the protocol waiting for its reply. In the paced control, 45 snapshots found the writer waiting for transport capacity. The loop sampler cannot run during the synchronous bulk write. Separate phase and TLS-call timings measured that interval.",
+        "zh-CN": "4 份 CoroPerf 轨迹中，任务创建与退出计数均一致。报告者客户端有 94 个快照停在等待回包处。分块并等待可写的对照组有 45 个快照停在发送侧等待恢复处。事件循环内的采样器在同步大块写入期间无法运行，这段耗时由独立的阶段计时和 TLS 调用计时补齐。"
+      },
+      "validation": {
+        "en": "The published client loops on Linux / CPython 3.13.0 took 23.98 s for sockets and 52.88 s for BufferedProtocol over 100 trials each. Nine unprofiled controls per mode had median round trips of 241.7 ms for sockets, 500.5 ms for one protocol write and 217.6 ms for paced chunks. In a separate six-trial comparison, keeping chunks and watermarks identical and waiting on transport capacity lowered the median round trip from 626.3 to 230.4 ms. Every response had the expected length.",
+        "zh-CN": "Linux / CPython 3.13.0 上运行报告者的循环，两种方式各执行 100 次，socket 耗时 23.98 秒，BufferedProtocol 耗时 52.88 秒。另做每组 9 次无采样对照，往返中位数依次为 241.7 毫秒、500.5 毫秒、分块并等待可写时的 217.6 毫秒。还有每组 6 次的独立对照，固定分块和缓冲水位后，等待传输层恢复可写使往返中位数从 626.3 降到 230.4 毫秒。所有回包长度都符合预期。"
+      },
+      "limits": {
+        "en": "Measurements cover sequential Linux loopback transfers with CPython 3.13.0 and OpenSSL 3.0.15. The local harness verifies its temporary certificate, chooses an ephemeral port and bounds the echo server lifetime. The benchmark gap is reproduced on Linux. The reporter’s macOS timing and internal OpenSSL allocation costs were not independently measured.",
+        "zh-CN": "实测范围为 Linux 回环、串行请求、CPython 3.13.0 和 OpenSSL 3.0.15。本地夹具校验临时证书，使用动态端口，完成规定次数后关闭回显服务。Linux 上复现了吞吐差异。报告者的 macOS 耗时和 OpenSSL 内部各项分配开销仍无独立测量。"
+      },
+      "patch": {
+        "en": "The upstream issue is open. The public timeline and checked PR searches yielded no targeted fix. Paced writes are a measured application-level control. This review did not validate a CPython patch.",
+        "zh-CN": "上游 issue 仍开放。公开时间线与本次 PR 检索中未发现针对性修复。分块并等待恢复可写是本地测过的应用层对照，尚无经本次验证的 CPython 补丁。"
+      },
+      "required_evidence": {
+        "en": "A proposed runtime repair would need the same bulk benchmark and controls on the target interpreter and platform, including peak output pending bytes and complete round-trip times.",
+        "zh-CN": "若上游提出运行时修复，可在目标解释器与平台复跑同一基准，核对出站缓冲峰值和完整往返时间。"
+      },
+      "diagnosis_plan": {
+        "en": "Measure the write separately from the reply wait. Compare whole-message and chunked delivery, then hold chunk size and both watermarks fixed while changing only whether the writer waits for capacity.",
+        "zh-CN": "分别计时发送和回包。先比较单次写入与分块写入，再固定分块大小及高低水位，只改变发送方是否等待可写。"
+      },
+      "first_step": {
+        "en": "Local send-side cause verified. Upstream repair remains open.",
+        "zh-CN": "已验证本地发送侧成因。上游尚待修复。"
+      }
+    },
+    {
       "id": "kollaborai--kollab--1393",
       "reference": "kollaborai/kollab #1393",
       "language": "Python / asyncio / pytest-xdist",
