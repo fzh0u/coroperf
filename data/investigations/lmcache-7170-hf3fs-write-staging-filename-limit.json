@@ -1,0 +1,122 @@
+{
+  "checked_at": "2026-12-06T01:01:07.328173+00:00",
+  "discovery_issue_id": "lmcache--lmcache--7170",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In an upstream local ext4 check, the filename component limit was 255 bytes. Direct creation of the final 254-byte and 255-byte filenames succeeded. The native HF3FS connector reported a failed batch in both directory layouts. Its encoder allowed those final names, but the write path appended at least two bytes for its temporary file. The open failed before data transfer. The issue supplies no transfer latency or cluster throughput measurements.",
+    "zh-CN": "上游在本地 ext4 测得单个文件名上限为 255 字节。直接创建长度为 254 和 255 字节的最终文件名均成功，而原生 HF3FS 连接器在两种目录布局下都报告批量写入失败。编码器接受了最终文件名，写入路径随后为临时文件名至少追加 2 字节，打开文件时便超过上限。失败发生在传输之前，上游没有测量集群吞吐或传输耗时。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/7170",
+  "source_issue_body_sha256": "51f0c8693367af8f11f2ade832ea6de43aec7186284a4d10b4306a3ba3607e94",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T14:54:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported direct-create control, two sharding settings, filesystem limit and pinned staging path identify the size-accounting mismatch.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/f2ab7618d109b05b262fc675c015e6d286af3ece/csrc/storage_backends/keys.h#L185-L192",
+      "file_sha256": "32acab7d44ba2ac0174bb697523e3b226c7b56098c4e6afa89d6658c64cdd82a",
+      "scope": "At the reported revision a final filename at the 255-byte limit is retained by the key encoder."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/f2ab7618d109b05b262fc675c015e6d286af3ece/csrc/storage_backends/keys.h#L192-L197",
+      "file_sha256": "32acab7d44ba2ac0174bb697523e3b226c7b56098c4e6afa89d6658c64cdd82a",
+      "scope": "Sharding changes the parent path but preserves the final filename component."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/f2ab7618d109b05b262fc675c015e6d286af3ece/csrc/storage_backends/hf3fs/connector.cpp#L242-L251",
+      "file_sha256": "7f4b2c009dc49ae353a533c29cfd7fb3648c165865916af28cde216798d578aa",
+      "scope": "The connector extends the final filename to form a temporary name before opening it for writing."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/f2ab7618d109b05b262fc675c015e6d286af3ece/csrc/storage_backends/hf3fs/connector.cpp#L253-L259",
+      "file_sha256": "7f4b2c009dc49ae353a533c29cfd7fb3648c165865916af28cde216798d578aa",
+      "scope": "An open error is reported before file registration and the data transfer."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "LMCache native HF3FS write path at f2ab7618 on local ext4 under WSL2",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/7170",
+          "sample_kind": "Upstream local ext4 check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "filesystem_name_limit_bytes": 255,
+          "tested_final_name_lengths_bytes": [
+            254,
+            255
+          ],
+          "direct_final_file_creation_succeeded": true,
+          "batch_store_success": false,
+          "sharding_settings_checked": [
+            false,
+            true
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/blob/f2ab7618d109b05b262fc675c015e6d286af3ece/csrc/storage_backends/keys.h#L185-L192",
+          "sample_kind": "Filename encoding limit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "final_component_limit_bytes": 255,
+          "shortens_name_at_exact_limit": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/blob/f2ab7618d109b05b262fc675c015e6d286af3ece/csrc/storage_backends/keys.h#L192-L197",
+          "sample_kind": "Directory sharding",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preserves_final_component": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/blob/f2ab7618d109b05b262fc675c015e6d286af3ece/csrc/storage_backends/hf3fs/connector.cpp#L242-L251",
+          "sample_kind": "Write staging",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suffix_added_after_encoding": true,
+          "smallest_suffix_bytes": 2
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/blob/f2ab7618d109b05b262fc675c015e6d286af3ece/csrc/storage_backends/hf3fs/connector.cpp#L253-L259",
+          "sample_kind": "Failure stage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "file_open_precedes_transfer": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The measurement concerns one path component in a local filesystem check. No production cache benchmark or remote HF3FS transfer was supplied.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "report-inspected HF3FS connector revision": "f2ab7618d109b05b262fc675c015e6d286af3ece"
+  }
+}

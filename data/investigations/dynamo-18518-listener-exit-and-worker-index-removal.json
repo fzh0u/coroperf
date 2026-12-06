@@ -1,0 +1,142 @@
+{
+  "checked_at": "2026-12-06T01:01:06.366054+00:00",
+  "discovery_issue_id": "ai-dynamo--dynamo--18518",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the inspected standalone KV indexer, deregistration signaled the worker listener and removed the worker from the index without waiting for the listener to exit. A listener already processing a batch could apply another event after removal, causing a prefix-overlap lookup to count stale blocks. Merged PR 19610 waits for listener tasks before it removes the index entries. The report is based on code inspection and supplies no measured stale interval, hit-rate change or routing latency.",
+    "zh-CN": "在上游检查的独立 KV 索引服务中，注销操作向监听任务发出取消信号，随后移除 worker 的索引项。监听任务如果已开始处理一批事件，仍可能在移除之后写入后续事件，使前缀匹配把已注销 worker 的块计入结果。已合并的 PR #19610 改为先等待监听任务退出，再移除索引项。上游依据是源码，未测量过期条目保留多久、命中率变化或路由延迟。"
+  },
+  "issue": "https://github.com/ai-dynamo/dynamo/issues/18518",
+  "source_issue_body_sha256": "34f90b31717a993aa081accc9b828b3ea0439353145e184c280bd07872dd0f38",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-02T04:58:02Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Original and merged source establish the ordering gap and the new completion guarantee for listener exit.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/registry.rs#L503-L519",
+      "file_sha256": "88d6e8af2a1bb32dd9eabbde8bdc13a4d09bd95ea07a20abacfa66e743f0b995",
+      "scope": "Worker removal followed cancellation without joining the listener."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/listener.rs#L505-L524",
+      "file_sha256": "c96d3a39f4a7238cfc5f011b9894cc48b5b3e825fdf250e207847a9c975a1086",
+      "scope": "The listener spawn function did not return its task handle."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/listener.rs#L316-L325",
+      "file_sha256": "c96d3a39f4a7238cfc5f011b9894cc48b5b3e825fdf250e207847a9c975a1086",
+      "scope": "The listener checked cancellation in the outer message loop."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/listener.rs#L424-L434",
+      "file_sha256": "c96d3a39f4a7238cfc5f011b9894cc48b5b3e825fdf250e207847a9c975a1086",
+      "scope": "The live batch awaited successive event applications without checking for cancellation between them."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/0fd80f5d701c9709931a6aa932fa491c60e74751/lib/router/kv-router/src/services/indexer/registry.rs#L432-L445",
+      "file_sha256": "a911854067965752b7307c6e9ca26cba309f08858850e3d21cb4aa3ce8d2edd4",
+      "scope": "The closing change awaits listener completion before removing the worker or rank from the index."
+    },
+    {
+      "url": "https://github.com/ai-dynamo/dynamo/blob/0fd80f5d701c9709931a6aa932fa491c60e74751/lib/router/kv-router/src/services/indexer/registry.rs#L665-L673",
+      "file_sha256": "a911854067965752b7307c6e9ca26cba309f08858850e3d21cb4aa3ce8d2edd4",
+      "scope": "The worker deregistration path uses the new join-before-removal operation."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Dynamo standalone KV indexer at 5e30d6dd0e and closing PR 19610",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ai-dynamo/dynamo/issues/18518",
+          "sample_kind": "Upstream code inspection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stale_overlap_entries_possible": true,
+          "measured_stale_interval_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/registry.rs#L503-L519",
+          "sample_kind": "Original worker deregistration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "signals_listener_cancellation_before_removal": true,
+          "joins_listener_before_removal": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/listener.rs#L505-L524",
+          "sample_kind": "Listener task",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "task_handle_returned_to_registry": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/listener.rs#L316-L325",
+          "sample_kind": "Message loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checks_cancellation_between_messages": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0/lib/router/kv-router/src/services/indexer/listener.rs#L424-L434",
+          "sample_kind": "Active batch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "checks_cancellation_between_live_events": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/0fd80f5d701c9709931a6aa932fa491c60e74751/lib/router/kv-router/src/services/indexer/registry.rs#L432-L445",
+          "sample_kind": "Merged worker removal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "joins_listener_tasks_before_index_removal": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/ai-dynamo/dynamo/blob/0fd80f5d701c9709931a6aa932fa491c60e74751/lib/router/kv-router/src/services/indexer/registry.rs#L665-L673",
+          "sample_kind": "Deregistration in the merged change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_join_before_removal": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report supplies code-level ordering. No deployment trace quantifies the number of stale blocks or time before visibility changes.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "issue-inspected Dynamo revision": "5e30d6dd0e9edd2405af23d4bf4fc7acd2c31af0",
+    "closing PR 19610 merge": "0fd80f5d701c9709931a6aa932fa491c60e74751"
+  },
+  "upstream_closing_pr": "https://github.com/ai-dynamo/dynamo/pull/19610"
+}

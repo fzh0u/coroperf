@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-06T01:01:07.008907+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--13678",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On SQLAlchemy 2.1.4, cancellation during cleanup after a failed connect event reached the pool’s broad exception handler. The caller received the original RuntimeError. Both the pool-only test and a local asyncpg test recorded one cancellation request and a final cancelled flag of false. In the reporter’s control the same count ended with the flag true. The closing fix lets cancellation propagate and clears the connection record in a finally block. A retry loop could therefore keep running on the old path, but the report gives no measured shutdown delay.",
+    "zh-CN": "在 SQLAlchemy 2.1.4 中，连接事件抛错后，清理过程中收到的取消异常被连接池的异常处理分支捕获，调用方收到原先的 RuntimeError。独立连接池测试和本地 asyncpg 测试都记录到 1 次取消请求，但任务最终的 cancelled 标志为假。报告者的对照仍有 1 次请求，标志变为真。修复让取消异常继续传递，并在 finally 中清空连接记录。旧路径可能让重试循环继续运行，上游没有测量关闭延迟。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/13678",
+  "source_issue_body_sha256": "55bfd6bebcbf876a1bf625a8d591cb701779e45b15a6fe8e736ada0d70a33fc3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-16T17:17:39Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two upstream observations, six-frame cleanup traceback, diagnostic control and closing source change identify where the cancellation was lost.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/f46ead8007f8f814f0639b785c637b29afdaec79/lib/sqlalchemy/pool/base.py#L934-L943",
+      "file_sha256": "35f714663539e2bf693a0ca14ef4baebd96298fa1e71919f17f706f1b2c4f2a7",
+      "scope": "The cleanup handler logged and suppressed the cancellation raised by asynchronous termination."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/e507ebee1085953bf8eeaaa10700cc08202b62ef/lib/sqlalchemy/pool/base.py#L939-L952",
+      "file_sha256": "3c04e030273c1c8f79482b69222d7c42c100c406802fac67be21c54901c2999e",
+      "scope": "The fix narrows the handler and clears the connection record in a finally block."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 2.1.4 with pool-only and local asyncpg 0.32.0 observations",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13678",
+          "sample_kind": "Local asyncpg cleanup traceback supplied upstream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "greenlet_spawn (<site-packages>/sqlalchemy/util/concurrency.py:205)",
+            "await_ (<site-packages>/sqlalchemy/util/concurrency.py:167)",
+            "terminate (<site-packages>/sqlalchemy/connectors/asyncio.py:440)",
+            "do_terminate (<site-packages>/sqlalchemy/dialects/postgresql/asyncpg.py:1175)",
+            "_close_connection (<site-packages>/sqlalchemy/pool/base.py:370)",
+            "__connect (<site-packages>/sqlalchemy/pool/base.py:931)"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13678",
+          "sample_kind": "Pool-only test on 2.1.4",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cancellation_requests": 1,
+          "final_task_cancelled": false,
+          "caller_exception": "RuntimeError"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13678",
+          "sample_kind": "Local asyncpg 0.32.0 test on 2.1.4",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cancellation_requests": 1,
+          "final_task_cancelled": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13678",
+          "sample_kind": "Separate diagnostic control with modified exception handling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cancellation_requests": 1,
+          "final_task_cancelled": true,
+          "caller_exception": "CancelledError"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/f46ead8007f8f814f0639b785c637b29afdaec79/lib/sqlalchemy/pool/base.py#L934-L943",
+          "sample_kind": "Inspected cleanup handler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "catches_base_exception": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13678#issuecomment-6173900511",
+          "sample_kind": "Upstream change proposal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "aims_to_propagate_cancellation_from_cleanup": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/e507ebee1085953bf8eeaaa10700cc08202b62ef/lib/sqlalchemy/pool/base.py#L939-L952",
+          "sample_kind": "Closing change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "catches_ordinary_exception": true,
+          "clears_record_in_finally": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The control modifies the handler. It is separate from the merged fix. No production wait duration or post-merge benchmark was supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/13678#issuecomment-6173900511": "a0d1982be0e3083fce1a982a71839274522df07219f5fe3219ec15823c8348e8"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "report-inspected SQLAlchemy revision": "f46ead8007f8f814f0639b785c637b29afdaec79",
+    "upstream cleanup fix": "e507ebee1085953bf8eeaaa10700cc08202b62ef"
+  }
+}
