@@ -36,6 +36,68 @@
   },
   "candidates": [
     {
+      "id": "leo-labs-ai--pi-mono--713",
+      "reference": "leo-labs-ai/pi-mono #713",
+      "language": "Node.js / Vitest / V8 Promises",
+      "url": "https://github.com/leo-labs-ai/pi-mono/issues/713",
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 4,
+      "last_upstream_activity": "2026-12-04T17:27:27Z",
+      "last_source_check": "2026-12-06T15:29:21.986485+00:00",
+      "last_status_check": "2026-12-06T15:26:29.476583+00:00",
+      "tested_at": "2026-12-06T15:29:21.986485+00:00",
+      "prior_candidate_anchor": "unfixed-leo-labs-ai--pi-mono--713",
+      "source_review_path": "data/investigations/pi-mono-713-virtual-module-timeout.json",
+      "test_artifacts_path": "data/investigations/pi-mono-713-virtual-module-timeout.zip",
+      "question": {
+        "en": "Which operation crosses the deadline when a fresh Vitest worker loads the pnpm-style extension?",
+        "zh-CN": "新的 Vitest worker 加载 pnpm 风格的测试扩展时，哪一步能耗尽 30 秒时限？"
+      },
+      "known": {
+        "en": "The reporter saw the 8092 pnpm-store extension test exceed its 30-second deadline on Linux. A later Linux gate passed that test and failed only the separate shell assertion. The tested SDK revision was d66d498e, with Node 24.22.1 and Vitest 4.1.12.",
+        "zh-CN": "报告者在 Linux 上看到 8092 扩展加载测试超过 30 秒。另一次 Linux 构建中，这项测试通过，只有独立的 shell 断言失败。本次使用同一 SDK 提交 d66d498e、Node 24.22.1 和 Vitest 4.1.12。"
+      },
+      "diagnosis_result": {
+        "en": "In the TypeScript source runtime, the loader awaits the first import of virtual-modules.ts before Jiti imports the extension. This initializes the SDK module table, including the coding-agent entry and the provider exports. Under CPU contention, all three timed failures were still in this await at file teardown. Jiti had not started importing the fixture. Moving only this first import to setup let the unchanged assertions pass under the same load.",
+        "zh-CN": "在 TypeScript 源码运行模式下，加载器先等待 virtual-modules.ts 首次导入，初始化包含 coding-agent 入口和各 provider 导出的 SDK 模块表，随后才用 Jiti 导入扩展。CPU 竞争下，3 次带分段记录的失败在测试文件收尾时都仍停在这段等待，尚未开始导入夹具扩展。只将首次模块导入移到准备阶段，相同负载下原断言便能通过。"
+      },
+      "coroperf_addition": {
+        "en": "Four CoroPerf native V8 Promise captures ran inside the actual forked Vitest worker. In both failing captures the unfinished module-init window contained 114,475–114,984 worker lifecycle events. Phase markers and the event indexes place that activity before the extension import. Each snapshot replayed with zero dropped events and zero structural errors. Live runner Promises remained at file teardown.",
+        "zh-CN": "4 份 CoroPerf 原生 V8 Promise 轨迹均采自在独立进程运行的 Vitest worker。两份失败轨迹中，尚未结束的模块初始化窗口内有 114,475–114,984 个 worker 生命周期事件。阶段标记和事件索引把这段活动定位在导入测试扩展之前。各快照回放均无丢失事件或结构错误。文件收尾时，runner 仍有活跃 Promise。"
+      },
+      "validation": {
+        "en": "The original extension test alone passed in 4.53 s without added load. On one logical CPU it passed with 0, 2 and 6 CPU competitors. With 12 competitors both stock runs and all three cold instrumented runs failed at the original deadline. For 29.85–29.89 s the timed failures stayed in virtual module initialization through teardown. Two matched prewarm controls spent 36.77–37.24 s in setup and passed the test in 2.17–2.25 s. Their full launches took 48.0–51.3 s.",
+        "zh-CN": "原扩展测试单独运行且无额外负载时用时 4.53 秒。在单个逻辑 CPU 上，与 0、2、6 个计算进程竞争时也均通过。增至 12 个后，2 次原测试及 3 次带观测的冷启动都在原时限失败。分段记录显示，模块初始化已等待 29.85–29.89 秒，直至文件收尾仍未完成。两次相同负载的预热对照在准备阶段花了 36.77–37.24 秒，测试本身在 2.17–2.25 秒内通过，进程总耗时为 48.0–51.3 秒。"
+      },
+      "limits": {
+        "en": "This explains a reproduced timeout of the 8092 extension test on Linux x86-64. The original donor host had no published trace or CPU contention measurement. Only the fixed SDK fixture ran here. The shell timeout assertion and the consumer gate remain separate upstream observations. Catalog data was hydrated during the build, and the tests ran offline.",
+        "zh-CN": "本地解释的是 Linux x86-64 上复现的 8092 扩展测试超时。原报告主机缺少失败轨迹和 CPU 竞争记录。本次仅执行固定 SDK 的扩展夹具。同一 issue 中的 shell 断言和 consumer 构建属于独立观察。构建时获取了模型目录数据，测试本身离线运行。"
+      },
+      "patch": {
+        "en": "Upstream #713 remains open. Prewarming shifts initialization ahead of the test deadline. End-to-end initialization still takes time, and no SDK repair was validated.",
+        "zh-CN": "上游 #713 仍开放。预热把初始化移到了测试计时之前，整次运行仍要承担这段成本。本次未验证 SDK 修复。"
+      },
+      "required_evidence": {
+        "en": "To attribute the historical run, collect the same three timestamps on the affected host: entry to virtual module initialization, return from it, and start of the fixture import. Check them against the original test deadline.",
+        "zh-CN": "若要确认上游那次失败，可在原主机记录进入虚拟模块初始化、初始化返回和开始导入夹具扩展的时间，与原测试时限对齐。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the virtual table and the fixture import in the same worker. Repeat with the same table preloaded before the test and the original timeout intact.",
+        "zh-CN": "在同一 worker 中分别计时虚拟模块表和夹具扩展的导入，再在相同负载和测试时限下与提前加载模块表作对照。"
+      },
+      "reproduction_result": {
+        "en": "Without extra CPU load, the phase-only run spent 4.61 s waiting for virtual modules and 0.14 s importing the fixture.",
+        "zh-CN": "无额外 CPU 竞争的一次分段对照中，虚拟模块等待耗时 4.61 秒，导入夹具扩展耗时 0.14 秒。"
+      },
+      "first_step": {
+        "en": "Linux extension test timeout reproduced and localized to the cold SDK module import.",
+        "zh-CN": "已复现 Linux 扩展测试超时，定位到 SDK 虚拟模块首次导入。"
+      }
+    },
+    {
       "id": "python--cpython--133112",
       "reference": "python/cpython #133112",
       "language": "Python / asyncio / TLS",
