@@ -1,0 +1,331 @@
+{
+  "checked_at": "2026-12-06T05:43:06.159742+00:00",
+  "discovery_issue_id": "apache--datafusion--18907",
+  "source_discovery_commit": "c2ec3570d61c1dc3c3a9a1a30980abbc2d5d995e",
+  "local_application_execution": false,
+  "summary": {
+    "en": "At end of input, the no-spill hash aggregate converted all remaining group keys and built one batch before returning any slices. Upstream traced stalls over one second to this path at roughly ten million groups. A one-million-group comparison on the same prototype used a batch limit above the group count or a limit of 8,192 rows. The first batch arrived at 2.878 s and 2.210 s respectively. Chunking produced 123 batches with a mean wait of 23.3 ms and a maximum of 2.210 s, which includes hash-table construction. Total times were 2.879 s and 2.870 s. PRs 18906 and 19562 both closed without merging.",
+    "zh-CN": "在没有落盘的情况下，哈希聚合读完输入后会一次性转换所有剩余分组键，组成一个大批次，随后才切片返回。上游在约一千万个分组的查询中将超过 1 秒的停顿追踪到这条路径。百万分组对照使用同一原型。批大小超过分组数时，首批用时 2.878 秒。每批最多 8,192 行时，首批用时 2.210 秒。分批后共返回 123 批，平均等待 23.3 毫秒，最长仍有 2.210 秒，包含构建哈希表的时间。两组总耗时分别为 2.879 秒和 2.870 秒。两项候选修复 #18906 和 #19562 均已关闭且未合入。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/18907",
+  "source_issue_body_sha256": "91d4933c344b334744f4a48308f3c819341858cd2c5a973eebcc25c20ab25f67",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-08-27T00:28:24Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream trace and original source identify whole-result materialization on the no-spill, end-of-input path. Changing the drain size on the prototype changes the number of deliveries and time to first batch.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/0bd127fd9d60e41bdbedb378a6f87150f8e9cad2/datafusion/physical-plan/src/aggregates/row_hash.rs#L1164-L1175",
+      "file_sha256": "bc109475f4c548ade2346dbc6004427ca8f1c0f58a27e09f83bdd66dd18b0456",
+      "scope": "At input exhaustion with no spill files, the original operator emits all remaining groups before entering the output state."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0bd127fd9d60e41bdbedb378a6f87150f8e9cad2/datafusion/physical-plan/src/aggregates/row_hash.rs#L998-L1008",
+      "file_sha256": "bc109475f4c548ade2346dbc6004427ca8f1c0f58a27e09f83bdd66dd18b0456",
+      "scope": "The original emit path materializes the group keys before handling aggregate values."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0bd127fd9d60e41bdbedb378a6f87150f8e9cad2/datafusion/physical-plan/src/aggregates/group_values/row.rs#L195-L207",
+      "file_sha256": "17d2eff2fd64aa3433370647e856c7b5d14f347bdfdee30389025ca08e064c52",
+      "scope": "The row-based key store converts every retained group row in one call for EmitTo::All."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/0bd127fd9d60e41bdbedb378a6f87150f8e9cad2/datafusion/physical-plan/src/aggregates/row_hash.rs#L816-L827",
+      "file_sha256": "bc109475f4c548ade2346dbc6004427ca8f1c0f58a27e09f83bdd66dd18b0456",
+      "scope": "The original output path slices the batch after materialization."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/row_hash.rs#L1189-L1200",
+      "file_sha256": "08b9f8fdf5b7a1fa3e94a60cb2d3065956352b56503ca2da795a9fc0cbda6e81",
+      "scope": "The prototype enters a draining state when input ends without spills."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/row_hash.rs#L800-L814",
+      "file_sha256": "08b9f8fdf5b7a1fa3e94a60cb2d3065956352b56503ca2da795a9fc0cbda6e81",
+      "scope": "The prototype materializes up to the configured batch size per output request."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/group_values/row.rs#L235-L245",
+      "file_sha256": "49933f0bcf94e2a265762417bb5d9b79be4ec21866e1be5f5c2e3ca6ac53fd73",
+      "scope": "The prototype converts only the selected range of group keys when draining."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3251-L3260",
+      "file_sha256": "df7675a4412662ed1118e847b3f2dbeaf96c542add6b52e90e1642093de34195",
+      "scope": "The example uses one million groups with integer, string and list keys."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3300-L3315",
+      "file_sha256": "df7675a4412662ed1118e847b3f2dbeaf96c542add6b52e90e1642093de34195",
+      "scope": "The chunked case uses an 8192-row batch limit in single-mode aggregation."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3357-L3373",
+      "file_sha256": "df7675a4412662ed1118e847b3f2dbeaf96c542add6b52e90e1642093de34195",
+      "scope": "The comparator uses the same prototype and input with the batch limit above the group count."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3322-L3342",
+      "file_sha256": "df7675a4412662ed1118e847b3f2dbeaf96c542add6b52e90e1642093de34195",
+      "scope": "The test records elapsed wall time waiting for each next output batch, including the initial wait."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3437-L3462",
+      "file_sha256": "df7675a4412662ed1118e847b3f2dbeaf96c542add6b52e90e1642093de34195",
+      "scope": "The example output records the two sets of batch arrival times, counts and total runtimes."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion grouped hash aggregate on the historical parent of PR 18906, with published benchmark output on the PR head",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/18907",
+          "sample_kind": "Reported internal workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_groups": 10000000,
+          "reported_stall_exceeded_s": 1,
+          "code_path": "GroupedHashAggregateStream.emit -> group_values.emit -> row_converter.convert_rows",
+          "larger_target_partitions_reported_to_mitigate": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/issues/18907#issuecomment-3570720445",
+          "sample_kind": "Upstream thread pool context",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "separate_cpu_and_io_pools": true,
+          "observed_pool": "CPU"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/pull/18906#issuecomment-3571486037",
+          "sample_kind": "Author interpretation of first batch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_interval_includes_hash_table_build": true,
+          "isolated_emission_duration_reported": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/pull/18906#issuecomment-3574682017",
+          "sample_kind": "Author observation of production-like traces",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "long_emissions_predominant_as_reported": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/apache/datafusion/pull/18906",
+          "sample_kind": "Proposed change status",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "number": 18906,
+          "state": "closed",
+          "merged": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion/pull/19562",
+          "sample_kind": "Proposed change status",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "number": 19562,
+          "state": "closed",
+          "merged": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/apache/datafusion/blob/0bd127fd9d60e41bdbedb378a6f87150f8e9cad2/datafusion/physical-plan/src/aggregates/row_hash.rs#L1164-L1175",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "At input exhaustion with no spill files, the original operator emits all remaining groups before entering the output state."
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/apache/datafusion/blob/0bd127fd9d60e41bdbedb378a6f87150f8e9cad2/datafusion/physical-plan/src/aggregates/row_hash.rs#L998-L1008",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The original emit path materializes the group keys before handling aggregate values."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/apache/datafusion/blob/0bd127fd9d60e41bdbedb378a6f87150f8e9cad2/datafusion/physical-plan/src/aggregates/group_values/row.rs#L195-L207",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The row-based key store converts every retained group row in one call for EmitTo::All."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/apache/datafusion/blob/0bd127fd9d60e41bdbedb378a6f87150f8e9cad2/datafusion/physical-plan/src/aggregates/row_hash.rs#L816-L827",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The original output path slices the batch after materialization."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/row_hash.rs#L1189-L1200",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prototype enters a draining state when input ends without spills."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/row_hash.rs#L800-L814",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prototype materializes up to the configured batch size per output request."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/group_values/row.rs#L235-L245",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prototype converts only the selected range of group keys when draining."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3251-L3260",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The example uses one million groups with integer, string and list keys."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3300-L3315",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The chunked case uses an 8192-row batch limit in single-mode aggregation."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3357-L3373",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The comparator uses the same prototype and input with the batch limit above the group count."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3322-L3342",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The test records elapsed wall time waiting for each next output batch, including the initial wait."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3437-L3462",
+          "sample_kind": "Versioned source or upstream benchmark record",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The example output records the two sets of batch arrival times, counts and total runtimes."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3437-L3462",
+          "sample_kind": "Example output on prototype",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "strategy": "one batch",
+          "batch_limit_rows": 1001000,
+          "batches": 1,
+          "first_batch_rows": 1000000,
+          "first_batch_s": 2.877907958,
+          "max_batch_wait_s": 2.877906208,
+          "mean_batch_wait_ms": 2877.906208,
+          "total_s": 2.8790405
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/apache/datafusion/blob/c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d/datafusion/physical-plan/src/aggregates/mod.rs#L3437-L3462",
+          "sample_kind": "Example output on prototype",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "strategy": "chunked",
+          "batch_limit_rows": 8192,
+          "batches": 123,
+          "first_batch_rows": 8192,
+          "first_batch_s": 2.210163709,
+          "max_batch_wait_s": 2.210162417,
+          "mean_batch_wait_ms": 23.324541,
+          "total_s": 2.869591125
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The benchmark uses two configurations of one prototype. Its wall-clock intervals include work before a batch becomes available and do not isolate emission-only CPU time or measure scheduler fairness. The initial wait includes building the hash table. The timings come from one upstream example.",
+  "upstream_comment_sha256": {
+    "https://github.com/apache/datafusion/issues/18907#issuecomment-3570720445": "cb1e2247e2c0ce11356cf4870b43b04287b3cb4527f4e40e7f217a67a1d6e682"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "Parent of the first PR commit": "0bd127fd9d60e41bdbedb378a6f87150f8e9cad2",
+    "PR 18906 head": "c4903b6f46ec45c0a55c3bdc71f6c8cc4f95728d"
+  },
+  "upstream_proposals": [
+    {
+      "url": "https://github.com/apache/datafusion/pull/18906",
+      "state": "closed",
+      "merged": false,
+      "closed_at": "2026-03-14T02:14:48Z",
+      "body_sha256": "ae97d2ff5ff6c5c1426286c9b8a5bb31782189a26aa7affd50ddc020a4d9473f"
+    },
+    {
+      "url": "https://github.com/apache/datafusion/pull/19562",
+      "state": "closed",
+      "merged": false,
+      "closed_at": "2026-05-06T02:17:21Z",
+      "body_sha256": "0b36801ca236a89b9e887bfc08b0768ceac28f2f5d9208b99cdf661d5051d9b0"
+    }
+  ],
+  "benchmark_discussion_sha256": {
+    "https://github.com/apache/datafusion/pull/18906#issuecomment-3571486037": "689122562c80824fffc60d6955d0c57a04313b6695a3405d35f5a58ba17a47ce",
+    "https://github.com/apache/datafusion/pull/18906#issuecomment-3574682017": "d0645332e3d7c5306f1b949217cb859f2397bf4734a837552ce024d407dd413c"
+  }
+}
