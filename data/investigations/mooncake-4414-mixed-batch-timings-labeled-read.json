@@ -1,0 +1,338 @@
+{
+  "checked_at": "2026-12-06T07:43:41.410301+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--4414",
+  "source_discovery_commit": "52830ed3428623fd4bc88b1f92cfb08a3e5ca00b",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With consistency checks enabled, tebench submitted a write batch, waited for completion, then did the same for a read. Both durations went into one distribution, but the JSON label came from the requested mode. A one-worker TENT loopback run reported 15,264 batches and 62,521,344 bytes under read. At 4,096 bytes per batch the totals match; the source sequence implies 7,632 write and 7,632 read batches. The samples cannot give read-only latency or a full write/read round-trip time. Merged PR 4417 corrected the label to mix. Upstream verified 9 of 9 native mode checks, without timing a speedup.",
+    "zh-CN": "启用一致性检查后，tebench 先提交写批次并等它完成，再提交读批次并等待，两份耗时进入同一分布。JSON 标签却取自用户请求的模式。一次单线程 TENT 回环实测把 15,264 个批次、62,521,344 字节标成了 read。每批 4,096 字节，总量相符；按执行顺序可推算读、写各 7,632 批。这行数据无法单独给出只读延迟或完整写读往返耗时。修复 #4417 将标签改为 mix，上游 9 项原生命令行模式检查全部通过，未测速度变化。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/4414",
+  "source_issue_body_sha256": "9d710aa00617185d021c6ac0946f06c7ef246d3da525aeef5940b8040328b026",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-09T12:34:57Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The measured output row and pinned transfer and reporting code establish why a mixed latency distribution was labeled as read. The merged change and the upstream native checks validate the labeling correction.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/719735896c86b56fabec6cf3e825fb2ea640597a/mooncake-transfer-engine/benchmark/main.cpp#L55-L61",
+      "file_sha256": "7db415999ab16c291114113187b9c1537cb8725deb178367bdedcfdd32d39fc1",
+      "scope": "The v0.3.13.post1 reference already selected a mixed run when consistency checking was enabled."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L59-L64",
+      "file_sha256": "aa5e41129fc6583b166240eee0b3be6b5a6d8816e9a6cd399096a52be2160072",
+      "scope": "Consistency checking selects the mixed branch before evaluating the requested read/write setting."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L169-L177",
+      "file_sha256": "aa5e41129fc6583b166240eee0b3be6b5a6d8816e9a6cd399096a52be2160072",
+      "scope": "The sampled loop starts after warmup and checks the duration at the start of each iteration."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L182-L190",
+      "file_sha256": "aa5e41129fc6583b166240eee0b3be6b5a6d8816e9a6cd399096a52be2160072",
+      "scope": "The mixed loop runs a WRITE batch and adds its returned duration to the shared sample vector."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L191-L204",
+      "file_sha256": "aa5e41129fc6583b166240eee0b3be6b5a6d8816e9a6cd399096a52be2160072",
+      "scope": "The same iteration runs a READ batch and adds a second duration to that same vector."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/tent_backend.cpp#L516-L525",
+      "file_sha256": "a01c91dea65495d93c162408e26502800a290d4365054d8109fed26033974ffb",
+      "scope": "In the standard TENT timing branch the timer starts before a transfer batch is submitted."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/tent_backend.cpp#L528-L540",
+      "file_sha256": "a01c91dea65495d93c162408e26502800a290d4365054d8109fed26033974ffb",
+      "scope": "The runner polls for completion and returns the elapsed transfer time for that batch."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/tent_backend.cpp#L571-L581",
+      "file_sha256": "a01c91dea65495d93c162408e26502800a290d4365054d8109fed26033974ffb",
+      "scope": "With split logging the duration also covers submission and the wait for batch completion."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L233-L246",
+      "file_sha256": "aa5e41129fc6583b166240eee0b3be6b5a6d8816e9a6cd399096a52be2160072",
+      "scope": "The sample count determines transferred bytes and the target receives both operations’ durations."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/target_metrics.cpp#L44-L51",
+      "file_sha256": "6df07a8412ae611718be675b167d8d4837fd3e6f364b5dbb1b0bfb5e33a90a1e",
+      "scope": "The target operation count is the number of batch timings, and transfer percentiles use the pooled timings."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L261-L267",
+      "file_sha256": "aa5e41129fc6583b166240eee0b3be6b5a6d8816e9a6cd399096a52be2160072",
+      "scope": "Although the executed mode is mixed, the original reporting call passes the requested mode."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/target_metrics.cpp#L28-L36",
+      "file_sha256": "6df07a8412ae611718be675b167d8d4837fd3e6f364b5dbb1b0bfb5e33a90a1e",
+      "scope": "The metrics calculator accepts the supplied mode string."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/target_metrics.cpp#L100-L109",
+      "file_sha256": "6df07a8412ae611718be675b167d8d4837fd3e6f364b5dbb1b0bfb5e33a90a1e",
+      "scope": "The JSON row serializes the supplied label alongside cumulative operation and byte counts."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/db6f14bd019d7fe08b2497e88046b72384af287f/mooncake-transfer-engine/benchmark/main.cpp#L261-L267",
+      "file_sha256": "49d4f7b354cdf67dfd6c374a1922abd87bee1f108ed684e3173b57a62ab18cbe",
+      "scope": "The merged reporting call uses the effective mixed mode, including when consistency forced that choice."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/db6f14bd019d7fe08b2497e88046b72384af287f/docs/source/performance/mooncake/tebench.md#L264-L272",
+      "file_sha256": "31168af1f4a8cd3053e8849f0121b27fb1c0bd414bafbd8c367cafa5e5bffc04",
+      "scope": "The merged documentation describes the mode and states that both directions contribute samples and bytes."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake tebench, reported main c3fa13ec with CPU-only TENT TCP loopback, compared to v0.3.13.post1 and PR 4417 merge",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4414",
+          "sample_kind": "Reporter’s CPU-only TENT loopback benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "backend": "tent",
+          "memory": "host DRAM",
+          "transport": "TCP loopback",
+          "native_processes": 2,
+          "measurement_window_s": 1,
+          "warmup_excluded": true,
+          "reported_process_exit_codes": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4414",
+          "sample_kind": "Published JSON excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "backend": "tent",
+          "op_type": "read",
+          "block_size": 4096,
+          "batch_size": 1,
+          "num_threads": 1,
+          "aggregate_operations": 15264,
+          "aggregate_transferred_bytes": 62521344
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4414",
+          "sample_kind": "Operation counts inferred from the completed pairs and JSON counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "basis": "one completed write and one completed read per successful loop iteration",
+          "inferred_write_batches": 7632,
+          "inferred_read_batches": 7632,
+          "bytes_per_batch": 4096,
+          "per_direction_measurement_supplied": false,
+          "packet_opcode_trace_supplied": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4417",
+          "sample_kind": "Merged reporting correction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "commit": "db6f14bd019d7fe08b2497e88046b72384af287f",
+          "effective_consistency_label": "mix",
+          "comparison": "label correctness",
+          "performance_speedup_measured": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4417#issuecomment-6073587624",
+          "sample_kind": "Upstream validation after rebase",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ctest_passed": 3,
+          "ctest_total": 3,
+          "manual_operation_mode_checks_passed": 9,
+          "manual_operation_mode_checks_total": 9
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/719735896c86b56fabec6cf3e825fb2ea640597a/mooncake-transfer-engine/benchmark/main.cpp#L55-L61",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The v0.3.13.post1 reference already selected a mixed run when consistency checking was enabled."
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L59-L64",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Consistency checking selects the mixed branch before evaluating the requested read/write setting."
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L169-L177",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The sampled loop starts after warmup and checks the duration at the start of each iteration."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L182-L190",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The mixed loop runs a WRITE batch and adds its returned duration to the shared sample vector."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L191-L204",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The same iteration runs a READ batch and adds a second duration to that same vector."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/tent_backend.cpp#L516-L525",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In the standard TENT timing branch the timer starts before a transfer batch is submitted."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/tent_backend.cpp#L528-L540",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The runner polls for completion and returns the elapsed transfer time for that batch."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/tent_backend.cpp#L571-L581",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "With split logging the duration also covers submission and the wait for batch completion."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L233-L246",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The sample count determines transferred bytes and the target receives both operations’ durations."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/target_metrics.cpp#L44-L51",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The target operation count is the number of batch timings, and transfer percentiles use the pooled timings."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/main.cpp#L261-L267",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Although the executed mode is mixed, the original reporting call passes the requested mode."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/target_metrics.cpp#L28-L36",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The metrics calculator accepts the supplied mode string."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/c3fa13ecaf1038df933dcb784ff8ffe026381100/mooncake-transfer-engine/benchmark/target_metrics.cpp#L100-L109",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The JSON row serializes the supplied label alongside cumulative operation and byte counts."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/db6f14bd019d7fe08b2497e88046b72384af287f/mooncake-transfer-engine/benchmark/main.cpp#L261-L267",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged reporting call uses the effective mixed mode, including when consistency forced that choice."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/db6f14bd019d7fe08b2497e88046b72384af287f/docs/source/performance/mooncake/tebench.md#L264-L272",
+          "sample_kind": "Pinned Mooncake source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged documentation describes the mode and states that both directions contribute samples and bytes."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The published row contains operation and byte counters, without latency values or separate read/write histograms. Per-direction counts are derived from the loop rather than measured on the wire. The published validation covers labels on TENT TCP with host memory. No local Mooncake run or transfer-speed comparison was performed.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "reported main": "c3fa13ecaf1038df933dcb784ff8ffe026381100",
+    "v0.3.13.post1 reference": "719735896c86b56fabec6cf3e825fb2ea640597a",
+    "PR 4417 merge": "db6f14bd019d7fe08b2497e88046b72384af287f",
+    "PR 4417 merge parent": "50bf509bd80592e0f4b8d78fb14ff63fa7e07e93"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/4417",
+    "merged_at": "2026-10-09T12:34:55Z",
+    "merge_sha": "db6f14bd019d7fe08b2497e88046b72384af287f",
+    "parent": "50bf509bd80592e0f4b8d78fb14ff63fa7e07e93",
+    "pr_body_sha256": "1f0f40320435092b67e3bd1e236e5116fd7775d0299164df333ba9c5a6069dd0",
+    "validation_url": "https://github.com/kvcache-ai/Mooncake/pull/4417#issuecomment-6073587624",
+    "validation_sha256": "0af232e8a5062bd7d4bc9dcf7dd39b98fe5ccf52b449ee53bdbf1378d4f38f12"
+  }
+}
