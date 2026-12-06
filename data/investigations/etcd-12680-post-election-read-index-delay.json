@@ -1,0 +1,326 @@
+{
+  "checked_at": "2026-12-06T06:24:55.133216+00:00",
+  "discovery_issue_id": "etcd-io--etcd--12680",
+  "source_discovery_commit": "ef0cc9729e8ea697b16769324a8ff00a2b597b14",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The initial etcd 3.4.14 report put the post-election tail at roughly 10–15% of requests with about eight seconds of additional delay. A later read-only run localized delayed reads to the newly elected leader. Before its first commit in the new term, the leader discarded the Raft read-index request, leaving the server waiting for a reply until timeout. PR 12762 retained these requests and processed them after the commit. The reporter observed the expected improvement in comparisons with three runs per variant. The queue and drain are present in 3.4.20. The reporter initially thought the workload was write-only, so the verified mechanism applies to the later reads.",
+    "zh-CN": "etcd 3.4.14 的初次报告估计，选举后约 10%–15% 的请求额外等待约 8 秒。后续只读实验将慢请求定位到新主节点。新主节点在本任期首次提交日志前丢弃了 Raft 读索引请求，服务端因此可能一直等到超时。合入的 #12762 将这些请求暂存至首次提交后再处理，3.4.20 的源码也包含这项改动。报告者对原版、暂存方案和 500 毫秒重试方案各做了 3 次对照，确认改动效果符合预期。报告者起初认为负载可能只有写请求，能确认的根因适用于后续只读实验。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/12680",
+  "source_issue_body_sha256": "9f41f8ef6e21262f1bc45f9667c6961c450220134a80ab15487996d032f23725",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-03-23T14:57:35Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Per-endpoint read-only runs, the reporter’s repeated comparisons and the before/after Raft and server source support the post-election read-index wait.",
+  "source_lines": [
+    {
+      "url": "etcd-io/etcd/blob/8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c/raft/raft.go#L1081-L1088",
+      "file_sha256": "51117b7266a930329f4f2327c611fa8c51fc93282d0aef46c059b0142947fed7",
+      "scope": "In 3.4.14 a multi-member leader drops the read-index request if its committed entry belongs to another term."
+    },
+    {
+      "url": "etcd-io/etcd/blob/8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c/etcdserver/v3_server.go#L695-L699",
+      "file_sha256": "5a8a7cfc047d29130c1dc8b30308be2fc2c73cfcb7e9ddd0e9cecb4026f67e44",
+      "scope": "The server submits the read-index request to Raft."
+    },
+    {
+      "url": "etcd-io/etcd/blob/8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c/etcdserver/v3_server.go#L717-L723",
+      "file_sha256": "5a8a7cfc047d29130c1dc8b30308be2fc2c73cfcb7e9ddd0e9cecb4026f67e44",
+      "scope": "The server waits for a read-state response with the matching request context."
+    },
+    {
+      "url": "etcd-io/etcd/blob/8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c/etcdserver/v3_server.go#L739-L752",
+      "file_sha256": "5a8a7cfc047d29130c1dc8b30308be2fc2c73cfcb7e9ddd0e9cecb4026f67e44",
+      "scope": "The wait can end at a leader change or the configured request timeout."
+    },
+    {
+      "url": "etcd-io/etcd/blob/4f34f14830190395e3142ccb19785535631d0fe5/raft/raft.go#L1081-L1089",
+      "file_sha256": "85657e1f4acd8000fe9d8d909cead39182ae0d903a72eb6ee38b6ff9ec7411e8",
+      "scope": "The merged change holds the request until the new leader has a commit in its term."
+    },
+    {
+      "url": "etcd-io/etcd/blob/4f34f14830190395e3142ccb19785535631d0fe5/raft/raft.go#L1253-L1257",
+      "file_sha256": "85657e1f4acd8000fe9d8d909cead39182ae0d903a72eb6ee38b6ff9ec7411e8",
+      "scope": "A commit that advances the index triggers processing of pending requests."
+    },
+    {
+      "url": "etcd-io/etcd/blob/4f34f14830190395e3142ccb19785535631d0fe5/raft/raft.go#L1807-L1818",
+      "file_sha256": "85657e1f4acd8000fe9d8d909cead39182ae0d903a72eb6ee38b6ff9ec7411e8",
+      "scope": "The drain checks the current term, clears the pending list and dispatches each saved request."
+    },
+    {
+      "url": "etcd-io/etcd/blob/1e2682301c2947619214e6497b5432e7717d921d/raft/raft.go#L1096-L1103",
+      "file_sha256": "4629281de941daf6e36f56b9418abcb2151099b46319bbc5a473a0c473a3459a",
+      "scope": "The 3.4.20 release contains the pending-request queue on the original release branch."
+    },
+    {
+      "url": "etcd-io/etcd/blob/1e2682301c2947619214e6497b5432e7717d921d/raft/raft.go#L1150-L1155",
+      "file_sha256": "4629281de941daf6e36f56b9418abcb2151099b46319bbc5a473a0c473a3459a",
+      "scope": "The 3.4.20 leader processes queued requests when its committed index advances."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd client and servers v3.4.14 on a local three-member cluster, compared with merged PR 12762 and tag v3.4.20",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/12680",
+          "sample_kind": "Initial asynchronous load",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "v3.4.14",
+          "members": 3,
+          "requests_per_second_dispatched": 1000
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/issues/12680",
+          "sample_kind": "Author’s approximate post-election tail",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "delayed_percent_range": [
+            10,
+            15
+          ],
+          "extra_delay_seconds_approx": 8,
+          "per_request_trace_available": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/issues/12680#issuecomment-776252220",
+          "sample_kind": "Initial workload qualification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "initial_author_expectation": "write-only",
+          "confirmed_for_read_index_mechanism": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/issues/12680#issuecomment-780710984",
+          "sample_kind": "Follow-up run using reads",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "read-only",
+          "delayed_reads_at_new_leader_as_reported": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/etcd-io/etcd/issues/12680#issuecomment-790710168",
+          "sample_kind": "Upstream code diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "read_index_discarded_before_commit": true,
+          "wait_for_read_state_can_time_out": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/etcd-io/etcd/issues/12680#issuecomment-801044122",
+          "sample_kind": "Upstream comparison of three variants",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variants": [
+            "baseline",
+            "postpone reads until commit",
+            "retry read index after 500 ms"
+          ],
+          "runs_per_variant": 3,
+          "reporter_saw_expected_improvement": true,
+          "exact_percentiles_supplied": false
+        },
+        {
+          "id": 7,
+          "source": "https://user-images.githubusercontent.com/11444677/107401458-cdad7f80-6afa-11eb-98d1-82faf129a05e.png",
+          "sample_kind": "Initial plot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "latency_axis": "milliseconds",
+          "submission_time_axis": "seconds"
+        },
+        {
+          "id": 8,
+          "source": "https://user-images.githubusercontent.com/11444677/108240902-31f7c100-7143-11eb-8a7f-d51abcbe6c97.png",
+          "sample_kind": "Follow-up latency plot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "target_endpoints": 3,
+          "latency_axis": "milliseconds"
+        },
+        {
+          "id": 9,
+          "source": "https://user-images.githubusercontent.com/11444677/111467241-1d93ed80-871c-11eb-9b7d-2ef360c0620d.png",
+          "sample_kind": "Follow-up comparison plot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant_rows": 3,
+          "repeats_per_variant": 3,
+          "target_columns": 3
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/etcd-io/etcd/pull/12762",
+          "sample_kind": "Merged Raft change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merged": true,
+          "revision": "4f34f14830190395e3142ccb19785535631d0fe5",
+          "change": "retain pending read-index requests until a commit in this term"
+        },
+        {
+          "id": 11,
+          "source": "etcd-io/etcd/blob/8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c/raft/raft.go#L1081-L1088",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 3.4.14 a multi-member leader drops the read-index request if its committed entry belongs to another term."
+        },
+        {
+          "id": 12,
+          "source": "etcd-io/etcd/blob/8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c/etcdserver/v3_server.go#L695-L699",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The server submits the read-index request to Raft."
+        },
+        {
+          "id": 13,
+          "source": "etcd-io/etcd/blob/8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c/etcdserver/v3_server.go#L717-L723",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The server waits for a read-state response with the matching request context."
+        },
+        {
+          "id": 14,
+          "source": "etcd-io/etcd/blob/8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c/etcdserver/v3_server.go#L739-L752",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The wait can end at a leader change or the configured request timeout."
+        },
+        {
+          "id": 15,
+          "source": "etcd-io/etcd/blob/4f34f14830190395e3142ccb19785535631d0fe5/raft/raft.go#L1081-L1089",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged change holds the request until the new leader has a commit in its term."
+        },
+        {
+          "id": 16,
+          "source": "etcd-io/etcd/blob/4f34f14830190395e3142ccb19785535631d0fe5/raft/raft.go#L1253-L1257",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A commit that advances the index triggers processing of pending requests."
+        },
+        {
+          "id": 17,
+          "source": "etcd-io/etcd/blob/4f34f14830190395e3142ccb19785535631d0fe5/raft/raft.go#L1807-L1818",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The drain checks the current term, clears the pending list and dispatches each saved request."
+        },
+        {
+          "id": 18,
+          "source": "etcd-io/etcd/blob/1e2682301c2947619214e6497b5432e7717d921d/raft/raft.go#L1096-L1103",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.4.20 release contains the pending-request queue on the original release branch."
+        },
+        {
+          "id": 19,
+          "source": "etcd-io/etcd/blob/1e2682301c2947619214e6497b5432e7717d921d/raft/raft.go#L1150-L1155",
+          "sample_kind": "Pinned etcd implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.4.20 leader processes queued requests when its committed index advances."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The initial percentage and delay are the reporter’s approximate values. The initial request mix is unverified; the follow-up read-only result establishes no cause for write latency. No raw per-request traces or exact post-fix percentile were supplied. The application was not run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/etcd-io/etcd/issues/12680#issuecomment-776252220": "895c08ee637ef3f347994631776d44b8e1fd5d7c111c7c88609e24add35b13b3",
+    "https://github.com/etcd-io/etcd/issues/12680#issuecomment-780710984": "4e2831be9be0e708c1d7598bfeaa73b3ba7abd0e94961ea171435a7a26866144",
+    "https://github.com/etcd-io/etcd/issues/12680#issuecomment-790710168": "a73dfb07b753065cf588dfe735a7a90899f59e4c634648e3d64439fe224d8e95",
+    "https://github.com/etcd-io/etcd/issues/12680#issuecomment-801044122": "d36d4b2d707daf84b36027156579a08094ddbf440d535e7842ad8802de7e6705"
+  },
+  "discussion_coverage": {
+    "captured_comments": 13,
+    "upstream_comment_count": 13
+  },
+  "source_versions": {
+    "etcd v3.4.14": "8a03d2e9614b8192ebaa5a25ef92f6ff62e3593c",
+    "Merged PR 12762": "4f34f14830190395e3142ccb19785535631d0fe5",
+    "etcd v3.4.20": "1e2682301c2947619214e6497b5432e7717d921d"
+  },
+  "upstream_fix": {
+    "merged": true,
+    "merge_commit": "4f34f14830190395e3142ccb19785535631d0fe5",
+    "url": "https://github.com/etcd-io/etcd/pull/12762"
+  },
+  "upstream_charts": [
+    {
+      "url": "https://user-images.githubusercontent.com/11444677/107401458-cdad7f80-6afa-11eb-98d1-82faf129a05e.png",
+      "title": "Initial request latency",
+      "sha256": "94c19c0394de7371728c4c693664d3d592be9eac668907c3f223b26b9c1fac8e",
+      "width": 585,
+      "height": 347
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/11444677/108240902-31f7c100-7143-11eb-8a7f-d51abcbe6c97.png",
+      "title": "Follow-up latency by endpoint",
+      "sha256": "0f13e428386638511e9547363b174441bf93db065ef6078779345fe60ec6cec4",
+      "width": 1571,
+      "height": 469
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/11444677/108240934-3ae89280-7143-11eb-9a2f-27098a3f2989.png",
+      "title": "Follow-up bandwidth",
+      "sha256": "6a671f56b4fb68ebf11042a0aedd3ce48f2ad86833c5322372d7e6064190ce04",
+      "width": 1749,
+      "height": 517
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/11444677/111467241-1d93ed80-871c-11eb-9b7d-2ef360c0620d.png",
+      "title": "Three upstream comparisons",
+      "sha256": "fcd7885a2a30972c687ec104b5a50393e806583a1f66bcd478600ace46c07f46",
+      "width": 1443,
+      "height": 3919
+    }
+  ]
+}
