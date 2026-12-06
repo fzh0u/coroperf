@@ -123,12 +123,12 @@ def render_collection(data, language):
             f'<ul>{"".join(pending)}</ul></details></section>')
 
 
-def render(data, language):
+def render_rows(candidates, language):
     zh = language == 'zh-CN'
     def tr(en, cn):
         return cn if zh else en
     rows = []
-    for row in data['candidates']:
+    for row in candidates:
         next_step = row['first_step'][language]
         if row.get('upstream_pull_request'):
             pr_state = row.get('upstream_pr_status', {}).get('status')
@@ -223,6 +223,14 @@ def render(data, language):
                     f'<p><strong>{contribution}</strong><br>{e(row["coroperf_addition"][language])}</p>'
                     f'<details><summary>{tr("Evidence and validation plan", "展开证据与验证计划")}</summary><dl>{details}</dl></details></td>'
                     f'<td><span class="review-status">{status}</span><p>{e(next_step)}</p></td></tr>')
+    return rows
+
+
+def render(data, language):
+    zh = language == 'zh-CN'
+    def tr(en, cn):
+        return cn if zh else en
+    rows = render_rows(data['candidates'], language)
     title = 'Open Issues'
     skipped = sum(row.get('skip_reason') == 'user_request' for row in data['candidates'])
     pending = sum(row['stage'] == 'status_check' and not row.get('skip_reason') and not row.get('input_gap') for row in data['candidates'])
@@ -348,7 +356,7 @@ def main():
         output = render(data, language)
         if queue is not None:
             from build_unfixed_open_issues import render as render_unfixed
-            output = render_unfixed(output, queue, language)
+            output = render_unfixed(output, queue, language, data)
         (ROOT / prefix / 'open-issues.html').write_text(output, encoding='utf-8')
     print('Built open-issues.html and zh-cn/open-issues.html')
 

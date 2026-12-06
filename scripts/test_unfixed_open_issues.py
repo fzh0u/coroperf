@@ -1,8 +1,11 @@
-"""Publication checks for the strict queue; no candidate programs are executed."""
+"""Publication checks for the chronological issue list; no candidate programs run."""
 from copy import deepcopy
+from datetime import datetime
+from html import escape
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -19,15 +22,12 @@ class Tags(HTMLParser):
         super().__init__()
         self.h1 = 0
         self.ids = []
-        self.archive_open = None
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
         self.h1 += tag == 'h1'
         if 'id' in values:
             self.ids.append(values['id'])
-        if values.get('id') == 'historical-investigations':
-            self.archive_open = 'open' in values
 
 
 class StrictQueueTests(unittest.TestCase):
@@ -47,37 +47,60 @@ class StrictQueueTests(unittest.TestCase):
                 data = deepcopy(self.data)
                 data['candidates'][0].update(change)
                 with self.assertRaises(AssertionError):
-                    queue.render(legacy.render(self.history, 'en'), data, 'en')
+                    queue.render(legacy.render(self.history, 'en'), data, 'en', self.history)
 
-    def test_both_languages_preserve_history_but_show_only_strict_rows_first(self):
+    def test_all_new_and_old_records_are_visible_together_in_time_order(self):
+        old_rows = [*self.history['candidates'], *self.history.get('closed_investigations', {}).values()]
+        collected = [row for group in self.history.get('collection_snapshot', {}).get('groups', {}).values() for row in group]
+        expected_ids = {r['id'] for r in [*old_rows, *collected, *self.data['candidates']]}
         for language in ('en', 'zh-CN'):
             with self.subTest(language=language):
                 original = legacy.render(self.history, language)
-                html = queue.render(original, self.data, language)
-                top, archive = html.split('<details class="diagnosis-protocol" id="historical-investigations">', 1)
-                self.assertEqual(top.count('<tr id="unfixed-'), len(self.data['candidates']))
-                self.assertNotIn('dask/distributed #8644', top)
-                for row in self.data['candidates']:
-                    self.assertIn(row['url'], top)
-                old_body = original.split('<article class="wrap research open-review">', 1)[1].split('</article>', 1)[0]
-                expected = old_body.replace('<h1>', '<h2>').replace('</h1>', '</h2>').strip()
-                self.assertTrue(expected in archive, 'Historical content must survive document whitespace normalization')
+                html = queue.render(original, self.data, language, self.history)
+                table = html.split('<div class="review-scroll" id="issues"><table>', 1)[1].split('</table>', 1)[0]
+                row_html = re.findall(r'<tr id="[^"]+">.*?</tr>', table, re.S)
+                self.assertEqual(len(row_html), len(expected_ids))
+                stamps = []
+                for rendered in row_html:
+                    first_cell = rendered.split('</th>', 1)[0]
+                    stamp = re.search(r'<time datetime="([^"]+)">', first_cell).group(1)
+                    stamps.append(datetime.fromisoformat(stamp.replace('Z', '+00:00')))
+                self.assertEqual(stamps, sorted(stamps, reverse=True))
+                for row in [*old_rows, *self.data['candidates']]:
+                    self.assertTrue(escape(row['reference']) in table, row['id'])
+                for row in old_rows:
+                    self.assertTrue(escape(row['known'][language]) in table, row['id'])
+                    if result := row.get('diagnosis_result'):
+                        self.assertTrue(escape(result[language]) in table, row['id'])
+                self.assertNotIn('<details class="diagnosis-protocol" id="historical-investigations">', html)
+                self.assertEqual(html.count('<div class="review-scroll"'), 1)
                 parser = Tags()
                 parser.feed(html)
                 self.assertEqual(parser.h1, 1)
-                self.assertFalse(parser.archive_open)
                 self.assertEqual(len(parser.ids), len(set(parser.ids)))
-                self.assertIn('../data/unfixed-open-issues-20261206.json' if language == 'zh-CN'
-                              else 'href="data/unfixed-open-issues-20261206.json"', top)
+
+    def test_chronology_compares_actual_time_across_offsets(self):
+        rows = [dict(id='earlier', timestamp='2026-12-06T10:00:00+08:00'),
+                dict(id='later', timestamp='2026-12-06T03:00:00Z')]
+        self.assertEqual([r['id'] for r in queue.chronological(rows)], ['later', 'earlier'])
+
+    def test_later_investigation_keeps_its_evidence_without_duplicate_entry(self):
+        history = deepcopy(self.history)
+        row = deepcopy(history['candidates'][0])
+        row.update(id=self.data['candidates'][0]['id'], reference='Subsequent investigation', stage='diagnosed')
+        history['candidates'].append(row)
+        html = queue.render(legacy.render(history, 'en'), self.data, 'en', history)
+        self.assertIn('Subsequent investigation', html)
+        self.assertNotIn('id="unfixed-' + row['id'] + '"', html)
 
     def test_issue_text_is_escaped(self):
         data = deepcopy(self.data)
         data['candidates'][0]['title'] = '<script>alert("x")</script>'
-        html = queue.render(legacy.render(self.history, 'en'), data, 'en')
+        html = queue.render(legacy.render(self.history, 'en'), data, 'en', self.history)
         self.assertNotIn('<script>alert(', html)
         self.assertIn('&lt;script&gt;', html)
 
-    def test_normal_builder_keeps_strict_view_on_future_rebuilds(self):
+    def test_normal_builder_keeps_combined_view_on_future_rebuilds(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / 'data').mkdir()
@@ -90,6 +113,8 @@ class StrictQueueTests(unittest.TestCase):
             for prefix in ('', 'zh-cn/'):
                 html = (root / prefix / 'open-issues.html').read_text()
                 self.assertEqual(html.count('<tr id="unfixed-'), len(self.data['candidates']))
+                self.assertIn('dask/distributed #8644', html)
+                self.assertIn('<div class="review-scroll" id="issues">', html)
 
 
 if __name__ == '__main__':
