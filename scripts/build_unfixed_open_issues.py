@@ -39,6 +39,8 @@ def validate(data):
 def record_time(row, fallback):
     for field in ('source_checked_at', 'last_source_check', 'collected_at'):
         if row.get(field):
+            if row[field] == row.get('tested_at'):
+                return row[field], 'tested'
             return row[field], 'source' if field != 'collected_at' else 'collection'
     return fallback, 'snapshot'
 
@@ -117,7 +119,7 @@ def render(legacy_html, data, language, history):
     ordered = chronological(records.values())
     rows = []
     for record in ordered:
-        label = {'source': tr('Source checked', '来源核对'), 'collection': tr('Collected', '收录时间'),
+        label = {'tested': tr('Tested locally', '本地实测'), 'source': tr('Source checked', '来源核对'), 'collection': tr('Collected', '收录时间'),
                  'snapshot': tr('Initial review snapshot', '初次审阅快照')}[record['time_kind']]
         stamp = e(record['timestamp'])
         utc = datetime.fromisoformat(record['timestamp'].replace('Z', '+00:00')).astimezone(timezone.utc)
@@ -139,8 +141,8 @@ def render(legacy_html, data, language, history):
       <p class="review-meta">{tr('New-candidate review snapshot', '新增候选核对快照')}: {e(data['checked_at'])}
         · {len(rows)} {tr('issue records', '条 Issue 记录')}
         · <a href="{prefix}data/unfixed-open-issues-20261206.json">{tr('Evidence and selection records', '证据与收录记录')}</a></p>
-      <p class="review-meta">{tr('Sorted by the recorded source-review or collection time, rather than the age of the GitHub issue. Entries without an individual timestamp use the initial review snapshot, labeled accordingly.', '按已记录的来源核对或收录时间排序，不按 GitHub Issue 的创建日期；缺少逐条时间的记录使用初次审阅快照，并注明日期含义。')}</p>
-      <p>{tr('The three additions from 2026-12-06 have not been run locally; no matching repair or associated PR was found in their reviewed sources. Earlier diagnoses, verified results, PRs and closed issues remain visible with their original evidence.', '2026-12-06 新增的三项尚未在本地运行，已读来源中未发现对应修复或关联 PR；旧条目的诊断、验证结果、PR 及关闭状态均保留展示。')}</p>
+      <p class="review-meta">{tr('Sorted by local test, source review or collection time. Entries without an individual timestamp use the initial review date.', '按本地实测、来源核对或收录时间排序。缺少逐条时间的记录使用初次审阅日期。')}</p>
+
       <span id="unfixed-issues"></span><span id="closed-investigations"></span>
       <div class="review-scroll" id="issues"><table>
         <thead><tr><th>{tr('Issue / record time', 'Issue／记录时间')}</th><th>{tr('Language / execution', '语言／执行机制')}</th><th>{tr('Question, CoroPerf contribution and evidence', '问题、CoroPerf 价值与证据')}</th><th>{tr('Status and remaining requirements', '状态与待补条件')}</th></tr></thead>

@@ -93,6 +93,17 @@ class StrictQueueTests(unittest.TestCase):
         self.assertIn('Subsequent investigation', html)
         self.assertNotIn('id="unfixed-' + row['id'] + '"', html)
 
+    def test_locally_tested_candidates_link_to_current_evidence(self):
+        for language, prefix in [('en', ''), ('zh-CN', '../')]:
+            html = queue.render(legacy.render(self.history, language), self.data, language, self.history)
+            for tested in self.data.get('local_tests', []):
+                row = re.search(r'<tr id="' + re.escape(tested['id']) + r'">.*?</tr>', html, re.S).group()
+                self.assertIn('id="unfixed-' + tested['id'] + '"', row)
+                self.assertIn(escape(tested['local_controls'][language]), row)
+                for key in ('evidence_path', 'artifacts_path'):
+                    self.assertIn(f'href="{prefix}{tested[key]}"', row)
+                    self.assertTrue((ROOT / tested[key]).is_file())
+
     def test_issue_text_is_escaped(self):
         data = deepcopy(self.data)
         data['candidates'][0]['title'] = '<script>alert("x")</script>'

@@ -36,6 +36,68 @@
   },
   "candidates": [
     {
+      "id": "reactor--reactor-core--4519",
+      "reference": "reactor/reactor-core #4519",
+      "language": "Java / Reactor virtual threads",
+      "url": "https://github.com/reactor/reactor-core/issues/4519",
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-04T14:46:40Z",
+      "last_source_check": "2026-12-06T10:47:40.114218+00:00",
+      "last_status_check": "2026-12-06T10:47:40.114218+00:00",
+      "tested_at": "2026-12-06T10:47:40.114218+00:00",
+      "prior_candidate_anchor": "unfixed-reactor--reactor-core--4519",
+      "source_review_path": "data/investigations/reactor-4519-local-worker-release.json",
+      "test_artifacts_path": "data/investigations/reactor-4519-local-worker-release.zip",
+      "question": {
+        "en": "Why can the virtual-thread query chain miss its terminal callback?",
+        "zh-CN": "为什么使用虚拟线程时，query 任务链会收不到终止回调？"
+      },
+      "known": {
+        "en": "The original example has no database dependency. The source executor reported zero active and zero queued tasks at the deadline.",
+        "zh-CN": "原始示例不依赖数据库。到达等待期限时，源执行器报告的活跃任务数和队列长度均为 0。"
+      },
+      "diagnosis_result": {
+        "en": "The same Reactor worker can be disposed twice. Each call releases its shared executor. Releasing another worker’s reference early lets Reactor clear queued work that still belongs to live subscriptions. CoroPerf attributed all 677 repeat-disposal events in one run to the FluxPublishOn cancellation path.",
+        "zh-CN": "同一 Reactor worker 会被重复处置，每次都释放共享执行器的一份引用。多释放一次会让执行器提前清理队列，其他尚未结束的订阅因此失去待执行任务。一次实测中，CoroPerf 将 677 次重复处置全部定位到 FluxPublishOn 的取消路径。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf attributed 2,211 worker-disposal events to virtual threads. All 677 repeat calls came through FluxPublishOn cancellation. Every virtual thread in the stock recording had an exit event despite 314 unfinished subscriptions.",
+        "zh-CN": "CoroPerf 把 2,211 次 worker 处置关联到虚拟线程，677 次重复调用全部来自 FluxPublishOn 的取消路径。在原版 JAR 的追踪中，每个启动的虚拟线程都记录了退出事件，但仍有 314 个订阅未结束。"
+      },
+      "reproduction_result": {
+        "en": "With the original jar, 355 of 1,000 query chains missed the 10 s deadline on virtual threads. Platform threads completed all 30,000 query chains. Virtual threads also completed 30,000 simple chains. Allowing each worker to release the shared executor once completed 60,000 query chains across two fresh JVMs, with zero queued tasks cleared. Re-enabling repeated release reproduced the stall.",
+        "zh-CN": "使用原版 JAR 时，虚拟线程组有 355/1,000 条 query 任务链超过 10 秒。平台线程组跑完了 30,000 条 query 链，虚拟线程组也跑完了 30,000 条简单链。改为每个 worker 只释放一次共享执行器后，两个独立 JVM 合计跑完 60,000 条 query 链，队列清除计数均为 0。恢复原释放行为后再次出现超时。"
+      },
+      "validation": {
+        "en": "With duplicate release enabled, two independent diagnostic processes cleared 635 and 643 queued tasks. With the one-release guard, both counters were zero.",
+        "zh-CN": "保留重复释放时，两个诊断进程分别清除了 635 和 643 个排队任务。限制为每个 worker 只释放一次后，两次清除计数均为 0。"
+      },
+      "limits": {
+        "en": "The query workload reproduced on Ubuntu 22.04 with Reactor 3.8.8 and Temurin 25.0.3+9. The database application, Windows host, and subscribe-only variant remain untested locally. The release guard was a diagnostic change.",
+        "zh-CN": "本地环境为 Ubuntu 22.04、Reactor 3.8.8、Temurin 25.0.3+9。本次验证了 query 任务链。上游 Windows 环境、数据库应用和仅使用 subscribeOn 的变体仍待验证。释放保护仅用于本地对照。"
+      },
+      "patch": {
+        "en": "The one-release guard was applied only to the local comparison build. The upstream issue remains open.",
+        "zh-CN": "单次释放保护只应用于本地实验版本。上游 issue 仍开放。"
+      },
+      "required_evidence": {
+        "en": "Separate workloads are needed to extend the finding to subscribe-only scheduling or the database application.",
+        "zh-CN": "若要将结论推广到仅使用 subscribeOn 的调度方式或数据库应用，仍需分别实测。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare missing scheduler callbacks, virtual-thread exit events and executor reference releases.",
+        "zh-CN": "核对未执行的调度回调、虚拟线程退出事件及共享执行器引用释放。"
+      },
+      "first_step": {
+        "en": "Upstream validation of a repair remains pending.",
+        "zh-CN": "上游修复仍待验证。"
+      }
+    },
+    {
       "id": "dotnet--runtime--72153",
       "reference": ".NET Runtime #72153",
       "language": "C# / .NET sockets",

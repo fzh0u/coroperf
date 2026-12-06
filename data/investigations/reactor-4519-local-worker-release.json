@@ -1,0 +1,526 @@
+{
+  "schema": "coroperf.local-issue-test/v1",
+  "checked_at": "2026-12-06T10:47:40.114218+00:00",
+  "issue": {
+    "url": "https://github.com/reactor/reactor-core/issues/4519",
+    "updated": "2026-12-04T14:46:40Z",
+    "sha256": "7375f2d1e98b7d828f1a886c37d2e9fa04e01d52100f49b490da131d1018727a",
+    "state": "open",
+    "comments": 0
+  },
+  "case_id": "reactor--reactor-core--4519",
+  "local_application_execution": true,
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Local upstream query workload on the stated Linux environment",
+  "finding": {
+    "en": "The same Reactor worker can be disposed twice. Each call releases its shared executor. Releasing another worker’s reference early lets Reactor clear queued work that still belongs to live subscriptions. CoroPerf attributed all 677 repeat-disposal events in one run to the FluxPublishOn cancellation path.",
+    "zh-CN": "同一 Reactor worker 会被重复处置，每次都释放共享执行器的一份引用。多释放一次会让执行器提前清理队列，其他尚未结束的订阅因此失去待执行任务。一次实测中，CoroPerf 将 677 次重复处置全部定位到 FluxPublishOn 的取消路径。"
+  },
+  "controls": {
+    "en": "With the original jar, 355 of 1,000 query chains missed the 10 s deadline on virtual threads. Platform threads completed all 30,000 query chains. Virtual threads also completed 30,000 simple chains. Allowing each worker to release the shared executor once completed 60,000 query chains across two fresh JVMs, with zero queued tasks cleared. Re-enabling repeated release reproduced the stall.",
+    "zh-CN": "使用原版 JAR 时，虚拟线程组有 355/1,000 条 query 任务链超过 10 秒。平台线程组跑完了 30,000 条 query 链，虚拟线程组也跑完了 30,000 条简单链。改为每个 worker 只释放一次共享执行器后，两个独立 JVM 合计跑完 60,000 条 query 链，队列清除计数均为 0。恢复原释放行为后再次出现超时。"
+  },
+  "limits": {
+    "en": "The query workload reproduced on Ubuntu 22.04 with Reactor 3.8.8 and Temurin 25.0.3+9. The database application, Windows host, and subscribe-only variant remain untested locally. The release guard was a diagnostic change.",
+    "zh-CN": "本地环境为 Ubuntu 22.04、Reactor 3.8.8、Temurin 25.0.3+9。本次验证了 query 任务链。上游 Windows 环境、数据库应用和仅使用 subscribeOn 的变体仍待验证。释放保护仅用于本地对照。"
+  },
+  "upstream_fix_tested": false,
+  "prior_source_review": "data/investigations/reactor-4519-completion-counts-across-schedulers.json",
+  "fixture": "Upstream Java code block, newline-normalized. JARS in the command arrays denotes the following three verified Maven release artifacts in order.",
+  "dependencies": {
+    "reactor-core-3.8.8.jar": "0a4987b728de02b097ca4707493b12771a3b126013c7e25353be32383ede8f12",
+    "reactive-streams-1.0.4.jar": "f75ca597789b3dac58f61857b9ac2e1034a68fa672db35055a8fb4509e325f28",
+    "jspecify-1.0.0.jar": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab"
+  },
+  "temurin_archive_sha256": "487ad434d8b121ae3902d5ad9cb830cd8e1f75fefad6e2ba80f89d60e3db95d7",
+  "os": "Ubuntu 22.04.5 Linux x86_64",
+  "jvm_active_processor_count": 2,
+  "runs": {
+    "platform-query": {
+      "java": "25.0.1+8",
+      "virtual": false,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 30,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 30,
+      "unfinished_at_timeout": 0,
+      "source_pool_at_timeout": null,
+      "exit_code": 0,
+      "wall_s": 0.797,
+      "arguments": [
+        "java-25.0.1",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=false",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "30"
+      ]
+    },
+    "virtual-query1": {
+      "java": "25.0.1+8",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 245,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.183,
+      "arguments": [
+        "java-25.0.1",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "1"
+      ]
+    },
+    "virtual-simple": {
+      "java": "25.0.1+8",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "simple",
+      "chains_per_round": 1000,
+      "rounds_requested": 30,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 30,
+      "unfinished_at_timeout": 0,
+      "source_pool_at_timeout": null,
+      "exit_code": 0,
+      "wall_s": 0.947,
+      "arguments": [
+        "java-25.0.1",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "simple",
+        "1000",
+        "30"
+      ]
+    },
+    "virtual-query2": {
+      "java": "25.0.1+8",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 334,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.205,
+      "arguments": [
+        "java-25.0.1",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "1"
+      ]
+    },
+    "virtual-jfr": {
+      "java": "25.0.1+8",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 312,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.443,
+      "arguments": [
+        "java-25.0.1",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-XX:StartFlightRecording=filename=virtual.jfr,settings=vthreads.jfc,dumponexit=true",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "1"
+      ]
+    },
+    "exact-platform": {
+      "java": "25.0.3+9",
+      "virtual": false,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 30,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 30,
+      "unfinished_at_timeout": 0,
+      "source_pool_at_timeout": null,
+      "exit_code": 0,
+      "wall_s": 0.959,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=false",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "30"
+      ]
+    },
+    "exact-simple": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "simple",
+      "chains_per_round": 1000,
+      "rounds_requested": 30,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 30,
+      "unfinished_at_timeout": 0,
+      "source_pool_at_timeout": null,
+      "exit_code": 0,
+      "wall_s": 0.606,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "simple",
+        "1000",
+        "30"
+      ]
+    },
+    "exact-virtual": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 355,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.2,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "1"
+      ]
+    },
+    "exact-jfr": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 314,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.434,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-XX:StartFlightRecording=filename=exact.jfr,settings=vthreads.jfc,dumponexit=true",
+        "-cp",
+        ".:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "1"
+      ]
+    },
+    "exact-probe": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "Observed",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 292,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.424,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-cp",
+        ".:JARS",
+        "Observed",
+        "query",
+        "1000",
+        "1"
+      ]
+    },
+    "stock-counts": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 259,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.189,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-Dobserve.releaseOnce=false",
+        "-cp",
+        "diagnostic-classes:.:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "1"
+      ],
+      "guard_shared_executor_release": false,
+      "worker_disposes": 2452,
+      "repeated_worker_disposes": 741,
+      "tasks_polled_in_clearAllTask": 635
+    },
+    "once1": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 30,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 30,
+      "unfinished_at_timeout": 0,
+      "source_pool_at_timeout": null,
+      "exit_code": 0,
+      "wall_s": 1.11,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-Dobserve.releaseOnce=true",
+        "-cp",
+        "diagnostic-classes:.:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "30"
+      ],
+      "guard_shared_executor_release": true,
+      "worker_disposes": 89907,
+      "repeated_worker_disposes": 29907,
+      "tasks_polled_in_clearAllTask": 0
+    },
+    "once2": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 30,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 30,
+      "unfinished_at_timeout": 0,
+      "source_pool_at_timeout": null,
+      "exit_code": 0,
+      "wall_s": 1.204,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-Dobserve.releaseOnce=true",
+        "-cp",
+        "diagnostic-classes:.:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "30"
+      ],
+      "guard_shared_executor_release": true,
+      "worker_disposes": 89915,
+      "repeated_worker_disposes": 29915,
+      "tasks_polled_in_clearAllTask": 0
+    },
+    "repeat-stock": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 240,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.195,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-Dobserve.releaseOnce=false",
+        "-cp",
+        "diagnostic-classes:.:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "1"
+      ],
+      "guard_shared_executor_release": false,
+      "worker_disposes": 2507,
+      "repeated_worker_disposes": 759,
+      "tasks_polled_in_clearAllTask": 643
+    },
+    "boundary": {
+      "java": "25.0.3+9",
+      "virtual": true,
+      "main": "VtHopRepro",
+      "shape": "query",
+      "chains_per_round": 1000,
+      "rounds_requested": 1,
+      "timeout_per_round_s": 10,
+      "rounds_completed": 0,
+      "unfinished_at_timeout": 323,
+      "source_pool_at_timeout": {
+        "active": 0,
+        "queued": 0
+      },
+      "exit_code": 1,
+      "wall_s": 10.445,
+      "arguments": [
+        "java-25.0.3",
+        "-XX:ActiveProcessorCount=2",
+        "-Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true",
+        "-Dobserve.releaseOnce=false",
+        "-XX:StartFlightRecording=filename=boundary.jfr,settings=vthreads.jfc,dumponexit=true",
+        "-cp",
+        "jfr-probe-classes:.:JARS",
+        "VtHopRepro",
+        "query",
+        "1000",
+        "1"
+      ],
+      "guard_shared_executor_release": false,
+      "worker_disposes": 2211,
+      "repeated_worker_disposes": 677,
+      "tasks_polled_in_clearAllTask": 660
+    }
+  },
+  "trace_reports": {
+    "virtual-jfr": {
+      "instances": 4840,
+      "attributed_observations": 0,
+      "open_at_trace_end": 0,
+      "diagnostics": 0,
+      "creator_links": 0,
+      "recording_sha256": "cb22af576690c108153d2f34b63893a98f6e7d8b581b2d1ecbee5842bdd4b5ce"
+    },
+    "exact-jfr": {
+      "instances": 4271,
+      "attributed_observations": 0,
+      "open_at_trace_end": 0,
+      "diagnostics": 0,
+      "creator_links": 0,
+      "recording_sha256": "bf3504992e34ebd0f26e44c10288abb1326ae03b6a3257840bf3f6207c7e9cc8"
+    },
+    "boundary": {
+      "instances": 4052,
+      "attributed_observations": 2211,
+      "open_at_trace_end": 0,
+      "diagnostics": 0,
+      "creator_links": 0,
+      "recording_sha256": "0b65608e15612a267394f914581159a54335715c9c2e42c442a6ec9f83d6ccaf"
+    }
+  },
+  "repeat_disposal_stack_leaf_first": [
+    "reactor.core.scheduler.BoundedElasticThreadPerTaskScheduler$SingleThreadExecutorWorker.dispose",
+    "reactor.core.publisher.FluxPublishOn$PublishOnSubscriber.cancel",
+    "reactor.core.publisher.FluxConcatMapNoPrefetch$FluxConcatMapNoPrefetchSubscriber.cancel",
+    "reactor.core.publisher.FluxUsingWhen$UsingWhenSubscriber.cancel"
+  ],
+  "repeat_disposal_stack_count": 677,
+  "interpretation": "The VM lifecycle recordings count virtual threads. They do not count Reactor subscriptions. Task clearing counts dequeues inside clearAllTask, not the number of unfinished chains. Original workload timeouts are measured at 10 seconds.",
+  "pinned_source": "https://raw.githubusercontent.com/reactor/reactor-core/fbc03a4334b4ceb437ed2f64083496d83d8e8027/reactor-core/src/main/java21/reactor/core/scheduler/BoundedElasticThreadPerTaskScheduler.java",
+  "source_sha256": "1202f459ae89b24bfdc21cf2efd3df4170b34aeef71e8559f235c3c2007fae84",
+  "source_lines": {
+    "worker_dispose": [
+      1338,
+      1342
+    ],
+    "release_executor": [
+      617,
+      632
+    ],
+    "drain_shutdown": [
+      773,
+      790
+    ],
+    "clear_queued_tasks": [
+      806,
+      819
+    ]
+  },
+  "evidence_bundle": "data/investigations/reactor-4519-local-worker-release.zip",
+  "bundle_sha256": "a57c375cdc62a6ef5f23d2b56137318b5c7ccccdb75bd944ed73165af629da8c"
+}
