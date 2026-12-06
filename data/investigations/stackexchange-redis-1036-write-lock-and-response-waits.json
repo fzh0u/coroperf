@@ -1,0 +1,339 @@
+{
+  "checked_at": "2026-12-06T07:49:31.437803+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--1036",
+  "source_discovery_commit": "885f0850266bb477b663eb62b05449fe832e7401",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The original three logs identify build 2.0.513.63329. Two asynchronous requests timed out 5,094 and 5,063 ms after entering the client response queue, with 10 and 4 requests awaiting replies. A third request expired while acquiring the single-writer lock and never reached the output buffer. Its 5,000 ms is the configured timeout. Version 2.0.588 fixed an intermittent writer-lock stall. The two response samples give no breakdown of client, network and server time, and the original workload has no published post-fix comparison.",
+    "zh-CN": "原报告的三条日志都来自 2.0.513.63329。两个异步请求从进入客户端响应队列到心跳检测出超时，分别经过 5,094 和 5,063 毫秒，当时各有 10 和 4 个请求在等响应。第三个请求等单写者锁超时，未进入输出缓冲区，打印的 5,000 毫秒是配置值。2.0.588 修复了写锁偶发停顿。前两条日志无法拆分客户端、网络和服务端耗时，原工作负载也没有修复后的对照数据。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/1036",
+  "source_issue_body_sha256": "3b477196eb55746954a577fe6f08d4a27e953c7bd29f8e24c77f1f5dddf13655",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-04-20T13:14:05Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The three original timeout messages map to two distinct client wait sites in v2.0.513. Failure to acquire the single-writer lock directly explains the unsent request. The upstream maintainer and the v2.0.588 notes document a writer-lock problem.",
+  "source_lines": [
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalBridge.cs#L552-L565",
+      "file_sha256": "7ac1ff42b66da2d56abda2f31b3b981cd6f7208ac31734c4286498352b518610",
+      "scope": "Failure to acquire the single-writer lock within the configured timeout returns TimeoutBeforeWrite."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2137-L2147",
+      "file_sha256": "e78b65ef20f11305c1fd99050a2967db5f4f9d374fd1e7a1314facf483685314",
+      "scope": "The diagnostic samples the bridge’s active command separately from the command that timed out."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2149-L2152",
+      "file_sha256": "e78b65ef20f11305c1fd99050a2967db5f4f9d374fd1e7a1314facf483685314",
+      "scope": "The unsent-message exception prints a configured timeout value."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalBridge.cs#L786-L792",
+      "file_sha256": "7ac1ff42b66da2d56abda2f31b3b981cd6f7208ac31734c4286498352b518610",
+      "scope": "The writer enqueues the command for response matching before writing it."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalConnection.cs#L446-L453",
+      "file_sha256": "753e6d2698b70570d382577f8f1ffb7990bfa8b3557edc1a4b29038c4aa98f56",
+      "scope": "Enqueuing for response matching records the client write timestamp."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/Message.cs#L627-L635",
+      "file_sha256": "1521efe7b3efccace070e1459666707b643c5bab559aaf68a85f8ddf70a6b115",
+      "scope": "An asynchronous timeout uses a client-side tick count."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/Message.cs#L638-L647",
+      "file_sha256": "1521efe7b3efccace070e1459666707b643c5bab559aaf68a85f8ddf70a6b115",
+      "scope": "Elapsed time is calculated from the stored write tick to the heartbeat check."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalConnection.cs#L562-L575",
+      "file_sha256": "753e6d2698b70570d382577f8f1ffb7990bfa8b3557edc1a4b29038c4aa98f56",
+      "scope": "The connection heartbeat obtains the current tick and the async timeout."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalConnection.cs#L575-L586",
+      "file_sha256": "753e6d2698b70570d382577f8f1ffb7990bfa8b3557edc1a4b29038c4aa98f56",
+      "scope": "The heartbeat scans the reply queue and faults overdue operations."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalBridge.cs#L212-L216",
+      "file_sha256": "7ac1ff42b66da2d56abda2f31b3b981cd6f7208ac31734c4286498352b518610",
+      "scope": "The snapshot reports the reply queue length and available inbound bytes for that connection."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalConnection.cs#L1094-L1096",
+      "file_sha256": "753e6d2698b70570d382577f8f1ffb7990bfa8b3557edc1a4b29038c4aa98f56",
+      "scope": "The inbound count is the socket’s available bytes when sampled."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2192-L2201",
+      "file_sha256": "e78b65ef20f11305c1fd99050a2967db5f4f9d374fd1e7a1314facf483685314",
+      "scope": "In v2.0.519 the synchronous caller waits on its result box after pushing the message."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2204-L2209",
+      "file_sha256": "e78b65ef20f11305c1fd99050a2967db5f4f9d374fd1e7a1314facf483685314",
+      "scope": "A timeout on the synchronous result wait is reported through the synchronous timeout path."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ac2f653a927b94f388015b83cc5f917dac49cdc1/docs/ReleaseNotes.md#L3-L5",
+      "file_sha256": "3659f97cddd47acd6fe3f890a6aa5cad1a5170100ec7d333ce350c203d90b5d9",
+      "scope": "The 2.0.588 release notes document a fix for an intermittent write-lock stall under concurrent load."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis 2.0.513.63329 in the original report, 2.0.519.65453 in a separate synchronous report, v2.0.588 release notes",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1036",
+          "sample_kind": "Original reporter, async response timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "2.0.513.63329",
+          "elapsed_ms": 5094,
+          "configured_timeout_ms": 5000,
+          "requests_awaiting_response": 10,
+          "socket_bytes_available": 65536,
+          "timing_origin": "client write-queue insertion"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1036",
+          "sample_kind": "Original reporter, async response timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "2.0.513.63329",
+          "elapsed_ms": 5063,
+          "configured_timeout_ms": 5000,
+          "requests_awaiting_response": 4,
+          "socket_bytes_available": 47355,
+          "timing_origin": "client write-queue insertion"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1036",
+          "sample_kind": "Original reporter, timeout before sending",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "2.0.513.63329",
+          "configured_timeout_ms": 5000,
+          "elapsed_ms": null,
+          "requests_awaiting_response": 3,
+          "socket_bytes_available": 10,
+          "active_command_snapshot": "HMSET",
+          "failed_command_identified": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1036#issuecomment-454700332",
+          "sample_kind": "Separate reporter, synchronous call",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "2.0.519.65453",
+          "command": "EXISTS",
+          "configured_timeout_ms": 5000,
+          "requests_awaiting_response": 1459,
+          "socket_bytes_available": 0,
+          "elapsed_ms": null,
+          "stack_entry": "ConnectionMultiplexer.ExecuteSyncImpl"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1036#issuecomment-479040228",
+          "sample_kind": "Maintainer diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "known_problem": "write-lock race",
+          "per_sample_trace_available": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1036#issuecomment-479818003",
+          "sample_kind": "Maintainer closed multiple timeout reports together",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "releases": [
+            "2.0.571",
+            "2.0.588"
+          ],
+          "same_workload_retest_reported": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/1036#issuecomment-525585532",
+          "sample_kind": "Later commenter reported timeouts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_version": "2.0.601",
+          "same_cause_established": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalBridge.cs#L552-L565",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Failure to acquire the single-writer lock within the configured timeout returns TimeoutBeforeWrite."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2137-L2147",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The diagnostic samples the bridge’s active command separately from the command that timed out."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2149-L2152",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The unsent-message exception prints a configured timeout value."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalBridge.cs#L786-L792",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The writer enqueues the command for response matching before writing it."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalConnection.cs#L446-L453",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Enqueuing for response matching records the client write timestamp."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/Message.cs#L627-L635",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An asynchronous timeout uses a client-side tick count."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/Message.cs#L638-L647",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Elapsed time is calculated from the stored write tick to the heartbeat check."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalConnection.cs#L562-L575",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The connection heartbeat obtains the current tick and the async timeout."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalConnection.cs#L575-L586",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The heartbeat scans the reply queue and faults overdue operations."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalBridge.cs#L212-L216",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The snapshot reports the reply queue length and available inbound bytes for that connection."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/dd0ee6096930cbb6be9ee8fdd59984ded098eac0/src/StackExchange.Redis/PhysicalConnection.cs#L1094-L1096",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The inbound count is the socket’s available bytes when sampled."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2192-L2201",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In v2.0.519 the synchronous caller waits on its result box after pushing the message."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/06b1c11847ba688c09859b298929d56d0f4d36bd/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2204-L2209",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A timeout on the synchronous result wait is reported through the synchronous timeout path."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ac2f653a927b94f388015b83cc5f917dac49cdc1/docs/ReleaseNotes.md#L3-L5",
+          "sample_kind": "Version-pinned source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 2.0.588 release notes document a fix for an intermittent write-lock stall under concurrent load."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 21,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original messages have no stack for the lock holder, server execution timings or per-request network timings. The synchronous EXISTS trace belongs to a different reporter. A later timeout report alone cannot establish recurrence of the same defect. No local client or Redis server was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/1036#issuecomment-454700332": "d81518336b6561322245d6afd79145718fea44ebfbfdcc04cadfac43fa217af2",
+    "https://github.com/seredis/StackExchange.Redis/issues/1036#issuecomment-479040228": "b1482acfd1f7003984e93fecc8c3de23eb53dcf36777b5d5e655f0e0c7a8b224",
+    "https://github.com/seredis/StackExchange.Redis/issues/1036#issuecomment-479818003": "28679dca0cfa0975ffa66517ace19b73b342d6967ffd7995004f809a88df9770",
+    "https://github.com/seredis/StackExchange.Redis/issues/1036#issuecomment-525585532": "fbb5905f85341c15723420f91cd163e8183c723b8b9ca2bf5e2900d4eda5ad26"
+  },
+  "discussion_coverage": {
+    "captured_comments": 24,
+    "upstream_comment_count": 24
+  },
+  "source_versions": {
+    "v2.0.513": "dd0ee6096930cbb6be9ee8fdd59984ded098eac0",
+    "v2.0.588": "ac2f653a927b94f388015b83cc5f917dac49cdc1",
+    "v2.0.519": "06b1c11847ba688c09859b298929d56d0f4d36bd"
+  }
+}
