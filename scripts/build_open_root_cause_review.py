@@ -148,6 +148,7 @@ def render_rows(candidates, language):
                   tr('Failing input / environment needed', '需要失败输入／对应环境') if row.get('input_gap') else
                   tr('Status check pending', '先核验状态') if row['stage'] == 'status_check' else
                   tr('Reproduced locally', '已在本地复现') if row.get('reproduction_result') else
+                  tr('Tested locally · original failure still open', '已做本地对照 · 原始故障待定位') if row.get('local_comparison_only') else
                   tr('Diagnosis pending', '待定位验证'))
         fields = [('known', 'Existing evidence', '已有证据'),
                   ('patch', 'Root-cause / repair screen', '根因／修复筛查'),

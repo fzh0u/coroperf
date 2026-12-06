@@ -36,6 +36,22 @@ class StrictQueueTests(unittest.TestCase):
         cls.data = json.loads((ROOT / 'data/unfixed-open-issues-20261206.json').read_text())
         cls.history = json.loads((ROOT / 'data/open-root-cause-review.json').read_text())
 
+    def with_pending_candidate(self):
+        # The published queue may be empty after the last candidate has been tested.
+        row = dict(id='example--pending--1', reference='example/pending #1',
+                   url='https://github.com/example/pending/issues/1', title='Pending case',
+                   mechanism='Python asyncio', state='open', issue_created_at='2026-12-01T12:00:00Z',
+                   source_checked_at=self.data['checked_at'], complete_thread_review=True,
+                   public_input_available=True, backend_route_documented=True, root_cause_confirmed=False,
+                   repair_found=False, public_repair_validated=False, local_reproduction_run=False,
+                   local_coroperf_verification_run=False, associated_pull_requests=[], repair_pull_requests=[],
+                   comments_checked=0, timeline_nodes_checked=0)
+        row['pr_queries'] = [dict(query=q, url=row['url'], open_count=0, closed_count=0)
+                             for q in ('is:pr 1', 'is:pr pending')]
+        for field in ('symptom', 'input', 'question', 'contribution', 'environment', 'admission_gap', 'pr_review'):
+            row[field] = {'en': field, 'zh-CN': field}
+        return dict(self.data, candidates=[row])
+
     def test_ineligible_or_unreviewed_case_stops_publication(self):
         changes = [dict(state='closed'), dict(associated_pull_requests=['/pull/1']),
                    dict(repair_pull_requests=['/pull/2']), dict(root_cause_confirmed=True),
@@ -44,7 +60,7 @@ class StrictQueueTests(unittest.TestCase):
                    dict(public_input_available=False), dict(backend_route_documented=False)]
         for change in changes:
             with self.subTest(change=change):
-                data = deepcopy(self.data)
+                data = self.with_pending_candidate()
                 data['candidates'][0].update(change)
                 with self.assertRaises(AssertionError):
                     queue.render(legacy.render(self.history, 'en'), data, 'en', self.history)
@@ -87,9 +103,11 @@ class StrictQueueTests(unittest.TestCase):
     def test_later_investigation_keeps_its_evidence_without_duplicate_entry(self):
         history = deepcopy(self.history)
         row = deepcopy(history['candidates'][0])
-        row.update(id=self.data['candidates'][0]['id'], reference='Subsequent investigation', stage='diagnosed')
+        data = self.with_pending_candidate()
+        row.update(id=data['candidates'][0]['id'], reference='Subsequent investigation', stage='diagnosed')
+        row.pop('prior_candidate_anchor', None)
         history['candidates'].append(row)
-        html = queue.render(legacy.render(history, 'en'), self.data, 'en', history)
+        html = queue.render(legacy.render(history, 'en'), data, 'en', history)
         self.assertIn('Subsequent investigation', html)
         self.assertNotIn('id="unfixed-' + row['id'] + '"', html)
 
@@ -100,12 +118,15 @@ class StrictQueueTests(unittest.TestCase):
                 row = re.search(r'<tr id="' + re.escape(tested['id']) + r'">.*?</tr>', html, re.S).group()
                 self.assertIn('id="unfixed-' + tested['id'] + '"', row)
                 self.assertIn(escape(tested['local_controls'][language]), row)
+                if tested.get('original_failure_reproduced_locally') is False:
+                    self.assertIn('原始故障待定位' if prefix else 'original failure still open', row)
+                    self.assertFalse(tested['root_cause_confirmed'])
                 for key in ('evidence_path', 'artifacts_path'):
                     self.assertIn(f'href="{prefix}{tested[key]}"', row)
                     self.assertTrue((ROOT / tested[key]).is_file())
 
     def test_issue_text_is_escaped(self):
-        data = deepcopy(self.data)
+        data = self.with_pending_candidate()
         data['candidates'][0]['title'] = '<script>alert("x")</script>'
         html = queue.render(legacy.render(self.history, 'en'), data, 'en', self.history)
         self.assertNotIn('<script>alert(', html)
