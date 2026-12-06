@@ -1,0 +1,306 @@
+{
+  "checked_at": "2026-12-06T09:14:25.057819+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--329",
+  "source_discovery_commit": "b30fee5ec33abbbf8bbacabc2a660b259e9b261c",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter ran 1,999 serial queries in 1.8 s with asyncpg 0.17.0 and PostgreSQL 9.6.9 on localhost. Each query acquired and returned a pooled connection. On the maintainer’s laptop, holding one connection for the loop reduced the total from 0.66 to 0.13 s with asyncio and from 0.47 to 0.11 s with uvloop. The reporter also observed an improvement. On normal release the driver waits for PostgreSQL to execute session cleanup SQL before returning the holder to the queue. The published times cover the whole loop and pool shutdown. They do not isolate reset time or query execution time.",
+    "zh-CN": "报告者在本机使用 asyncpg 0.17.0 和 PostgreSQL 9.6.9，串行执行 1,999 次查询，共耗时 1.8 秒。每次查询都要借还连接，正常归还时，驱动会等待 PostgreSQL 执行会话重置 SQL，随后连接才回到池中。维护者在同一台笔记本上改为整轮共用一次借出的连接，asyncio 下总耗时从 0.66 秒降至 0.13 秒，uvloop 下从 0.47 秒降至 0.11 秒。报告者也确认改法有效。原计时包含整轮查询和关闭连接池，各次重置和查询的耗时未单独测量。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/329",
+  "source_issue_body_sha256": "ca630d1f6d35ea7fff4c9da5af756d0e805bc8c8a9dbaa7c39a0ac6dbe50f546",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-12-08T10:49:12Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The scope change isolates the cost of repeatedly acquiring and returning the connection in this serial workload. Tagged source identifies the session reset awaited during normal release. The reporter confirmed the effect on their system.",
+  "source_lines": [
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L757-L767",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "Entering the context acquires the connection. Leaving the context awaits its return to the pool."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L583-L587",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "Each checkout takes a holder from the queue and awaits its acquire method."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L636-L643",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "Pool release waits for the holder to finish returning the connection."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L194-L205",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "A live holder on the normal return path awaits connection reset."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L216-L221",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "The holder becomes free after reset succeeds."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L286-L291",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "The proxy is detached and the holder returns to the pool queue."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1062-L1067",
+      "file_sha256": "4ecf164f2de68e3a3829a0154a69aba23ac2f906d7037d48145e2ad275814311",
+      "scope": "Reset clears listeners and obtains the session cleanup SQL."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1080-L1081",
+      "file_sha256": "4ecf164f2de68e3a3829a0154a69aba23ac2f906d7037d48145e2ad275814311",
+      "scope": "For nonempty cleanup SQL, reset awaits database execution."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1247-L1258",
+      "file_sha256": "4ecf164f2de68e3a3829a0154a69aba23ac2f906d7037d48145e2ad275814311",
+      "scope": "The reset SQL includes releasing advisory locks and closing cursors when supported."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1268-L1275",
+      "file_sha256": "4ecf164f2de68e3a3829a0154a69aba23ac2f906d7037d48145e2ad275814311",
+      "scope": "Session settings are reset when supported and the SQL is cached."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L269-L274",
+      "file_sha256": "4ecf164f2de68e3a3829a0154a69aba23ac2f906d7037d48145e2ad275814311",
+      "scope": "The argument-free execute path awaits the protocol query."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L671-L677",
+      "file_sha256": "19b370c9c16a58546f5cdb30cd0aaacb12754472eb9934353f38378d873c28ca",
+      "scope": "The close included in the original timer waits for holders to return and connections to close."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.17.0, PostgreSQL 9.6.9 on localhost, Python 3.6 and asyncio on Ubuntu",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/329",
+          "sample_kind": "Reported serial query workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver": "asyncpg 0.17.0",
+          "database": "PostgreSQL 9.6.9",
+          "python": "3.6",
+          "platform": "Ubuntu",
+          "database_host": "127.0.0.1",
+          "loop": "asyncio",
+          "query_iterations": 1999,
+          "sql": "select 2 ^ $1",
+          "query_argument": 2,
+          "queries_in_flight": 1,
+          "timed_pool_creation": false,
+          "timed_pool_close": true,
+          "pool_acquisitions": 1999,
+          "pool_releases": 1999,
+          "whole_run_s": 1.8,
+          "whole_run_ms_per_iteration": 0.9
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/329#issuecomment-407083528",
+          "sample_kind": "Maintainer laptop, same serial query loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "event_loop": "asyncio",
+          "inside_pool_scope": "one checkout per query",
+          "outside_pool_scope": "one checkout for the loop",
+          "per_query_checkout_run_s": 0.66,
+          "single_checkout_run_s": 0.13,
+          "ratio_of_published_times": 5.08,
+          "reset_phase_only_time_s": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/329#issuecomment-407083528",
+          "sample_kind": "Maintainer laptop, same serial query loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "event_loop": "uvloop",
+          "inside_pool_scope": "one checkout per query",
+          "outside_pool_scope": "one checkout for the loop",
+          "per_query_checkout_run_s": 0.47,
+          "single_checkout_run_s": 0.11,
+          "ratio_of_published_times": 4.27,
+          "reset_phase_only_time_s": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/329#issuecomment-407282955",
+          "sample_kind": "Maintainer benchmark change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "same_original_code_except_pool_scope": true,
+          "explanation": "Returning a connection performs resource and session cleanup."
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/329#issuecomment-407282955",
+          "sample_kind": "Separate longer serial comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_iterations": 3999,
+          "pool_checkout_per_run": 1,
+          "asyncpg_uvloop_s": 0.191,
+          "psycopg2_s": 0.217,
+          "asyncpg_pool_close_in_timer": true,
+          "psycopg2_pool_close_in_timer": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/issues/329#issuecomment-407315141",
+          "sample_kind": "Reporter follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "faster_after_moving_checkout_outside": true,
+          "matched_maintainer_absolute_times": false,
+          "reported_after_change_s": null
+        },
+        {
+          "id": 7,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L757-L767",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Entering the context acquires the connection. Leaving the context awaits its return to the pool."
+        },
+        {
+          "id": 8,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L583-L587",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Each checkout takes a holder from the queue and awaits its acquire method."
+        },
+        {
+          "id": 9,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L636-L643",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Pool release waits for the holder to finish returning the connection."
+        },
+        {
+          "id": 10,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L194-L205",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A live holder on the normal return path awaits connection reset."
+        },
+        {
+          "id": 11,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L216-L221",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The holder becomes free after reset succeeds."
+        },
+        {
+          "id": 12,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L286-L291",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The proxy is detached and the holder returns to the pool queue."
+        },
+        {
+          "id": 13,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1062-L1067",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Reset clears listeners and obtains the session cleanup SQL."
+        },
+        {
+          "id": 14,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1080-L1081",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "For nonempty cleanup SQL, reset awaits database execution."
+        },
+        {
+          "id": 15,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1247-L1258",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reset SQL includes releasing advisory locks and closing cursors when supported."
+        },
+        {
+          "id": 16,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L1268-L1275",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Session settings are reset when supported and the SQL is cached."
+        },
+        {
+          "id": 17,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/connection.py#L269-L274",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The argument-free execute path awaits the protocol query."
+        },
+        {
+          "id": 18,
+          "source": "MagicStack/asyncpg/blob/d2308e84254b0c301157527b50b835b8615c6d83/asyncpg/pool.py#L671-L677",
+          "sample_kind": "asyncpg v0.17.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The close included in the original timer waits for holders to return and connections to close."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 18,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original 1.8 s includes pool shutdown. The paired measurements are from the maintainer’s laptop and the reporter gave no matched post-change timing. The timings combine checkout, return, reset and other loop costs. Per-phase latency and a timing trace are unavailable. No local database benchmark was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/329#issuecomment-407083528": "c08720ad885895c61ae2fde331b9eb9c604ae2d2e27a4c9638d89fcbbe59d923",
+    "https://github.com/MagicStack/asyncpg/issues/329#issuecomment-407282955": "8c91a3a53684055873a9303473f75913e8db79334ec85d0f54c6d40993088114",
+    "https://github.com/MagicStack/asyncpg/issues/329#issuecomment-407315141": "af6abebba5b067c6eb06fd22170dd4f716c0e4c660bde108ee711fb6dc3f9040"
+  },
+  "discussion_coverage": {
+    "captured_comments": 10,
+    "upstream_comment_count": 10
+  },
+  "source_versions": {
+    "asyncpg v0.17.0": "d2308e84254b0c301157527b50b835b8615c6d83"
+  }
+}
