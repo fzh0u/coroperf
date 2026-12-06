@@ -1,0 +1,107 @@
+{
+  "checked_at": "2026-12-06T01:59:13.970523+00:00",
+  "discovery_issue_id": "tikv--tikv--11148",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The issue describes optimistic transactions waiting for lock expiry even when the timestamp ordering already determines a write conflict. It gives three seconds as a typical lock lifetime. The earlier client collected the locks for resolution and could back off while they remained valid. Merged client-go PR #367 checks for a newer lock during optimistic prewrite and returns the conflict immediately in that case. The discussion provides no measured latency distribution or post-change timing.",
+    "zh-CN": "乐观事务预写遇到时间戳更新的锁时，已经可以判定写冲突。旧客户端仍交给锁解析器处理，锁未过期时可能退避等待。条目用典型的 3 秒锁有效期解释这段等待。已合入的 client-go PR #367 在乐观预写阶段检查时间戳，符合条件时立即返回冲突。上游未提供实际延迟分布或改动后的计时。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/11148",
+  "source_issue_body_sha256": "6aee57f09f5ff8c1e3c3f748974e33a47168d7313409fbdc890cbcfb7ac2b1b3",
+  "upstream_state": "open",
+  "upstream_updated_at": "2021-11-15T07:13:24Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original explanation and the change to the Go client agree on why waiting can be avoided for this timestamp ordering.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tikv/client-go/blob/5ae005dac331d660207e09849fed69a799a1365a/txnkv/transaction/prewrite.go#L329-L342",
+      "file_sha256": "f3dd570906a454abd1a8ef5a190cf8067751f9bf45e20a92e7124f2f6d306917",
+      "scope": "The previous optimistic prewrite path gathered locks for resolution, with a backoff bounded by the reported remaining expiry."
+    },
+    {
+      "url": "https://github.com/tikv/client-go/blob/6ac6a8daf2f8b73b9e2d95fa4058033408e065a6/txnkv/transaction/prewrite.go#L333-L344",
+      "file_sha256": "a0c3e9bf01b910e0e2be169547e5273db02ab91752c114975b7a9b6efd3d228d",
+      "scope": "The changed optimistic prewrite path returns a write conflict immediately when it encounters a lock with a later transaction timestamp."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "TiKV optimistic transactions and the Go client prewrite path",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/11148",
+          "sample_kind": "Typical lock lifetime used to explain the delay",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_typical_lock_ttl_s": 3,
+          "measured_latency_sample_count": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tikv/client-go/blob/5ae005dac331d660207e09849fed69a799a1365a/txnkv/transaction/prewrite.go#L329-L342",
+          "sample_kind": "Client path before the change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "resolves_encountered_locks_before_retry": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tikv/tikv/issues/11148#issuecomment-962783910",
+          "sample_kind": "Scope of the early-abort proposal",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "applies_when_other_start_ts_is_larger": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tikv/tikv/issues/11148#issuecomment-960493930",
+          "sample_kind": "Related client change cited by the issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_go_pr_number": 367
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tikv/client-go/blob/6ac6a8daf2f8b73b9e2d95fa4058033408e065a6/txnkv/transaction/prewrite.go#L333-L344",
+          "sample_kind": "Merged client conflict check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns_conflict_before_lock_resolution": true,
+          "optimistic_transactions_only": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Three seconds is the typical lock lifetime described by the issue. Individual transaction timings and a workload speedup were not reported.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/11148#issuecomment-962783910": "589dca9ea5b1bd7f90109cdb032bbcd9bab3ec2ee0478fd4dd70acbbce2cab9e",
+    "https://github.com/tikv/tikv/issues/11148#issuecomment-960493930": "c64c10f87503f8ef2eede4d219cba8e860a3d4986c9eb02cde1aa513d6a99eaa"
+  },
+  "discussion_coverage": {
+    "captured_comments": 13,
+    "upstream_comment_count": 13
+  },
+  "source_versions": {
+    "parent of client-go PR 367": "5ae005dac331d660207e09849fed69a799a1365a",
+    "merged client-go PR 367": "6ac6a8daf2f8b73b9e2d95fa4058033408e065a6"
+  },
+  "upstream_related_pr": "https://github.com/tikv/client-go/pull/367"
+}
