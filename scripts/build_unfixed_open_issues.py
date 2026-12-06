@@ -90,7 +90,7 @@ def render(legacy_html, data, language, history):
           <td><p>{text('symptom')}</p><p><strong>{tr('Public input', '公开输入')}</strong>: {text('input')}</p>
             <p><strong>{tr('Open question', '待定位问题')}</strong>: {text('question')}</p>
             <p>{text('contribution')}</p></td>
-          <td><span class="review-status">{tr('Open · no matching repair or PR found', 'Open · 未发现对应修复或 PR')}</span>
+          <td><span class="review-status">{tr('Open · no targeted repair identified', 'Open · 未发现针对性修复')}</span>
             <p>{text('environment')}</p><p>{text('admission_gap')}</p>
             <details><summary>{tr('Review evidence', '核对依据')}</summary>
               <p>{text('pr_review')}</p><p>{tr('Full discussion checked', '完整讨论核对于')}: {e(row['source_checked_at'])}</p>
