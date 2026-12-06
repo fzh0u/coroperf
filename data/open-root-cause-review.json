@@ -36,6 +36,65 @@
   },
   "candidates": [
     {
+      "id": "kollaborai--kollab--1393",
+      "reference": "kollaborai/kollab #1393",
+      "language": "Python / asyncio / pytest-xdist",
+      "url": "https://github.com/kollaborai/kollab/issues/1393",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "local_comparison_only": true,
+      "new_execution": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-11-23T16:11:18Z",
+      "last_source_check": "2026-12-06T14:56:09.719509+00:00",
+      "last_status_check": "2026-12-06T14:52:31.879797+00:00",
+      "tested_at": "2026-12-06T14:56:09.719509+00:00",
+      "prior_candidate_anchor": "unfixed-kollaborai--kollab--1393",
+      "source_review_path": "data/investigations/kollab-1393-async-wait.json",
+      "test_artifacts_path": "data/investigations/kollab-1393-async-wait.zip",
+      "question": {
+        "en": "Which wait accounts for local latency, and which deadline expired in CI?",
+        "zh-CN": "本地延迟主要花在哪一段等待，CI 当时又是哪一个定时器到期？"
+      },
+      "known": {
+        "en": "The jade CI shard failed on 945e495c. The reporter named this test, recorded a 1.73 s call and reported an asyncio timeout. The public job metadata confirms the failed unit-test step. The available check annotation gives only exit code 1. The original traceback did not identify a timer in the material available for review.",
+        "zh-CN": "jade CI 分片在 945e495c 失败。报告者给出了测试名、1.73 秒的调用耗时和 asyncio 超时。公开任务元数据确认单测步骤失败，检查注释只给出退出码 1。可核对的材料中缺少能识别具体定时器的原始失败栈。"
+      },
+      "diagnosis_result": {
+        "en": "The final one-second wait took 231–257 ms in 25 measured executions. The test awaited a call task that was already inside wait_for_return. In ten direct measurements its inner asyncio.wait had a 250 ms timeout. It returned after 250–267 ms with zero completed and one pending future. The call task then finished. This accounts for the normal quarter-second wait. The CI timeout remains unresolved.",
+        "zh-CN": "25 次分段计时中，最后一段一秒等待实际用了 231–257 毫秒。测试开始等待时，调用任务已经进入 wait_for_return。10 次直接计时均看到其内部 asyncio.wait 设置了 250 毫秒期限，在 250–267 毫秒后返回，返回时 0 个 future 已完成、1 个仍待处理，随后调用任务结束。这解释了正常路径上约四分之一秒的等待。CI 偶发超时仍待定位。"
+      },
+      "coroperf_addition": {
+        "en": "All four single-interpreter CoroPerf captures link the test task to its child call task. During the final wait, each graph sampled the test in wait_for and the child in wait_for_return at the inner asyncio.wait 42–49 times each. The captures adopted the fixture task before the test and preserved the task lifecycle counts through the snapshot.",
+        "zh-CN": "4 份单解释器 CoroPerf 轨迹均将测试任务关联到它创建的调用任务。在最后一段等待中，每份轨迹分别有 42–49 个快照显示测试停在 wait_for，同时子任务停在 wait_for_return 内的 asyncio.wait。采集在测试开始前接入，已有夹具任务单独计数，各轨迹的任务数均能与结束快照对齐。"
+      },
+      "validation": {
+        "en": "The unchanged upstream node passed 41/41 times on Linux / CPython 3.14.6, including 16 executions without probes. JUnit call durations were 0.279–0.556 s. Three batches ran eight xdist workers plus two CPU-bound processes on one logical CPU, and all 24 executions passed. In the 25 phase logs, the two setup waits took 11.0–105.5 ms and 0.2–36.4 ms respectively. Neither setup timer nor the completion deadline fired.",
+        "zh-CN": "Linux / CPython 3.14.6 上以原测试和原断言执行 41 次，全部通过，其中 16 次未启用探针。JUnit 调用耗时为 0.279–0.556 秒。三批各用 8 个 xdist worker 加 2 个计算进程共用一个逻辑 CPU，24 次均通过。25 份阶段记录中，两段准备等待分别耗时 11.0–105.5 毫秒和 0.2–36.4 毫秒。两个准备定时器及最终等待的定时器均未触发。"
+      },
+      "limits": {
+        "en": "The local target used its original in-process fixtures and locked dependencies. The CI shard used xdist load distribution across multiple files. Local comparisons exercised only the named node, with load distribution in one control and each distribution to repeat the node. The CI runner's exact Python patch, concurrent load and failing stack were unavailable.",
+        "zh-CN": "本地使用原有进程内夹具及锁定依赖。CI 以 xdist 的 load 模式分配多个测试文件。本地仅选报告中的用例，一组对照采用 load，重复执行则采用 each。原 CI 的 Python 补丁版本、当时的并行负载和失败栈未知。"
+      },
+      "patch": {
+        "en": "The issue remains open. The test, its setup-wait helper and wait_for_return have identical function syntax trees at the reported commit and the checked default-branch tip 8d8db562. The review found no validated fix for the intermittent timeout.",
+        "zh-CN": "上游 issue 仍开放。报告提交与本次核对的默认分支 8d8db562 上，测试函数、准备等待辅助函数及 wait_for_return 的语法树一致。所查材料中尚无经验证的超时修复。"
+      },
+      "required_evidence": {
+        "en": "The next failing job needs a traceback naming the expired timer and a timestamp for its callback. A concurrent snapshot of the call task would distinguish a late poll from a setup wait or another nested timeout.",
+        "zh-CN": "需要下一次失败时的定时器回调时间、指向触发位置的异常栈，以及同一时刻调用任务的快照，才能区分轮询延迟、准备阶段超时和其他嵌套超时。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare both setup intervals and the final wait with the measured local windows. If the final wait expires, inspect whether its child ran again after its inner timer became due.",
+        "zh-CN": "对照本地计时检查两段准备等待和最后的收尾等待。若最后一段超时，再核对内层定时器到期后子任务何时重新获得调度。"
+      },
+      "first_step": {
+        "en": "The normal polling delay is measured. A failing CI trace is still needed to attribute the reported timeout.",
+        "zh-CN": "已测得正常轮询延迟。原 CI 超时仍需失败轨迹确认。"
+      }
+    },
+    {
       "id": "pixelg--replay-crate--350",
       "reference": "pixelg/replay-crate #350",
       "language": "Node.js / Vitest / PGlite",
