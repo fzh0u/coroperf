@@ -733,11 +733,11 @@
       "root_cause_confirmed": false,
       "new_execution": false,
       "upstream_state": "open",
-      "upstream_comment_count": 1,
-      "last_upstream_activity": "2026-12-03T20:00:40Z",
-      "last_source_check": "2026-12-05T01:07:28.585106+00:00",
-      "source_review_path": "data/investigations/repowire-825-replay-read-timing.json",
-      "upstream_follow_up_url": "https://github.com/prassanna-ravishankar/repowire/commit/0f2a9f0cdf040911458fab2fd88a94c6618ba350",
+      "upstream_comment_count": 2,
+      "last_upstream_activity": "2026-12-05T01:23:50Z",
+      "last_source_check": "2026-12-06T10:21:05.284425+00:00",
+      "source_review_path": "data/investigations/repowire-825-handler-join-and-merge-ci.json",
+      "upstream_follow_up_url": "https://github.com/prassanna-ravishankar/repowire/issues/825#issuecomment-7429236590",
       "question": {
         "en": "Which read deadline applied in the original CI failure, and did the later local failure have the same cause?",
         "zh-CN": "原 CI 失败对应哪个读取期限？后来的本地失败能否归为同一原因？"
@@ -751,20 +751,20 @@
         "zh-CN": "原 CI 版本为整个收集过程设置 5 秒期限，每次读取另有 400 毫秒期限。读取遇到任何错误都会返回已收集的列表。400 毫秒到期与报告的 0.56 秒耗时相容，但原代码丢弃了错误，无法证实。等待指定数量、最长 15 秒的实现是在紧接着的下一次提交中引入的。"
       },
       "offline_review_result": {
-        "en": "CoroPerf aligned the 63 s vet, build and race-test step with the source history. The commit that changed the read policy directly follows the failed check revision and was recorded 64 s after the step ended. The later local run has no recorded revision or read-error value.",
-        "zh-CN": "CoroPerf 对齐了 CI 时间戳和提交历史。静态检查、构建及竞态测试合计用时 63 秒。修改读取策略的提交直接承接失败版本，提交时间在该步骤结束后 64 秒。本地那次失败未记录精确版本或读取错误值。"
+        "en": "CoroPerf retained the original 0.56 s whole-test failure alongside the focused package timing and four job outcomes for the exact merge revision. In that main run the Go job failed and the web, channel and image jobs passed. No per-read timing was published.",
+        "zh-CN": "CoroPerf 分别记录了原失败用例的 0.56 秒、定向测试整组耗时，以及合并提交的四个 CI 任务结果。其中 Go 任务失败，web、channel、image 通过。没有单次读取的实测耗时。"
       },
       "source_review_result": {
-        "en": "A later test change logs the read error. Its cleanup also waits for replay handlers before closing the store. This addresses the separate closed-store message seen after the assertion.",
-        "zh-CN": "后续版本给读取错误加了日志，测试清理也会等处理任务退出后再关闭存储。后者针对的是断言失败之后出现的存储已关闭消息。"
+        "en": "The merged collector records the read error, parent context error, socket close status and elapsed time. Its one-second quiet check accepts only expiry of that read deadline while the parent is live. The two-delivery read uses the 15 s parent budget.",
+        "zh-CN": "合入后的收集器记录读取错误、父 context 错误、连接关闭状态及耗时。预期无投递时，只有 1 秒读取期限到期且父 context 仍有效才算通过。等待两条投递时使用父 context 的 15 秒期限。"
       },
       "validation": {
-        "en": "The source attached to the failed Go check puts the assertion at line 109, as reported. The direct successor uses the overall deadline when waiting for two deliveries.",
-        "zh-CN": "失败 Go 检查对应源码的断言位于第 109 行，与报告一致。紧随其后的提交在等待两条投递时使用整体期限。"
+        "en": "Upstream reported one focused race run covering the original parking test and eight fixture tests in 4.431 s. The merge commit’s main CI failed at the Go vet, build and race-test step. Its public summary does not identify a failing test.",
+        "zh-CN": "上游报告一次定向竞态检测运行通过，覆盖原暂存用例和 8 个测试辅助逻辑用例，整组用时 4.431 秒。合并提交的主分支 CI 在 Go 静态检查、构建与竞态测试步骤失败，公开摘要未指明失败用例。"
       },
       "patch": {
-        "en": "The issue remains open. The author reported 600 additional targeted passes without recovering the original read error.",
-        "zh-CN": "此 issue 仍开放。作者随后报告定向运行又通过了 600 次，原始读取错误仍未知。"
+        "en": "PR 930 merged three test files. Each connection joins its handler before the test checks the physical queue and the parked row. The join can report a timeout after 5 s. The original short read remains unexplained.",
+        "zh-CN": "PR #930 已合入，共修改三个测试文件。测试等待该连接的处理协程退出，再核验两条普通投递已出队、暂存记录仍在。等待处理协程退出的期限为 5 秒。原始读取为何提前结束仍未确定。"
       },
       "required_evidence": {
         "en": "The read error on the failing iteration, its timestamp, the previous successful read time and the revision of that run.",
@@ -779,14 +779,21 @@
         "zh-CN": "核对当次读取是否达到自身期限，或是否返回了其他连接错误。"
       },
       "limits": {
-        "en": "The reported 0.56 s covers the test, not an individual read. No original error or measured gap between deliveries establishes the cause.",
-        "zh-CN": "0.56 秒是报告中的测试耗时。原始错误值和两次投递之间的实测间隔均缺失，底层原因仍未确认。"
+        "en": "The three changed files are tests. The original reader discarded its error. The main CI step result does not establish that the original missing delivery recurred.",
+        "zh-CN": "此次改动限于测试。原收集器已丢弃读取错误，合并后 CI 的步骤级结果也不足以确认同一投递再次缺失。"
       },
       "first_step": {
-        "en": "Match the first recorded read error to the revision and its active timer.",
-        "zh-CN": "将第一条读取错误与运行版本及生效的计时器对应起来。"
+        "en": "Capture the new read diagnostic if the original one-of-two delivery assertion recurs.",
+        "zh-CN": "若再次只收到两条投递中的一条，核对新收集器记录的读取错误、关闭状态和耗时。"
       },
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "last_status_check": "2026-12-06T10:21:05.284425+00:00",
+      "status_check_method": "GitHub issue page",
+      "upstream_pull_request": "https://github.com/prassanna-ravishankar/repowire/pull/930",
+      "upstream_pr_status": {
+        "status": "merged",
+        "merged": true,
+        "checked_at": "2026-12-06T10:21:05.284425+00:00"
+      }
     },
     {
       "id": "diffplug--dormouse--2047",
