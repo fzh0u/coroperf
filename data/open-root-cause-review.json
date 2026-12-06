@@ -662,59 +662,67 @@
       "new_execution": false,
       "upstream_state": "open",
       "upstream_comment_count": 1,
-      "last_upstream_activity": "2026-12-04T07:15:19Z",
-      "last_source_check": "2026-12-05T01:11:32.944988+00:00",
-      "source_review_path": "data/investigations/kube-agents-8150-consumer-deadline.json",
-      "upstream_follow_up_url": "https://github.com/gke-labs/kube-agents/issues/8150#issuecomment-7404455124",
+      "last_upstream_activity": "2026-12-05T04:08:48Z",
+      "last_source_check": "2026-12-06T10:15:44.854712+00:00",
+      "source_review_path": "data/investigations/kube-agents-8150-reconnect-bind-window.json",
+      "upstream_follow_up_url": "https://github.com/gke-labs/kube-agents/pull/8354",
       "question": {
-        "en": "Which wait returned the error, and how much of the 10.15 s test could have elapsed after its fixed pause?",
-        "zh-CN": "错误来自哪段等待？10.15 秒的整项测试中，固定等待之后最多还剩多少时间？"
+        "en": "Why did a consumer bind return a deadline error just after reconnecting?",
+        "zh-CN": "为什么重连后消费者绑定立即返回截止时间错误？"
       },
       "known": {
-        "en": "The first CI report gives 10.15 s for the full test and a consumer deadline error at line 414. A second PR reported the same failure without an individual test duration.",
-        "zh-CN": "第一份 CI 报告记录整项测试用时 10.15 秒，在第 414 行收到消费者操作的截止时间错误。另一份 PR 报告了同样的失败，没有给出单项耗时。"
+        "en": "The original CI failure took 10.15 s for the whole test. The subscription goroutine sent the consumer API error to the test. A second CI run reported the same error.",
+        "zh-CN": "首次 CI 失败的整项测试用时 10.15 秒。测试收到订阅协程返回的消费者 API 错误。另一轮 CI 也报告了相同错误。"
       },
       "diagnosis_result": {
-        "en": "Line 414 receives the error returned by the subscription goroutine. In this test configuration the message comes from the consumer create-or-update call. The separate 20 s test guard has a different error. A 7 s sleep already accounts for most of the 10.15 s test, leaving at most about 3.15 s for everything after it.",
-        "zh-CN": "第 414 行收到的是订阅协程返回的错误。按该测试的配置，报错来自创建或更新消费者的调用。测试外层的 20 秒计时器有独立的报错文案。10.15 秒总耗时中包含一次 7 秒休眠，因此休眠后的全部步骤合计至多约 3.15 秒。"
+        "en": "The original test allowed 50 ms for bind retries. A consumer call could spend 5 s waiting for JetStream during the outage. If the client reconnected just before the error was classified, the retry loop saw a connected client, kept the expired deadline and returned the error.",
+        "zh-CN": "旧测试给绑定重试留了 50 毫秒。断线前后，一次消费者 API 调用可等待 JetStream 达 5 秒。如果在判定调用超时前刚刚重连，重试循环看到连接已恢复，就沿用已经过期的截止时间并返回错误。"
       },
       "offline_review_result": {
-        "en": "CoroPerf aligned the two reports with the CI module steps. Those steps failed after 12 min 38 s and 12 min 41 s. Both revisions have identical test and client files. Only the first report gives the named test’s elapsed time.",
-        "zh-CN": "CoroPerf 将两份报告与 CI 模块测试步骤对应起来，两个步骤分别用时 12 分 38 秒和 12 分 41 秒。两次提交的测试文件及客户端文件一致。只有第一份报告给出了该项测试的耗时。"
+        "en": "CoroPerf aligned the CI failure, the two test configurations and the reported controls. No failure occurred in 20 load runs or 96 instrumented runs. The PR author then forced a reconnect immediately before classification. The old settings returned the CI error and the new settings bound on the next attempt.",
+        "zh-CN": "CoroPerf 核对了 CI 错误、两版测试参数和上游对照。20 次压力运行和 96 次带观测的运行均未触发错误。PR 作者随后控制重连发生在判定前，旧配置出现了与 CI 相同的错误，新配置在下一次尝试中绑定成功。"
       },
       "source_review_result": {
-        "en": "The subscription’s parent context has no deadline. The locked NATS client applies a 5 s default to an individual consumer API call in that case. The subscription runs concurrently with the test’s 7 s pause, so a request can span both phases.",
-        "zh-CN": "订阅的父 context 没有截止时间。锁定版本的 NATS 客户端在这种情况下给单次消费者 API 调用设置 5 秒默认期限。订阅协程与测试的 7 秒休眠并行，单次请求可以跨越这两个阶段。"
+        "en": "The failed revision checks the connection state after the bind attempt returns. Only a recognized wait resets the deadline. The production window is 45 s. PR 8354 changes the test window to 8 s and the simulated outage from 7 to 12 s.",
+        "zh-CN": "失败版本在绑定调用返回后检查连接状态。只有被识别为仍需等待的情况才重置截止时间。生产配置的窗口为 45 秒。PR #8354 将测试窗口调到 8 秒，模拟断线从 7 秒延长至 12 秒。"
       },
       "validation": {
-        "en": "The Go module archive for nats.go v1.55.0 matches the original go.sum. Its timeout wrapper preserves an existing caller deadline and otherwise supplies the default.",
-        "zh-CN": "nats.go v1.55.0 模块归档的校验值与原始 go.sum 一致。其超时包装函数会保留调用方已有的截止时间，缺省时才设置默认值。"
+        "en": "The PR reports 10/10 passes under load and 24/24 in an independent review. A negative control that counted disconnected attempts returned early during the outage in 11/11 trials.",
+        "zh-CN": "PR 记录修改后压力测试 10/10 通过，独立复核 24/24 通过。另一个对照把断线中的尝试计入窗口，11/11 次均在断线期间提前返回。"
       },
       "patch": {
-        "en": "The issue remains open. The two reports do not include a repair comparison.",
-        "zh-CN": "此 issue 仍开放，两份失败报告没有给出修复前后的对照。"
+        "en": "Open PR 8354 changes only the test file. It adds a check that the production window exceeds the sum of the retry backoff cap and JetStream API timeout.",
+        "zh-CN": "PR #8354 仍开放，仅修改测试文件。新增检查要求生产绑定窗口长于重试退避上限与 JetStream API 超时之和。"
       },
       "required_evidence": {
-        "en": "Start, deadline and completion of the consumer API attempt that returned the error, linked to the subscription result and connection-ready event.",
-        "zh-CN": "需要返回错误的那次消费者 API 调用的开始、截止及完成时间，并与订阅结果和连接就绪事件对应。"
+        "en": "Exact reconstruction of either CI run would require the bind start, reconnect and failure-classification timestamps.",
+        "zh-CN": "要还原某次 CI 失败的实际顺序，仍需该次绑定开始、重连和错误分类的时间戳。"
       },
       "coroperf_addition": {
-        "en": "Align each attempt’s lifetime with the client’s ready event and the result the test received.",
-        "zh-CN": "将每次尝试的起止时间、客户端就绪和测试收到结果的时刻对齐。"
+        "en": "Compare the reported controls with the retry-window reset and expiry branches in the failing revision.",
+        "zh-CN": "将上游时序对照与失败版本的截止时间重置、到期返回两个分支对应。"
       },
       "diagnosis_plan": {
-        "en": "Determine which attempt returned the error and whether it began before the connection was ready.",
-        "zh-CN": "确定哪一次尝试返回错误，以及该次调用是否早于连接就绪。"
+        "en": "The forced ordering isolates retry-window expiry. The original CI artifacts expose only the returned error and the test duration.",
+        "zh-CN": "上游通过控制事件顺序定位了重试窗口到期。原始 CI 材料只给出了返回的错误和整项测试耗时。"
       },
       "limits": {
-        "en": "The first test duration is rounded and includes setup and cleanup. No per-attempt trace identifies the operation that consumed the request budget.",
-        "zh-CN": "第一份报告的总耗时经过舍入，包含准备和清理阶段。缺少逐次尝试的轨迹，尚无法定位哪项内部操作消耗了请求预算。"
+        "en": "The timing hook was local to the PR author. The exact ordering in the original CI runs was not captured. CoroPerf reviewed the existing measurements and source without a local workload run.",
+        "zh-CN": "控制重连时序的钩子仅在 PR 作者本地使用。原始 CI 缺少逐次事件的时间记录。本次使用 CoroPerf 离线核查已有测量和源码，未在本地运行该工作负载。"
       },
       "first_step": {
-        "en": "Find the failing consumer attempt’s start and end on the same timeline as the test result.",
-        "zh-CN": "在同一时间线上对应失败的消费者调用起止和测试收到结果的时刻。"
+        "en": "Track the test-only fix in PR 8354.",
+        "zh-CN": "跟踪 PR #8354 的测试修复。"
       },
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "upstream_cause_identified": true,
+      "last_status_check": "2026-12-06T10:15:44.854712+00:00",
+      "status_check_method": "GitHub issue page and linked pull request",
+      "upstream_pull_request": "https://github.com/gke-labs/kube-agents/pull/8354",
+      "upstream_pr_status": {
+        "status": "open",
+        "checked_at": "2026-12-06T10:15:44.854712+00:00",
+        "merged": false
+      }
     },
     {
       "id": "prassanna-ravishankar--repowire--825",
