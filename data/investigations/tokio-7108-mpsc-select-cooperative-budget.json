@@ -1,0 +1,251 @@
+{
+  "checked_at": "2026-12-06T06:20:01.285982+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--7108",
+  "source_discovery_commit": "65c6d64f82734a45a1327fd2d5f61e92c3d230ed",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On Tokio 1.43.0 the reporter received 128 messages on a channel with capacity two. Each successful receive used one unit of the task’s cooperative budget. Once all 128 were spent, the receiver returned Pending, but another branch was always ready, so the enclosing loop kept running without yielding to renew the budget. Tokio 1.44.0 includes PR 7164, which checks the budget before select! polls its branches. Its regression test expects 128 ready polls followed by a pending poll. The original log has no elapsed time, and the change covers select!; the reporter also mentioned a hand-written polling loop.",
+    "zh-CN": "在 Tokio 1.43.0 上，报告者从容量为 2 的通道连续收到了 128 条消息。每次成功接收消耗一份协作调度预算。128 份预算用尽后，接收分支返回 Pending，但另一个分支始终就绪，外层循环继续执行，任务无法交还执行权以获得新预算。Tokio 1.44.0 合入的修复 #7164 让 select! 在轮询分支前先检查预算。回归测试要求前 128 次轮询就绪，第 129 次返回 Pending。原日志未记录停顿时长，修复范围为 select! 宏；报告者还提到过手写轮询循环。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/7108",
+  "source_issue_body_sha256": "b1bf852b85220ef6bb5ec7b3b3ac2fbe1039eedd809bf061448e39738573d398",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-01-29T23:10:09Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The 128 receives in the reporter’s log agree with the versioned receiver and budget implementation, the maintainer’s diagnosis and the boundary asserted by the upstream regression test.",
+  "source_lines": [
+    {
+      "url": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/runtime/coop.rs#L54-L57",
+      "file_sha256": "4692f354c1ab4f4d3a3cf463cc4c1f805f0fe50138db6db792c9c9464ced0738",
+      "scope": "The task starts with a cooperative budget of 128 operations."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/runtime/coop.rs#L69-L74",
+      "file_sha256": "4692f354c1ab4f4d3a3cf463cc4c1f805f0fe50138db6db792c9c9464ced0738",
+      "scope": "The runtime installs a fresh initial budget when it enters a new budgeted execution scope."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/sync/mpsc/chan.rs#L288-L296",
+      "file_sha256": "1c0e2d863b1d121a5d696e25fba8b9184dcccf377be9121202c3b548044837fd",
+      "scope": "The receiver checks the cooperative budget before it can read the next channel item."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/sync/mpsc/chan.rs#L301-L307",
+      "file_sha256": "1c0e2d863b1d121a5d696e25fba8b9184dcccf377be9121202c3b548044837fd",
+      "scope": "A successful receive commits the budget charge and returns the value."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/runtime/coop.rs#L183-L198",
+      "file_sha256": "4692f354c1ab4f4d3a3cf463cc4c1f805f0fe50138db6db792c9c9464ced0738",
+      "scope": "When no budget remains the cooperation check requests another poll and reports Pending."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/macros/select.rs#L555-L566",
+      "file_sha256": "16b6567bcf130d54eb88bba84c2fa44ad5486d6538d2c8e280f634ea78513a09",
+      "scope": "The 1.43.0 macro continues checking other branches after one reports Pending."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/macros/select.rs#L573-L581",
+      "file_sha256": "16b6567bcf130d54eb88bba84c2fa44ad5486d6538d2c8e280f634ea78513a09",
+      "scope": "A different ready branch can complete this invocation of the older macro."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/0284d1b5c8ea5aff5b30c254200fb0a46c21d67c/tokio/src/macros/select.rs#L662-L670",
+      "file_sha256": "db5328e1e109bce7b1e1556aeb1b9a1141892dc70cea02deef5aefc63722dd9c",
+      "scope": "The merged macro checks the budget before it polls any branch."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/0284d1b5c8ea5aff5b30c254200fb0a46c21d67c/tokio/src/task/coop/mod.rs#L319-L327",
+      "file_sha256": "109f86967e708d0249b14673f58360885cb8eaff3017ea51d4a5401e604e5a0b",
+      "scope": "When the budget is exhausted, the new check registers the waker and returns Pending."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/0284d1b5c8ea5aff5b30c254200fb0a46c21d67c/tokio/tests/macros_select.rs#L720-L732",
+      "file_sha256": "bba8a4d790ce01e4240c87b7bc36139b44e424f6f4195d12a777de546ef65ebf",
+      "scope": "The regression test pairs a budget-consuming branch with an always-ready branch."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/0284d1b5c8ea5aff5b30c254200fb0a46c21d67c/tokio/tests/macros_select.rs#L735-L742",
+      "file_sha256": "bba8a4d790ce01e4240c87b7bc36139b44e424f6f4195d12a777de546ef65ebf",
+      "scope": "The regression test requires 128 ready polls followed by one pending poll."
+    },
+    {
+      "url": "tokio-rs/tokio/blob/8182ecf2628d5e80dac52b8ed1ea466dbb0925b9/tokio/CHANGELOG.md#L27-L31",
+      "file_sha256": "462c37753adc081301e73e821d9f39e5808090cab9bfd8996da7d66f60ac15da",
+      "scope": "The 1.44.0 changelog includes the budget-aware select change from PR 7164."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 1.43.0 on RHEL 8 x86_64, compared with the merged select change and Tokio 1.44.0 release notes",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/7108",
+          "sample_kind": "Reporter’s bounded MPSC channel",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokio": "1.43.0",
+          "platform": "RHEL 8 x86_64",
+          "channel_capacity": 2,
+          "always_ready_branch": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/7108",
+          "sample_kind": "Reporter’s abbreviated receive log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_value": 0,
+          "last_value": 127,
+          "successful_receives_reported": 128,
+          "full_log": false,
+          "elapsed_time_measured": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/7108#issuecomment-2599687535",
+          "sample_kind": "Maintainer’s cooperative scheduling diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "receiver_pending_until_task_yields": true
+        },
+        {
+          "id": 4,
+          "source": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/runtime/coop.rs#L54-L57",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The task starts with a cooperative budget of 128 operations."
+        },
+        {
+          "id": 5,
+          "source": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/runtime/coop.rs#L69-L74",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The runtime installs a fresh initial budget when it enters a new budgeted execution scope."
+        },
+        {
+          "id": 6,
+          "source": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/sync/mpsc/chan.rs#L288-L296",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The receiver checks the cooperative budget before it can read the next channel item."
+        },
+        {
+          "id": 7,
+          "source": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/sync/mpsc/chan.rs#L301-L307",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A successful receive commits the budget charge and returns the value."
+        },
+        {
+          "id": 8,
+          "source": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/runtime/coop.rs#L183-L198",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "When no budget remains the cooperation check requests another poll and reports Pending."
+        },
+        {
+          "id": 9,
+          "source": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/macros/select.rs#L555-L566",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 1.43.0 macro continues checking other branches after one reports Pending."
+        },
+        {
+          "id": 10,
+          "source": "tokio-rs/tokio/blob/5f3296df77ad594779d1fe1a1583078ca9832daf/tokio/src/macros/select.rs#L573-L581",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A different ready branch can complete this invocation of the older macro."
+        },
+        {
+          "id": 11,
+          "source": "tokio-rs/tokio/blob/0284d1b5c8ea5aff5b30c254200fb0a46c21d67c/tokio/src/macros/select.rs#L662-L670",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged macro checks the budget before it polls any branch."
+        },
+        {
+          "id": 12,
+          "source": "tokio-rs/tokio/blob/0284d1b5c8ea5aff5b30c254200fb0a46c21d67c/tokio/src/task/coop/mod.rs#L319-L327",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "When the budget is exhausted, the new check registers the waker and returns Pending."
+        },
+        {
+          "id": 13,
+          "source": "tokio-rs/tokio/blob/0284d1b5c8ea5aff5b30c254200fb0a46c21d67c/tokio/tests/macros_select.rs#L720-L732",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The regression test pairs a budget-consuming branch with an always-ready branch."
+        },
+        {
+          "id": 14,
+          "source": "tokio-rs/tokio/blob/0284d1b5c8ea5aff5b30c254200fb0a46c21d67c/tokio/tests/macros_select.rs#L735-L742",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The regression test requires 128 ready polls followed by one pending poll."
+        },
+        {
+          "id": 15,
+          "source": "tokio-rs/tokio/blob/8182ecf2628d5e80dac52b8ed1ea466dbb0925b9/tokio/CHANGELOG.md#L27-L31",
+          "sample_kind": "Pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 1.44.0 changelog includes the budget-aware select change from PR 7164."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 15,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original log is abbreviated and supplies no timings, task-level trace or post-upgrade run. The select macro fix does not establish the behavior of the separately mentioned custom polling loop. No local application was executed.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/7108#issuecomment-2599687535": "e91aa56c5b801b117bdcb039095258138e2be99e8efec1c0f898e5be7d7f2f6a"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "Tokio 1.43.0": "5f3296df77ad594779d1fe1a1583078ca9832daf",
+    "Merged Tokio PR 7164": "0284d1b5c8ea5aff5b30c254200fb0a46c21d67c",
+    "Tokio 1.44.0": "8182ecf2628d5e80dac52b8ed1ea466dbb0925b9"
+  }
+}
