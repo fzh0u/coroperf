@@ -1,0 +1,281 @@
+{
+  "checked_at": "2026-12-06T08:01:52.437000+00:00",
+  "discovery_issue_id": "apache--datafusion--19906",
+  "source_discovery_commit": "8afd9d3fb95ac246ae255a16b62755e6526cd457",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The incremental hash-aggregate prototype emits a prefix of the grouping columns per batch. Draining a contiguous vector moves all surviving keys forward. For a nullable primitive column, the implementation also rebuilds the remaining validity entries. These operations recur as each batch is returned. The upstream Q32 profile shows allocation and copying under emit and take_n. In the published partitioned ClickBench comparison Q32 took 1,214.74 ms on main and 11,660.79 ms on the prototype, a 9.60× increase in whole-query time. PR 19562 was closed without merging. The measurement does not give the duration of a single poll.",
+    "zh-CN": "哈希聚合原型每次输出一批分组键，都要把连续向量中剩余的键移到前端。对于可空的原始类型列，它还逐项重建剩余分组的有效位图。批次越多，同一段数据就可能被反复搬移。Q32 的上游剖析在 emit 和 take_n 调用下记录到了分配和复制。分区版 ClickBench 的对照表中，Q32 整体耗时从主分支的 1,214.74 毫秒增至原型的 11,660.79 毫秒，为原来的 9.60 倍。原型 PR #19562 已关闭，未合入。这组查询耗时无法给出单次 poll 的时长。"
+  },
+  "issue": "https://github.com/apache/datafusion/issues/19906",
+  "source_issue_body_sha256": "e482340a45da20257686a4c5cc14a299dae76da6be77dbee38f794204a4d7cec",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-08-27T00:27:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The author’s Q32 profile and the pinned prefix-draining and validity-buffer implementations locate repeated work in incremental emission. The paired table establishes the query-level regression. This case concerns the copying cost of the proposed remedy for the earlier first-output delay.",
+  "source_lines": [
+    {
+      "url": "https://github.com/apache/datafusion/blob/a51e3a079eff3a158e69ca1a6b49b322268a6325/datafusion/physical-plan/src/aggregates/row_hash.rs#L1185-L1192",
+      "file_sha256": "597fe18dc72300fc829f93d7df7487d2b9188522208602377b56a0ea6228de5a",
+      "scope": "The benchmark runner baseline emits all remaining groups on the no-spill path at end of input."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/row_hash.rs#L1211-L1219",
+      "file_sha256": "664f040926ab5c62218c317e900eb34c07258f0b56a095172086143646cfd05b",
+      "scope": "The prototype enters a draining state after exhausting input on the no-spill path."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/row_hash.rs#L887-L893",
+      "file_sha256": "664f040926ab5c62218c317e900eb34c07258f0b56a095172086143646cfd05b",
+      "scope": "The draining poll requests the next batch of groups."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/row_hash.rs#L899-L907",
+      "file_sha256": "664f040926ab5c62218c317e900eb34c07258f0b56a095172086143646cfd05b",
+      "scope": "It returns one batch to its caller and finishes draining once no groups remain."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/row_hash.rs#L1107-L1119",
+      "file_sha256": "664f040926ab5c62218c317e900eb34c07258f0b56a095172086143646cfd05b",
+      "scope": "The aggregate emits its stored grouping keys during that call."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/multi_group_by/mod.rs#L1169-L1176",
+      "file_sha256": "c96883a41c035014f31a7898e227b8dba416e98c208b9e641ccf214629317b8e",
+      "scope": "Multi-column groups take a prefix of at most the batch size from each grouping column."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/multi_group_by/primitive.rs#L38-L48",
+      "file_sha256": "162bed35a93bce3cfe81e53ae80ec6c3de1ffdbbe724ffec96494e13e2f7efca",
+      "scope": "The primitive group column stores its keys in a contiguous vector."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/multi_group_by/primitive.rs#L267-L275",
+      "file_sha256": "162bed35a93bce3cfe81e53ae80ec6c3de1ffdbbe724ffec96494e13e2f7efca",
+      "scope": "Draining a vector prefix produces the next output vector and moves the surviving tail to the front. Nullable columns also call take_n on their validity state."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/null_builder.rs#L75-L86",
+      "file_sha256": "e97fdf213e920627dc9523ddf74081eb85ab5c86c5bd1600def1fc6a99c1b21f",
+      "scope": "The validity builder reconstructs the remaining suffix by visiting its entries one by one."
+    },
+    {
+      "url": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/null_builder.rs#L86-L90",
+      "file_sha256": "e97fdf213e920627dc9523ddf74081eb85ab5c86c5bd1600def1fc6a99c1b21f",
+      "scope": "The builder swaps in that reconstructed suffix and finalizes the validity data for the emitted prefix."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "DataFusion incremental group emission PR 19562 head 224ce3a0. The runner named baseline a51e3a07. The local Q32 comparison labels the baseline main without a revision.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion/issues/19906",
+          "sample_kind": "Epic description of the experimental branch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_approx_high_cardinality_regression_factor": 15,
+          "ratio_scope": "approximation across high-cardinality queries; not the Q32 table result"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion/pull/19562#issuecomment-3712048320",
+          "sample_kind": "Benchmark runner revision announcement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "candidate": "224ce3a011499bb8bf1182ca78a8492cb7fa3e2d",
+          "runner_baseline": "a51e3a079eff3a158e69ca1a6b49b322268a6325",
+          "local_table_baseline_sha_supplied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/apache/datafusion/pull/19562#issuecomment-3716242926",
+          "sample_kind": "Published local ClickBench partitioned comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query": 32,
+          "main_ms": 1214.74,
+          "prototype_ms": 11660.79,
+          "elapsed_ratio": 9.6,
+          "measurement_scope": "whole query"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/apache/datafusion/pull/19562#issuecomment-3728479697",
+          "sample_kind": "Author’s separate Q32 profiling report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_approx_slowdown": 12,
+          "observed_work": [
+            "allocating vectors on emission",
+            "copying null bitmaps"
+          ],
+          "same_run_as_paired_table_established": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/user-attachments/assets/2d34fb7e-f9bd-4b36-8e94-e15a7e0b0ec4",
+          "sample_kind": "Upstream profile screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "worker_label": "tokio-runtime-worker",
+          "filter": "GroupedHashAggregateStream::emit",
+          "equal_width_stacks": true,
+          "visible_symbols": [
+            "GroupedHashAggregateStream::emit",
+            "PrimitiveGroupValueBuilder",
+            "take_n",
+            "MaybeNullBufferBuilder::take_n",
+            "_platform_memmove"
+          ],
+          "per_frame_time_available_from_screenshot": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/apache/datafusion/pull/19562",
+          "sample_kind": "Prototype status",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "state": "closed",
+          "merged": false,
+          "revision": "224ce3a011499bb8bf1182ca78a8492cb7fa3e2d"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/apache/datafusion/blob/a51e3a079eff3a158e69ca1a6b49b322268a6325/datafusion/physical-plan/src/aggregates/row_hash.rs#L1185-L1192",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The benchmark runner baseline emits all remaining groups on the no-spill path at end of input."
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/row_hash.rs#L1211-L1219",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prototype enters a draining state after exhausting input on the no-spill path."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/row_hash.rs#L887-L893",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The draining poll requests the next batch of groups."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/row_hash.rs#L899-L907",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "It returns one batch to its caller and finishes draining once no groups remain."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/row_hash.rs#L1107-L1119",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The aggregate emits its stored grouping keys during that call."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/multi_group_by/mod.rs#L1169-L1176",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Multi-column groups take a prefix of at most the batch size from each grouping column."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/multi_group_by/primitive.rs#L38-L48",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The primitive group column stores its keys in a contiguous vector."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/multi_group_by/primitive.rs#L267-L275",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Draining a vector prefix produces the next output vector and moves the surviving tail to the front. Nullable columns also call take_n on their validity state."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/null_builder.rs#L75-L86",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The validity builder reconstructs the remaining suffix by visiting its entries one by one."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/apache/datafusion/blob/224ce3a011499bb8bf1182ca78a8492cb7fa3e2d/datafusion/physical-plan/src/aggregates/group_values/null_builder.rs#L86-L90",
+          "sample_kind": "Version-pinned DataFusion source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The builder swaps in that reconstructed suffix and finalizes the validity data for the emitted prefix."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The profile screenshot displays equal-width stacks and supplies no exclusive time or byte counts. The 9.60× table result is not a poll duration. The later profile describes a roughly 12× run, and the epic gives an approximate 15× high-cardinality figure. No local benchmark or speedup from chunked storage was measured here.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "PR 19562 head": "224ce3a011499bb8bf1182ca78a8492cb7fa3e2d",
+    "PR benchmark runner baseline": "a51e3a079eff3a158e69ca1a6b49b322268a6325"
+  },
+  "profile_screenshot": {
+    "url": "https://github.com/user-attachments/assets/2d34fb7e-f9bd-4b36-8e94-e15a7e0b0ec4",
+    "sha256": "19cffd4ca9b7b893dd840c17ed037b27145a60dcb647a3d1ca49826887ae24ba",
+    "width": 1906,
+    "height": 542,
+    "format": "PNG"
+  },
+  "benchmark_sources": {
+    "pr": "https://github.com/apache/datafusion/pull/19562",
+    "head": "224ce3a011499bb8bf1182ca78a8492cb7fa3e2d",
+    "merged": false,
+    "original_comments": {
+      "https://github.com/apache/datafusion/pull/19562#issuecomment-3712048320": "9a282f3c158b8d501263772565de0f2ea0229ff25fff4aa692d5bbe111f2b354",
+      "https://github.com/apache/datafusion/pull/19562#issuecomment-3716242926": "a161877d0b5b0a7705119f1fe2b186dc318c799d3f22196cb867e5e027395f08",
+      "https://github.com/apache/datafusion/pull/19562#issuecomment-3728479697": "e3396ba6daabb33431d7289eef66cd3c720197eaf79e5ecb52523c79de3857ba"
+    }
+  }
+}
