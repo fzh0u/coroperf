@@ -2803,26 +2803,26 @@
       "reference": "amin-jalali/termocode #710",
       "url": "https://github.com/amin-jalali/termocode/issues/710",
       "language": "Go",
-      "stage": "follow_up",
-      "root_cause_confirmed": false,
-      "new_execution": false,
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-12-01T21:54:36Z",
-      "last_source_check": "2026-12-04T23:40:47.308303+00:00",
-      "source_review_path": "data/investigations/termocode-710-stall-classification.json",
+      "last_source_check": "2026-12-06T19:07:51.550221+00:00",
+      "source_review_path": "data/investigations/termocode-710-watchdog-snapshot.json",
       "upstream_follow_up_url": "https://github.com/amin-jalali/termocode/actions/runs/46726934352/job/142927428896",
       "question": {
         "en": "Why did the watchdog record a stall for a node whose simulated tool was allowed to keep running?",
         "zh-CN": "测试允许模拟工具长时间运行，看门狗为什么仍将这个节点标记为停滞？"
       },
       "known": {
-        "en": "In the original nightly race-detector job, the second of five repetitions failed at stall_test.go:116. The same test passed all ten repetitions in the next two archived nightly jobs on the same commit.",
-        "zh-CN": "原始夜测启用了 Go 竞态检测器，五次重复中的第 2 次在 stall_test.go:116 失败。在同一提交随后两次夜测的归档中，这项测试十次全部通过。"
+        "en": "The upstream nightly race build counted a stall in one of five runs on commit fd3612a7. The failing test finished in about 0.15 s and reached RunDone. The next two nightly jobs passed the same test ten times on that revision.",
+        "zh-CN": "上游 nightly 在提交 fd3612a7 上启用 Go 竞态检测器，五次中有一次把长工具调用判为停顿。失败测试约用时 0.15 秒，节点重试后整个运行已到达 RunDone。同一提交的后两次 nightly 共十次通过。"
       },
       "diagnosis_result": {
-        "en": "The run had already reached RunDone. The assertion then found a NodeStalled event for node a in the recorded history. In this scheduler a first watchdog stall requeues the node, and a second would fail the run. The observed failure was the unwanted stall classification followed by recovery.",
-        "zh-CN": "运行已到达 RunDone，测试随后才从历史记录中查到节点 a 的 NodeStalled 事件。调度器在看门狗首次判定停滞时会重新排队，第二次才会判整轮失败。这次观察到的是一次不符合预期的停滞判定，随后运行恢复并完成。"
+        "en": "The watchdog reads the last-activity time under a mutex, unlocks, then reads the active-tool count. Finishing the 150 ms tool call can fall between those reads. In four traced failures without added sleeps or ordering gates, the watchdog sampled 150.89–151.08 ms since the tool-start update while one tool was active. The result then refreshed the timestamp and the watchdog read zero active tools. It applied the old elapsed time to that zero, crossed the 30 ms threshold and cancelled the first attempt. The retry completed.",
+        "zh-CN": "看门狗持锁读取上次活动时间，解锁后再读取运行中的工具数。150 毫秒的工具调用可能恰在两次读取之间结束。四次未加延迟、未指定执行顺序的追踪都显示，取样时仍有一个工具在运行，看门狗算出距工具启动已有 150.89 至 151.08 毫秒。随后工具结果刷新了活动时间，看门狗却把之前算出的时长与刚读到的零个运行工具配对，于是超过 30 毫秒阈值，取消第一次尝试。重试完成。"
       },
       "offline_review_result": {
         "en": "CoroPerf indexed 15 test repetitions from three checksum-verified CI archives. All reported 0.15 s. The failing run-to-result interval was 151.56 ms, inside the 150.08–153.84 ms range for the 14 passes. These intervals cover the entire test.",
@@ -2833,36 +2833,43 @@
         "zh-CN": "静默阈值为 30 毫秒。模拟工具等待 150 毫秒定时器或上下文取消。工具事件分别更新忙碌计数和最后活动时间。看门狗先计算静默时长，再读忙碌计数。前后两次读取可能跨过工具状态变化，但失败日志未记录当时的两个值。"
       },
       "validation": {
-        "en": "Two neighboring control tests deliberately leave the model silent. Across these three CI jobs the single-stall control passed 15/15 with reported test times of 0.03–0.04 s. The double-stall control passed 15/15 at 0.06 s.",
-        "zh-CN": "相邻两项对照测试会让模型刻意保持静默。三次 CI 中，单次停滞后重试的对照通过 15/15，整项耗时 0.03–0.04 秒。连续两次停滞的对照也通过 15/15，整项均为 0.06 秒。"
+        "en": "With the completion ordered between the two reads, the reported assertion failed 12/12 times. Reading and updating both fields under the same mutex passed 12/12 at the same handoff. In separate builds without tracing, delaying the timestamp refresh by 2 or 8 ms caused 16 failures in 24 runs of the original synchronization. The synchronized control passed all 24. The two existing silent-provider tests still passed all 12 runs against that control, including retry after one stall and failure after two.",
+        "zh-CN": "让工具恰在两次读取之间完成，原读法 12 次全部触发上游断言。把两个字段放在同一把锁内一起更新、一起读取后，相同交错 12 次全部通过。在单独的无追踪构建中，把时间戳更新推迟 2 或 8 毫秒，原同步方式 24 次误报 16 次，同锁对照 24 次全过。原有的两个静默测试在对照构建上也共 12 次全过，仍能在一次真正停顿后重试、连续两次停顿后报错。"
       },
       "patch": {
-        "en": "The later target passes used the same commit. The issue remains open.",
-        "zh-CN": "后续通过的测试使用同一提交。issue 仍开放。"
+        "en": "The local change makes the tool count and timestamp one consistent snapshot without changing either timer. The reported commit still matched the default branch at review time. No upstream repair was identified in the issue timeline or targeted PR searches.",
+        "zh-CN": "本地对照让工具数和活动时间来自同一份状态快照，两个定时值均保持原值。核对时，报告提交仍是默认分支最新提交，issue 时间线和针对性 PR 检索中尚未发现上游修复。"
       },
       "required_evidence": {
-        "en": "For a failed attempt, the relative times of tool start, tool result, watchdog decision and cancellation, together with the busy count and last activity sampled by the watchdog.",
-        "zh-CN": "需要同一次失败尝试中的工具开始、工具返回、看门狗判定和取消时间，以及看门狗当时读到的忙碌计数和最后活动时间。"
+        "en": "To attribute a specific nightly failure, record the time and busy count used at the watchdog decision together with the tool-result update on that attempt.",
+        "zh-CN": "要确认某一次 nightly 的触发顺序，还需在同一次尝试中记录看门狗判定所用的时间和工具数，以及工具结果的更新时间。"
       },
       "coroperf_addition": {
-        "en": "Align the watcher goroutine’s sample with the tool and node events for the same attempt.",
-        "zh-CN": "按同一次尝试对齐看门狗 goroutine 的采样、工具事件与节点事件。"
+        "en": "CoroPerf joined the watchdog goroutine to the node attempt that created it, and aligned the watchdog’s reads with the tool-result callback on the node goroutine. In all four unpaced failures, the decision marker followed the result-update marker by 3.392–16.384 µs while still carrying the start timestamp. The log shows the first attempt classified as stalled and the second as finished.",
+        "zh-CN": "CoroPerf 根据 Go 创建栈把看门狗协程关联到对应的节点尝试，并把采样和判定与节点协程中的工具结果回调对齐。四次未加延迟的失败里，判定标记比结果更新标记晚 3.392 至 16.384 微秒，使用的仍是启动时的时间戳。轨迹随后记录了第一次尝试被判停顿、第二次完成。"
       },
       "diagnosis_plan": {
-        "en": "Identify whether the stall decision fell before, during or after the active tool interval.",
-        "zh-CN": "核对停滞判定是在工具开始前、运行期间，还是返回后发生。"
+        "en": "Compare the two fields at the watchdog decision with the tool-result update and the resulting classification for that attempt.",
+        "zh-CN": "将看门狗判定用到的两个字段与工具结果更新、同一次尝试的停顿判定逐项对齐。"
       },
       "limits": {
-        "en": "The archives give test boundaries and the assertion, with no per-attempt watchdog or tool timestamps. Which activity transition led to the stall remains unknown.",
-        "zh-CN": "归档只记录了测试边界和失败断言，没有逐次尝试的看门狗或工具时间戳。导致此次判定的具体状态变化仍未知。"
+        "en": "Local Linux x86-64 runs used Go 1.26.11, -race, the original fake provider and the unchanged target test. Tracing can change scheduling. The untouched binary also hit line 116 once in 80 single-CPU contention runs. That run took about 0.04 s and had no trace. The historical nightly run likewise lacks a decision trace, so the timing of either occurrence is unresolved.",
+        "zh-CN": "本地使用 Linux x86-64、Go 1.26.11、竞态检测器、原模拟提供方和原测试函数。追踪会影响调度。未经修改的二进制在 80 次单核竞争运行中也有一次触发第 116 行断言，但只用了约 0.04 秒，未记录轨迹。该次及历史 nightly 均缺少判定时的协程记录，各自的触发顺序仍待核实。"
       },
       "first_step": {
-        "en": "Match the watchdog decision to the tool start and result for the failed attempt.",
-        "zh-CN": "将故障尝试的看门狗判定与工具开始、返回事件对应起来。"
+        "en": "Verified locally that a stale elapsed time can be paired with the post-completion tool count.",
+        "zh-CN": "已在本地确认，看门狗会将过期的静默时长与工具结束后的计数配对。"
       },
-      "last_status_check": "2026-12-05T01:00:06+00:00",
+      "last_status_check": "2026-12-06T19:00:52.378901+00:00",
       "status_check_method": "GitHub issue API",
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "original_failure_reproduced_locally": true,
+      "tested_at": "2026-12-06T19:07:51.550221+00:00",
+      "test_artifacts_path": "data/investigations/termocode-710-watchdog-snapshot.zip",
+      "prior_candidate_anchor": "unfixed-amin-jalali--termocode--710",
+      "reproduction_result": {
+        "en": "Four of twelve trace-enabled original-logic runs with no forced handoff reproduced the reported assertion in 0.15 s. With a consistent snapshot, all twelve equivalent runs passed.",
+        "zh-CN": "原判定逻辑启用追踪并自由调度时，12 次中有 4 次在 0.15 秒复现上游断言。同条件改用一致快照，12 次全部通过。"
+      }
     },
     {
       "id": "torrust--torrust-tracker--3171",

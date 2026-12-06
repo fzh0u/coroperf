@@ -102,8 +102,8 @@
     }
   ],
   "execution": {
-    "candidate_runs": 518,
-    "coroperf_runs": 254,
+    "candidate_runs": 886,
+    "coroperf_runs": 390,
     "source_review_only": false
   },
   "capability_evidence": {
@@ -204,6 +204,87 @@
   },
   "provenance": "Fresh source rescreen of existing curated candidates. Original intake records, dates, verification history and frozen corpora are retained unchanged; website has a separate strict projection. next205 adds a newly screened public mock-fixture candidate; earlier tests, rows and evidence retained. next206 adds two conditional public simulated-test candidates; historical records and execution evidence retained. next207 adds an unreproduced Node24 CPU-worker investigation candidate; contextual repairs are not transferred to that scope. next208 screened18unread pages without promoting unsupported runtimes or already diagnosed/fixed scopes; historical candidates, dates and tests retained. next209 adds the pinned Linux Node24 extension-loader timeout as a conditional investigation candidate; companion shell observations and unchanged passing runs are not transferred as diagnosis or repair. next210 adds an unexplained unload/rescan wait with an offline test input; the public writer hypothesis is not promoted to an observed cause or a validated repair.",
   "local_tests": [
+    {
+      "id": "amin-jalali--termocode--710",
+      "reference": "amin-jalali/termocode #710",
+      "url": "https://github.com/amin-jalali/termocode/issues/710",
+      "title": "Flaky: TestLongToolIsNoStall",
+      "mechanism": "Go / watchdog timing across goroutines",
+      "state": "open",
+      "issue_created_at": "2026-12-01T21:54:36Z",
+      "issue_updated_at": "2026-12-01T21:54:36Z",
+      "source_checked_at": "2026-12-06T19:00:52.378901+00:00",
+      "comments_checked": 0,
+      "timeline_nodes_checked": 0,
+      "complete_thread_review": true,
+      "public_input_available": true,
+      "backend_route_documented": true,
+      "root_cause_confirmed": true,
+      "repair_found": false,
+      "public_repair_validated": false,
+      "local_reproduction_run": true,
+      "local_coroperf_verification_run": true,
+      "source_pin": "fd3612a72afc4bbf774c2dff4f95aaf5c3ac7f4d",
+      "tested_at": "2026-12-06T19:07:51.550221+00:00",
+      "original_failure_reproduced_locally": true,
+      "pr_queries": [
+        {
+          "query": "repo:amin-jalali/termocode is:pr \"TestLongToolIsNoStall\"",
+          "url": "https://api.github.com/search/issues?q=repo%3Aamin-jalali/termocode%20is%3Apr%20%22TestLongToolIsNoStall%22",
+          "total_count": 0,
+          "results": []
+        },
+        {
+          "query": "repo:amin-jalali/termocode is:pr \"#710\"",
+          "url": "https://api.github.com/search/issues?q=repo%3Aamin-jalali/termocode%20is%3Apr%20%22%23710%22",
+          "total_count": 0,
+          "results": []
+        },
+        {
+          "query": "repo:amin-jalali/termocode is:pr \"stall\" \"watchdog\"",
+          "url": "https://api.github.com/search/issues?q=repo%3Aamin-jalali/termocode%20is%3Apr%20%22stall%22%20%22watchdog%22",
+          "total_count": 0,
+          "results": []
+        }
+      ],
+      "repair_pull_requests": [],
+      "associated_pull_requests": [],
+      "question": {
+        "en": "Why did the watchdog record a stall for a node whose simulated tool was allowed to keep running?",
+        "zh-CN": "测试允许模拟工具长时间运行，看门狗为什么仍将这个节点标记为停滞？"
+      },
+      "symptom": {
+        "en": "The upstream nightly race build counted a stall in one of five runs on commit fd3612a7. The failing test finished in about 0.15 s and reached RunDone. The next two nightly jobs passed the same test ten times on that revision.",
+        "zh-CN": "上游 nightly 在提交 fd3612a7 上启用 Go 竞态检测器，五次中有一次把长工具调用判为停顿。失败测试约用时 0.15 秒，节点重试后整个运行已到达 RunDone。同一提交的后两次 nightly 共十次通过。"
+      },
+      "input": {
+        "en": "TestLongToolIsNoStall with the built-in fake provider and 150 ms tool.",
+        "zh-CN": "TestLongToolIsNoStall 使用原模拟提供方和 150 毫秒的测试工具。"
+      },
+      "contribution": {
+        "en": "CoroPerf joined the watchdog goroutine to the node attempt that created it, and aligned the watchdog’s reads with the tool-result callback on the node goroutine. In all four unpaced failures, the decision marker followed the result-update marker by 3.392–16.384 µs while still carrying the start timestamp. The log shows the first attempt classified as stalled and the second as finished.",
+        "zh-CN": "CoroPerf 根据 Go 创建栈把看门狗协程关联到对应的节点尝试，并把采样和判定与节点协程中的工具结果回调对齐。四次未加延迟的失败里，判定标记比结果更新标记晚 3.392 至 16.384 微秒，使用的仍是启动时的时间戳。轨迹随后记录了第一次尝试被判停顿、第二次完成。"
+      },
+      "environment": {
+        "en": "Local Linux x86-64 runs used Go 1.26.11, -race, the original fake provider and the unchanged target test. Tracing can change scheduling. The untouched binary also hit line 116 once in 80 single-CPU contention runs. That run took about 0.04 s and had no trace. The historical nightly run likewise lacks a decision trace, so the timing of either occurrence is unresolved.",
+        "zh-CN": "本地使用 Linux x86-64、Go 1.26.11、竞态检测器、原模拟提供方和原测试函数。追踪会影响调度。未经修改的二进制在 80 次单核竞争运行中也有一次触发第 116 行断言，但只用了约 0.04 秒，未记录轨迹。该次及历史 nightly 均缺少判定时的协程记录，各自的触发顺序仍待核实。"
+      },
+      "local_finding": {
+        "en": "The watchdog reads the last-activity time under a mutex, unlocks, then reads the active-tool count. Finishing the 150 ms tool call can fall between those reads. In four traced failures without added sleeps or ordering gates, the watchdog sampled 150.89–151.08 ms since the tool-start update while one tool was active. The result then refreshed the timestamp and the watchdog read zero active tools. It applied the old elapsed time to that zero, crossed the 30 ms threshold and cancelled the first attempt. The retry completed.",
+        "zh-CN": "看门狗持锁读取上次活动时间，解锁后再读取运行中的工具数。150 毫秒的工具调用可能恰在两次读取之间结束。四次未加延迟、未指定执行顺序的追踪都显示，取样时仍有一个工具在运行，看门狗算出距工具启动已有 150.89 至 151.08 毫秒。随后工具结果刷新了活动时间，看门狗却把之前算出的时长与刚读到的零个运行工具配对，于是超过 30 毫秒阈值，取消第一次尝试。重试完成。"
+      },
+      "local_controls": {
+        "en": "With the completion ordered between the two reads, the reported assertion failed 12/12 times. Reading and updating both fields under the same mutex passed 12/12 at the same handoff. In separate builds without tracing, delaying the timestamp refresh by 2 or 8 ms caused 16 failures in 24 runs of the original synchronization. The synchronized control passed all 24. The two existing silent-provider tests still passed all 12 runs against that control, including retry after one stall and failure after two.",
+        "zh-CN": "让工具恰在两次读取之间完成，原读法 12 次全部触发上游断言。把两个字段放在同一把锁内一起更新、一起读取后，相同交错 12 次全部通过。在单独的无追踪构建中，把时间戳更新推迟 2 或 8 毫秒，原同步方式 24 次误报 16 次，同锁对照 24 次全过。原有的两个静默测试在对照构建上也共 12 次全过，仍能在一次真正停顿后重试、连续两次停顿后报错。"
+      },
+      "local_scope": {
+        "en": "Local Linux x86-64 runs used Go 1.26.11, -race, the original fake provider and the unchanged target test. Tracing can change scheduling. The untouched binary also hit line 116 once in 80 single-CPU contention runs. That run took about 0.04 s and had no trace. The historical nightly run likewise lacks a decision trace, so the timing of either occurrence is unresolved.",
+        "zh-CN": "本地使用 Linux x86-64、Go 1.26.11、竞态检测器、原模拟提供方和原测试函数。追踪会影响调度。未经修改的二进制在 80 次单核竞争运行中也有一次触发第 116 行断言，但只用了约 0.04 秒，未记录轨迹。该次及历史 nightly 均缺少判定时的协程记录，各自的触发顺序仍待核实。"
+      },
+      "evidence_path": "data/investigations/termocode-710-watchdog-snapshot.json",
+      "artifacts_path": "data/investigations/termocode-710-watchdog-snapshot.zip",
+      "origin": "existing Open Issues investigation"
+    },
     {
       "id": "3xdevops--cloudfield--2325",
       "reference": "3xDevOps/cloudfield #2325",
