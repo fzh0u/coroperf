@@ -1,0 +1,431 @@
+{
+  "checked_at": "2026-12-06T08:06:51.089265+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--1650",
+  "source_discovery_commit": "2c32e3dc14cd293a8fd5903f8c546c77e47009dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With Boost 1.89.0.beta1 on Windows, a one-thread pool could start an asynchronous resolver lookup but could not deliver its completion. The pool worker drove the generic scheduler. The resolver posted its result to a separate IOCP service whose constructor no longer started a worker. With the callback pending, pool.join() waited indefinitely in the report. Using io_context on the same platform worked because it drives IOCP directly. Upstream bisected the regression and identified the corrective commit. The final Boost 1.89.0 source restores the worker. No timed wait or final-release benchmark was published.",
+    "zh-CN": "在 Windows 的 Boost 1.89.0.beta1 中，单线程池驱动的是通用调度器。异步解析完成后，结果被投递到单独的 I/O 完成端口（IOCP），但该版本创建端口时没有启动负责处理完成事件的线程。回调一直未执行，报告中的 pool.join() 也未返回。改用 io_context 后能正常结束，因为它直接驱动 IOCP。上游通过二分查到引入问题的提交，并报告后续修复。Boost 1.89.0 正式版源码已恢复这个线程。原帖未给出等待时长或正式版计时。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/1650",
+  "source_issue_body_sha256": "ee09a16d150c770ee083ee65ccae1c9847296a8469892c5ffca561c051ebea5d",
+  "upstream_state": "open",
+  "upstream_updated_at": "2025-08-07T15:27:04Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported pool versus io_context comparison, adjacent good and bad revisions, later working revision and release sources identify the missing runner for the resolver completion port.",
+  "source_lines": [
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/impl/thread_pool.ipp#L80-L88",
+      "file_sha256": "1408bea96a230368209babbe29b8d16e13ebb5e6c5304aab8974deecfa2f63f3",
+      "scope": "The sized thread pool creates a generic scheduler."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/impl/thread_pool.ipp#L28-L42",
+      "file_sha256": "1408bea96a230368209babbe29b8d16e13ebb5e6c5304aab8974deecfa2f63f3",
+      "scope": "A pool worker drives that generic scheduler."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/resolver_thread_pool.hpp#L39-L46",
+      "file_sha256": "9ac92839a4a5e04cb2f745a6bb0c034768b8645efde32cc7f235afa4a2012393",
+      "scope": "On Windows IOCP, the resolver uses win_iocp_io_context as its scheduler type."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/resolver_thread_pool.ipp#L48-L59",
+      "file_sha256": "e147f60b6379df2db99ffc40dae65cd645c4a0368548acdabc36f1749b905242",
+      "scope": "The resolver obtains the context’s completion scheduler and separately constructs a scheduler for blocking resolution."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/resolver_service.hpp#L83-L95",
+      "file_sha256": "cbc2b0b9c218d72123626801cd54a2b321304c96731fc1cb8a460e23dda80d3f",
+      "scope": "The async resolver operation is constructed with the completion scheduler and the caller’s executor."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/resolver_thread_pool.ipp#L97-L104",
+      "file_sha256": "e147f60b6379df2db99ffc40dae65cd645c4a0368548acdabc36f1749b905242",
+      "scope": "Starting the operation accounts for outstanding work and queues the lookup on the resolver’s work scheduler."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/resolver_thread_pool.ipp#L112-L118",
+      "file_sha256": "e147f60b6379df2db99ffc40dae65cd645c4a0368548acdabc36f1749b905242",
+      "scope": "The resolver’s own worker threads drive the work scheduler."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/resolve_query_op.hpp#L85-L97",
+      "file_sha256": "02692140536075ac78f060781e8ae5c291da20813d4f92b440fb73b40258d2bc",
+      "scope": "After the blocking lookup returns, its operation is posted to the distinct completion scheduler."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L308-L318",
+      "file_sha256": "33012c89c94fcc6e638965c948c1001722064cafbc47f12cc711284b9c72ee89",
+      "scope": "The completion is normally enqueued on that scheduler’s Windows completion port."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L93-L107",
+      "file_sha256": "33012c89c94fcc6e638965c948c1001722064cafbc47f12cc711284b9c72ee89",
+      "scope": "The beta completion-service constructor opens the port and returns without starting a thread to drain it."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/resolve_query_op.hpp#L59-L68",
+      "file_sha256": "02692140536075ac78f060781e8ae5c291da20813d4f92b440fb73b40258d2bc",
+      "scope": "The pending resolver operation owns handler work for its executor."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/handler_work.hpp#L58-L69",
+      "file_sha256": "4cf698bd6ccddf563c91aedf0ecdf1648e6ee7331be9e5a93728d52af0bcff7f",
+      "scope": "For the execution executor path, handler work requests a tracked executor."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/thread_pool.hpp#L244-L251",
+      "file_sha256": "8ce823725702e79d219b5b7bfd26c1a794e364e468ba8d14664e544f191141ba",
+      "scope": "A tracked pool executor keeps the pool scheduler’s outstanding work count active."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/impl/thread_pool.ipp#L127-L134",
+      "file_sha256": "1408bea96a230368209babbe29b8d16e13ebb5e6c5304aab8974deecfa2f63f3",
+      "scope": "Pool join releases the pool’s own work and then waits for its worker threads to exit."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/io_context.hpp#L49-L55",
+      "file_sha256": "5d6e9e4248c29fac015ceee4d309a352ee99e83e115b661896eff12215522984",
+      "scope": "An io_context on Windows uses the completion port as its main scheduler."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/impl/io_context.ipp#L60-L65",
+      "file_sha256": "f096200ca80782cb8307262e51b678820195b3cb8fba9482a03f84de040f954c",
+      "scope": "Running io_context drives that completion scheduler directly."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/8ce699c7d8c10a7d3e6187bc98244d1d2f2958c8/include/boost/asio/detail/win_iocp_io_context.hpp#L49-L53",
+      "file_sha256": "85934d049205e32cac9ee79256a5d836b3a8577f845df2ccb948dc0f6803fe51",
+      "scope": "Boost 1.88 enables a scheduler-owned thread by default for the lazy IOCP service."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/8ce699c7d8c10a7d3e6187bc98244d1d2f2958c8/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L106-L112",
+      "file_sha256": "6772e0273d41d41a332d6bd614cce0e35195abff76b148d5cdf67a8f01a5b817",
+      "scope": "Boost 1.88 starts the worker when the lazy service owns its thread."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/f529dbbd6156b57f079f1387768b585a37d0f621/include/boost/asio/detail/win_iocp_io_context.hpp#L51-L54",
+      "file_sha256": "5a4f645708bc5e79adc226d83e02d4924e4baa2c0164a9ebf981faf1788f3b1c",
+      "scope": "The final Boost 1.89.0 tag restores the default for lazy IOCP services."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/f529dbbd6156b57f079f1387768b585a37d0f621/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L106-L112",
+      "file_sha256": "68f53a3df03ca498c1306ca39bd54cd2c3f0c537b273adb15e64c6c2a16fe107",
+      "scope": "The final release again starts the service’s own thread."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/f529dbbd6156b57f079f1387768b585a37d0f621/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L37-L51",
+      "file_sha256": "68f53a3df03ca498c1306ca39bd54cd2c3f0c537b273adb15e64c6c2a16fe107",
+      "scope": "That thread runs the IOCP service to dispatch its completions."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Boost.Asio 1.88.0, 1.89.0.beta1 and 1.89.0 via Boost submodule revisions. Reported on Windows 10 Pro with MSVC 19.39.33523.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/1650",
+          "sample_kind": "Upstream runtime comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_pool_threads": 1,
+          "operation": "one async TCP endpoint resolution of a numeric loopback address",
+          "compiler": "MSVC 19.39.33523",
+          "build": "CMake Debug",
+          "system": "Windows 10 Pro 19045.5965",
+          "boost_1_88": "callback printed, process exited",
+          "boost_1_89_beta1": "no callback output, join did not return",
+          "control": "io_context instead of thread_pool did not hang",
+          "reported_ci_os": "Windows Server 2019",
+          "wait_duration_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/issues/1650#issuecomment-3137334373",
+          "sample_kind": "Reported bisection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "last_working": "82678d57e736b4902fd64db2dad0316827f1fab0",
+          "first_hanging": "6f9208bcac3af5c7940e8c0ad2b9647eaf3b91f0"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/chriskohlhoff/asio/commit/6f9208bcac3af5c7940e8c0ad2b9647eaf3b91f0",
+          "sample_kind": "First hanging upstream commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "change": "removed the per-service completion thread from IOCP construction"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/chriskohlhoff/asio/issues/1650#issuecomment-3164695920",
+          "sample_kind": "Later upstream observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "working_since": "6c5c2cbedd3bdda78d1efcc277d3ca3dd00c8ea8",
+          "same_workload_wall_time_ms": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/chriskohlhoff/asio/commit/6c5c2cbedd3bdda78d1efcc277d3ca3dd00c8ea8",
+          "sample_kind": "Corrective upstream commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "change": "restored an owned thread for lazily initialized schedulers"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/impl/thread_pool.ipp#L80-L88",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The sized thread pool creates a generic scheduler."
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/impl/thread_pool.ipp#L28-L42",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A pool worker drives that generic scheduler."
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/resolver_thread_pool.hpp#L39-L46",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "On Windows IOCP, the resolver uses win_iocp_io_context as its scheduler type."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/resolver_thread_pool.ipp#L48-L59",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The resolver obtains the context’s completion scheduler and separately constructs a scheduler for blocking resolution."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/resolver_service.hpp#L83-L95",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The async resolver operation is constructed with the completion scheduler and the caller’s executor."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/resolver_thread_pool.ipp#L97-L104",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Starting the operation accounts for outstanding work and queues the lookup on the resolver’s work scheduler."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/resolver_thread_pool.ipp#L112-L118",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The resolver’s own worker threads drive the work scheduler."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/resolve_query_op.hpp#L85-L97",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After the blocking lookup returns, its operation is posted to the distinct completion scheduler."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L308-L318",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The completion is normally enqueued on that scheduler’s Windows completion port."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L93-L107",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The beta completion-service constructor opens the port and returns without starting a thread to drain it."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/resolve_query_op.hpp#L59-L68",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pending resolver operation owns handler work for its executor."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/detail/handler_work.hpp#L58-L69",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "For the execution executor path, handler work requests a tracked executor."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/thread_pool.hpp#L244-L251",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A tracked pool executor keeps the pool scheduler’s outstanding work count active."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/impl/thread_pool.ipp#L127-L134",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Pool join releases the pool’s own work and then waits for its worker threads to exit."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/io_context.hpp#L49-L55",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An io_context on Windows uses the completion port as its main scheduler."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/boostorg/asio/blob/6f68954281450bf127196237f010e4b3f3ce28f5/include/boost/asio/impl/io_context.ipp#L60-L65",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Running io_context drives that completion scheduler directly."
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/boostorg/asio/blob/8ce699c7d8c10a7d3e6187bc98244d1d2f2958c8/include/boost/asio/detail/win_iocp_io_context.hpp#L49-L53",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Boost 1.88 enables a scheduler-owned thread by default for the lazy IOCP service."
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/boostorg/asio/blob/8ce699c7d8c10a7d3e6187bc98244d1d2f2958c8/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L106-L112",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Boost 1.88 starts the worker when the lazy service owns its thread."
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/boostorg/asio/blob/f529dbbd6156b57f079f1387768b585a37d0f621/include/boost/asio/detail/win_iocp_io_context.hpp#L51-L54",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The final Boost 1.89.0 tag restores the default for lazy IOCP services."
+        },
+        {
+          "id": 25,
+          "source": "https://github.com/boostorg/asio/blob/f529dbbd6156b57f079f1387768b585a37d0f621/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L106-L112",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The final release again starts the service’s own thread."
+        },
+        {
+          "id": 26,
+          "source": "https://github.com/boostorg/asio/blob/f529dbbd6156b57f079f1387768b585a37d0f621/include/boost/asio/detail/impl/win_iocp_io_context.ipp#L37-L51",
+          "sample_kind": "Boost.Asio source at release or beta tag",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "That thread runs the IOCP service to dispatch its completions."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 26,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Upstream reported callback output, program termination and Windows CI hangs. There is no thread dump or measured wait duration. The final Boost tag was checked in source; the later working observation names a standalone Asio commit. No local Windows workload was executed.",
+  "upstream_comment_sha256": {
+    "https://github.com/chriskohlhoff/asio/issues/1650#issuecomment-3137334373": "23a3fcf44e5f49b46ceb2179c5ed0b850713d93e52c5abdd5e897390bb8447e8",
+    "https://github.com/chriskohlhoff/asio/issues/1650#issuecomment-3164695920": "f09c27cd80da77410de6e2f93635dbed191d57fefecf2b79e487a487ece8df3d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "boost-1.88.0": "8ce699c7d8c10a7d3e6187bc98244d1d2f2958c8",
+    "boost-1.89.0.beta1": "6f68954281450bf127196237f010e4b3f3ce28f5",
+    "boost-1.89.0": "f529dbbd6156b57f079f1387768b585a37d0f621"
+  },
+  "boost_submodules": {
+    "boost-1.88.0": {
+      "sha": "8ce699c7d8c10a7d3e6187bc98244d1d2f2958c8",
+      "super_sha": "199ef13d6034c85232431130142159af3adfce22",
+      "path": "libs/asio"
+    },
+    "boost-1.89.0.beta1": {
+      "sha": "6f68954281450bf127196237f010e4b3f3ce28f5",
+      "super_sha": "721cffbbd95856ac9ad5a04300a8e9feaa72b043",
+      "path": "libs/asio"
+    },
+    "boost-1.89.0": {
+      "sha": "f529dbbd6156b57f079f1387768b585a37d0f621",
+      "super_sha": "ef7fea34711a189472893b88205b1dd3c275677b",
+      "path": "libs/asio"
+    }
+  },
+  "upstream_changes": [
+    {
+      "url": "https://github.com/chriskohlhoff/asio/commit/6f9208bcac3af5c7940e8c0ad2b9647eaf3b91f0",
+      "sha": "6f9208bcac3af5c7940e8c0ad2b9647eaf3b91f0",
+      "parent": "82678d57e736b4902fd64db2dad0316827f1fab0",
+      "subject": "Remove unused scheduler data members."
+    },
+    {
+      "url": "https://github.com/chriskohlhoff/asio/commit/6c5c2cbedd3bdda78d1efcc277d3ca3dd00c8ea8",
+      "sha": "6c5c2cbedd3bdda78d1efcc277d3ca3dd00c8ea8",
+      "parent": "d971c9a74d74efcfdb4281188d3472b3593669ec",
+      "subject": "Restore \"own thread\" support in scheduler."
+    }
+  ]
+}
