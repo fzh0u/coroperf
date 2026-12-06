@@ -1,0 +1,304 @@
+{
+  "checked_at": "2026-12-06T07:10:17.792917+00:00",
+  "discovery_issue_id": "lmcache--lmcache--766",
+  "source_discovery_commit": "435f6b5acb53c759e4c617f29ce3b8734494a254",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Nsight reported 104,689.829 MB of explicit GPU-to-host copies and just 39.558 MB in the opposite direction across two generations. During reuse, three logged requests each needed 10,010 cached tokens. In LMCache 0.3.0, a CUDA kernel reads mapped, pinned host memory and writes KV data into GPU cache pages. The reporter saw the kernel on the timeline and shared a GPU metrics capture showing PCIe receive traffic during reuse. The explicit-copy totals exclude these kernel reads. The graph gives no byte total for them.",
+    "zh-CN": "两轮生成合计，Nsight 记录了 104,689.829 MB 的显式 GPU 到主机拷贝，反向仅 39.558 MB。但在复用阶段，日志里的三个请求各自需要回读 10,010 个已命中的 token。LMCache 0.3.0 的 CUDA 内核直接读取映射到 GPU 地址空间的固定主机内存，把 KV 数据写入 GPU 缓存页。报告者在时间线上看到了该内核，补采的 PCIe 指标也显示复用阶段有接收流量。显式拷贝统计没有计入这些内核读取，带宽图未给出回读总字节数。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/766",
+  "source_issue_body_sha256": "2926f03529ca9b5b018b9b8d9b6af8e182aedce19c31fc891ba5a8b762357ee3",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-06-05T14:09:18Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source of the apparent missing host-to-device traffic is established by the reported kernel, the 0.3.0 transfer path and the follow-up PCIe timeline.",
+  "source_lines": [
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/lmcache/v1/memory_management.py#L770-L779",
+      "file_sha256": "628d448998b1014e95e6b345e47ca108b53de5738acaede06f5fbab136b76ebc",
+      "scope": "The pinned allocator reserves page-locked CPU storage."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/lmcache/v1/gpu_connector.py#L383-L391",
+      "file_sha256": "dee9c334c75fa0173632c51875e6499bea9792f598896b39e3c08b52ccf60117",
+      "scope": "The V2 connector passes the cached tensor, destination page pointers, slot mapping and restore direction to the CUDA extension."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/csrc/mem_kernels.cu#L228-L235",
+      "file_sha256": "175011740e618fbbc31689e9d7c463f35d448afbf70ef6a04dc8d53da2b69b78",
+      "scope": "A pinned CPU tensor is mapped to a device-accessible address."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/csrc/mem_kernels.cu#L275-L283",
+      "file_sha256": "175011740e618fbbc31689e9d7c463f35d448afbf70ef6a04dc8d53da2b69b78",
+      "scope": "The transfer wrapper resolves the source, destination page pointers and slot mapping."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/csrc/mem_kernels.cu#L299-L307",
+      "file_sha256": "175011740e618fbbc31689e9d7c463f35d448afbf70ef6a04dc8d53da2b69b78",
+      "scope": "The restore branch launches the custom kernel on the current CUDA stream."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/csrc/mem_kernels.cu#L207-L218",
+      "file_sha256": "175011740e618fbbc31689e9d7c463f35d448afbf70ef6a04dc8d53da2b69b78",
+      "scope": "GPU threads read the cached values and write them into the selected GPU page slots."
+    },
+    {
+      "url": "https://github.com/LMCache/LMCache/blob/8d445bb14d4f1f5658c07363f8af75adcf28f4f1/csrc/mem_kernels.cu#L212-L218",
+      "file_sha256": "175011740e618fbbc31689e9d7c463f35d448afbf70ef6a04dc8d53da2b69b78",
+      "scope": "The source revision cited by the reporter performs the same paged-cache writes as release 0.3.0."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "CUDA/C++ and Python",
+      "runtime": "LMCache 0.3.0 with vLLM 0.9.0.1; upstream NVIDIA Nsight Systems capture",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/766",
+          "sample_kind": "CPU-offload example and installed versions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lmcache": "0.3.0",
+          "vllm": "0.9.0.1",
+          "prompts": 80,
+          "requested_tokens_per_prompt": 10000,
+          "estimated_kv_cache_gb": 120
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/766",
+          "sample_kind": "Cache lookup during the second generation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "request_id": 88,
+          "total_tokens": 10011,
+          "hit_tokens": 10010,
+          "tokens_needing_load": 10010
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/766",
+          "sample_kind": "Cache lookup during the second generation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "request_id": 89,
+          "total_tokens": 10011,
+          "hit_tokens": 10010,
+          "tokens_needing_load": 10010
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/766",
+          "sample_kind": "Cache lookup during the second generation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "request_id": 90,
+          "total_tokens": 10011,
+          "hit_tokens": 10010,
+          "tokens_needing_load": 10010
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/766",
+          "sample_kind": "Nsight explicit memcpy size summary across both generations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "Device-to-Host",
+          "total_mb": 104689.829,
+          "calls": 3198,
+          "includes_mapped_host_reads": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/issues/766",
+          "sample_kind": "Nsight explicit memcpy size summary across both generations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "Host-to-Device",
+          "total_mb": 39.558,
+          "calls": 7204,
+          "includes_mapped_host_reads": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/LMCache/LMCache/issues/766#issuecomment-2937845184",
+          "sample_kind": "Separate vLLM V0 container run: explicit memcpy size summary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "Device-to-Host",
+          "total_mb": 104689.831,
+          "calls": 3762,
+          "includes_mapped_host_reads": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/LMCache/LMCache/issues/766#issuecomment-2937845184",
+          "sample_kind": "Separate vLLM V0 container run: explicit memcpy size summary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "Host-to-Device",
+          "total_mb": 83.526,
+          "calls": 4259,
+          "includes_mapped_host_reads": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/LMCache/LMCache/issues/766#issuecomment-2942262501",
+          "sample_kind": "Upstream explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bulk_restore": "custom GPU kernel",
+          "restore_destination": "paged GPU KV cache"
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/LMCache/LMCache/issues/766#issuecomment-2944191721",
+          "sample_kind": "Reporter confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "kernel_observed": "load_and_reshape_multi_layer_kernel",
+          "original_capture_included_pcie_metrics": false
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/user-attachments/assets/206837ad-c10e-4c7c-8349-e0ae84eb0776",
+          "sample_kind": "Upstream kernel timeline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "nvtx_region": "VLLMPagedMemGPUConnectorV2.to_gpu",
+          "kernel_lane": "Default stream 7"
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/user-attachments/assets/b1a9c3c3-6ab8-402e-8386-dbe75b41164e",
+          "sample_kind": "Reporter’s GPU metrics timeline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_run_pcie_direction": "TX",
+          "second_run_pcie_direction": "RX",
+          "absolute_link_bytes_supplied": false
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/lmcache/v1/memory_management.py#L770-L779",
+          "sample_kind": "Pinned LMCache source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pinned allocator reserves page-locked CPU storage."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/lmcache/v1/gpu_connector.py#L383-L391",
+          "sample_kind": "Pinned LMCache source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The V2 connector passes the cached tensor, destination page pointers, slot mapping and restore direction to the CUDA extension."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/csrc/mem_kernels.cu#L228-L235",
+          "sample_kind": "Pinned LMCache source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A pinned CPU tensor is mapped to a device-accessible address."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/csrc/mem_kernels.cu#L275-L283",
+          "sample_kind": "Pinned LMCache source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The transfer wrapper resolves the source, destination page pointers and slot mapping."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/csrc/mem_kernels.cu#L299-L307",
+          "sample_kind": "Pinned LMCache source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The restore branch launches the custom kernel on the current CUDA stream."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/LMCache/LMCache/blob/df5c71712d5705376cf94a6f7528e2c94bc9e043/csrc/mem_kernels.cu#L207-L218",
+          "sample_kind": "Pinned LMCache source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "GPU threads read the cached values and write them into the selected GPU page slots."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/LMCache/LMCache/blob/8d445bb14d4f1f5658c07363f8af75adcf28f4f1/csrc/mem_kernels.cu#L212-L218",
+          "sample_kind": "Pinned LMCache source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The source revision cited by the reporter performs the same paged-cache writes as release 0.3.0."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original numbers cover explicit memcpy operations across both generations. PCIe counters cover device traffic and cannot isolate KV bytes. The issue supplied screenshots and summary tables without the raw Nsight trace. No inference workload ran locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/766#issuecomment-2942262501": "1011d2e2ba57421a63da3133372007bfa9a60b90468c72ffae759162830e39d5",
+    "https://github.com/LMCache/LMCache/issues/766#issuecomment-2944191721": "d965eb77c56b0cdaef3d67b2d30fb94480c2a5d7986bdda3955a780aeeb70c6e",
+    "https://github.com/LMCache/LMCache/issues/766#issuecomment-2937845184": "a9b10d475d5b04df89632d2352f23bb17ab4b173fbe77d96c9cb78a533a27181"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "LMCache v0.3.0": "df5c71712d5705376cf94a6f7528e2c94bc9e043",
+    "reporter-linked revision": "8d445bb14d4f1f5658c07363f8af75adcf28f4f1"
+  },
+  "metric_screenshots": [
+    {
+      "name": "Kernel timeline",
+      "url": "https://github.com/user-attachments/assets/206837ad-c10e-4c7c-8349-e0ae84eb0776",
+      "source": "https://github.com/LMCache/LMCache/issues/766#issuecomment-2942262501",
+      "sha256": "893c5c2fe816430c8925febd004ff8a6ede3a2443cd6c723421f8ef21800b957",
+      "width_pixels": 1886,
+      "height_pixels": 940
+    },
+    {
+      "name": "PCIe throughput during offload and reuse",
+      "url": "https://github.com/user-attachments/assets/b1a9c3c3-6ab8-402e-8386-dbe75b41164e",
+      "source": "https://github.com/LMCache/LMCache/issues/766#issuecomment-2944191721",
+      "sha256": "703ea8c2943580de9e01b3f7c24657c826c35c68792b8bbab0a7858946cd0ca9",
+      "width_pixels": 2556,
+      "height_pixels": 483
+    }
+  ]
+}
