@@ -1,0 +1,152 @@
+{
+  "checked_at": "2026-12-06T00:01:58.635254+00:00",
+  "discovery_issue_id": "npgsql--npgsql--5766",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter’s first attempt against three unavailable endpoints collected individual connection errors. A subsequent attempt gave less detail. Npgsql 8.0.2 caches host state for 10 seconds by default. Selection skips ineligible cached hosts before opening a connection, so a new attempt can finish with no new exception to attach. The same generic error can also follow a mismatch with the requested server role. A different user reported one or two incidents per day. No per-host trace identifies what caused those production incidents.",
+    "zh-CN": "报告者首次连接三个不可达端点时收到了各主机的连接错误，再次尝试时看到的细节变少。Npgsql 8.0.2 默认缓存主机状态 10 秒。驱动在发起连接前就跳过状态不符合条件的主机，因此本次尝试可能没有新的异常可以附上。所要求的数据库角色与实际角色不符，也会得到相同的通用错误。另一位用户报告生产环境每天出现一至两次；现有记录不足以定位这些事件的具体原因。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/5766",
+  "source_issue_body_sha256": "0031a5c01fefff5d6f4a9d331b1f28bc4c6d98ee650803a73522d7f13696e321",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-20T08:08:51Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The cache and exception aggregation explain how a retry can yield less diagnostic detail. The incident reports do not establish the original per-host failure or a shared cause in production.",
+  "source_lines": [
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlConnectionStringBuilder.cs#L940-L949",
+      "file_sha256": "4cc47d8dba44e10264d167b80c09f2607edfce04919388b3f7731ed3b8d15535",
+      "scope": "The default host-state validity interval is ten seconds."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlDataSource.cs#L380-L389",
+      "file_sha256": "f7a127951ccb4c2536b1277ba8ff5ca9ff55c1f7d717ff8d386d4dea92380c6a",
+      "scope": "After the cached state expires it becomes unknown for a normal selection."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlMultiHostDataSource.cs#L179-L186",
+      "file_sha256": "ae0d1ed9df677a27df8d9dc20dc380ca9fb5896a8b54b22a8ecd6e4559c704a0",
+      "scope": "A host whose cached state does not match is skipped before a connection attempt."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlMultiHostDataSource.cs#L130-L136",
+      "file_sha256": "ae0d1ed9df677a27df8d9dc20dc380ca9fb5896a8b54b22a8ecd6e4559c704a0",
+      "scope": "An offline state does not qualify during preferred host selection."
+    },
+    {
+      "url": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlMultiHostDataSource.cs#L320-L327",
+      "file_sha256": "ae0d1ed9df677a27df8d9dc20dc380ca9fb5896a8b54b22a8ecd6e4559c704a0",
+      "scope": "A pass without recorded exceptions yields the generic message. Collected exceptions follow a different reporting path."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C# / .NET",
+      "runtime": "Npgsql 8.0.2 on Linux with PostgreSQL 14, and upstream multi-host follow-ups",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/5766#issuecomment-2273178697",
+          "sample_kind": "Reporter’s three-host example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "hosts": 3,
+          "first_attempt_reported_inner_connection_errors": true,
+          "later_attempt_reported_less_detail": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/npgsql/npgsql/issues/5766#issuecomment-7034029238",
+          "sample_kind": "Separate ongoing workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_incidents_per_day_range": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlConnectionStringBuilder.cs#L940-L949",
+          "sample_kind": "Default host state caching",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_validity_s": 10
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlDataSource.cs#L380-L389",
+          "sample_kind": "Expired host state",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "result": "Unknown"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlMultiHostDataSource.cs#L130-L136",
+          "sample_kind": "Cached host eligibility",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "offline_is_preferred": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlMultiHostDataSource.cs#L179-L186",
+          "sample_kind": "Host selection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "skips_ineligible_host_before_connect": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/npgsql/npgsql/blob/9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39/src/Npgsql/NpgsqlMultiHostDataSource.cs#L320-L327",
+          "sample_kind": "Empty exception list",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "exception_path": "No suitable host was found"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/npgsql/npgsql/issues/5766#issuecomment-2194910793",
+          "sample_kind": "Maintainer interpretation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "session_role_can_exclude_available_hosts": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Ten seconds is the default cache validity, not a measured reconnect delay. The daily frequency comes from another deployment. The source alone cannot identify pool or network behavior in that deployment.",
+  "upstream_comment_sha256": {
+    "https://github.com/npgsql/npgsql/issues/5766#issuecomment-2273178697": "35a718330e7e886e87ad881237b9ab8761984652bce9d707f309c95dc1e1cf18",
+    "https://github.com/npgsql/npgsql/issues/5766#issuecomment-7034029238": "5e8b9e1d27abf5753f6c443b3f3c10917def83cd88e445d623a7bcb1645d0922",
+    "https://github.com/npgsql/npgsql/issues/5766#issuecomment-2194910793": "47f52621213b3f45448c0c02f2112623e1dd3f86520c73211586b19e68e46a7c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "v8.0.2": "9e4ff8ce78c586ec19c1ae7ef1ccff29d08a1c39",
+    "maintainer reference": "80acce2ab7e96a0b0ac1fc035b18835833e6cdfb"
+  }
+}

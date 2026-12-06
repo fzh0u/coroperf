@@ -1,0 +1,132 @@
+{
+  "checked_at": "2026-12-06T00:01:58.317685+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--753",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On Debian, the reporter found that asynchronous hostname resolution completed before fork but callbacks stopped afterwards on Boost 1.70 and 1.72. Fork preparation stopped the resolver scheduler, joined the worker and cleared its handle. The parent and child notification then skipped the scheduler restart because it checked for that same handle. Starting a new worker could not make progress on the stopped scheduler. Commit 959798e corrected the condition. The corrected branch is present in Boost 1.74, which starts a resolver worker on demand. No callback latency or post-fix timing was reported.",
+    "zh-CN": "报告者在 Debian 上使用 Boost 1.70 和 1.72 时，异步域名解析在 fork 前能完成，fork 后却一直等不到回调。准备 fork 时，解析器先停止调度器、等待工作线程结束，再清空线程句柄。父进程和子进程随后都要检查这个句柄才重启调度器，因此跳过了重启。新建的工作线程也无法在已停止的调度器上推进任务。提交 959798e 修正了判断条件，Boost 1.74 已包含该改动，并在有解析请求时启动工作线程。上游没有报告回调耗时或修复后延迟。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/753",
+  "source_issue_body_sha256": "c93277fab9c53e1c71657a1cd680af13f9497f5762a39cf239014d43c1b1a8d7",
+  "upstream_state": "open",
+  "upstream_updated_at": "2020-12-30T01:09:47Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The affected release sources and the corresponding fix establish the resolver scheduler lifecycle responsible for the reported loss of callback progress.",
+  "source_lines": [
+    {
+      "url": "https://github.com/boostorg/asio/blob/6194807812b28a29d693538950e9220b283a5c9a/include/boost/asio/detail/impl/resolver_service_base.ipp#L73-L91",
+      "file_sha256": "0ec1f3b09c80ab09bf7d929718decbe27d97699c78cab1366d402fa0d6a1fb15",
+      "scope": "In the 1.70 fork hook, the restart branch is guarded by the existence of the worker handle."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/2f38e7ab8706368f6d980158442b313388746fd4/include/boost/asio/detail/impl/resolver_service_base.ipp#L73-L91",
+      "file_sha256": "0ec1f3b09c80ab09bf7d929718decbe27d97699c78cab1366d402fa0d6a1fb15",
+      "scope": "In 1.72, fork preparation stops the scheduler and clears the handle, preventing the later guarded restart."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/f550ad31912783269bfca3405b9344abc8394849/include/boost/asio/detail/impl/resolver_service_base.ipp#L73-L89",
+      "file_sha256": "ac64724fa824b9a6797c0d84d75b7fe6e327bffe597a337b4787d004450c7f1f",
+      "scope": "In 1.74 the parent or child notification can restart the scheduler after the worker has been cleared."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/f550ad31912783269bfca3405b9344abc8394849/include/boost/asio/detail/impl/resolver_service_base.ipp#L130-L151",
+      "file_sha256": "ac64724fa824b9a6797c0d84d75b7fe6e327bffe597a337b4787d004450c7f1f",
+      "scope": "A subsequent supported asynchronous resolve starts its background worker on demand and queues work."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/959798ee7acf48208ad0e3533fcb201b6d2bcefc/include/boost/asio/detail/impl/resolver_service_base.ipp#L73-L89",
+      "file_sha256": "ac64724fa824b9a6797c0d84d75b7fe6e327bffe597a337b4787d004450c7f1f",
+      "scope": "Upstream commit 959798e changes the restart condition."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Boost.Asio 1.70 and 1.72 on Debian 10.3, compared with the fix and Boost 1.74",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/753",
+          "sample_kind": "Reporter’s affected configurations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "boost_releases": [
+            "1.70",
+            "1.72"
+          ],
+          "post_fork_callbacks_reported": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/boostorg/asio/blob/6194807812b28a29d693538950e9220b283a5c9a/include/boost/asio/detail/impl/resolver_service_base.ipp#L73-L91",
+          "sample_kind": "Boost 1.70 fork hook",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "restart_requires_worker_handle": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/boostorg/asio/blob/2f38e7ab8706368f6d980158442b313388746fd4/include/boost/asio/detail/impl/resolver_service_base.ipp#L73-L91",
+          "sample_kind": "Boost 1.72 fork hook",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prepare_clears_worker_handle": true,
+          "restart_requires_worker_handle": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/boostorg/asio/blob/959798ee7acf48208ad0e3533fcb201b6d2bcefc/include/boost/asio/detail/impl/resolver_service_base.ipp#L73-L89",
+          "sample_kind": "Upstream fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "restart_with_cleared_handle": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/boostorg/asio/blob/f550ad31912783269bfca3405b9344abc8394849/include/boost/asio/detail/impl/resolver_service_base.ipp#L73-L89",
+          "sample_kind": "Boost 1.74 release source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "restart_with_cleared_handle": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/boostorg/asio/blob/f550ad31912783269bfca3405b9344abc8394849/include/boost/asio/detail/impl/resolver_service_base.ipp#L130-L151",
+          "sample_kind": "Resolver worker lifecycle",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "starts_worker_on_demand": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue records missing completions without a measured wait duration. Only the released source was checked for the fix.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "Boost 1.70.0": "6194807812b28a29d693538950e9220b283a5c9a",
+    "Boost 1.72.0": "2f38e7ab8706368f6d980158442b313388746fd4",
+    "Boost 1.74.0": "f550ad31912783269bfca3405b9344abc8394849",
+    "upstream resolver fix": "959798ee7acf48208ad0e3533fcb201b6d2bcefc"
+  }
+}

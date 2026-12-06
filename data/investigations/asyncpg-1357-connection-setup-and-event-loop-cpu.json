@@ -1,0 +1,134 @@
+{
+  "checked_at": "2026-12-06T00:02:35.069497+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1357",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The application opened about 255 connections/minute as its pool discarded overflow connections. Each new SCRAM connection ran a Python-level calculation on the event loop. The reporter measured 28.6 ms per calculation on Linux x86-64 and 9.28 ms on macOS arm64. The standard library implementation measured 0.915 ms and 0.337 ms respectively. At the reported connection rate, the Linux timing implies about 7.3 seconds of CPU work per minute. Separately, the profiler attributed about 16% of event-loop CPU to hmac.py. The application reduced connection churn, and asyncpg merged the lower-cost implementation in PR #1359.",
+    "zh-CN": "应用连接池回收了超过常驻池容量的连接，每分钟约需新建 255 个连接。每个新 SCRAM 连接都在事件循环上执行一段 Python 层循环。报告者测得，Linux x86-64 上单次计算耗时从 28.6 毫秒降至 0.915 毫秒，macOS arm64 上从 9.28 毫秒降至 0.337 毫秒。按 Linux 原实现耗时和报告的建连频率估算，每分钟约花 7.3 秒执行这段计算。另一次采样显示 hmac.py 占事件循环 CPU 约 16%。应用侧减少了重复建连，asyncpg 也在 PR #1359 中合入了标准库实现。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1357",
+  "source_issue_body_sha256": "ebe539e89d869b7bba5daac96626e5da6ee37de91d3817945a1834761ad534f2",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-09-24T00:05:56Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported profile, workload frequency, microbenchmarks and before-and-after source establish synchronous connection-setup work as one contributor to the loop CPU load.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/db8ecc2a38e16fb0c090aef6f5506547c2831c24/asyncpg/protocol/scram.pyx#L247-L254",
+      "file_sha256": "9d3fd16b083a8773ab4560c1c1637b963bb9fe19ce997a70585595adbde5fdd4",
+      "scope": "At the reported revision, each new SCRAM connection performs the iterative work in a Python-level loop."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/00319a9be52b889962d1a06a0143be5fb332f591/asyncpg/protocol/scram.pyx#L240-L244",
+      "file_sha256": "22c363258e3958e17935f6a225bdae592a69a7a91ecfc64f21794fab1e374dda",
+      "scope": "The merged revision delegates the same client-side derivation to the standard library."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / Cython",
+      "runtime": "Application profile and upstream microbenchmarks on CPython 3.11 and 3.12",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1357",
+          "sample_kind": "Upstream per-derivation microbenchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "environment": "Debian container, x86_64, CPython 3.11",
+          "python_loop_ms": 28.6,
+          "standard_library_ms": 0.915,
+          "reported_factor": 31
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1357",
+          "sample_kind": "Upstream per-derivation microbenchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "environment": "macOS 26, arm64, CPython 3.12",
+          "python_loop_ms": 9.28,
+          "standard_library_ms": 0.337,
+          "reported_factor": 27
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1357",
+          "sample_kind": "Production profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_connections_per_minute": 255,
+          "approx_hmac_share_of_event_loop_cpu_percent": 16
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1357",
+          "sample_kind": "Estimate using Linux timing and reported connection rate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "estimated_cpu_seconds_per_minute": 7.293
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/blob/db8ecc2a38e16fb0c090aef6f5506547c2831c24/asyncpg/protocol/scram.pyx#L247-L254",
+          "sample_kind": "Reported implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "python_level_iteration": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/blob/00319a9be52b889962d1a06a0143be5fb332f591/asyncpg/protocol/scram.pyx#L240-L244",
+          "sample_kind": "Merged PR 1359",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_standard_library_implementation": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1357#issuecomment-5791965783",
+          "sample_kind": "Independent qualitative follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "participant_reported_lower_cpu_load": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 7.3 seconds per minute is derived from the reported connection rate and Linux microbenchmark. The 16% is a share of sampled CPU. Neither is an observed end-to-end application speedup.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/1357#issuecomment-5791965783": "9bf321f4469aa1b45e1ebd462284a16b2faa5a8a76a2ab10aa6375815a0c0362"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "on issue creation": "db8ecc2a38e16fb0c090aef6f5506547c2831c24",
+    "on issue closure": "00319a9be52b889962d1a06a0143be5fb332f591"
+  },
+  "upstream_change": {
+    "html_url": "https://github.com/MagicStack/asyncpg/pull/1359",
+    "merged": true,
+    "merged_at": "2026-09-24T00:05:55Z",
+    "merge_commit_sha": "00319a9be52b889962d1a06a0143be5fb332f591"
+  }
+}
