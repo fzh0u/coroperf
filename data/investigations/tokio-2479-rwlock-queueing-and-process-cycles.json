@@ -1,0 +1,409 @@
+{
+  "checked_at": "2026-12-06T07:57:22.961860+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2479",
+  "source_discovery_commit": "4bc11f00e621ec79b790b6723cb98996b58083a0",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A Windows benchmark launched one million readers and one million writers in the first burst. Each critical section only read or incremented one integer. The process used 359.69 billion CPU cycles with Tokio 0.2.20’s RwLock and 99.65 billion with async-std 1.5.0’s lock. Tokio queues contenders in FIFO order and wakes them as permits become available. The comparison lock lets a reader acquire while no writer holds the lock, even if a writer is waiting. The maintainer attributed some of the cost to queueing and rescheduling. The counters do not isolate that cost, and private-byte totals alone cannot identify a leak.",
+    "zh-CN": "Windows 上的首轮突发各创建 100 万个读任务和写任务，持锁期间只读一个整数或将它加一。使用 Tokio 0.2.20 的 RwLock 时，进程累计约 3,596.90 亿个 CPU 周期，换用 async-std 1.5.0 的锁时约为 996.53 亿，比值为 3.61。Tokio 按排队顺序分配许可，再唤醒获得许可的任务。对照锁允许读者在没有写者持锁时直接取得读锁，即使已有写者在等。维护者认为排队和重新调度可能解释部分开销。进程计数无法量化这部分开销，单凭进程私有内存也无法确认泄漏。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2479",
+  "source_issue_body_sha256": "d8c19bddb2e88f9aa6fe8eddc2aae7a109e1c16de589b892781d3c5b4fdecda6",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-05-16T20:25:34Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The screenshots establish a difference in process-wide CPU cycles. The historical implementations establish different admission rules on contention. The maintainer identified queuing and rescheduling as a likely contributor.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L1-L10",
+      "file_sha256": "9c270e79a141cf422f339fa8ef0516f1e37a9bc6c674e09d8e6101ae9652c411",
+      "scope": "The ordinary Tokio 0.2.20 build uses a batch semaphore with 32 reader permits."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L24-L29",
+      "file_sha256": "9c270e79a141cf422f339fa8ef0516f1e37a9bc6c674e09d8e6101ae9652c411",
+      "scope": "The lock documents FIFO admission. A queued writer at the head takes precedence over later readers."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L172-L177",
+      "file_sha256": "9c270e79a141cf422f339fa8ef0516f1e37a9bc6c674e09d8e6101ae9652c411",
+      "scope": "A new lock initializes the semaphore with the full reader permit count."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L210-L216",
+      "file_sha256": "9c270e79a141cf422f339fa8ef0516f1e37a9bc6c674e09d8e6101ae9652c411",
+      "scope": "Readers request one permit."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L241-L250",
+      "file_sha256": "9c270e79a141cf422f339fa8ef0516f1e37a9bc6c674e09d8e6101ae9652c411",
+      "scope": "Writers request the full complement of permits."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L115-L127",
+      "file_sha256": "9c270e79a141cf422f339fa8ef0516f1e37a9bc6c674e09d8e6101ae9652c411",
+      "scope": "The guard acquires its permits asynchronously and releases them on drop."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/batch_semaphore.rs#L320-L332",
+      "file_sha256": "967d65eeb7b8f99dec916cd5f2a5d3e19afde5f0ffb3156fccf1805d1c665be7",
+      "scope": "A task short of permits registers a waker."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/batch_semaphore.rs#L334-L345",
+      "file_sha256": "967d65eeb7b8f99dec916cd5f2a5d3e19afde5f0ffb3156fccf1805d1c665be7",
+      "scope": "The semaphore enqueues a new contender and returns Pending."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/batch_semaphore.rs#L197-L215",
+      "file_sha256": "967d65eeb7b8f99dec916cd5f2a5d3e19afde5f0ffb3156fccf1805d1c665be7",
+      "scope": "Release allocates permits to the oldest waiter first and collects its waker once it is satisfied."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/batch_semaphore.rs#L234-L239",
+      "file_sha256": "967d65eeb7b8f99dec916cd5f2a5d3e19afde5f0ffb3156fccf1805d1c665be7",
+      "scope": "After unlocking the wait list the semaphore wakes the selected tasks."
+    },
+    {
+      "url": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L119-L129",
+      "file_sha256": "55d311a32f43bd7088d9832f4fa64dfe5e859f5236346a91657df2adc785506b",
+      "scope": "The async-std read path attempts immediate acquisition before registering a reader waker."
+    },
+    {
+      "url": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L181-L188",
+      "file_sha256": "55d311a32f43bd7088d9832f4fa64dfe5e859f5236346a91657df2adc785506b",
+      "scope": "Its read admission checks whether a writer currently owns the lock."
+    },
+    {
+      "url": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L195-L205",
+      "file_sha256": "55d311a32f43bd7088d9832f4fa64dfe5e859f5236346a91657df2adc785506b",
+      "scope": "Its reader fast path increments the reader count atomically without checking for a queued writer."
+    },
+    {
+      "url": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L245-L254",
+      "file_sha256": "55d311a32f43bd7088d9832f4fa64dfe5e859f5236346a91657df2adc785506b",
+      "scope": "The async-std write path also tries acquisition before parking a task."
+    },
+    {
+      "url": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L303-L309",
+      "file_sha256": "55d311a32f43bd7088d9832f4fa64dfe5e859f5236346a91657df2adc785506b",
+      "scope": "Its write fast path takes a free lock using an atomic state transition."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 0.2.20 compared with async-std 1.5.0 RwLock on Windows 10 x64, rustc 1.43.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2479",
+          "sample_kind": "Reported burst workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runtime": "Tokio 0.2.20",
+          "comparison_lock": "async-std 1.5.0 RwLock",
+          "rust": "1.43.0",
+          "os": "Windows 10 x64",
+          "logical_processors": 16,
+          "first_burst_read_tasks_spawned": 1000000,
+          "first_burst_write_tasks_spawned": 1000000,
+          "burst_sizes_per_role": [
+            1000000,
+            100000,
+            10000,
+            1000,
+            100
+          ],
+          "critical_section": "read or increment one u32 with no await inside the guard",
+          "completion_check": "manual pause and process monitoring",
+          "peak_outstanding_tasks_measured": false
+        },
+        {
+          "id": 2,
+          "source": "https://user-images.githubusercontent.com/12859320/80917951-de121c00-8d6a-11ea-9bbc-6a719cae8552.png",
+          "sample_kind": "Tokio, process monitor graph",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "private_bytes_display_mb": 221.2,
+          "cpu_usage_at_snapshot_percent": 0.0
+        },
+        {
+          "id": 3,
+          "source": "https://user-images.githubusercontent.com/12859320/80918006-524cbf80-8d6b-11ea-82cb-286df8c53528.png",
+          "sample_kind": "Tokio, process-wide counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "process_cpu_cycles": 359690114831,
+          "process_kernel_time_s": 16.359,
+          "process_user_time_s": 105.578,
+          "process_total_cpu_time_s": 121.937,
+          "process_private_bytes_display_k": 226480
+        },
+        {
+          "id": 4,
+          "source": "https://user-images.githubusercontent.com/12859320/80918209-84aaec80-8d6c-11ea-9156-0c950d289eec.png",
+          "sample_kind": "async-std lock, process monitor graph",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "private_bytes_display_mb": 2.5,
+          "cpu_usage_at_snapshot_percent": 0.0
+        },
+        {
+          "id": 5,
+          "source": "https://user-images.githubusercontent.com/12859320/80918288-d3588680-8d6c-11ea-94cf-5f7c14982093.png",
+          "sample_kind": "async-std lock, process-wide counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "process_cpu_cycles": 99653315497,
+          "process_kernel_time_s": 0.812,
+          "process_user_time_s": 33.437,
+          "process_total_cpu_time_s": 34.25,
+          "process_private_bytes_display_k": 2544
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/2479",
+          "sample_kind": "Ratio derived from the counters in Figures 2 and 4",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokio_to_async_std_process_cycles": 3.6094,
+          "counter_scope": "cumulative process cycles",
+          "per_lock_wait_time_available": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/2479#issuecomment-623171495",
+          "sample_kind": "Maintainer interpretation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "proposed_cost": "queueing and waking contenders around a small critical section",
+          "isolated_cpu_cost_measured": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/issues/2479#issuecomment-623157381",
+          "sample_kind": "Maintainer interpretation of retained process memory",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "proposed_causes": [
+            "queued tasks during burst",
+            "allocator retaining pages after burst"
+          ],
+          "allocator_trace_available": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tokio-rs/tokio/issues/2479#issuecomment-629701456",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_as_question": true,
+          "fix_or_controlled_post_change_benchmark_supplied": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L1-L10",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The ordinary Tokio 0.2.20 build uses a batch semaphore with 32 reader permits."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L24-L29",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The lock documents FIFO admission. A queued writer at the head takes precedence over later readers."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L172-L177",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A new lock initializes the semaphore with the full reader permit count."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L210-L216",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Readers request one permit."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L241-L250",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Writers request the full complement of permits."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/rwlock.rs#L115-L127",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The guard acquires its permits asynchronously and releases them on drop."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/batch_semaphore.rs#L320-L332",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A task short of permits registers a waker."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/batch_semaphore.rs#L334-L345",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The semaphore enqueues a new contender and returns Pending."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/batch_semaphore.rs#L197-L215",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Release allocates permits to the oldest waiter first and collects its waker once it is satisfied."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/sync/batch_semaphore.rs#L234-L239",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After unlocking the wait list the semaphore wakes the selected tasks."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L119-L129",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The async-std read path attempts immediate acquisition before registering a reader waker."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L181-L188",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Its read admission checks whether a writer currently owns the lock."
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L195-L205",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Its reader fast path increments the reader count atomically without checking for a queued writer."
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L245-L254",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The async-std write path also tries acquisition before parking a task."
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/async-rs/async-std/blob/39f2c6da784fdbf4c945f9541f77a8df96a90b6c/src/sync/rwlock.rs#L303-L309",
+          "sample_kind": "Version-pinned lock or semaphore implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Its write fast path takes a free lock using an atomic state transition."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 24,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The screenshots show cumulative process CPU time and cycles, not wall-clock latency or time spent inside lock code. The workload used manual pauses instead of joining tasks. No scheduler trace, queue depth, per-lock latency distribution, allocator profile or isolated fairness comparison was published. No local benchmark was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/2479#issuecomment-623171495": "632c45202f5240ed0b1a75782df3e2f9b6ed2d1678b1d2dd9790ffb470a6dbad",
+    "https://github.com/tokio-rs/tokio/issues/2479#issuecomment-623157381": "f4f13db885fe73c4e4606cf158d7b53c54354da0d65e857bd1f0f134c015b41f",
+    "https://github.com/tokio-rs/tokio/issues/2479#issuecomment-629701456": "5716d0b970759c4da949c7e656a04b789bf16f08c5415ed0b21586f4ee571dba"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "tokio-0.2.20": "0f4287ac2bc8950088d20e4a94614b608891bfb5",
+    "async-std v1.5.0": "39f2c6da784fdbf4c945f9541f77a8df96a90b6c"
+  },
+  "metric_screenshots": [
+    {
+      "figure": 1,
+      "url": "https://user-images.githubusercontent.com/12859320/80917951-de121c00-8d6a-11ea-9bbc-6a719cae8552.png",
+      "sha256": "9a1eb635f268a5c921f67b2668a208e5989d40d5e54386537a51b05505b21336",
+      "width": 665,
+      "height": 535,
+      "format": "PNG"
+    },
+    {
+      "figure": 2,
+      "url": "https://user-images.githubusercontent.com/12859320/80918006-524cbf80-8d6b-11ea-82cb-286df8c53528.png",
+      "sha256": "9e7c8e758d8615c7ccf02af0b7ad318fef077254c9e1871df9b55881c888586e",
+      "width": 665,
+      "height": 536,
+      "format": "PNG"
+    },
+    {
+      "figure": 3,
+      "url": "https://user-images.githubusercontent.com/12859320/80918209-84aaec80-8d6c-11ea-9156-0c950d289eec.png",
+      "sha256": "f3ffc6c3de8aea0d3e9659b960c44128dace8a1a0508add957bdc2c454f82447",
+      "width": 665,
+      "height": 530,
+      "format": "PNG"
+    },
+    {
+      "figure": 4,
+      "url": "https://user-images.githubusercontent.com/12859320/80918288-d3588680-8d6c-11ea-94cf-5f7c14982093.png",
+      "sha256": "6c12194ae11322cb4185284c3547bcbe0915648526c72331aa286aa925d0d491",
+      "width": 665,
+      "height": 529,
+      "format": "PNG"
+    }
+  ]
+}
