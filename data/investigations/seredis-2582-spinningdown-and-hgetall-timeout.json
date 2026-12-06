@@ -1,0 +1,228 @@
+{
+  "checked_at": "2026-12-06T04:03:27.242938+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--2582",
+  "source_discovery_commit": "5966f94f634bf22137b39c8ecb12e21d207392ba",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The synchronous HGETALL reached its 5,000 ms client timeout. The diagnostic showed zero messages waiting to be written and zero written messages awaiting a response, with an idle writer. In build 2.6.122, SpinningDown marks the backlog processor’s wait for new work, up to five seconds outside the writer lock. New work can wake it earlier. The client samples the next command before the queue counts. This one diagnostic cannot explain why the command result was late.",
+    "zh-CN": "同步 HGETALL 等待结果时触及客户端 5,000 毫秒超时阈值。异常记录中，待写和已写待响应消息数均为 0，写入器处于空闲状态。在 2.6.122 版中，SpinningDown 表示后台线程在写锁外等待新工作，最长 5 秒，新工作可提前将其唤醒。客户端先读取队首命令，再采集队列计数。这一条记录能解释后台线程的状态，但无法确定 HGETALL 等待结果超时的根因。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/2582",
+  "source_issue_body_sha256": "ca6f1bb5e6660bee789ae7c132d6e93ce9f4f4be570007e1449320c665cf0233",
+  "upstream_state": "open",
+  "upstream_updated_at": "2023-10-25T11:16:27Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The issue supplies one redacted exception. The tagged source separates the synchronous command timeout, the backlog-worker grace period and the sampling of the counters.",
+  "source_lines": [
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2070-L2085",
+      "file_sha256": "4dd944a5b0473806890686624fd02a51be60d58e6c8398bd57fc11e39de82f75",
+      "scope": "The synchronous command waits for its result after submission to the bridge."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/ExceptionFactory.cs#L247-L250",
+      "file_sha256": "85b0b0db15253ab245a99728953ec94a7a2fd3c10fc00759806408daac4ec136",
+      "scope": "The generic command timeout text prints the configured client timeout."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/PhysicalBridge.cs#L952-L968",
+      "file_sha256": "2a80e8f4ebb47eaec04ad1fad39280e25cf067c40f4695f092c6e50ccf451a37",
+      "scope": "After checking for backlog work, the processor records SpinningDown before waiting outside the lock for a signal. The wait expires after five seconds."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/PhysicalBridge.cs#L869-L875",
+      "file_sha256": "2a80e8f4ebb47eaec04ad1fad39280e25cf067c40f4695f092c6e50ccf451a37",
+      "scope": "An already-running backlog processor can be signaled when work arrives."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/PhysicalBridge.cs#L1001-L1020",
+      "file_sha256": "2a80e8f4ebb47eaec04ad1fad39280e25cf067c40f4695f092c6e50ccf451a37",
+      "scope": "Normal shutdown clears the running flag. With no backlog, this finally block leaves the last reported backlog status in place."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/PhysicalConnection.cs#L1661-L1669",
+      "file_sha256": "76a682e90dab3c91bf133f079346d61b4584d6b53f75410e7d587894b20b860a",
+      "scope": "The next command is obtained by peeking at the queue of written messages awaiting responses."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/ExceptionFactory.cs#L318-L328",
+      "file_sha256": "85b0b0db15253ab245a99728953ec94a7a2fd3c10fc00759806408daac4ec136",
+      "scope": "The exception builder obtains the head message before it collects the bridge status."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/ExceptionFactory.cs#L337-L345",
+      "file_sha256": "85b0b0db15253ab245a99728953ec94a7a2fd3c10fc00759806408daac4ec136",
+      "scope": "The formatter reports separate write and response queues, backlog-processor status, physical writer state and available inbound bytes."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/SocketManager.cs#L229-L233",
+      "file_sha256": "a412613941ea37457ffdbe7f4fc6b26f329575487c7ca30a2980a0086100a0a7",
+      "scope": "The socket manager reports the number of available workers and the configured worker count."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis client build 2.6.122.38350, checked against the 2.6.122 source tag",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2582",
+          "sample_kind": "Reported HGETALL timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "command": "HGETALL",
+          "client_timeout_ms": 5000,
+          "client_build": "2.6.122.38350"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2582",
+          "sample_kind": "Reported queue snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waiting_to_write": 0,
+          "written_awaiting_response": 0,
+          "next_command": "HGETALL",
+          "operation_count_since_heartbeat": 155
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2582",
+          "sample_kind": "Reported processor and connection states",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "backlog_processor_status": "SpinningDown",
+          "writer_active": false,
+          "physical_writer_status": "Idle",
+          "physical_reader_status": "ReadAsync",
+          "available_inbound_bytes": 0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2582",
+          "sample_kind": "Reported runtime and socket-manager counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "iocp_busy": 0,
+          "iocp_free": 1000,
+          "worker_busy": 30,
+          "worker_free": 32737,
+          "socket_manager_available": 10,
+          "socket_manager_total": 10
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2070-L2085",
+          "sample_kind": "Synchronous result wait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bounded_by": "configured client timeout"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/ExceptionFactory.cs#L247-L250",
+          "sample_kind": "Timeout message construction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "duration_field": "configured client timeout"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/PhysicalBridge.cs#L952-L968",
+          "sample_kind": "Backlog processor wait for more work",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maximum_wait_ms": 5000,
+          "wait_outside_writer_lock": true,
+          "wait_can_end_on_signal": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/PhysicalBridge.cs#L869-L875",
+          "sample_kind": "Wake-up for an existing backlog processor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_signal": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/PhysicalBridge.cs#L1001-L1020",
+          "sample_kind": "Idle shutdown",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "running_flag_cleared": true,
+          "backlog_status_can_outlast_worker": true
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/PhysicalConnection.cs#L1661-L1669",
+          "sample_kind": "Next-command lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "from_queue": "written awaiting response"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/ExceptionFactory.cs#L318-L328",
+          "sample_kind": "Diagnostic sampling order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first": "next command",
+          "later": "bridge status",
+          "single_atomic_snapshot": false
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/ExceptionFactory.cs#L337-L345",
+          "sample_kind": "Diagnostic queue fields",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "qu": "waiting to write",
+          "qs": "written awaiting response",
+          "bw": "backlog processor status"
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/ce9506b74774cc083a10373372ad2a1362bd4be5/src/StackExchange.Redis/SocketManager.cs#L229-L233",
+          "sample_kind": "Socket manager counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "format": "available workers out of total workers"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 13,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The configured command timeout and the worker’s maximum idle wait are separate. The snapshot provides no queue history, server execution duration, or request-aligned I/O timeline. The matching command names do not identify the same individual request.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "2.6.122": "ce9506b74774cc083a10373372ad2a1362bd4be5"
+  }
+}
