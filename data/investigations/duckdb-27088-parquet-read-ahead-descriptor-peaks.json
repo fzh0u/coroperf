@@ -1,0 +1,191 @@
+{
+  "checked_at": "2026-12-06T01:19:04.943900+00:00",
+  "discovery_issue_id": "duckdb--duckdb--27088",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the reported Linux CLI build, 2 ms samples of the process descriptor count showed peaks of 2,617 with default read-ahead, 512 with 64 async I/O threads and 15 with read-ahead disabled. All three scans completed with four query threads and the same descriptor limit. At source ID b771d2cd33 the scheduling window counts unfinished open tasks. A finished task releases its slot while the reader can stay open until the scan consumes the file. The samples cover all process descriptors. The report gives no scan time or throughput.",
+    "zh-CN": "上游在 Linux 上每 2 毫秒采样一次 DuckDB CLI 进程的文件描述符数。在查询线程数均为 4、进程上限相同的三次成功扫描中，默认预读的峰值为 2,617，将异步 I/O 线程数设为 64 时为 512，关闭预读时为 15。版本 b771d2cd33 的预读窗口统计尚未完成的打开任务。任务完成后可以腾出名额，已经打开的读取器则可能一直持有文件，直到扫描用完它。这些数字包含进程的全部描述符。上游没有测量扫描耗时或吞吐。"
+  },
+  "issue": "https://github.com/duckdb/duckdb/issues/27088",
+  "source_issue_body_sha256": "ccb422c316fc001e87f82042e59f5af189f86093fb51b62015dfd0bf5a8d8c9e",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-13T11:26:40Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Five same-limit completed scans show the descriptor-count variation. The pinned task counter and reader lifecycle explain why the prefetch window does not bound all open readers.",
+  "source_lines": [
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/parallel/scan_read_ahead.cpp#L95-L108",
+      "file_sha256": "afa9dd0500c005aa6c67dd6340f5aabde0c3f175896cac7ff5479d358649dcc0",
+      "scope": "A file-open task increments the counter when constructed, runs its open callback, and decrements the counter when destroyed."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/parallel/scan_read_ahead.cpp#L305-L312",
+      "file_sha256": "afa9dd0500c005aa6c67dd6340f5aabde0c3f175896cac7ff5479d358649dcc0",
+      "scope": "The scheduling check counts outstanding open tasks."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/include/duckdb/parallel/scan_read_ahead.hpp#L234-L237",
+      "file_sha256": "8ea21bd13b1133411168836e2a4cb2f0f4f1a6aedd42d9f3f8e436b2c19226a5",
+      "scope": "The field documentation identifies the counter as scheduled asynchronous opens that have yet to complete."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/include/duckdb/common/multi_file/multi_file_function.hpp#L403-L411",
+      "file_sha256": "b179d8c2c4986bd70167fa8011bc3dbb5ea22fa890ef6b11de0da2da09da1e7d",
+      "scope": "A successfully opened reader enters the OPEN state."
+    },
+    {
+      "url": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/include/duckdb/common/multi_file/multi_file_function.hpp#L713-L723",
+      "file_sha256": "b179d8c2c4986bd70167fa8011bc3dbb5ea22fa890ef6b11de0da2da09da1e7d",
+      "scope": "The scan marks the reader closed, finishes it, and releases the active reader reference when advancing past that file."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "DuckDB v2.0.0-dev87793 CLI on Linux aarch64 (reported source ID b771d2cd33)",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/duckdb/duckdb/issues/27088",
+          "sample_kind": "Upstream CLI process descriptor sampling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "interval_ms": 2,
+          "measurement": "observed peak open process descriptors",
+          "platform": "Linux aarch64",
+          "host_vcpus": 96
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/duckdb/duckdb/issues/27088",
+          "sample_kind": "Completed scan, sampled CLI process descriptor peak",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_threads": 4,
+          "reported_configuration_overrides": {},
+          "descriptor_limit": 65536,
+          "observed_peak_descriptors": 2617
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/duckdb/duckdb/issues/27088",
+          "sample_kind": "Completed scan, sampled CLI process descriptor peak",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_threads": 1,
+          "reported_configuration_overrides": {},
+          "descriptor_limit": 65536,
+          "observed_peak_descriptors": 1583
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/duckdb/duckdb/issues/27088",
+          "sample_kind": "Completed scan, sampled CLI process descriptor peak",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_threads": 96,
+          "reported_configuration_overrides": {},
+          "descriptor_limit": 65536,
+          "observed_peak_descriptors": 5976
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/duckdb/duckdb/issues/27088",
+          "sample_kind": "Completed scan, sampled CLI process descriptor peak",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_threads": 4,
+          "reported_configuration_overrides": {
+            "async_threads": 64
+          },
+          "descriptor_limit": 65536,
+          "observed_peak_descriptors": 512
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/duckdb/duckdb/issues/27088",
+          "sample_kind": "Completed scan, sampled CLI process descriptor peak",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "query_threads": 4,
+          "reported_configuration_overrides": {
+            "read_ahead_depth": 0
+          },
+          "descriptor_limit": 65536,
+          "observed_peak_descriptors": 15
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/parallel/scan_read_ahead.cpp#L95-L108",
+          "sample_kind": "Lifetime of an open task",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "counter_decrement": "task destruction"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/parallel/scan_read_ahead.cpp#L305-L312",
+          "sample_kind": "Read-ahead window accounting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "window_compares": "pending open tasks"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/include/duckdb/parallel/scan_read_ahead.hpp#L234-L237",
+          "sample_kind": "Counter definition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "counts_finished_but_unconsumed_readers": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/include/duckdb/common/multi_file/multi_file_function.hpp#L403-L411",
+          "sample_kind": "Successful open completion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reader_state_after_open": "OPEN"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/duckdb/duckdb/blob/b771d2cd3303842ff9a151f37a265cabd6a9ab0c/src/include/duckdb/common/multi_file/multi_file_function.hpp#L713-L723",
+          "sample_kind": "End of scan for this file",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "active_reader_reference_cleared": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 11,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 2 ms samples count all process descriptors and may miss shorter peaks. No per-reader ownership trace, scan duration, throughput, or tested fix was supplied.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "reported source_id b771d2cd33": "b771d2cd3303842ff9a151f37a265cabd6a9ab0c"
+  }
+}
