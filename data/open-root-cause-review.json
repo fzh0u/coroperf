@@ -36,6 +36,65 @@
   },
   "candidates": [
     {
+      "id": "pixelg--replay-crate--350",
+      "reference": "pixelg/replay-crate #350",
+      "language": "Node.js / Vitest / PGlite",
+      "url": "https://github.com/pixelg/replay-crate/issues/350",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "local_comparison_only": true,
+      "new_execution": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-04T07:38:04Z",
+      "last_status_check": "2026-12-06T14:29:33.852149+00:00",
+      "last_source_check": "2026-12-06T14:33:07.490456+00:00",
+      "tested_at": "2026-12-06T14:33:07.490456+00:00",
+      "prior_candidate_anchor": "unfixed-pixelg--replay-crate--350",
+      "source_review_path": "data/investigations/replay-crate-350-db-worker.json",
+      "test_artifacts_path": "data/investigations/replay-crate-350-db-worker.zip",
+      "question": {
+        "en": "Which db operation occupies the worker, and does the worker eventually finish it?",
+        "zh-CN": "哪个数据库操作占用了 worker，它最终是否会完成？"
+      },
+      "known": {
+        "en": "The reporter observed one db worker using a full CPU for more than two hours on a 24-core WSL2 machine. The active file and stack were not recorded. The upstream team reports 25 loaded db repeats without a recurrence. PR #347 raised the test timeouts and capped API workers.",
+        "zh-CN": "报告者在 24 核 WSL2 主机上看到一个数据库测试 worker 占满一个 CPU 超过两小时，未留下当时的文件名或栈。上游带负载重跑 25 次未再次遇到。PR #347 调高了测试超时，并限制了 API worker 数。"
+      },
+      "coroperf_addition": {
+        "en": "CoroPerf recorded native V8 Promise creation and termination separately in each file’s worker. File markers place the failing run’s 13,116 and 13,121 Promise creations within the first migration intervals. V8 profiles sampled WebAssembly there. On the newer revision with two workers, the same interval took about 2.09 s without added CPU load and 11.57–11.58 s under contention. Each file built the migration image once even under load.",
+        "zh-CN": "CoroPerf 在各文件的 worker 内分别记录 V8 Promise 的创建和结束。结合文件阶段标记，失败运行中两次首次迁移期间分别记录了 13,116 和 13,121 次 Promise 创建，V8 在两段都采到了 WebAssembly 栈。新提交固定两个 worker 时，同一迁移阶段在 CPU 充足时约为 2.09 秒，施加竞争后为 11.57–11.58 秒。每个文件均只构建了一次迁移镜像。"
+      },
+      "diagnosis_result": {
+        "en": "The reproducible legacy failure is a ten-second test fixture timeout. In its failing trace the first PGlite migration took 11.41–11.48 s across the two files. Each worker’s main thread consumed 1.93–1.95 s of CPU and spent 9.20–9.25 s runnable, waiting for a CPU. Both migrations returned. This locates a finite delay before the test data are ready. The reported two-hour WSL2 spin remains unresolved.",
+        "zh-CN": "本地复现了旧版本的十秒测试准备超时。失败轨迹中，两个文件首次建立 PGlite 测试库并执行迁移耗时为 11.41–11.48 秒。每个 worker 的主线程实际使用 CPU 约 1.93–1.95 秒，就绪后等待 CPU 约 9.20–9.25 秒。两次迁移最终都返回了。上游 WSL2 持续两小时占满 CPU 的原因仍待定位。"
+      },
+      "validation": {
+        "en": "On 5092eab5 two uninstrumented single-core runs with two Vitest workers and two CPU competitors failed the same search-outbox setup hook at its ten-second limit. Both suites exited in about 23 s. With the same code and load, raising the test and hook budgets to 30 s yielded 9/9 passes. At 041eb737 the unmodified suite also passed 9/9 in that condition. All 17 local db-suite runs exited.",
+        "zh-CN": "旧提交 5092eab5 上，两个 Vitest worker 与两个计算进程共用一个逻辑 CPU。两轮无探针运行均在 search-outbox 的同一准备钩子触及十秒限值，整套测试都在约 23 秒退出。同一代码和负载下，只把测试及钩子预算提高到 30 秒，9/9 通过。新提交 041eb737 的原测试在同样条件下也 9/9 通过。17 次本地数据库测试运行均已退出。"
+      },
+      "limits": {
+        "en": "Linux x86_64, Node 24.15.0, pnpm 12.26.0, Vitest 5.1.2 and PGlite 0.6.1. The tests used the in-process db fixtures and both db files. The original WSL2 host, full Turbo workload and failing worker were unavailable. The older comparison pin is the default-branch tip at the time of #346. The reporter’s actual checkout is unknown.",
+        "zh-CN": "本地为 Linux x86_64、Node 24.15.0、pnpm 12.26.0、Vitest 5.1.2 和 PGlite 0.6.1。测试覆盖数据库包的两个文件及进程内数据库。原 WSL2 主机、完整 Turbo 并发负载和故障 worker 均无现场数据。旧版对照选用 #346 提交时的默认分支版本，报告者实际检出的提交未知。"
+      },
+      "patch": {
+        "en": "PR #347 increased the db budgets. A local same-commit control verified that larger budgets let the finite fixture delay complete. The PR and #350 leave the two-hour spin open.",
+        "zh-CN": "PR #347 提高了数据库测试预算。同一提交上的本地对照验证了提高预算后可以等到准备阶段完成。该 PR 和 #350 均将两小时持续占用列为未解决。"
+      },
+      "required_evidence": {
+        "en": "If the WSL2 worker stays busy again, capture its PID and active test file together with two time-separated CPU stacks and the latest completed database phase. That would show whether the same operation is still executing as CPU time increases.",
+        "zh-CN": "WSL2 再出现持续占用时，需要同时保留 worker PID、活动测试文件、间隔采集的两份 CPU 栈，以及最后完成的数据库阶段，核对 CPU 时间增长时是否一直执行同一操作。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare a persistent worker’s active phase, CPU stacks and progress over time with the measured migration, image dump, clone and close intervals.",
+        "zh-CN": "拿持续占用的 worker 与本次记录对照，检查 CPU 栈及进度是否停在迁移、镜像导出、复制还是关闭。"
+      },
+      "first_step": {
+        "en": "The legacy setup timeout was localized. The two-hour spin still needs a stack from a persistently busy WSL2 worker.",
+        "zh-CN": "已定位旧版准备钩子超时。两小时持续占用仍需故障 WSL2 worker 的现场栈。"
+      }
+    },
+    {
       "id": "hamzaahmedwajeeh--bilingual-captions--4",
       "reference": "HamzaAhmedWajeeh/bilingual-captions #4",
       "language": "Python / asyncio",
