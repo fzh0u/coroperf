@@ -415,14 +415,14 @@
       "reference": "craft-libs #2",
       "language": "Rust",
       "url": "https://github.com/Minniesse/craft-libs/issues/2",
-      "stage": "follow_up",
-      "root_cause_confirmed": false,
-      "new_execution": false,
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-12-02T11:44:29Z",
-      "last_source_check": "2026-12-05T04:43:39.216572+00:00",
-      "source_review_path": "data/investigations/craft-libs-2-font-store-notification.json",
+      "last_source_check": "2026-12-06T12:34:20.169029+00:00",
+      "source_review_path": "data/investigations/craft-2-font-store-mtime.json",
       "source_review_result": {
         "en": "On unmodified main, the third direct test invocation failed after 10.00 s at the notification receive. A native thread polls font-store directory timestamps at a configured 20 ms interval; the callback runs only after a rescan finds a catalog change. Both verification phases use the same receive loop. The log does not say which change was missing or whether an earlier notification arrived.",
         "zh-CN": "在未修改的 main 上，直接运行测试程序到第 3 次时，第 344 行等待通知超时，测试共耗时 10.00 秒。原生线程按配置每 20 毫秒检查字体目录修改时间，重扫发现目录内容对应的字体变化后才发通知。测试的两个阶段共用这一接收循环，日志无法区分缺失的是哪次变化，也没有记录此前是否收到过通知。"
@@ -437,34 +437,45 @@
         "zh-CN": "未修改的 main 上等待通知超时，之前一次隔离的 nextest 运行通过。"
       },
       "coroperf_addition": {
-        "en": "The elapsed time and assertion can be assigned to the receive loop.",
-        "zh-CN": "将测试总耗时和失败位置对照到通知接收循环。"
+        "en": "The stock stack shows the test waiting for the first install notification at lines 344 and 353 and the watcher sleeping between polls. Each diagnostic trace captured seven consecutive unchanged polls after the deadline, followed by detection, a rescan and a notification after the parent mtime changed.",
+        "zh-CN": "原始测试栈显示第 353 行在等待首次安装通知，阻塞在第 344 行的接收操作，监视线程正在两轮检查之间休眠。3 份诊断追踪各记录到超时后连续 7 次检查都未发现变化。父目录修改时间改变后，监视线程检测到变化，重新扫描并发送了通知。"
       },
       "required_evidence": {
-        "en": "A trace of directory timestamps, rescans, notifications and expected deltas for the failed run.",
-        "zh-CN": "失败轮次的目录修改时间、重扫、通知及预期变化记录。"
+        "en": "An instrumented upstream failure would allow its stamps and phase to be compared with the local install failures.",
+        "zh-CN": "若上游再次失败，可用当时的目录时间戳和测试阶段与本地安装失败对照。"
       },
       "first_step": {
-        "en": "Identify the last observed generation and the expected family change.",
-        "zh-CN": "确认最后观察到的字体库代数和当时期待的字体变化。"
+        "en": "Validate any upstream watcher change with the same immediate staged install.",
+        "zh-CN": "若上游调整监视逻辑，可用同一组连续安装操作核对修复。"
       },
       "limits": {
-        "en": "The 20 ms interval is configuration. The failing run has no poll timestamps.",
-        "zh-CN": "20 毫秒是配置值，失败记录没有每轮轮询时间。"
+        "en": "Local ext4 filesystem, Linux 6.8.0-138-generic. Three failed diagnostic runs exposed the exact mtimes. The upstream log identifies only the shared receive line. It contains no directory stamps or failed-phase label.",
+        "zh-CN": "本地文件系统为 ext4，内核为 Linux 6.8.0-138-generic。3 次诊断失败取得了实际目录时间戳。上游日志只指向两个阶段共用的接收行，未记录时间戳及失败阶段。"
       },
       "patch": {
-        "en": "No linked repair appears in the inspected issue.",
-        "zh-CN": "已核查的 issue 未关联修复。"
+        "en": "The control changes the test fixture. A production change detector still needs validation on same-mtime additions and removals.",
+        "zh-CN": "本地对照只调整测试目录。产品修复仍需覆盖目录修改时间未变时的安装和移除。"
       },
       "diagnosis_plan": {
         "en": "Map the last observed directory stamp to the next scan and generation change.",
         "zh-CN": "对照最后一次目录修改时间、随后的重扫与字体库版本变化。"
       },
       "validation": {
-        "en": "Checked the reported main revision and both calls to the shared helper.",
-        "zh-CN": "已核对所报 main 版本与两处接收循环的调用。"
+        "en": "A separate test-only control gave the tracked parent a distinct mtime immediately after the staged install. All 40 fresh processes passed in 0.05 s each. The original receive deadline and polling interval were retained.",
+        "zh-CN": "独立构建的对照只在安装完成后给受监视的父目录设置一个不同的修改时间。40 次全部通过，每次 0.05 秒，沿用原来的接收期限和轮询间隔。"
       },
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "tested_at": "2026-12-06T12:34:20.169029+00:00",
+      "last_status_check": "2026-12-06T11:26:26.250916+00:00",
+      "status_check_method": "GitHub issue and timeline APIs",
+      "test_artifacts_path": "data/investigations/craft-2-font-store-mtime.zip",
+      "reproduction_result": {
+        "en": "On the reported revision with Rust 1.100.1, the unchanged test hit the original 10 s receive timeout in 9 of 40 fresh processes. The other 31 passed in 0.05 s each (test harness time).",
+        "zh-CN": "使用报告中的提交和 Rust 1.100.1，原始测试在 40 个独立进程中有 9 次等待通知 10 秒后失败。其余 31 次均通过，测试程序报告每次用时 0.05 秒。"
+      },
+      "diagnosis_result": {
+        "en": "The missed change was installation of Store Two. In three diagnostic failures its file existed, all five watched directory mtimes matched their cached values, and the catalog stayed at generation 1. Changing only the ofl parent mtime let the same watcher report Store Two at generation 2 in 4.7–5.7 ms.",
+        "zh-CN": "漏掉的是 Store Two 的安装。3 次诊断失败时字体文件都已存在，5 个受监视目录的修改时间仍分别等于缓存值，字体目录版本停在 1。只改已有父目录 ofl 的修改时间，同一监视线程就在 4.7–5.7 毫秒内发出 Store Two 的新增通知，版本升到 2。"
+      }
     },
     {
       "id": "leiysky--goosedb--74",
@@ -3285,7 +3296,19 @@
       },
       "last_status_check": "2026-12-05T01:00:09+00:00",
       "status_check_method": "GitHub issue API",
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "status_check_error": "HTTP Error 403: rate limit exceeded",
+      "preparation_result": {
+        "en": "Local build attempt at 609d623: the posted C++20 test did not compile with the host’s Linux 5.15 development headers, which lack the futex_waitv declarations required by this revision. Skipped before execution in this batch.",
+        "zh-CN": "本轮在 609d623 提交编译上游 C++20 测试时失败。本机 Linux 5.15 开发头文件缺少该提交所需的 futex_waitv 声明，已在运行前跳过。"
+      },
+      "last_local_build_attempt": {
+        "revision": "609d62395fb6e9f64eb38b420e72b00abe52cf0f",
+        "step": "compiling the posted C++20 program with unmodified headers",
+        "outcome": "skipped for this batch before execution",
+        "tested": false,
+        "error": "The host has Linux 5.15 development headers. This revision requires futex_waitv and SYS_futex_waitv, which these headers do not declare.",
+        "checked_at": "2026-12-06T11:27:15.055909+00:00"
+      }
     },
     {
       "id": "feldera--feldera--8240",
