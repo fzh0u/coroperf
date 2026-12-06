@@ -84650,6 +84650,16 @@
         "https://fzh0u.github.io/coroperf/data/investigations/mysql2-370-idle-pool-connection-and-process-exit.json"
       ],
       "reviewed_at": "2026-12-06T00:12:52.911790+00:00"
+    },
+    "sidorares--node-mysql2--721": {
+      "status": "excluded_after_review",
+      "reason": "The version-matched pool code explains why the nonnumeric connection limit left the first checkout queued in an empty pool.",
+      "reason_zh": "该版本的连接池把非数字上限转换为 NaN，导致空池将第一次获取连接的回调加入队列，却无法创建可归还的连接。",
+      "sources": [
+        "https://github.com/sidorares/node-mysql2/issues/721",
+        "https://fzh0u.github.io/coroperf/data/investigations/mysql2-721-pool-limit-and-checkout-queue.json"
+      ],
+      "reviewed_at": "2026-12-06T00:23:33.008146+00:00"
     }
   },
   "supplemental_records": [
@@ -93310,6 +93320,33 @@
       "summary_zh": "报告者通过连接池和直接建连两种方式都看到了 connect ETIMEDOUT。示例中的连接池上限 10 是连接数。当时 mysql2 另有默认 10,000 毫秒的建连定时器，收到首批数据后即清除，然后才解析数据包。该定时器可以发出报告中的错误。原帖没有实测耗时、调用栈或服务端记录，无法判定本次是否触发了该定时器，也无法定位具体延迟原因。",
       "path": "data/investigations/mysql2-1271-connection-timer-and-query-latency.json",
       "checked_at": "2026-12-06T00:12:53.233366+00:00"
+    },
+    {
+      "id": "go-83609-windows-profile-and-exit-wait",
+      "title": "Go #83609 · A Windows build finished before its exit thread stalled",
+      "title_zh": "Go #83609 · Windows 构建已完成，退出线程仍处于挂起状态",
+      "summary": "Chromium CI reported at least 13 Windows exit hangs in about four months. One zero-step dry run finished in 6 seconds. The dump collected 60 seconds after the last log showed one thread left, suspended inside process exit with a suspend count of 1. Go 1.27.4 takes a lock during exit that the CPU sampling loop does not take. That makes profiler involvement plausible. The dump records the suspended thread but cannot identify who suspended it.",
+      "summary_zh": "Chromium CI 在约四个月内报告了至少 13 次 Windows 进程退出停顿。其中一次空跑没有执行构建步骤，6 秒就已结束。最后一条日志 60 秒后采集的转储显示，进程只剩一个线程，停在退出调用内，挂起计数为 1。Go 1.27.4 的退出路径持有一把锁，CPU 采样循环没有获取这把锁。采样器可能与停顿有关，但这份转储无法辨认发起挂起的线程。",
+      "path": "data/investigations/go-83609-windows-profile-and-exit-wait.json",
+      "checked_at": "2026-12-06T00:23:32.693638+00:00"
+    },
+    {
+      "id": "mysql2-721-pool-limit-and-checkout-queue",
+      "title": "mysql2 #721 · The first checkout waited in an empty pool",
+      "title_zh": "mysql2 #721 · 空连接池为何在第一次获取连接时就开始排队",
+      "summary": "In mysql2 1.5.1 on Node.js 9.3.0, the application stopped before its first checkout returned. A nonnumeric configuration value became NaN. With that limit, the empty pool failed both conditions for opening a connection. The default waiting policy queued the callback. No connection had been opened that could later be returned to wake the waiter. The report contains no measured wait duration.",
+      "summary_zh": "在 Node.js 9.3.0 和 mysql2 1.5.1 上，程序在第一次获取连接返回前就结束了。配置中的非数字字符串被转换为 NaN，空池因而不满足任何一个新建连接的条件。默认设置允许排队，回调便被放入等待队列。池中从未创建连接，自然也没有连接可供归还并唤醒等待者。报告没有测量等待时长。",
+      "path": "data/investigations/mysql2-721-pool-limit-and-checkout-queue.json",
+      "checked_at": "2026-12-06T00:23:33.008146+00:00"
+    },
+    {
+      "id": "ray-68637-startup-cancellation-and-child-process-count",
+      "title": "Ray Serve #68637 · One test child was still running after startup cancellation",
+      "title_zh": "Ray Serve #68637 · 取消启动后，检查时仍有一个测试子进程在运行",
+      "summary": "The upstream standalone test used a substitute for HAProxy. After cancellation propagated, a nonblocking process check found the test child still running and the retired-log list had zero entries. The startup code had already created the child. Its readiness handler performs cleanup for Exception, while asyncio.CancelledError inherits from BaseException. This explains the observed process and log counts. The report gives no elapsed time until the child exited or observations from a production deployment.",
+      "summary_zh": "上游独立测试使用了替代 HAProxy 的测试进程。取消已传递给调用方后，非阻塞检查发现一个测试子进程仍在运行，已退役日志列表中有 0 项。启动函数在等待就绪之前已创建子进程，清理子进程和日志的分支只捕获 Exception，而 asyncio.CancelledError 继承自 BaseException，因此取消跳过了这段清理。报告没有记录子进程随后多久退出，也没有给出生产环境数据。",
+      "path": "data/investigations/ray-68637-startup-cancellation-and-child-process-count.json",
+      "checked_at": "2026-12-06T00:23:33.332610+00:00"
     }
   ],
   "deferred_registry": [
@@ -120738,16 +120775,17 @@
     "previous_observed_at": "2026-12-05T22:11:30+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-06T00:15:44+00:00",
+  "ledger_refreshed_at": "2026-12-06T00:24:19+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-06T00:15:44+00:00",
+    "assembled_at": "2026-12-06T00:24:19+00:00",
     "comparison_reported_at": "2026-12-06T00:11:43+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1357,
+    "review_decisions": 1358,
     "new_review_decision_ids": [
       "sidorares--node-mysql2--370",
+      "sidorares--node-mysql2--721",
       "tokio-rs--tokio--1679"
     ],
     "manual_holds": 93,

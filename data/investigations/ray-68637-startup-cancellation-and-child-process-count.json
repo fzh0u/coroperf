@@ -1,0 +1,104 @@
+{
+  "checked_at": "2026-12-06T00:23:33.332610+00:00",
+  "discovery_issue_id": "ray-project--ray--68637",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The upstream standalone test used a substitute for HAProxy. After cancellation propagated, a nonblocking process check found the test child still running and the retired-log list had zero entries. The startup code had already created the child. Its readiness handler performs cleanup for Exception, while asyncio.CancelledError inherits from BaseException. This explains the observed process and log counts. The report gives no elapsed time until the child exited or observations from a production deployment.",
+    "zh-CN": "上游独立测试使用了替代 HAProxy 的测试进程。取消已传递给调用方后，非阻塞检查发现一个测试子进程仍在运行，已退役日志列表中有 0 项。启动函数在等待就绪之前已创建子进程，清理子进程和日志的分支只捕获 Exception，而 asyncio.CancelledError 继承自 BaseException，因此取消跳过了这段清理。报告没有记录子进程随后多久退出，也没有给出生产环境数据。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/68637",
+  "source_issue_body_sha256": "a22a74add4353c03fde7640bfd12fa4db783a6b1bcbf9caa44a8287b336a5d7e",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-29T07:04:55Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream test records one live child and zero retired log entries at inspection. The pinned startup path and asyncio hierarchy explain those two observations.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ray-project/ray/blob/e4462656e827790245c66d69e800cdfd8df0630a/python/ray/serve/_private/haproxy.py#L1231-L1239",
+      "file_sha256": "3688eb2fb3445736287505b7c56b1d8d8c20dfbdd9b4166e80b5706664c61843",
+      "scope": "The local subprocess has been started before the readiness wait."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/e4462656e827790245c66d69e800cdfd8df0630a/python/ray/serve/_private/haproxy.py#L1248-L1257",
+      "file_sha256": "3688eb2fb3445736287505b7c56b1d8d8c20dfbdd9b4166e80b5706664c61843",
+      "scope": "The readiness handler for ordinary exceptions performs child cleanup and retires logs."
+    },
+    {
+      "url": "https://github.com/python/cpython/blob/fa919fdf2583bdfead1df00e842f24f30b2a34bf/Lib/asyncio/exceptions.py#L8-L12",
+      "file_sha256": "f581819de12a55e4a99c50532a1f1c48e99d028058333becd1e467e2d50ff605",
+      "scope": "Python 3.8 defines asyncio cancellation as a direct subclass of BaseException."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray Serve at e4462656, standalone test child and CPython asyncio exception hierarchy",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/68637",
+          "sample_kind": "Reported standalone fixture after cancellation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "live_test_children_at_check": 1,
+          "nonblocking_wait_result": [
+            0,
+            0
+          ],
+          "retired_log_entries_at_check": 0,
+          "cancellation_propagated": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/blob/e4462656e827790245c66d69e800cdfd8df0630a/python/ray/serve/_private/haproxy.py#L1231-L1239",
+          "sample_kind": "Ray startup ordering",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "child_created_before_readiness_wait": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/blob/e4462656e827790245c66d69e800cdfd8df0630a/python/ray/serve/_private/haproxy.py#L1248-L1257",
+          "sample_kind": "Readiness failure handler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "catches_exception_class": "Exception",
+          "waits_for_child_and_retires_logs_in_handler": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/python/cpython/blob/fa919fdf2583bdfead1df00e842f24f30b2a34bf/Lib/asyncio/exceptions.py#L8-L12",
+          "sample_kind": "asyncio cancellation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cancellation_direct_base": "BaseException"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 4,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The child was a local substitute for HAProxy. No post-cancellation lifetime, production process counts or throughput was measured.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "report-inspected Ray revision": "e4462656e827790245c66d69e800cdfd8df0630a",
+    "CPython 3.8.0 exception hierarchy": "fa919fdf2583bdfead1df00e842f24f30b2a34bf"
+  }
+}

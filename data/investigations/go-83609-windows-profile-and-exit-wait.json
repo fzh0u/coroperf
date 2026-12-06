@@ -1,0 +1,107 @@
+{
+  "checked_at": "2026-12-06T00:23:32.693638+00:00",
+  "discovery_issue_id": "golang--go--83609",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Chromium CI reported at least 13 Windows exit hangs in about four months. One zero-step dry run finished in 6 seconds. The dump collected 60 seconds after the last log showed one thread left, suspended inside process exit with a suspend count of 1. Go 1.27.4 takes a lock during exit that the CPU sampling loop does not take. That makes profiler involvement plausible. The dump records the suspended thread but cannot identify who suspended it.",
+    "zh-CN": "Chromium CI 在约四个月内报告了至少 13 次 Windows 进程退出停顿。其中一次空跑没有执行构建步骤，6 秒就已结束。最后一条日志 60 秒后采集的转储显示，进程只剩一个线程，停在退出调用内，挂起计数为 1。Go 1.27.4 的退出路径持有一把锁，CPU 采样循环没有获取这把锁。采样器可能与停顿有关，但这份转储无法辨认发起挂起的线程。"
+  },
+  "issue": "https://github.com/golang/go/issues/83609",
+  "source_issue_body_sha256": "5d0585f6003e708338493f079de6f1220067be4a14693652d5b8f5dc479ad800",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-04T18:49:56Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The upstream dump description identifies the immediate reason exit cannot advance. The release source supports the proposed attribution to the profiler.",
+  "source_lines": [
+    {
+      "url": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/os_windows.go#L547-L555",
+      "file_sha256": "958086f0d0e2376e136f0eb3b2cf34fbc831f72d662c301c50f9499818ccb8d9",
+      "scope": "The Windows runtime exit path locks before calling ExitProcess."
+    },
+    {
+      "url": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/os_windows.go#L1104-L1150",
+      "file_sha256": "958086f0d0e2376e136f0eb3b2cf34fbc831f72d662c301c50f9499818ccb8d9",
+      "scope": "The sampling loop suspends and resumes sampled threads without acquiring the lock used by exit."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Go 1.27.4 windows/amd64, Chromium build CI",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/golang/go/issues/83609",
+          "sample_kind": "Build CI history reported upstream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "minimum_exit_hangs": 13,
+          "approximate_observation_months": 4,
+          "profiling_window_s": 10
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/golang/go/issues/83609",
+          "sample_kind": "Dry run and observer timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dry_run_duration_s": 6,
+          "build_steps": 0,
+          "last_log_to_dump_s": 60
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/golang/go/issues/83609",
+          "sample_kind": "Reported dump of the stalled process",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "remaining_thread_count": 1,
+          "suspend_count": 1,
+          "thread_in_process_exit": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/os_windows.go#L547-L555",
+          "sample_kind": "Go 1.27.4 Windows exit path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "takes_suspend_lock_before_process_exit": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/golang/go/blob/7b2881024c95a11ddb86663a616340aa3a88b67f/src/runtime/os_windows.go#L1104-L1150",
+          "sample_kind": "Go 1.27.4 CPU sampling loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suspends_and_resumes_sampled_threads": true,
+          "uses_exit_suspend_lock": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The dump is described by the reporter. It does not identify which thread requested suspension. The 60 seconds measure last-log-to-dump time. The workload was not rerun here.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "go1.27.4": "7b2881024c95a11ddb86663a616340aa3a88b67f"
+  }
+}
