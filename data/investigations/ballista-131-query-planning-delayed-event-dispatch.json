@@ -1,0 +1,233 @@
+{
+  "checked_at": "2026-12-06T06:59:02.935803+00:00",
+  "discovery_issue_id": "apache--datafusion-ballista--131",
+  "source_discovery_commit": "56bce7c6b5b9316bb71864eff076bccda72bb2fd",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The query-stage scheduler processed one event at a time. Its JobQueued handler optimized the query and waited for physical planning and task-manager submission before the loop could take another event, including a completion notification for a different job. PR 135 moved planning and submission into a separate Tokio task that sends the outcome back over a channel. Ballista 0.9.0 contains this change. The source establishes which wait was removed from the dispatch loop. Upstream supplied no before/after timings or throughput measurements.",
+    "zh-CN": "查询阶段调度器逐条处理事件。原先处理 JobQueued 时，它先优化查询，再等待物理计划生成和作业提交，之后才能接收下一条事件。即使另一项作业已经完成，其完成通知也可能在队列中等待。修复 #135 将规划和提交放进独立的 Tokio 任务，通过通道回传结果。Ballista 0.9.0 已包含这项改动。源码确认了事件循环原先等待的环节，上游未提供改动前后的耗时或吞吐测量。"
+  },
+  "issue": "https://github.com/apache/datafusion-ballista/issues/131",
+  "source_issue_body_sha256": "e286da776b31851ad66694ccb912c1ed9ea98ac0561da3a9bd67fab662976909",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-08-17T01:10:49Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The prior handler awaited planning and submission in the serial dispatch loop. The merged change and the tagged release put that work in a Tokio task and return the result through the event channel.",
+  "source_lines": [
+    {
+      "url": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/core/src/event_loop.rs#L71-L78",
+      "file_sha256": "d82472774942d8c9e9ea80d254874e368c533c2192cce7c3d9c01eb8c2df0d9e",
+      "scope": "The previous event loop waits for the current handler before receiving another event."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L100-L116",
+      "file_sha256": "790e3c37db54a02762b6d1074f6c7783edd6ddcc2add15daa5a6d26d2a2097d6",
+      "scope": "The old JobQueued handler waits for submission, including the planning stages."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L63-L69",
+      "file_sha256": "790e3c37db54a02762b6d1074f6c7783edd6ddcc2add15daa5a6d26d2a2097d6",
+      "scope": "Logical optimization runs inline and physical planning is awaited."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L70-L79",
+      "file_sha256": "790e3c37db54a02762b6d1074f6c7783edd6ddcc2add15daa5a6d26d2a2097d6",
+      "scope": "Task manager submission is also awaited. The log measures the combined path."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L154-L161",
+      "file_sha256": "790e3c37db54a02762b6d1074f6c7783edd6ddcc2add15daa5a6d26d2a2097d6",
+      "scope": "Job completion and failure are handled by this same dispatcher."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/e8bc8bb07a12ed98fc5ddc193378d551a62b463f/ballista/rust/core/src/event_loop.rs#L76-L84",
+      "file_sha256": "a042c284136177a459b75991975004f7b099296b2f8693ebc0fb71c2609eddc9",
+      "scope": "The receiver still handles one event at a time."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/e8bc8bb07a12ed98fc5ddc193378d551a62b463f/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L81-L89",
+      "file_sha256": "3562c474a04be7bf1ad65bf8e9ab91d99bfd9139d3a5e547cd16b235d0810351",
+      "scope": "The merged JobQueued handler starts an independently scheduled Tokio task to run planning and submission."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/e8bc8bb07a12ed98fc5ddc193378d551a62b463f/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L90-L103",
+      "file_sha256": "3562c474a04be7bf1ad65bf8e9ab91d99bfd9139d3a5e547cd16b235d0810351",
+      "scope": "That task sends a success or failure event back after submission completes."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/e8bc8bb07a12ed98fc5ddc193378d551a62b463f/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L167-L178",
+      "file_sha256": "3562c474a04be7bf1ad65bf8e9ab91d99bfd9139d3a5e547cd16b235d0810351",
+      "scope": "The new task still optimizes the logical plan, creates the physical plan, and submits the job."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L78-L90",
+      "file_sha256": "c548f2170942c70c7f720b84c82e0c7844412fb41ff41fb72a55945a89c7bc7c",
+      "scope": "Ballista 0.9.0 includes the independent planning task in its JobQueued handler."
+    },
+    {
+      "url": "apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L91-L103",
+      "file_sha256": "c548f2170942c70c7f720b84c82e0c7844412fb41ff41fb72a55945a89c7bc7c",
+      "scope": "The release reports the planning result back over the event channel."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Apache Ballista query-stage scheduler, parent and merge revisions of PR 135 compared with the 0.9.0 release",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/apache/datafusion-ballista/issues/131",
+          "sample_kind": "Original scheduling concern",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "phase": "execution plan generation",
+          "event_dispatch": "sequential",
+          "per_query_timing_supplied": false,
+          "throughput_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/apache/datafusion-ballista/pull/135",
+          "sample_kind": "Upstream change closing the issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merged": true,
+          "revision": "e8bc8bb07a12ed98fc5ddc193378d551a62b463f",
+          "work_unit": "Tokio task",
+          "dedicated_os_thread_guaranteed": false
+        },
+        {
+          "id": 3,
+          "source": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/core/src/event_loop.rs#L71-L78",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The previous event loop waits for the current handler before receiving another event."
+        },
+        {
+          "id": 4,
+          "source": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L100-L116",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old JobQueued handler waits for submission, including the planning stages."
+        },
+        {
+          "id": 5,
+          "source": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L63-L69",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Logical optimization runs inline and physical planning is awaited."
+        },
+        {
+          "id": 6,
+          "source": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L70-L79",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Task manager submission is also awaited. The log measures the combined path."
+        },
+        {
+          "id": 7,
+          "source": "apache/datafusion-ballista/blob/40e72e68c2cf777b265fafe36c7664fa2d0d20bd/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L154-L161",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Job completion and failure are handled by this same dispatcher."
+        },
+        {
+          "id": 8,
+          "source": "apache/datafusion-ballista/blob/e8bc8bb07a12ed98fc5ddc193378d551a62b463f/ballista/rust/core/src/event_loop.rs#L76-L84",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The receiver still handles one event at a time."
+        },
+        {
+          "id": 9,
+          "source": "apache/datafusion-ballista/blob/e8bc8bb07a12ed98fc5ddc193378d551a62b463f/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L81-L89",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged JobQueued handler starts an independently scheduled Tokio task to run planning and submission."
+        },
+        {
+          "id": 10,
+          "source": "apache/datafusion-ballista/blob/e8bc8bb07a12ed98fc5ddc193378d551a62b463f/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L90-L103",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "That task sends a success or failure event back after submission completes."
+        },
+        {
+          "id": 11,
+          "source": "apache/datafusion-ballista/blob/e8bc8bb07a12ed98fc5ddc193378d551a62b463f/ballista/rust/scheduler/src/scheduler_server/query_stage_scheduler.rs#L167-L178",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The new task still optimizes the logical plan, creates the physical plan, and submits the job."
+        },
+        {
+          "id": 12,
+          "source": "apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L78-L90",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ballista 0.9.0 includes the independent planning task in its JobQueued handler."
+        },
+        {
+          "id": 13,
+          "source": "apache/datafusion-ballista/blob/018b542716de13838ad1e2f803d38e47355183af/ballista/scheduler/src/scheduler_server/query_stage_scheduler.rs#L91-L103",
+          "sample_kind": "Pinned Apache Ballista scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release reports the planning result back over the event channel."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 13,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue is a scheduler enhancement. It supplies no trace of a particular delayed event or end-to-end benchmark. A spawned Tokio task is independently scheduled, without a guarantee of its own operating-system thread. No workload was run locally.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "Parent of PR 135": "40e72e68c2cf777b265fafe36c7664fa2d0d20bd",
+    "Merged PR 135": "e8bc8bb07a12ed98fc5ddc193378d551a62b463f",
+    "Ballista 0.9.0": "018b542716de13838ad1e2f803d38e47355183af"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/apache/datafusion-ballista/pull/135",
+    "merged": true,
+    "merged_at": "2022-08-17T01:10:48Z",
+    "revision": "e8bc8bb07a12ed98fc5ddc193378d551a62b463f",
+    "parent": "40e72e68c2cf777b265fafe36c7664fa2d0d20bd",
+    "pr_body_sha256": "e8761252e3fa18f0b8426a14728d955ffe0f48819367c68dd8803eb3836b8ea1"
+  }
+}
