@@ -1,0 +1,383 @@
+{
+  "checked_at": "2026-12-06T06:37:37.675940+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--759",
+  "source_discovery_commit": "174c5c3a4fcfa2308a2964bcb0b441b914f852d2",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The .NET Core 2.0 report compares two Pub/Sub runs that both started with 21 process threads. At message value 83 the unordered run showed 60 threads and the ordered run 21. The handler synchronously waited for an asynchronous operation. In the 1.2.6 reference implementation, unordered delivery schedules each callback separately, so several callbacks can occupy pool workers while waiting. Ordered delivery drains the callbacks one at a time. The reporter later said a task queue resolved the issue. The log sampled all process threads and reported no elapsed times or blocked-worker count. The original client version was unspecified and the reporter supplied no 2.0 retest result.",
+    "zh-CN": "在 .NET Core 2.0 的两组 Pub/Sub 日志中，进程起初都有 21 个线程。处理值为 83 的消息时，无序组记录了 60 个线程，保序组仍为 21 个。回调同步等待异步操作完成。作为对照的 1.2.6 源码显示，无序模式把每个回调单独提交给线程池，多个等待中的回调因此可以同时占住工作线程；保序模式逐个处理回调。报告者后来表示，改用任务队列后问题得到解决。日志统计整个进程，未给出耗时或实际阻塞的工作线程数。原报告未注明客户端版本，也没有报告 2.0 的复测结果。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/759",
+  "source_issue_body_sha256": "79ffb27106720023776cd1422e0d05cd063d0a6c5082b2a79ad6c2928de9fcc7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-09-07T20:57:50Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two samples, the handler’s synchronous wait and the maintainer’s diagnosis support the callback-occupancy explanation for the reported workload. The reference client source distinguishes the two callback scheduling paths.",
+  "source_lines": [
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisSubscriber.cs#L70-L82",
+      "file_sha256": "d34d922093486954066b7bb2b0dab396146b3da1d7a616b71ac9aafafc09b6bd",
+      "scope": "A received subscription message is passed to the client completion manager."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/MessageCompletable.cs#L25-L39",
+      "file_sha256": "fe03a294fcf57d8b9d9f6dd1c8797c96b0c3ac1c68e9e2f4b824b53ef0e82b44",
+      "scope": "A subscription action runs on the thread executing the asynchronous completion callback."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L37-L51",
+      "file_sha256": "c36f0cfc60342c2454b99c538963f597fef5c95c628fd6b944b8839c447d7b66",
+      "scope": "The ordered path puts the completion into a shared queue and schedules a drain when needed."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L52-L58",
+      "file_sha256": "c36f0cfc60342c2454b99c538963f597fef5c95c628fd6b944b8839c447d7b66",
+      "scope": "The unordered path schedules each completion as its own thread-pool work item."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L95-L103",
+      "file_sha256": "c36f0cfc60342c2454b99c538963f597fef5c95c628fd6b944b8839c447d7b66",
+      "scope": "The unordered work item invokes the supplied completion."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L114-L128",
+      "file_sha256": "c36f0cfc60342c2454b99c538963f597fef5c95c628fd6b944b8839c447d7b66",
+      "scope": "The ordered drain coordinates a single active processing thread."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L156-L165",
+      "file_sha256": "c36f0cfc60342c2454b99c538963f597fef5c95c628fd6b944b8839c447d7b66",
+      "scope": "The ordered worker processes the current item before moving on."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/26a0361815a05bf3cb6d42648e038b19682038ef/src/StackExchange.Redis/ConnectionMultiplexer.cs#L1959-L1967",
+      "file_sha256": "7a42078b9f591f48001999643851a50d01abb579a187f9c6d7948826810be6a6",
+      "scope": "In the 2.0.495 reference release the old option is obsolete and its setter has no effect."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/26a0361815a05bf3cb6d42648e038b19682038ef/src/StackExchange.Redis/ChannelMessageQueue.cs#L178-L189",
+      "file_sha256": "21c30f243169097329a45411fab70c09c04a4cae880604b32216a800aa1bad91",
+      "scope": "The ordered channel queue exposes a task-returning handler in the 2.0.495 release."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/26a0361815a05bf3cb6d42648e038b19682038ef/src/StackExchange.Redis/ChannelMessageQueue.cs#L204-L209",
+      "file_sha256": "21c30f243169097329a45411fab70c09c04a4cae880604b32216a800aa1bad91",
+      "scope": "The queue asynchronously awaits an incomplete handler task."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Reporter’s .NET Core 2.0 Pub/Sub sample with unspecified client package, compared with StackExchange.Redis tags 1.2.6 and 2.0.495",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759",
+          "sample_kind": "Upstream workload and metric",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runtime": ".NET Core 2.0",
+          "counter": "process thread count",
+          "exact_client_version_reported": false,
+          "per_worker_states_recorded": false,
+          "elapsed_time_reported": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759",
+          "sample_kind": "Published process-thread samples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preserve_async_order": false,
+          "baseline_process_threads": 21,
+          "displayed_sample_count": 11,
+          "message_value_and_process_threads": [
+            [
+              2,
+              22
+            ],
+            [
+              4,
+              23
+            ],
+            [
+              6,
+              24
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              9,
+              25
+            ],
+            [
+              11,
+              26
+            ],
+            [
+              75,
+              56
+            ],
+            [
+              77,
+              57
+            ],
+            [
+              79,
+              58
+            ],
+            [
+              81,
+              59
+            ],
+            [
+              83,
+              60
+            ]
+          ],
+          "log_complete": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759",
+          "sample_kind": "Published process-thread samples",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "preserve_async_order": true,
+          "baseline_process_threads": 21,
+          "displayed_sample_count": 11,
+          "message_value_and_process_threads": [
+            [
+              0,
+              21
+            ],
+            [
+              1,
+              21
+            ],
+            [
+              2,
+              21
+            ],
+            [
+              3,
+              21
+            ],
+            [
+              4,
+              21
+            ],
+            [
+              5,
+              21
+            ],
+            [
+              6,
+              21
+            ],
+            [
+              83,
+              21
+            ],
+            [
+              84,
+              21
+            ],
+            [
+              85,
+              21
+            ],
+            [
+              86,
+              21
+            ]
+          ],
+          "log_complete": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759",
+          "sample_kind": "Common message value in both excerpts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "message_value": 83,
+          "unordered_process_threads": 60,
+          "ordered_process_threads": 21,
+          "difference_process_threads": 39,
+          "pool_worker_delta_measured": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-392362619",
+          "sample_kind": "Maintainer’s explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "synchronous_wait_occupies_callback_thread": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-396241110",
+          "sample_kind": "Reporter follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workaround_reported": "task queue",
+          "post_change_thread_count_measured": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-402545222",
+          "sample_kind": "Independent participant’s report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "restoring_order_resolved_their_symptom": true,
+          "thread_count_provided": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-407439025",
+          "sample_kind": "Maintainer’s 2.0 expectation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maintainer_expected_change_to_help": true,
+          "upstream_same_workload_validation": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-407442579",
+          "sample_kind": "Reporter’s 2.0 follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "retest_planned": true,
+          "result_supplied_in_reply": false
+        },
+        {
+          "id": 10,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisSubscriber.cs#L70-L82",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A received subscription message is passed to the client completion manager."
+        },
+        {
+          "id": 11,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/MessageCompletable.cs#L25-L39",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A subscription action runs on the thread executing the asynchronous completion callback."
+        },
+        {
+          "id": 12,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L37-L51",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The ordered path puts the completion into a shared queue and schedules a drain when needed."
+        },
+        {
+          "id": 13,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L52-L58",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The unordered path schedules each completion as its own thread-pool work item."
+        },
+        {
+          "id": 14,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L95-L103",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The unordered work item invokes the supplied completion."
+        },
+        {
+          "id": 15,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L114-L128",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The ordered drain coordinates a single active processing thread."
+        },
+        {
+          "id": 16,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/CompletionManager.cs#L156-L165",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The ordered worker processes the current item before moving on."
+        },
+        {
+          "id": 17,
+          "source": "StackExchange/StackExchange.Redis/blob/26a0361815a05bf3cb6d42648e038b19682038ef/src/StackExchange.Redis/ConnectionMultiplexer.cs#L1959-L1967",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In the 2.0.495 reference release the old option is obsolete and its setter has no effect."
+        },
+        {
+          "id": 18,
+          "source": "StackExchange/StackExchange.Redis/blob/26a0361815a05bf3cb6d42648e038b19682038ef/src/StackExchange.Redis/ChannelMessageQueue.cs#L178-L189",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The ordered channel queue exposes a task-returning handler in the 2.0.495 release."
+        },
+        {
+          "id": 19,
+          "source": "StackExchange/StackExchange.Redis/blob/26a0361815a05bf3cb6d42648e038b19682038ef/src/StackExchange.Redis/ChannelMessageQueue.cs#L204-L209",
+          "sample_kind": "Pinned StackExchange.Redis source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The queue asynchronously awaits an incomplete handler task."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original logs are excerpts of process-wide thread counts. They cannot establish pool saturation, the number of blocked workers, or the duration of either run. The reporter supplied a task-queue workaround without a follow-up measurement. No sample or service was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-392362619": "c0458a7eb0ca935f7feccb26faa5f367f6510346f220b70c71dcd3ccf29d357b",
+    "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-396241110": "8c88364de6a4118240f4792567808695a411b10506381b99ac1736aa8c90eeb3",
+    "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-402545222": "db1d393fa5c6603de94de307c700c4e0eba771a86c4bcc9f892b53d7ad85e92b",
+    "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-407439025": "2e19f5992ece999e4320b6f34b17fb40d07f6887aa0e6020849d700740fe7008",
+    "https://github.com/seredis/StackExchange.Redis/issues/759#issuecomment-407442579": "3f48dc3094c7d3812cb504e92c8e1651aa4377eaccb609d07af01126c42d6c91"
+  },
+  "discussion_coverage": {
+    "captured_comments": 22,
+    "upstream_comment_count": 22
+  },
+  "source_versions": {
+    "1.2.6 reference client": "90236efc1b4a96b212d71d5f0da2d63d1e48254c",
+    "2.0.495 reference client": "26a0361815a05bf3cb6d42648e038b19682038ef"
+  }
+}
