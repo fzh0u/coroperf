@@ -1,0 +1,268 @@
+{
+  "checked_at": "2026-12-06T09:39:18.154295+00:00",
+  "discovery_issue_id": "npgsql--npgsql--3554",
+  "source_discovery_commit": "829b212e65dc2ed2e9fc1bf8d71daee60601f0e5",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Fortunes memory profiling exposed extra heap allocations. For example, renting an idle connector can return synchronously, but the original async fallback captured the four arguments of the enclosing Rent method and its connector local. The compiler can allocate the capture object before the fast return. PR #3555 passed those arguments explicitly and made the connector local to the fallback. PRs #3583 and #3587 applied the pattern to readers and type handlers. The pool change is present in 6.0.0. The issue and these PRs give no before-and-after bytes per operation, latency or throughput.",
+    "zh-CN": "维护者在 Fortunes 基准的内存分析中发现额外堆分配。以连接池为例，命中空闲连接时可以同步返回，但原来的异步局部函数 RentAsync 捕获了外层方法的四个参数和一个局部变量，编译器可在快速返回前就分配保存这些变量的闭包对象。#3555 改为显式传入四个参数，并在局部函数内声明连接变量。#3583 和 #3587 将相同处理扩展到读取器和类型处理器。6.0.0 源码保留了连接池的修改。上游未公布修复前后的每次调用分配字节数、延迟或吞吐量。"
+  },
+  "issue": "https://github.com/npgsql/npgsql/issues/3554",
+  "source_issue_body_sha256": "ef38ad997e8d747a73799feacd016414edb9ee75b7231969b7f6b5fe6824fc94",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-09-24T11:40:26Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer attributed the Fortunes allocation to outer-parameter capture. The before/after sources remove the captures, and the upstream issue was closed by the last of the three merged changes.",
+  "source_lines": [
+    {
+      "url": "npgsql/npgsql/blob/5b7b25c4de9d8fe99de81e12b7469e8ab109dd7f/src/Npgsql/ConnectorPool.cs#L174-L185",
+      "file_sha256": "04a1cb61855b1de4f435bf95b5ff674f16bc87b66910a87eee8a6834d841be77",
+      "scope": "Rent returns immediately for an idle connector. Its parameterless asynchronous fallback captures the four outer arguments and assigns the outer connector variable."
+    },
+    {
+      "url": "npgsql/npgsql/blob/3bf7cc07e688664ddddbdd6c9339424692b373bc/src/Npgsql/ConnectorPool.cs#L174-L185",
+      "file_sha256": "54474bf65ce8b9e54fd1ec2f8febae896199024db72251e7128510c2c552d89d",
+      "scope": "The merged fallback takes all four arguments explicitly and declares its own connector local."
+    },
+    {
+      "url": "npgsql/npgsql/blob/5b7b25c4de9d8fe99de81e12b7469e8ab109dd7f/src/Npgsql/NpgsqlConnector.FrontendMessages.cs#L50-L59",
+      "file_sha256": "8bd2e70af9a63fe15cf17c16f5a68270643a03751dd326218dfe822968f1781c",
+      "scope": "The writer completes synchronously when space is available. The fallback accepts the mode flag but captures the outer cancellation token."
+    },
+    {
+      "url": "npgsql/npgsql/blob/3bf7cc07e688664ddddbdd6c9339424692b373bc/src/Npgsql/NpgsqlConnector.FrontendMessages.cs#L50-L59",
+      "file_sha256": "341cbaef110ec55fdb8d5fe88c6748518a8eb9d2d4b4c481e1a98732f0c955a7",
+      "scope": "The merged writer passes the cancellation token to the fallback explicitly."
+    },
+    {
+      "url": "npgsql/npgsql/blob/a5aa7a99450b9f59c6679629410a1d368ce716da/src/Npgsql/NpgsqlDataReader.cs#L1736-L1745",
+      "file_sha256": "ab017b4ec72dd0c4965b29a89273d3bc198e95a31c765e69eb2d318740e7b897",
+      "scope": "The second change passes both ordinal and cancellation token into the reader helper."
+    },
+    {
+      "url": "npgsql/npgsql/blob/78ce8eef1618a8d0b26de7f9c58fe859210ac9c3/src/Npgsql/Internal/TypeHandlers/TextHandler.cs#L159-L173",
+      "file_sha256": "2d25884925ba0f1fa6bcb4a04bf87cf160735f67736b85767763550255bc0ab5",
+      "scope": "The closing change uses a static text-reader helper with buffer, bytes, byte length and async flag passed explicitly."
+    },
+    {
+      "url": "npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/ConnectorPool.cs#L117-L128",
+      "file_sha256": "dcfbb7529636b52cf84677252cfa7ccc84a1484420dae201bab0511d97ba03eb",
+      "scope": "Release 6.0.0 retains the synchronous idle-connector path and the four explicit arguments for the async fallback."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Npgsql Fortunes memory profile, first change on main in February 2021 and Npgsql v6.0.0 as a release source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/npgsql/npgsql/issues/3554",
+          "sample_kind": "Maintainer memory profile",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "Fortunes",
+          "reported_cost": "unexpected heap allocations",
+          "cause_reported": "async local functions capturing parameters of their enclosing method",
+          "bytes_per_operation": null,
+          "allocated_objects_per_operation": null,
+          "latency_ms": null,
+          "throughput": null
+        },
+        {
+          "id": 2,
+          "source": "https://faithlife.codes/blog/2017/08/local-functions-and-allocations/",
+          "sample_kind": "Compiler example cited in the issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "example": "decompiled C# local function with an early return",
+          "display_object_constructed_before_fast_return": true,
+          "example_is_compiled_driver_binary": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/npgsql/npgsql/pull/3555",
+          "sample_kind": "Upstream change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pull_request": 3555,
+          "merged_revision": "3bf7cc07e688664ddddbdd6c9339424692b373bc",
+          "changed_csharp_files": 4,
+          "closes_issue": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/npgsql/npgsql/pull/3583",
+          "sample_kind": "Upstream change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pull_request": 3583,
+          "merged_revision": "a5aa7a99450b9f59c6679629410a1d368ce716da",
+          "changed_csharp_files": 4,
+          "closes_issue": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/npgsql/npgsql/pull/3587",
+          "sample_kind": "Upstream change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pull_request": 3587,
+          "merged_revision": "78ce8eef1618a8d0b26de7f9c58fe859210ac9c3",
+          "changed_csharp_files": 9,
+          "closes_issue": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/npgsql/npgsql/issues/3554#issuecomment-782752187",
+          "sample_kind": "Parameter names in the fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "author_used_matching_names": true
+        },
+        {
+          "id": 7,
+          "source": "npgsql/npgsql/blob/5b7b25c4de9d8fe99de81e12b7469e8ab109dd7f/src/Npgsql/ConnectorPool.cs#L174-L185",
+          "sample_kind": "Version-pinned driver source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Rent returns immediately for an idle connector. Its parameterless asynchronous fallback captures the four outer arguments and assigns the outer connector variable."
+        },
+        {
+          "id": 8,
+          "source": "npgsql/npgsql/blob/3bf7cc07e688664ddddbdd6c9339424692b373bc/src/Npgsql/ConnectorPool.cs#L174-L185",
+          "sample_kind": "Version-pinned driver source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged fallback takes all four arguments explicitly and declares its own connector local."
+        },
+        {
+          "id": 9,
+          "source": "npgsql/npgsql/blob/5b7b25c4de9d8fe99de81e12b7469e8ab109dd7f/src/Npgsql/NpgsqlConnector.FrontendMessages.cs#L50-L59",
+          "sample_kind": "Version-pinned driver source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The writer completes synchronously when space is available. The fallback accepts the mode flag but captures the outer cancellation token."
+        },
+        {
+          "id": 10,
+          "source": "npgsql/npgsql/blob/3bf7cc07e688664ddddbdd6c9339424692b373bc/src/Npgsql/NpgsqlConnector.FrontendMessages.cs#L50-L59",
+          "sample_kind": "Version-pinned driver source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged writer passes the cancellation token to the fallback explicitly."
+        },
+        {
+          "id": 11,
+          "source": "npgsql/npgsql/blob/a5aa7a99450b9f59c6679629410a1d368ce716da/src/Npgsql/NpgsqlDataReader.cs#L1736-L1745",
+          "sample_kind": "Version-pinned driver source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The second change passes both ordinal and cancellation token into the reader helper."
+        },
+        {
+          "id": 12,
+          "source": "npgsql/npgsql/blob/78ce8eef1618a8d0b26de7f9c58fe859210ac9c3/src/Npgsql/Internal/TypeHandlers/TextHandler.cs#L159-L173",
+          "sample_kind": "Version-pinned driver source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The closing change uses a static text-reader helper with buffer, bytes, byte length and async flag passed explicitly."
+        },
+        {
+          "id": 13,
+          "source": "npgsql/npgsql/blob/655a0191b986404928db466f512bac5d4c6afd3a/src/Npgsql/ConnectorPool.cs#L117-L128",
+          "sample_kind": "Version-pinned driver source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Release 6.0.0 retains the synchronous idle-connector path and the four explicit arguments for the async fallback."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 13,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No original allocation trace, compiler version, benchmark revision or paired numerical measurements are attached to the issue or the three change descriptions. The linked decompilation illustrates the compiler pattern in a separate example. No local Fortunes run or driver IL measurement was performed.",
+  "upstream_comment_sha256": {
+    "https://github.com/npgsql/npgsql/issues/3554#issuecomment-782752187": "fe4207f1809a5793f2cbd3bb042579d427b85dbf96d3411e6a94f780a60a7398"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "PR 3555 merge": "3bf7cc07e688664ddddbdd6c9339424692b373bc",
+    "PR 3583 merge": "a5aa7a99450b9f59c6679629410a1d368ce716da",
+    "PR 3587 merge": "78ce8eef1618a8d0b26de7f9c58fe859210ac9c3",
+    "Before PR 3555": "5b7b25c4de9d8fe99de81e12b7469e8ab109dd7f",
+    "Npgsql v6.0.0": "655a0191b986404928db466f512bac5d4c6afd3a"
+  },
+  "compiler_example": {
+    "url": "https://faithlife.codes/blog/2017/08/local-functions-and-allocations/",
+    "text_sha256": "6ba4d7db30ca72976aad2f8f8ae9ffed13a88779b65f69482effe0cbffded9d5"
+  },
+  "upstream_changes": {
+    "3555": {
+      "url": "https://github.com/npgsql/npgsql/pull/3555",
+      "revision": "3bf7cc07e688664ddddbdd6c9339424692b373bc",
+      "merged_at": "2021-02-20T12:17:53Z",
+      "source_files": [
+        "src/Npgsql/ConnectorPool.cs",
+        "src/Npgsql/NpgsqlCommand.cs",
+        "src/Npgsql/NpgsqlConnection.cs",
+        "src/Npgsql/NpgsqlConnector.FrontendMessages.cs"
+      ]
+    },
+    "3583": {
+      "url": "https://github.com/npgsql/npgsql/pull/3583",
+      "revision": "a5aa7a99450b9f59c6679629410a1d368ce716da",
+      "merged_at": "2021-03-08T23:13:56Z",
+      "source_files": [
+        "src/Npgsql/NpgsqlDataReader.cs",
+        "src/Npgsql/NpgsqlRawCopyStream.cs",
+        "src/Npgsql/Replication/PhysicalReplicationConnection.cs",
+        "src/Npgsql/Replication/ReplicationConnection.cs"
+      ]
+    },
+    "3587": {
+      "url": "https://github.com/npgsql/npgsql/pull/3587",
+      "revision": "78ce8eef1618a8d0b26de7f9c58fe859210ac9c3",
+      "merged_at": "2021-03-09T21:30:19Z",
+      "source_files": [
+        "src/Npgsql/Internal/TypeHandlers/ArrayHandler.cs",
+        "src/Npgsql/Internal/TypeHandlers/CompositeHandlers/CompositeHandler.cs",
+        "src/Npgsql/Internal/TypeHandlers/CompositeHandlers/CompositeParameterHandler`.cs",
+        "src/Npgsql/Internal/TypeHandlers/RangeHandler.cs",
+        "src/Npgsql/Internal/TypeHandlers/TextHandler.cs",
+        "src/Npgsql/Internal/TypeHandlers/UnknownTypeHandler.cs",
+        "src/Npgsql/Internal/TypeHandlers/UnmappedEnumHandler.cs",
+        "src/Npgsql/Internal/TypeHandling/NpgsqlSimpleTypeHandler.cs",
+        "src/Npgsql/Internal/TypeHandling/NpgsqlTypeHandler`.cs"
+      ]
+    }
+  },
+  "upstream_closure": {
+    "closed_at": "2021-03-09T21:30:19Z",
+    "closer": "https://github.com/npgsql/npgsql/pull/3587"
+  }
+}
