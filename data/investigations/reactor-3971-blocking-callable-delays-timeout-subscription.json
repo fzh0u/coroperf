@@ -1,0 +1,408 @@
+{
+  "checked_at": "2026-12-06T07:23:01.906492+00:00",
+  "discovery_issue_id": "reactor--reactor-core--3971",
+  "source_discovery_commit": "20ef53dde636dd4f03b8c72ddf7e86e11e39a5b9",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The example blocks for five seconds inside a Callable with a 1 ms timeout. The maintainer measured an exception after 5,216 ms on 3.4.41, but a value after 5,157 ms on 3.5.0, 5,107 ms on 3.6.0 and 5,162 ms on 3.7.0. In the older version demand was recorded, allowing the timer to start before the callable ran. From 3.5 the downstream request invokes the callable synchronously. Its value cancels the timeout before the timer can be subscribed. The reporter saw the same outcome on 3.7.1. In a separate comparison the maintainer moved the blocking callable to boundedElastic and reported a timeout in about 1 ms.",
+    "zh-CN": "示例在 Callable 中阻塞 5 秒，外层超时设为 1 毫秒。维护者实测，3.4.41 在 5,216 毫秒后抛出超时，3.5.0、3.6.0 和 3.7.0 则分别在 5,157、5,107 和 5,162 毫秒后正常返回。旧版先记下请求，使计时器能在 Callable 开始前启动。自 3.5 起，下游请求会在订阅线程上同步执行 Callable；等它返回时，结果已经取消了尚未启动的超时计时器。报告者在 3.7.1 也观察到正常返回。维护者另将阻塞工作移到 boundedElastic 调度器，观察到约 1 毫秒就抛出了超时。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/3971",
+  "source_issue_body_sha256": "46edbfaea946a23ea3bcfaf8f27f1b209ee2e15f3b5146004668901784aebf90",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-01-29T19:43:49Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer’s versioned observations and the request and subscription ordering in the release sources establish why a blocking callable could finish before the timer was armed.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/52d74fa45358f480e99a5f71d4192fc024bdb67d/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L45-L57",
+      "file_sha256": "ddb1b373c8aedc6a9acc2f9ac33c7aed906dc8045357f9b9ef49cb970162f621",
+      "scope": "3.4.41 invokes the callable from subscribe, after the downstream onSubscribe callback returns."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/52d74fa45358f480e99a5f71d4192fc024bdb67d/reactor-core/src/main/java/reactor/core/publisher/Operators.java#L1927-L1932",
+      "file_sha256": "2f307c3dcbff7dbfddc97d0e22ed75bf143134a93e37ad78ef6a73b9ae637767",
+      "scope": "If no value is available, the old subscription records demand and returns to its caller."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/52d74fa45358f480e99a5f71d4192fc024bdb67d/reactor-core/src/main/java/reactor/core/publisher/FluxTimeout.java#L149-L156",
+      "file_sha256": "e912ae1154d2e726475eb608537a4966c2e696379d13debe6b24a72ce434bc1c",
+      "scope": "The old timeout subscriber installs the first timer after calling downstream onSubscribe."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d5679a345544cda8638b3bf542260c467bc21b60/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L124-L138",
+      "file_sha256": "1763d41431829da9c73dd85b988acfbfa83132f65b22ea262c25e8d7a1dfa31e",
+      "scope": "In 3.5.0 the first demand invokes the callable synchronously."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/8b649643e450218bb61eb3480187ac52f23173d9/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L129-L138",
+      "file_sha256": "677c4a595009812bf37a43cb178a78c6b90d6cbd4763ed33d8a7eb842411a717",
+      "scope": "The 3.7.0 release used by the maintainer’s timing still invokes the callable in the request path."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/Mono.java#L1774-L1780",
+      "file_sha256": "47a487a64cd12e8adf381efe666a43f414e9875bd1b5b938d7ea78d8a4e40516",
+      "scope": "The outer block subscribes before obtaining the value or error from the blocking subscriber."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/BlockingSingleSubscriber.java#L50-L56",
+      "file_sha256": "cee5e1a4f72c5f5e98b0cfc8225b742a04c1cd7e7e95fb389a12275fa90704d6",
+      "scope": "That blocking subscriber immediately requests data inside its onSubscribe callback."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoTimeout.java#L65-L74",
+      "file_sha256": "6c363a3fdff7ef9707db660ac61ea0cc122c38235c9a5856886a225e47de2853",
+      "scope": "Mono.timeout uses the common timeout subscriber with the first timer publisher."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/FluxTimeout.java#L150-L157",
+      "file_sha256": "b6dd1f80fefc7603f4918815ec8ef7878b094ebad9be6094609a7cec0774c6c2",
+      "scope": "In 3.7.1 the timeout hands the subscription downstream before subscribing the first timer."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L124-L138",
+      "file_sha256": "677c4a595009812bf37a43cb178a78c6b90d6cbd4763ed33d8a7eb842411a717",
+      "scope": "The downstream request synchronously invokes the blocking callable in 3.7.1."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L150-L159",
+      "file_sha256": "677c4a595009812bf37a43cb178a78c6b90d6cbd4763ed33d8a7eb842411a717",
+      "scope": "The callable emits its result and completes before the request returns."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/FluxTimeout.java#L165-L173",
+      "file_sha256": "b6dd1f80fefc7603f4918815ec8ef7878b094ebad9be6094609a7cec0774c6c2",
+      "scope": "Delivery of a source value cancels the first timeout."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoRunnable.java#L40-L51",
+      "file_sha256": "9934573554ecce5090413aaefb7d665133138306440382c4136da51ebaf5d040",
+      "scope": "The runnable starts after its onSubscribe call returns, allowing timer subscription first."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoRunnable.java#L83-L88",
+      "file_sha256": "9934573554ecce5090413aaefb7d665133138306440382c4136da51ebaf5d040",
+      "scope": "Demand itself does not invoke the runnable."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOnCallable.java#L46-L53",
+      "file_sha256": "1fdf07f126ed25b95173e5501fd370054b0b45fc17fdda7fbab99ad6682ef3c9",
+      "scope": "The callable-specific subscribeOn operator passes a subscription downstream and schedules the callable work."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Project Reactor 3.4.41–3.7.1, upstream timed runs and tagged operator sources",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/3971",
+          "sample_kind": "Original blocking fromCallable case",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_timeout_ms": 1,
+          "inner_delay_ms": 5000,
+          "reported_from_version": "3.4.41",
+          "reported_to_version": "3.7.1",
+          "old_outcome": "TimeoutException after inner delay",
+          "new_outcome": "no timeout",
+          "exact_elapsed_on_3_7_1_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2614611835",
+          "sample_kind": "Reporter-team comparison on 3.7.1",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runnable_timed_out": true,
+          "callable_timed_out": false,
+          "work_moved_to_scheduler": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523",
+          "sample_kind": "Maintainer’s measured outer block duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_version": "3.7.0",
+          "source_kind": "runnable",
+          "elapsed_ms": 5101,
+          "result": "TimeoutException"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523",
+          "sample_kind": "Maintainer’s measured outer block duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_version": "3.7.0",
+          "source_kind": "callable",
+          "elapsed_ms": 5162,
+          "result": "value"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523",
+          "sample_kind": "Maintainer’s measured outer block duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_version": "3.6.0",
+          "source_kind": "runnable",
+          "elapsed_ms": 5180,
+          "result": "TimeoutException"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523",
+          "sample_kind": "Maintainer’s measured outer block duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_version": "3.6.0",
+          "source_kind": "callable",
+          "elapsed_ms": 5107,
+          "result": "value"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523",
+          "sample_kind": "Maintainer’s measured outer block duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_version": "3.5.0",
+          "source_kind": "runnable",
+          "elapsed_ms": 5107,
+          "result": "TimeoutException"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523",
+          "sample_kind": "Maintainer’s measured outer block duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_version": "3.5.0",
+          "source_kind": "callable",
+          "elapsed_ms": 5157,
+          "result": "value"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523",
+          "sample_kind": "Maintainer’s measured outer block duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_version": "3.4.41",
+          "source_kind": "runnable",
+          "elapsed_ms": 5176,
+          "result": "TimeoutException"
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523",
+          "sample_kind": "Maintainer’s measured outer block duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor_version": "3.4.41",
+          "source_kind": "callable",
+          "elapsed_ms": 5216,
+          "result": "TimeoutException"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2613303245",
+          "sample_kind": "Maintainer’s separate scheduling comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "source_scheduler": "boundedElastic",
+          "reported_approx_elapsed_ms": 1,
+          "thrown": "TimeoutException",
+          "exact_version_for_timing_specified": false
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622153866",
+          "sample_kind": "Upstream response",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "explanation_accepted": true,
+          "production_benchmark_reported": false
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/reactor/reactor-core/blob/52d74fa45358f480e99a5f71d4192fc024bdb67d/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L45-L57",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "3.4.41 invokes the callable from subscribe, after the downstream onSubscribe callback returns."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/reactor/reactor-core/blob/52d74fa45358f480e99a5f71d4192fc024bdb67d/reactor-core/src/main/java/reactor/core/publisher/Operators.java#L1927-L1932",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "If no value is available, the old subscription records demand and returns to its caller."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/reactor/reactor-core/blob/52d74fa45358f480e99a5f71d4192fc024bdb67d/reactor-core/src/main/java/reactor/core/publisher/FluxTimeout.java#L149-L156",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old timeout subscriber installs the first timer after calling downstream onSubscribe."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/reactor/reactor-core/blob/d5679a345544cda8638b3bf542260c467bc21b60/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L124-L138",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 3.5.0 the first demand invokes the callable synchronously."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/reactor/reactor-core/blob/8b649643e450218bb61eb3480187ac52f23173d9/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L129-L138",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.7.0 release used by the maintainer’s timing still invokes the callable in the request path."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/Mono.java#L1774-L1780",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The outer block subscribes before obtaining the value or error from the blocking subscriber."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/BlockingSingleSubscriber.java#L50-L56",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "That blocking subscriber immediately requests data inside its onSubscribe callback."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoTimeout.java#L65-L74",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Mono.timeout uses the common timeout subscriber with the first timer publisher."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/FluxTimeout.java#L150-L157",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 3.7.1 the timeout hands the subscription downstream before subscribing the first timer."
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L124-L138",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The downstream request synchronously invokes the blocking callable in 3.7.1."
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoCallable.java#L150-L159",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The callable emits its result and completes before the request returns."
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/FluxTimeout.java#L165-L173",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Delivery of a source value cancels the first timeout."
+        },
+        {
+          "id": 25,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoRunnable.java#L40-L51",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The runnable starts after its onSubscribe call returns, allowing timer subscription first."
+        },
+        {
+          "id": 26,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoRunnable.java#L83-L88",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Demand itself does not invoke the runnable."
+        },
+        {
+          "id": 27,
+          "source": "https://github.com/reactor/reactor-core/blob/249547ea83f6316e380a0fc5223318b2c50b2474/reactor-core/src/main/java/reactor/core/publisher/MonoSubscribeOnCallable.java#L46-L53",
+          "sample_kind": "Tagged Reactor source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The callable-specific subscribeOn operator passes a subscription downstream and schedules the callable work."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 27,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "These durations cover the outer block, not timer dispatch latency. The eight individual measurements are for 3.4.41, 3.5.0, 3.6.0 and 3.7.0. The 3.7.1 report confirms behavior without an exact duration. The boundedElastic comparison gives only an approximate duration. No local application execution or production measurement.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2613303245": "04693e10a7bc7154813fd459deac8562f936097406d45294d9dfde83b2f17f06",
+    "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2614611835": "a6fb990d11e4dd94814fc1f3d063c7c705ab9c4d2c15dae20f8f1990582d648a",
+    "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622072523": "bac086e509928e367409fc24d01e1699990e5fdb3267a19e369ab07528a74581",
+    "https://github.com/reactor/reactor-core/issues/3971#issuecomment-2622153866": "77573c1bc9d650c804b223fddc476c7196d54a499f321ffab8cf8c07ff8d3e8f"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "v3.4.41": "52d74fa45358f480e99a5f71d4192fc024bdb67d",
+    "v3.5.0": "d5679a345544cda8638b3bf542260c467bc21b60",
+    "v3.7.0": "8b649643e450218bb61eb3480187ac52f23173d9",
+    "v3.7.1": "249547ea83f6316e380a0fc5223318b2c50b2474"
+  },
+  "source_resolution": "Version tags were resolved via git ls-remote after the GitHub commit API returned HTTP 403 (rate limit). Source links use the resolved commits."
+}
