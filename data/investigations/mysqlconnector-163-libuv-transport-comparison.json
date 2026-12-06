@@ -1,0 +1,351 @@
+{
+  "checked_at": "2026-12-06T08:55:45.987764+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--163",
+  "source_discovery_commit": "f0260f2539e74d910c31f19091b2c50152000d44",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On one four-core desktop, 10,000 async inserts averaged 1.63 s with MySqlConnector 0.11.2 and 0.87 s with a libuv prototype based on that release. Maximum sustained throughput with response time under one second rose from 1,800 to 2,800 requests/s. The prototype routed TCP through a shared libuv event loop and used its stream for payload I/O. The original benchmark did not measure time in individual callbacks. Release 0.11.3 changed the socket read path to consume already-available data synchronously. The issue contains no repeat of the libuv comparison against that release.",
+    "zh-CN": "在同一台四核桌面机上，MySqlConnector 0.11.2 循环执行 10,000 次异步插入平均耗时 1.63 秒，基于该版本的 libuv 原型耗时 0.87 秒。响应时间低于 1 秒时，最高持续吞吐量从每秒 1,800 个请求升至 2,800 个。原型改用共享的 libuv 事件循环处理 TCP 收发，并通过其数据流传输。原测试没有单独测量回调耗时。0.11.3 改为在套接字中已有足够数据时直接同步读取。上游没有提供该版本与 libuv 的对照复测。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/163",
+  "source_issue_body_sha256": "095df94c1ea427583f5605a088f8c11f58701633fa8ee1a147b5b30ca8313ab2",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-07-24T06:04:00Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The timings establish a difference between transport implementations on the reported machine. The prototype commit is based directly on the 0.11.2 release. The 0.11.3 source confirms a later change to the receive path.",
+  "source_lines": [
+    {
+      "url": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Serialization/MySqlSession.cs#L231-L242",
+      "file_sha256": "87e4f8682aca6ae4827fab617717903e2cb2031bcc71f4a785ba247f939af059",
+      "scope": "The baseline creates a TcpClient and awaits connection establishment in async mode."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Serialization/MySqlSession.cs#L70-L74",
+      "file_sha256": "87e4f8682aca6ae4827fab617717903e2cb2031bcc71f4a785ba247f939af059",
+      "scope": "The baseline uses a socket byte handler with the standard payload handler."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Protocol/Serialization/SocketByteHandler.cs#L17-L27",
+      "file_sha256": "6c16366f689a08ea0811f102133d57bb19ffd9def5d94c2aec69a2d7bdd1d35d",
+      "scope": "In 0.11.2 async reads take the async receive path without first checking the available byte count."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Protocol/Serialization/SocketByteHandler.cs#L44-L49",
+      "file_sha256": "6c16366f689a08ea0811f102133d57bb19ffd9def5d94c2aec69a2d7bdd1d35d",
+      "scope": "The baseline awaits the socket completion."
+    },
+    {
+      "url": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/Serialization/MySqlSession.cs#L225-L233",
+      "file_sha256": "c14d2c309f2cbd101e30ecb6d91f14ed0a0d933b0558623801a5c0a16bf1c862",
+      "scope": "The prototype connects via libuv and obtains its stream."
+    },
+    {
+      "url": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/Serialization/MySqlSession.cs#L443-L451",
+      "file_sha256": "c14d2c309f2cbd101e30ecb6d91f14ed0a0d933b0558623801a5c0a16bf1c862",
+      "scope": "The prototype shares its event-loop thread across sessions."
+    },
+    {
+      "url": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/Serialization/MySqlSession.cs#L71-L76",
+      "file_sha256": "c14d2c309f2cbd101e30ecb6d91f14ed0a0d933b0558623801a5c0a16bf1c862",
+      "scope": "The prototype supplies a stream byte handler under the standard payload handler."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Serialization/MySqlSession.cs#L148-L155",
+      "file_sha256": "87e4f8682aca6ae4827fab617717903e2cb2031bcc71f4a785ba247f939af059",
+      "scope": "The baseline checks the socket before sending a ping."
+    },
+    {
+      "url": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/Serialization/MySqlSession.cs#L149-L155",
+      "file_sha256": "c14d2c309f2cbd101e30ecb6d91f14ed0a0d933b0558623801a5c0a16bf1c862",
+      "scope": "The prototype sends the ping without the earlier socket precheck."
+    },
+    {
+      "url": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/project.json#L34-L38",
+      "file_sha256": "fbf4c63395132ab6a9b3c2bb67244881cf3db10b34d5c5866f5b4f6acd8ab783",
+      "scope": "The experimental dependency has version 0.1.0-e161116-4."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/614776e477e554e3ba1020f8e6d63c48918427de/src/MySqlConnector/Protocol/Serialization/SocketByteHandler.cs#L17-L28",
+      "file_sha256": "5b5b919376ace4bbf65fef6f7b5eb8fbcb66c24212a6021ef94a157d0afec6b0",
+      "scope": "In release 0.11.3 the socket handler uses synchronous receive when enough bytes are already available."
+    },
+    {
+      "url": "mysql-net/MySqlConnector/blob/614776e477e554e3ba1020f8e6d63c48918427de/src/MySqlConnector/Protocol/Serialization/SocketByteHandler.cs#L44-L49",
+      "file_sha256": "5b5b919376ace4bbf65fef6f7b5eb8fbcb66c24212a6021ef94a157d0afec6b0",
+      "scope": "The later release retains async receive for the other asynchronous reads."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 0.11.2 and an experimental libuv fork on a four-core desktop, with the 0.11.3 baseline change checked separately",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/163",
+          "sample_kind": "Insert-loop timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "implementation": "MySqlConnector 0.11.2",
+          "insert_count": 10000,
+          "mean_elapsed_s": 1.63,
+          "run_count": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/163",
+          "sample_kind": "Sustained request throughput",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "implementation": "MySqlConnector 0.11.2",
+          "rps": 1800,
+          "response_time_threshold_s": 1,
+          "threshold_relation": "less than",
+          "response_time_percentile": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/163",
+          "sample_kind": "Insert-loop timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "implementation": "Experimental libuv pipeline",
+          "insert_count": 10000,
+          "mean_elapsed_s": 0.87,
+          "run_count": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/163",
+          "sample_kind": "Sustained request throughput",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "implementation": "Experimental libuv pipeline",
+          "rps": 2800,
+          "response_time_threshold_s": 1,
+          "threshold_relation": "less than",
+          "response_time_percentile": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/163",
+          "sample_kind": "Change from the published baseline",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "elapsed_reduction_pct": 46.6,
+          "sustained_rps_increase_pct": 55.6,
+          "hardware": "four-core desktop",
+          "cpu_profile_supplied": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/caleblloyd/MySqlConnector/commit/9907f999493127224bc3bf9fc7c2023b49df01f1",
+          "sample_kind": "Transport implementation change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parent": "1a5e317745ec9a64bc1b6dedb0f4b4358d01a241",
+          "thread_owner": "shared UvThread",
+          "receive_path": "libuv TCP connection stream",
+          "additional_difference": "Socket.Poll precheck removed from ping",
+          "per_component_time_s": null
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/commit/eff1346f4fe23d03fc21a3c091bd9ce0b8612e3d",
+          "sample_kind": "Subsequent socket optimization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_in_issue": 164,
+          "skip_async_receive_when_full_read_available": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/164#issuecomment-274926301",
+          "sample_kind": "Maintainer release confirmation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "0.11.3"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/163#issuecomment-299647136",
+          "sample_kind": "Maintainer comparison boundary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_benchmark_predates": "0.11.3",
+          "new_head_to_head_timings_supplied": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/163#issuecomment-407291331",
+          "sample_kind": "Upstream disposition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "future_work": "official System.IO.Pipelines package",
+          "prototype_release_claimed": false
+        },
+        {
+          "id": 11,
+          "source": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Serialization/MySqlSession.cs#L231-L242",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The baseline creates a TcpClient and awaits connection establishment in async mode."
+        },
+        {
+          "id": 12,
+          "source": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Serialization/MySqlSession.cs#L70-L74",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The baseline uses a socket byte handler with the standard payload handler."
+        },
+        {
+          "id": 13,
+          "source": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Protocol/Serialization/SocketByteHandler.cs#L17-L27",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 0.11.2 async reads take the async receive path without first checking the available byte count."
+        },
+        {
+          "id": 14,
+          "source": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Protocol/Serialization/SocketByteHandler.cs#L44-L49",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The baseline awaits the socket completion."
+        },
+        {
+          "id": 15,
+          "source": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/Serialization/MySqlSession.cs#L225-L233",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prototype connects via libuv and obtains its stream."
+        },
+        {
+          "id": 16,
+          "source": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/Serialization/MySqlSession.cs#L443-L451",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prototype shares its event-loop thread across sessions."
+        },
+        {
+          "id": 17,
+          "source": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/Serialization/MySqlSession.cs#L71-L76",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prototype supplies a stream byte handler under the standard payload handler."
+        },
+        {
+          "id": 18,
+          "source": "mysql-net/MySqlConnector/blob/1a5e317745ec9a64bc1b6dedb0f4b4358d01a241/src/MySqlConnector/Serialization/MySqlSession.cs#L148-L155",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The baseline checks the socket before sending a ping."
+        },
+        {
+          "id": 19,
+          "source": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/Serialization/MySqlSession.cs#L149-L155",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The prototype sends the ping without the earlier socket precheck."
+        },
+        {
+          "id": 20,
+          "source": "caleblloyd/MySqlConnector/blob/9907f999493127224bc3bf9fc7c2023b49df01f1/src/MySqlConnector/project.json#L34-L38",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The experimental dependency has version 0.1.0-e161116-4."
+        },
+        {
+          "id": 21,
+          "source": "mysql-net/MySqlConnector/blob/614776e477e554e3ba1020f8e6d63c48918427de/src/MySqlConnector/Protocol/Serialization/SocketByteHandler.cs#L17-L28",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In release 0.11.3 the socket handler uses synchronous receive when enough bytes are already available."
+        },
+        {
+          "id": 22,
+          "source": "mysql-net/MySqlConnector/blob/614776e477e554e3ba1020f8e6d63c48918427de/src/MySqlConnector/Protocol/Serialization/SocketByteHandler.cs#L44-L49",
+          "sample_kind": "Pinned release or prototype source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The later release retains async receive for the other asynchronous reads."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 22,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The prototype changes connection setup, byte handling and the ping precheck together. The benchmark includes no per-callback timings, CPU comparison, sample distribution, or repeat against the improved baseline. No MySQL workload was executed locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/163#issuecomment-299647136": "ca1a9f8c15219b4547e90630f1fa2c416d7c4d317459fb4b5163240be108bd0c",
+    "https://github.com/mysql-net/MySqlConnector/issues/163#issuecomment-407291331": "110c7fa1eb264646883d72b04d65623725c62e4b508c4f5c5e91b7feb6891017"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "MySqlConnector 0.11.2": "1a5e317745ec9a64bc1b6dedb0f4b4358d01a241",
+    "Experimental libuv commit": "9907f999493127224bc3bf9fc7c2023b49df01f1",
+    "MySqlConnector 0.11.3": "614776e477e554e3ba1020f8e6d63c48918427de"
+  },
+  "issue_closure": {
+    "state_reason": "completed",
+    "closed_at": "2018-07-24T06:04:00Z"
+  },
+  "linked_evidence": {
+    "prototype": {
+      "url": "https://github.com/caleblloyd/MySqlConnector/commit/9907f999493127224bc3bf9fc7c2023b49df01f1",
+      "revision": "9907f999493127224bc3bf9fc7c2023b49df01f1",
+      "parent": "1a5e317745ec9a64bc1b6dedb0f4b4358d01a241"
+    },
+    "socket_fix": {
+      "url": "https://github.com/mysql-net/MySqlConnector/commit/eff1346f4fe23d03fc21a3c091bd9ce0b8612e3d",
+      "revision": "eff1346f4fe23d03fc21a3c091bd9ce0b8612e3d"
+    },
+    "release_comment": {
+      "url": "https://github.com/mysql-net/MySqlConnector/issues/164#issuecomment-274926301",
+      "body_sha256": "592bfd4dc325a9fe5244ea801f6d3efc5f97b366439ab997822006e6f5eb3724"
+    }
+  }
+}
