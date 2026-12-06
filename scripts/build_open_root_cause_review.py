@@ -342,8 +342,14 @@ def render(data, language):
 def main():
     data = json.loads((ROOT / 'data/open-root-cause-review.json').read_text(encoding='utf-8'))
     validate(data)
+    queue_path = ROOT / 'data/unfixed-open-issues-20261206.json'
+    queue = json.loads(queue_path.read_text(encoding='utf-8')) if queue_path.exists() else None
     for language, prefix in [('en', ''), ('zh-CN', 'zh-cn/')]:
-        (ROOT / prefix / 'open-issues.html').write_text(render(data, language), encoding='utf-8')
+        output = render(data, language)
+        if queue is not None:
+            from build_unfixed_open_issues import render as render_unfixed
+            output = render_unfixed(output, queue, language)
+        (ROOT / prefix / 'open-issues.html').write_text(output, encoding='utf-8')
     print('Built open-issues.html and zh-cn/open-issues.html')
 
 
