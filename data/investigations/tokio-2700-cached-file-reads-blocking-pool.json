@@ -1,0 +1,358 @@
+{
+  "checked_at": "2026-12-06T08:22:18.562219+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2700",
+  "source_discovery_commit": "029e7504faab95fb466407d1dc5b0447428773a1",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For each buffer refill in Tokio 0.2.0-alpha.6, the file reader submitted a blocking task, waited for its result and copied the data to the caller. In the cited 636 MB cached-file test with 16 KiB reads, the synchronous loop used 8–16 ms of user CPU time and 95–120 ms of kernel CPU time. The alpha used 220–320 ms and 345–500 ms respectively. The reporter described 0.1.22 as comparable to synchronous I/O. A separate Tokio 0.2.4 example got 16 KiB from a 32 KiB read request. PR 6467 documented batching file I/O to reduce handoffs. It supplied no post-change speed measurement.",
+    "zh-CN": "Tokio 0.2.0-alpha.6 每次补充读缓冲区时，都会向阻塞线程池提交任务，等结果返回后再把数据复制给调用方。上游按 16 KiB 分块读取已缓存的 636 MB 文件，同步版的用户态和内核态 CPU 时间分别为 8–16 和 95–120 毫秒，异步版分别为 220–320 和 345–500 毫秒。报告者称 0.1.22 与同步版表现接近。另一个 0.2.4 示例请求读取 32 KiB，单次返回 16 KiB。#6467 在文档中说明了合并文件操作可以减少线程池往返，未提供改动后的测速。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2700",
+  "source_issue_body_sha256": "87b3fcb47b0d04788507fea3e2a29ab324b2ed19bdf4ab1cb25b05acaa1124a0",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-07-17T10:52:57Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The historical file adapter and blocking executor establish the submit, wait and copy work per refill. The benchmark and maintainer response link that strategy to the performance concern behind the documentation request.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b4cb3226ab0c3cc6af272ba27ce176c84c79b73b/tokio-fs/src/file/mod.rs#L520-L526",
+      "file_sha256": "df3bb8ff2122de5eeee4774dd6a0f0aedfa2d57f47458574f39c4a4279efb0df",
+      "scope": "In the 0.1.22 source tree the read wrapper passes the caller’s buffer directly to the underlying file read."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b4cb3226ab0c3cc6af272ba27ce176c84c79b73b/tokio-fs/src/lib.rs#L92-L103",
+      "file_sha256": "ae58eea2b37d5ca892476f1afb91e05ba22d45eab105a5440b4ceeba2e56bb1a",
+      "scope": "The earlier wrapper enters the threadpool blocking section."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/file.rs#L454-L465",
+      "file_sha256": "ed6db907fcb6968a9d8ae3b8d748ef999517e39d6ab4012a0d8ca44d79812b81",
+      "scope": "In the alpha a read can consume existing buffered data; when the buffer is empty it needs a refill."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/file.rs#L465-L472",
+      "file_sha256": "ed6db907fcb6968a9d8ae3b8d748ef999517e39d6ab4012a0d8ca44d79812b81",
+      "scope": "The alpha submits the file read to its blocking executor and stores the pending result."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/lib.rs#L93-L98",
+      "file_sha256": "73db5d2346ebe25a92285b257373bd2baa8d08347836ff62083dd3806ec8a191",
+      "scope": "The file adapter binds run to the blocking executor."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-executor/src/blocking.rs#L43-L52",
+      "file_sha256": "b2b3b3027b7768be43030dbe74afd2b961a4b66a414acb0fa062469f171d25ad",
+      "scope": "The executor enqueues the operation and sends its result back through a one-shot channel."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-executor/src/blocking.rs#L78-L90",
+      "file_sha256": "b2b3b3027b7768be43030dbe74afd2b961a4b66a414acb0fa062469f171d25ad",
+      "scope": "Polling the completion stays pending until the result is available."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/file.rs#L473-L481",
+      "file_sha256": "ed6db907fcb6968a9d8ae3b8d748ef999517e39d6ab4012a0d8ca44d79812b81",
+      "scope": "The file waits for the worker result, then copies the read data into the caller’s buffer."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/blocking.rs#L29-L32",
+      "file_sha256": "4fac43a298c2548c70e6029d4ab4f28d825eb2a5ff659499b66fd6dfd7c843de",
+      "scope": "The alpha caps its internal buffer at 16 KiB."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/blocking.rs#L233-L243",
+      "file_sha256": "4fac43a298c2548c70e6029d4ab4f28d825eb2a5ff659499b66fd6dfd7c843de",
+      "scope": "The refill size is bounded by the caller’s request and the internal limit."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/80abff0e570e365cca41a1fd7aba5a15a47654d8/tokio/src/io/blocking.rs#L29-L32",
+      "file_sha256": "bdc458ef9bb67d53741dfa8fb4eb349861b20151c72369fa13a927ef583ac70e",
+      "scope": "The separate Tokio 0.2.4 example also has a 16 KiB maximum."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bdf4c142c978320edb7ebeaf18ae60a343e0ffd8/tokio/src/fs/mod.rs#L124-L134",
+      "file_sha256": "89ab94e849637eaf4033af0d6a70a11123d57edc8352870bc22852f42c4dd697",
+      "scope": "The merged documentation explains that a whole-file read can use one blocking call while chunked reads use many."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bdf4c142c978320edb7ebeaf18ae60a343e0ffd8/tokio/src/fs/mod.rs#L201-L205",
+      "file_sha256": "89ab94e849637eaf4033af0d6a70a11123d57edc8352870bc22852f42c4dd697",
+      "scope": "The documentation at the PR merge describes a configurable maximum and a later default of two megabytes."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Cited historical Tokio 0.1.22 and 0.2.0-alpha.6 test on Linux, Rust 1.39 release. Tokio 0.2.4 buffer-size example inspected separately. PR 6467 documents later behavior.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2700",
+          "sample_kind": "Documentation issue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_cost": "dispatching ordinary file operations to the blocking thread pool"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/1844",
+          "sample_kind": "Reporter’s cached-file loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_mb": 636,
+          "requested_chunk_bytes": 16384,
+          "cache": "warm OS buffer cache",
+          "language": "Rust 1.39 release",
+          "platform": "Debian Linux x86_64",
+          "timed_operation": "sequentially read and count bytes",
+          "alpha_executor": "futures::executor::block_on",
+          "old_executor": "tokio::run"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/1844",
+          "sample_kind": "Synchronous comparison, process CPU time",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "user_ms": [
+            8,
+            16
+          ],
+          "system_ms": [
+            95,
+            120
+          ],
+          "api": "std::fs"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/1844",
+          "sample_kind": "Async comparison, process CPU time",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "user_ms": [
+            220,
+            320
+          ],
+          "system_ms": [
+            345,
+            500
+          ],
+          "version": "0.2.0-alpha.6",
+          "reported_approx_slowdown": [
+            5,
+            6
+          ],
+          "per_handoff_time_measured": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/1844",
+          "sample_kind": "Earlier Tokio release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "0.1.22",
+          "outcome": "reporter described it as comparable to the synchronous loop",
+          "separate_numeric_times_reported": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/1844#issuecomment-559301946",
+          "sample_kind": "Maintainer explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "specific_change": "the 0.1 blocking strategy was not carried over to the rewritten scheduler in this alpha"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/1976",
+          "sample_kind": "Independent 0.2.4 single-read example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "0.2.4",
+          "requested_bytes": 32768,
+          "returned_bytes": 16384,
+          "duration_reported": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/issues/2700#issuecomment-2233017106",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "documentation",
+          "closing_pr": 6467
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tokio-rs/tokio/pull/6467",
+          "sample_kind": "Merged filesystem documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "commit": "bdf4c142c978320edb7ebeaf18ae60a343e0ffd8",
+          "measured_runtime_speedup_supplied": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tokio-rs/tokio/blob/b4cb3226ab0c3cc6af272ba27ce176c84c79b73b/tokio-fs/src/file/mod.rs#L520-L526",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In the 0.1.22 source tree the read wrapper passes the caller’s buffer directly to the underlying file read."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tokio-rs/tokio/blob/b4cb3226ab0c3cc6af272ba27ce176c84c79b73b/tokio-fs/src/lib.rs#L92-L103",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The earlier wrapper enters the threadpool blocking section."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/file.rs#L454-L465",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In the alpha a read can consume existing buffered data; when the buffer is empty it needs a refill."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/file.rs#L465-L472",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The alpha submits the file read to its blocking executor and stores the pending result."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/lib.rs#L93-L98",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The file adapter binds run to the blocking executor."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-executor/src/blocking.rs#L43-L52",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The executor enqueues the operation and sends its result back through a one-shot channel."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-executor/src/blocking.rs#L78-L90",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Polling the completion stays pending until the result is available."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/file.rs#L473-L481",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The file waits for the worker result, then copies the read data into the caller’s buffer."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/blocking.rs#L29-L32",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The alpha caps its internal buffer at 16 KiB."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tokio-rs/tokio/blob/5efe31f2ed3c797e8055306a05faa3d7e786e7b6/tokio-fs/src/blocking.rs#L233-L243",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The refill size is bounded by the caller’s request and the internal limit."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/tokio-rs/tokio/blob/80abff0e570e365cca41a1fd7aba5a15a47654d8/tokio/src/io/blocking.rs#L29-L32",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The separate Tokio 0.2.4 example also has a 16 KiB maximum."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/tokio-rs/tokio/blob/bdf4c142c978320edb7ebeaf18ae60a343e0ffd8/tokio/src/fs/mod.rs#L124-L134",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged documentation explains that a whole-file read can use one blocking call while chunked reads use many."
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/tokio-rs/tokio/blob/bdf4c142c978320edb7ebeaf18ae60a343e0ffd8/tokio/src/fs/mod.rs#L201-L205",
+          "sample_kind": "Pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The documentation at the PR merge describes a configurable maximum and a later default of two megabytes."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 22,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Process user and system times are not elapsed time, disk latency or direct measurements of queue residence. The old and alpha examples also used different executor entry points. The evidence does not isolate a fraction of the slowdown attributable to any individual operation. No local benchmark was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/2700#issuecomment-2233017106": "cde9c6028c455eceba999738ae2fa334c5be09e1fc1e726ca51adb160b2064bc"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "tokio-0.1.22": "b4cb3226ab0c3cc6af272ba27ce176c84c79b73b",
+    "tokio-0.2.0-alpha.6": "5efe31f2ed3c797e8055306a05faa3d7e786e7b6",
+    "tokio-0.2.4": "80abff0e570e365cca41a1fd7aba5a15a47654d8",
+    "PR 6467 merge": "bdf4c142c978320edb7ebeaf18ae60a343e0ffd8"
+  },
+  "upstream_measurements": {
+    "https://github.com/tokio-rs/tokio/issues/1844": "ac447fe10bc038a893d80018738d41c837f983841e4492d714649b6414efba36",
+    "https://github.com/tokio-rs/tokio/issues/1976": "95e30600fa80e90829240dad559b52606aa05016b03da50684ceb491f4905655",
+    "https://github.com/tokio-rs/tokio/issues/1844#issuecomment-559301946": "b16243fa9c8cd764ff2e224366946ce7c040623570f0ce087f1a976008a6aa5d"
+  },
+  "upstream_documentation": {
+    "url": "https://github.com/tokio-rs/tokio/pull/6467",
+    "sha": "bdf4c142c978320edb7ebeaf18ae60a343e0ffd8",
+    "merged": true
+  }
+}
