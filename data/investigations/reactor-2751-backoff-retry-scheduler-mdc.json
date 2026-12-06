@@ -1,0 +1,271 @@
+{
+  "checked_at": "2026-12-06T03:48:53.318478+00:00",
+  "discovery_issue_id": "reactor--reactor-core--2751",
+  "source_discovery_commit": "7660f4c5b1b118c74be75576f35d3604e391e56e",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Each of the three log excerpts shows an initial request and two retries. With plain retry, both retries ran on reactor-http-nio-3 and retained the MDC field. With a 100 ms minimum backoff, they ran on parallel-1 and parallel-2 with an empty field. Explicitly switching to the parallel scheduler before plain retry gave the same result. The reported stack connects the delay to source resubscription, and the reporter confirmed the filter ran on retries. MDC was thread-local. The report gives no scheduler queue timing.",
+    "zh-CN": "三组日志各记录了首次请求和两次重试。普通重试的两次重试都在 reactor-http-nio-3 上执行，均保留了 MDC 日志字段。设置 100 毫秒最小退避后，两次重试分别在 parallel-1 和 parallel-2 上执行，字段均为空。在普通重试前显式切到并行调度器也得到相同结果。调用栈显示定时器触发了重新订阅，报告者也确认每次重试都调用了过滤器。MDC 保存在当前线程中。这些记录没有测量调度器排队耗时。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/2751",
+  "source_issue_body_sha256": "55102af5fc7c185289c49e6783b47d9c21354a0cc2f5ea8d2dc3ea1e8e931c87",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-08-12T09:50:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The three public log excerpts were compared by attempt, worker thread, and presence of the MDC field. The stack and the linked Reactor implementation identify the resubscription path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/5858505e7707f1ea1b75e1ad1b1002aadb8343b7/reactor-core/src/main/java/reactor/util/retry/Retry.java#L165-L170",
+      "file_sha256": "269581dd20a9f16d0123b433be1d12132981481b7a66a8884c544327982d715d",
+      "scope": "Exponential backoff defaults to the parallel scheduler in the linked revision."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/5858505e7707f1ea1b75e1ad1b1002aadb8343b7/reactor-core/src/main/java/reactor/util/retry/RetryBackoffSpec.java#L599-L605",
+      "file_sha256": "1e3653da25970712a14116d7e3c71fac45f9d081c73c7a0650b5cdd239a9dd47",
+      "scope": "The retry companion schedules the effective delay on the backoff scheduler."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/5858505e7707f1ea1b75e1ad1b1002aadb8343b7/reactor-core/src/main/java/reactor/core/publisher/FluxRetryWhen.java#L267-L270",
+      "file_sha256": "ce208f8f48112e94e8134240a624fb3aea179f041262e58ba8e67467d3f71419",
+      "scope": "The retry companion signal invokes the main subscriber’s resubscription method."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/5858505e7707f1ea1b75e1ad1b1002aadb8343b7/reactor-core/src/main/java/reactor/core/publisher/FluxRetryWhen.java#L211-L218",
+      "file_sha256": "ce208f8f48112e94e8134240a624fb3aea179f041262e58ba8e67467d3f71419",
+      "scope": "The main subscriber subscribes to the source again."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core and Spring WebClient. The Reactor source revision was linked in the upstream discussion. The application build was not specified.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "retry",
+          "attempt_in_excerpt": 1,
+          "thread": "Test worker",
+          "mdc_field_present": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "retry",
+          "attempt_in_excerpt": 2,
+          "thread": "reactor-http-nio-3",
+          "mdc_field_present": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "retry",
+          "attempt_in_excerpt": 3,
+          "thread": "reactor-http-nio-3",
+          "mdc_field_present": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "retryWhen(backoff)",
+          "attempt_in_excerpt": 1,
+          "thread": "Test worker",
+          "mdc_field_present": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "retryWhen(backoff)",
+          "attempt_in_excerpt": 2,
+          "thread": "parallel-1",
+          "mdc_field_present": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "retryWhen(backoff)",
+          "attempt_in_excerpt": 3,
+          "thread": "parallel-2",
+          "mdc_field_present": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-897160406",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "publishOn(parallel) + retry",
+          "attempt_in_excerpt": 1,
+          "thread": "Test worker",
+          "mdc_field_present": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-897160406",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "publishOn(parallel) + retry",
+          "attempt_in_excerpt": 2,
+          "thread": "parallel-1",
+          "mdc_field_present": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-897160406",
+          "sample_kind": "Client attempt log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "publishOn(parallel) + retry",
+          "attempt_in_excerpt": 3,
+          "thread": "parallel-2",
+          "mdc_field_present": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046",
+          "sample_kind": "Configured minimum retry backoff",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "minimum_backoff_ms": 100,
+          "measured_queue_latency_supplied": false
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046",
+          "sample_kind": "Reported resubscription stack",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "reactor.core.publisher.FluxRetryWhen$RetryWhenMainSubscriber.resubscribe",
+            "reactor.core.publisher.FluxRetryWhen$RetryWhenOtherSubscriber.onNext",
+            "reactor.core.publisher.FluxConcatMap$ConcatMapImmediate.innerNext",
+            "reactor.core.publisher.FluxConcatMap$ConcatMapInner.onNext",
+            "reactor.core.publisher.Operators$MonoSubscriber.complete",
+            "reactor.core.publisher.MonoFlatMap$FlatMapInner.onNext",
+            "reactor.core.publisher.MonoIgnoreThen$ThenIgnoreMain.complete",
+            "reactor.core.publisher.MonoIgnoreThen$ThenIgnoreMain.onNext",
+            "reactor.core.publisher.MonoIgnoreThen$ThenIgnoreMain.subscribeNext",
+            "reactor.core.publisher.MonoIgnoreThen.subscribe",
+            "reactor.core.publisher.MonoFlatMap$FlatMapMain.onNext",
+            "reactor.core.publisher.MonoIgnoreThen$ThenIgnoreMain.complete",
+            "reactor.core.publisher.MonoIgnoreThen$ThenIgnoreMain.onNext",
+            "reactor.core.publisher.MonoDelay$MonoDelayRunnable.propagateDelay",
+            "reactor.core.publisher.MonoDelay$MonoDelayRunnable.run",
+            "reactor.core.scheduler.SchedulerTask.call",
+            "reactor.core.scheduler.SchedulerTask.call"
+          ],
+          "frame_scope": "Reactor frames in the posted debugger stack"
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/reactor/reactor-core/blob/5858505e7707f1ea1b75e1ad1b1002aadb8343b7/reactor-core/src/main/java/reactor/util/retry/Retry.java#L165-L170",
+          "sample_kind": "Default backoff scheduler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scheduler": "Schedulers.parallel()"
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/reactor/reactor-core/blob/5858505e7707f1ea1b75e1ad1b1002aadb8343b7/reactor-core/src/main/java/reactor/util/retry/RetryBackoffSpec.java#L599-L605",
+          "sample_kind": "Retry companion timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "delay": "effective backoff",
+          "uses_backoff_scheduler": true
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/reactor/reactor-core/blob/5858505e7707f1ea1b75e1ad1b1002aadb8343b7/reactor-core/src/main/java/reactor/core/publisher/FluxRetryWhen.java#L267-L270",
+          "sample_kind": "Companion triggers resubscription",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "callback": "onNext"
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/reactor/reactor-core/blob/5858505e7707f1ea1b75e1ad1b1002aadb8343b7/reactor-core/src/main/java/reactor/core/publisher/FluxRetryWhen.java#L211-L218",
+          "sample_kind": "Source subscribed again",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "method": "RetryWhenMainSubscriber.resubscribe"
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-897160406",
+          "sample_kind": "Reporter debugged the filter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "filter_called_on_retries": true
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/reactor/reactor-core/issues/2751#issuecomment-897501151",
+          "sample_kind": "Upstream MDC explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "storage": "ThreadLocal",
+          "reactor_context_scope": "subscription"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 17,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The reported scheduling change explains the observed log context on these workers. The 100 ms value is the configured minimum backoff. The logs provide no isolated scheduler queue latency and no per-attempt context-propagation cost.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/2751#issuecomment-896159046": "4ed91fe9722037415210bc407d9b0fe8817b6f8544000342c6660a9f121682ad",
+    "https://github.com/reactor/reactor-core/issues/2751#issuecomment-897160406": "9e27c3f49b198e0e9e5a04bb34e68433628b3fc316f4598efa095a254a710805",
+    "https://github.com/reactor/reactor-core/issues/2751#issuecomment-897501151": "4af408334ebae206d88948656171467ef3bf867577541bc522cb95291692e8bb",
+    "https://github.com/reactor/reactor-core/issues/2751#issuecomment-895044693": "aa57a8c65f98e70b96af750350792a8457d6cd39cbc310cc852f7f73e65578f2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "Reactor Core source linked in issue 2751": "5858505e7707f1ea1b75e1ad1b1002aadb8343b7"
+  }
+}
