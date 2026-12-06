@@ -1,0 +1,389 @@
+{
+  "checked_at": "2026-12-06T09:04:33.101242+00:00",
+  "discovery_issue_id": "lmcache--lmcache--1316",
+  "source_discovery_commit": "6d493f0e12e862792f8c15ee0305abdfe084c249",
+  "local_application_execution": false,
+  "summary": {
+    "en": "For two 5,888-token requests, the adapter skipped 5,632 leading tokens and selected only the final 256 for storage. Three completed stores cost 5.6182–6.2685 ms each, with 99.75–99.83% in the offload interval. Matching v0.3.3 source includes chunk processing, allocation and the GPU connector call in this interval. The store counts do not measure prefix hits or loads. A separate batch-of-32 example with vLLM prefix caching disabled reported 0.4190 to 0.3091 seconds per sample, computed from batch wall time. The original workload has no first-token or end-to-end comparison to determine how much the writes slowed inference.",
+    "zh-CN": "两个 5,888 token 的请求都跳过了前 5,632 个，只将末尾 256 个选入本次保存。三次完整写入的计时为 5.6182 至 6.2685 毫秒，其中 99.75% 至 99.83% 落在 offload 阶段。与日志行号吻合的 v0.3.3 源码显示，该阶段包含分块处理、分配缓存空间及从 GPU 取回 KV。写入计数无法给出前缀命中率或实际加载量。另一个关闭 vLLM 前缀缓存的 32 样本小测试，按整批耗时折算从每样本 0.4190 秒降至 0.3091 秒。原工作负载缺少首 token 和端到端延迟对照，尚无法量化这些写入对推理的影响。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/1316",
+  "source_issue_body_sha256": "665fc227664a42b117c27b1e5d332b3e56475cb4be08c40a1b3607b76653790b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-09-25T21:14:05Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The skip counts and the matching log sites identify the stored suffix and localize the measured store cost. The effect on original inference latency is unquantified.",
+  "source_lines": [
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/integration/vllm/vllm_v1_adapter.py#L699-L707",
+      "file_sha256": "bb710d91b39e900ccbf2bb7b514fad221d07c91df5c98759d7919913b11420c3",
+      "scope": "The adapter aligns the skip count to a chunk boundary and masks the leading tokens out of this save."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/integration/vllm/vllm_v1_adapter.py#L709-L715",
+      "file_sha256": "bb710d91b39e900ccbf2bb7b514fad221d07c91df5c98759d7919913b11420c3",
+      "scope": "The store announcement reports the unmasked suffix length, full token count, and skipped prefix."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/integration/vllm/vllm_v1_adapter.py#L731-L736",
+      "file_sha256": "bb710d91b39e900ccbf2bb7b514fad221d07c91df5c98759d7919913b11420c3",
+      "scope": "The adapter passes the save mask to the cache engine."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L182-L186",
+      "file_sha256": "1c0fededfa581d5c85109ea49c273d607928b94495cff8be8c4109deb81eaf55",
+      "scope": "The engine counts eligible tokens from the mask for its store denominator."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L203-L216",
+      "file_sha256": "1c0fededfa581d5c85109ea49c273d607928b94495cff8be8c4109deb81eaf55",
+      "scope": "The offload clock starts before processing token chunks and determining KV shapes."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L218-L219",
+      "file_sha256": "1c0fededfa581d5c85109ea49c273d607928b94495cff8be8c4109deb81eaf55",
+      "scope": "Storage allocation is inside the offload timing interval."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L234-L244",
+      "file_sha256": "1c0fededfa581d5c85109ea49c273d607928b94495cff8be8c4109deb81eaf55",
+      "scope": "Offload timing ends after the batched GPU connector call. A separate clock covers the batched storage put."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L244-L260",
+      "file_sha256": "1c0fededfa581d5c85109ea49c273d607928b94495cff8be8c4109deb81eaf55",
+      "scope": "The printed cost sums the two timed stages. The size and throughput use 1024 cubed."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/integration/vllm/vllm_v1_adapter.py#L802-L809",
+      "file_sha256": "bb710d91b39e900ccbf2bb7b514fad221d07c91df5c98759d7919913b11420c3",
+      "scope": "Cache lookup logs hits and the required load separately from the store announcements."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/storage_backend/local_cpu_backend.py#L49-L55",
+      "file_sha256": "a5385c688fb28bf7741c236c7a3b7b8a5e0d9c92049c2b9fe7de75f2bebeb90b",
+      "scope": "The local_cpu setting controls the CPU hot cache."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/storage_backend/local_cpu_backend.py#L130-L136",
+      "file_sha256": "a5385c688fb28bf7741c236c7a3b7b8a5e0d9c92049c2b9fe7de75f2bebeb90b",
+      "scope": "The local CPU put returns early when that cache is disabled."
+    },
+    {
+      "url": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/examples/cache_interface/README.md#L39-L50",
+      "file_sha256": "1973550e6a8c1b9ba248b6703143ded04b539bb659820ff28e977a9f0cf9b1f3",
+      "scope": "The reference example demonstrates suppressing storage for a request."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "LMCache V1 vLLM adapter logs from August 2025 for Qwen2.5-VL-7B, checked against LMCache v0.3.3",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/1316",
+          "sample_kind": "Original workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "model": "Qwen2.5-VL-7B",
+          "reported_shared_system_prompt_tokens_greater_than": 2048,
+          "chunk_sizes_tried_range": [
+            256,
+            2048
+          ],
+          "vllm_version": null,
+          "installed_lmcache_version": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/1316",
+          "sample_kind": "Completed store",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "adjacent_announcement_request": null,
+          "stored_tokens": 256,
+          "eligible_tokens": 256,
+          "reported_size_gib": 0.0137,
+          "reported_throughput_gib_s": 2.4206,
+          "logged_cost_ms": 5.6482,
+          "offload_ms": 5.6343,
+          "put_ms": 0.0139,
+          "offload_pct_of_logged_cost": 99.754
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/1316",
+          "sample_kind": "Adapter store announcement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_request_id": 161,
+          "candidate_tokens": 5888,
+          "leading_tokens_excluded_from_store": 5632,
+          "announced_store_tokens": 256,
+          "cache_hit_tokens": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/1316",
+          "sample_kind": "Completed store",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "adjacent_announcement_request": 161,
+          "stored_tokens": 256,
+          "eligible_tokens": 256,
+          "reported_size_gib": 0.0137,
+          "reported_throughput_gib_s": 2.4335,
+          "logged_cost_ms": 5.6182,
+          "offload_ms": 5.6059,
+          "put_ms": 0.0123,
+          "offload_pct_of_logged_cost": 99.781
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/1316",
+          "sample_kind": "Adapter store announcement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_request_id": 189,
+          "candidate_tokens": 5888,
+          "leading_tokens_excluded_from_store": 5632,
+          "announced_store_tokens": 256,
+          "cache_hit_tokens": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/LMCache/LMCache/issues/1316",
+          "sample_kind": "Completed store",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "adjacent_announcement_request": 189,
+          "stored_tokens": 256,
+          "eligible_tokens": 256,
+          "reported_size_gib": 0.0137,
+          "reported_throughput_gib_s": 2.1811,
+          "logged_cost_ms": 6.2685,
+          "offload_ms": 6.2579,
+          "put_ms": 0.0106,
+          "offload_pct_of_logged_cost": 99.831
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/LMCache/LMCache/issues/1316",
+          "sample_kind": "Adapter store announcement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_request_id": 169,
+          "candidate_tokens": 5120,
+          "leading_tokens_excluded_from_store": 4864,
+          "announced_store_tokens": 256,
+          "cache_hit_tokens": null
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3181199355",
+          "sample_kind": "Maintainer requested additional measurements",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "metrics": [
+            "need to load",
+            "TTFT",
+            "TPOT",
+            "ITL"
+          ],
+          "original_load_metrics_in_excerpt": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3183195396",
+          "sample_kind": "Separate batch example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_seconds_per_sample": [
+            0.419,
+            0.3091
+          ],
+          "unit": "wall time for predict divided by batch size",
+          "batch_size": 32,
+          "configured_repetitions": 5,
+          "lmcache_chunk_size": 512,
+          "vllm_prefix_caching_enabled": false,
+          "local_cpu_cache": true,
+          "percent_decrease": 26.2,
+          "per_run_series_supplied": false,
+          "ttft_s": null
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3185496516",
+          "sample_kind": "Maintainer storage control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "per_request_store_flag": "store_cache: false"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3189838680",
+          "sample_kind": "Maintainer configuration clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "disabling_local_cpu_enables_gpu_cache": false
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3191381267",
+          "sample_kind": "Reporter follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reporter_closed_after_configuration_clarification": true,
+          "original_workload_retimed": false
+        },
+        {
+          "id": 13,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/integration/vllm/vllm_v1_adapter.py#L699-L707",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The adapter aligns the skip count to a chunk boundary and masks the leading tokens out of this save."
+        },
+        {
+          "id": 14,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/integration/vllm/vllm_v1_adapter.py#L709-L715",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The store announcement reports the unmasked suffix length, full token count, and skipped prefix."
+        },
+        {
+          "id": 15,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/integration/vllm/vllm_v1_adapter.py#L731-L736",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The adapter passes the save mask to the cache engine."
+        },
+        {
+          "id": 16,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L182-L186",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The engine counts eligible tokens from the mask for its store denominator."
+        },
+        {
+          "id": 17,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L203-L216",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The offload clock starts before processing token chunks and determining KV shapes."
+        },
+        {
+          "id": 18,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L218-L219",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Storage allocation is inside the offload timing interval."
+        },
+        {
+          "id": 19,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L234-L244",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Offload timing ends after the batched GPU connector call. A separate clock covers the batched storage put."
+        },
+        {
+          "id": 20,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/cache_engine.py#L244-L260",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The printed cost sums the two timed stages. The size and throughput use 1024 cubed."
+        },
+        {
+          "id": 21,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/integration/vllm/vllm_v1_adapter.py#L802-L809",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Cache lookup logs hits and the required load separately from the store announcements."
+        },
+        {
+          "id": 22,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/storage_backend/local_cpu_backend.py#L49-L55",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The local_cpu setting controls the CPU hot cache."
+        },
+        {
+          "id": 23,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/lmcache/v1/storage_backend/local_cpu_backend.py#L130-L136",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The local CPU put returns early when that cache is disabled."
+        },
+        {
+          "id": 24,
+          "source": "LMCache/LMCache/blob/92e38375e8a2fc2ee401f2b2c1ed46651245ba3c/examples/cache_interface/README.md#L39-L50",
+          "sample_kind": "LMCache 0.3.3 reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference example demonstrates suppressing storage for a request."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 24,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The first completed store lacks an adjacent request identifier. The last announcement lacks its completion. The skipped count is a store mask, not a cache-hit measure. The exact installed revision, individual GPU copy time, original load counters and end-to-end controls are absent. The later batch example is separate. No local model run was performed.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3181199355": "f439e0311ca610c163263441ac2b7b1ff61101d173e43383a80c9537031f8a91",
+    "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3183195396": "96504582973d5ee38b1cfbb0a5444b36c8b13efd51089bf73487bb53e00c1128",
+    "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3189838680": "c2f3c97e97a04fc1f0c4ed36b944f4d7ab8fa3b4d018dfc54a353b41656acf23",
+    "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3185496516": "fdec562b9a48b996811e24290db6f4e9b68bab0d359813e95e766781f99eac6c",
+    "https://github.com/LMCache/LMCache/issues/1316#issuecomment-3191381267": "b0fbc5735fb1d2fd078324e99eb96f211a9d695532534313624374214df8439c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "LMCache v0.3.3": "92e38375e8a2fc2ee401f2b2c1ed46651245ba3c"
+  }
+}
