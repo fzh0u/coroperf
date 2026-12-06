@@ -1,0 +1,290 @@
+{
+  "checked_at": "2026-12-06T06:49:59.112694+00:00",
+  "discovery_issue_id": "netty--netty--2731",
+  "source_discovery_commit": "fe9ac14687f7614cf274f4639e53405061c7c350",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The channel test submitted a timer through the handler context with a 100 ms delay and treated an interval over 200 ms as late. Its I/O handler could sleep for 500 ms. The default handler and its timer share one event-loop thread, so a due callback waits until the handler returns. More threads in the group do not move that channel’s timer to an idle thread. The reporter saw the delay with a one-thread JDK executor and observed progress with a separate pool. These times are test settings. The thread-affinity diagnosis explains the blocking case; the report also mentions a no-wait failure without a trace.",
+    "zh-CN": "通道测试通过处理器上下文提交定时任务，请求延迟为 100 毫秒，回调间隔超过 200 毫秒即判为迟到。测试中的 I/O 处理器可休眠 500 毫秒。默认情况下，处理器与定时任务共用一个事件循环线程；即使任务已经到期，也要等处理器返回才能执行。增加组内线程数不会把该通道的任务移交给空闲线程。报告者在单线程 JDK 执行器上也观察到延迟，独立线程池则能继续执行。上述时间均为测试配置。报告另提到一个不休眠的失败用例，但未提供能定位其原因的追踪数据。"
+  },
+  "issue": "https://github.com/netty/netty/issues/2731",
+  "source_issue_body_sha256": "ca49872480d647cf963cae52b57894afa3a7c5051bd8463460f24e7434a83589",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2014-08-07T10:06:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The maintainer explained single-thread affinity, the reporter compared executor configurations, and historical Netty source shows where the context, timer queue and callback are tied to the same event loop.",
+  "source_lines": [
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L126-L132",
+      "file_sha256": "d48ecbc457bf8c1ad07912451bcdb799ee363c620d25cd282641f8f8a6c8682e",
+      "scope": "Without a separate executor the handler context uses its channel’s event loop."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L24-L29",
+      "file_sha256": "bfe8f46379496ed0fc9f9f57b4e80b9eb33d4d8c11aafef8bc0c87377909c419",
+      "scope": "A SingleThreadEventLoop is backed by a single-thread executor."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L107-L117",
+      "file_sha256": "8ee4aab6599df385a7cf98a15f96d0a2b3f3e83a593e474792e72cf360227a84",
+      "scope": "The executor owns a thread that enters its run loop."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L760-L766",
+      "file_sha256": "8ee4aab6599df385a7cf98a15f96d0a2b3f3e83a593e474792e72cf360227a84",
+      "scope": "Scheduling computes a deadline and binds the delayed task to this executor."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L256-L273",
+      "file_sha256": "8ee4aab6599df385a7cf98a15f96d0a2b3f3e83a593e474792e72cf360227a84",
+      "scope": "Once due, a delayed task moves into the event loop’s ready queue."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L342-L354",
+      "file_sha256": "8ee4aab6599df385a7cf98a15f96d0a2b3f3e83a593e474792e72cf360227a84",
+      "scope": "Ready tasks are invoked one at a time by the event-loop thread."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L48-L53",
+      "file_sha256": "dcffa44a423310162e353acbfdd6a3360ee894358d015c48041f75e79704ce87",
+      "scope": "The NIO implementation uses the single-thread event loop."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L347-L358",
+      "file_sha256": "dcffa44a423310162e353acbfdd6a3360ee894358d015c48041f75e79704ce87",
+      "scope": "The NIO loop processes selected I/O and runs ready tasks on the same thread."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/oio/OioEventLoopGroup.java#L31-L35",
+      "file_sha256": "c954c83ce34cf3932232d6e1e739b5822d789937d03dcc76df1c62a7abe8acfb",
+      "scope": "The OIO group uses a thread-per-channel event-loop group."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/ThreadPerChannelEventLoop.java#L21-L25",
+      "file_sha256": "591b1a928074a9867e962f48d1f93afcb9f30287a63532ed2f316c311249de51",
+      "scope": "The per-channel event loop is single-threaded."
+    },
+    {
+      "url": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/ThreadPerChannelEventLoop.java#L47-L54",
+      "file_sha256": "591b1a928074a9867e962f48d1f93afcb9f30287a63532ed2f316c311249de51",
+      "scope": "The per-channel loop directly invokes each task it takes."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Channel-bound NIO and OIO event-loop scheduling with the Netty 4.0 branch as of 2014-08-04, exact upstream test version unspecified",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/netty/netty/issues/2731",
+          "sample_kind": "Channel-context timer configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "requested_delay_ms": 100,
+          "late_if_elapsed_ms_exceeds": 200,
+          "test_handler_sleep_ms": 500,
+          "timing_values_are_configuration": true,
+          "actual_start_delays_measured_in_report": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/netty/netty/issues/2731",
+          "sample_kind": "Author’s initial channel comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timer_used_channel_context": true,
+          "delay_reported_with_wait_and_shared_loop": true,
+          "separate_handler_group_or_executor_reported_ok": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/netty/netty/issues/2731#issuecomment-51177647",
+          "sample_kind": "Scope caveat",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "additional_no_wait_failure_reported": true,
+          "no_wait_cause_established": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/netty/netty/issues/2731#issuecomment-51385820",
+          "sample_kind": "Independent executor comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "jdk_scheduled_pool_threads": 4,
+          "comparison_reported_passing": true,
+          "per_task_timestamps_supplied": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/netty/netty/issues/2731#issuecomment-51433798",
+          "sample_kind": "Maintainer’s scheduling explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scheduled_channel_callbacks_share_io_thread": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/netty/netty/issues/2731#issuecomment-51450984",
+          "sample_kind": "Maintainer’s thread affinity explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "threads_per_event_loop": 1
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/netty/netty/issues/2731#issuecomment-51451798",
+          "sample_kind": "Author’s later controls",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "single_thread_jdk_executor_delayed": true,
+          "multi_thread_jdk_executor_reported_progress_with_capacity": true,
+          "event_loop_group_threads_tried": 8
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/netty/netty/issues/2731#issuecomment-51453229",
+          "sample_kind": "Author’s clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "blocking_sleep_was_test_code": true,
+          "production_traffic_shaping_delay_measured": false
+        },
+        {
+          "id": 9,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/AbstractChannelHandlerContext.java#L126-L132",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Without a separate executor the handler context uses its channel’s event loop."
+        },
+        {
+          "id": 10,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/SingleThreadEventLoop.java#L24-L29",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A SingleThreadEventLoop is backed by a single-thread executor."
+        },
+        {
+          "id": 11,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L107-L117",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The executor owns a thread that enters its run loop."
+        },
+        {
+          "id": 12,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L760-L766",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Scheduling computes a deadline and binds the delayed task to this executor."
+        },
+        {
+          "id": 13,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L256-L273",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Once due, a delayed task moves into the event loop’s ready queue."
+        },
+        {
+          "id": 14,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/common/src/main/java/io/netty/util/concurrent/SingleThreadEventExecutor.java#L342-L354",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ready tasks are invoked one at a time by the event-loop thread."
+        },
+        {
+          "id": 15,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L48-L53",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The NIO implementation uses the single-thread event loop."
+        },
+        {
+          "id": 16,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/nio/NioEventLoop.java#L347-L358",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The NIO loop processes selected I/O and runs ready tasks on the same thread."
+        },
+        {
+          "id": 17,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/oio/OioEventLoopGroup.java#L31-L35",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The OIO group uses a thread-per-channel event-loop group."
+        },
+        {
+          "id": 18,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/ThreadPerChannelEventLoop.java#L21-L25",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The per-channel event loop is single-threaded."
+        },
+        {
+          "id": 19,
+          "source": "netty/netty/blob/d9cccccbb3344997e016e6a3603126ce65705c4d/transport/src/main/java/io/netty/channel/ThreadPerChannelEventLoop.java#L47-L54",
+          "sample_kind": "Netty 4.0 source as of the issue date",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The per-channel loop directly invokes each task it takes."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "No per-task run times or thread trace were supplied. The exact Netty version tested was unspecified. This diagnosis applies to the channel-bound blocking case. It does not establish the cause of the separately reported no-wait failure or a production latency regression. No application was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/netty/netty/issues/2731#issuecomment-51177647": "dbc636e93a8d32da7c8e399e7c1838a33a29d958bf557e82c9f30f2f7f47908e",
+    "https://github.com/netty/netty/issues/2731#issuecomment-51385820": "cd5760b64c3dc85577f86b87ad5be5db571193cb30f54eb05ba6ebdb43cb7adf",
+    "https://github.com/netty/netty/issues/2731#issuecomment-51433798": "7bcfcd124c8cf1b5490650f965ce19f0d27d9db5d0a2e735c2da53fe88a36e21",
+    "https://github.com/netty/netty/issues/2731#issuecomment-51450984": "5600b485c54fc88afd0029503b60d66cbe7fc36c78b46583b1ed126a2819520a",
+    "https://github.com/netty/netty/issues/2731#issuecomment-51451798": "4bbda3fb8115d360ef616fe4b7c9a1d72c7e24f98a7de9ee64613d22f7b60fad",
+    "https://github.com/netty/netty/issues/2731#issuecomment-51453229": "7d06a29d0470ed776ffa922ed5c05bc96773c3787234dc4d05bbe1d5de658774"
+  },
+  "discussion_coverage": {
+    "captured_comments": 14,
+    "upstream_comment_count": 14
+  },
+  "source_versions": {
+    "Netty 4.0 reference as of report date": "d9cccccbb3344997e016e6a3603126ce65705c4d"
+  }
+}
