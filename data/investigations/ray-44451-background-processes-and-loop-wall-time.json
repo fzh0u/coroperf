@@ -1,0 +1,341 @@
+{
+  "checked_at": "2026-12-06T08:40:30.035698+00:00",
+  "discovery_issue_id": "ray-project--ray--44451",
+  "source_discovery_commit": "4386f89ce8d5e44860ffa2931c84d809cb52a53b",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On the reporter’s machine, the same arithmetic loop took 5.330 s in the main program, 6.775 s in replica initialization and 6.761 s in the request handler on Ray 2.9. Only the loop was timed. In a separate test outside Serve, six runs with Ray in the background had a median of 6.772 s, versus 5.396 s across six runs after stopping all six Ray processes, a 25.5% increase with Ray running. The reporter also observed recovery with the dashboard disabled but supplied no timings for that change alone. Ray 2.10.0 in the maintainer’s container showed similar main-program and replica times. The report does not identify the process or resource behind the slowdown.",
+    "zh-CN": "报告者在 Ray 2.9 上测得，同一个算术循环在主程序中耗时 5.330 秒，在副本初始化和请求处理函数内分别耗时 6.775 秒、6.761 秒。计时范围只覆盖循环。另一次独立脚本测试中，后台运行 Ray 时 6 次耗时的中位数为 6.772 秒，停止全部 6 个 Ray 进程后 6 次的中位数为 5.396 秒，前者高 25.5%。报告者称单独关闭 Dashboard 也能恢复，但未给出这组计时。维护者在 Ray 2.10.0 容器中测得主程序和副本耗时接近。现有证据无法确定拖慢计算的是哪个进程或哪种资源。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/44451",
+  "source_issue_body_sha256": "d290b1ad3afba38260b84b76e1f4e307555f4f0eede8e20c5f3bf843646649c6",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-12-13T22:31:34Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The paired observations place the measured slowdown inside the timed Python computation on the reporting host. Standalone runs show that neither a Serve request nor a replica is required for the observed effect.",
+  "source_lines": [
+    {
+      "url": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/scripts/scripts.py#L416-L421",
+      "file_sha256": "2a048e695f8307d7a17e1d1626bfddebebdcb41789d0bcd0f7e7d5f63f3648b7",
+      "scope": "Ray 2.10.0 parses the dashboard option as a boolean."
+    },
+    {
+      "url": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/_private/node.py#L1333-L1342",
+      "file_sha256": "923e30633a4d2ea2ccfbe67b5c6211bbcb670738abb866825cbc318398c95b24",
+      "scope": "Head startup passes the option into API server startup."
+    },
+    {
+      "url": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/_private/services.py#L1243-L1255",
+      "file_sha256": "385604d4ecda5febb280435e1129512c5802c3d520581b6a7470ceeef4c8c60f",
+      "scope": "Startup assembles a dashboard-process command."
+    },
+    {
+      "url": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/_private/services.py#L1284-L1290",
+      "file_sha256": "385604d4ecda5febb280435e1129512c5802c3d520581b6a7470ceeef4c8c60f",
+      "scope": "With the dashboard disabled the command selects UsageStatsHead and disables the frontend."
+    },
+    {
+      "url": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/_private/services.py#L1295-L1301",
+      "file_sha256": "385604d4ecda5febb280435e1129512c5802c3d520581b6a7470ceeef4c8c60f",
+      "scope": "The reduced configuration still starts a dashboard process."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray 2.9 report and follow-up server, WSL and Ray 2.10.0 container comparisons",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/44451",
+          "sample_kind": "Original timed Python loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ray_reported": "2.9",
+          "operation": "i**0.5",
+          "loop_iterations": 99999999,
+          "wall_clock": "time.time",
+          "main_s": 5.329991102218628,
+          "replica_init_s": 6.7749223709106445,
+          "replica_call_s": 6.760648250579834,
+          "routing_wait_timed": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/assets/7553988/f92d1d19-3c4e-416b-b0e2-5317754f3ace",
+          "sample_kind": "Maintainer local comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision_label": "latest master at comment date",
+          "main_s": 4.77,
+          "replica_init_s": 4.718,
+          "replica_call_s": 4.695,
+          "rounded_to_ms": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/assets/23566414/45f1f528-0ea2-4c2a-ab4c-52167cddc8c8",
+          "sample_kind": "Reporter container comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "main_s": [
+            18.996,
+            18.867,
+            18.245
+          ],
+          "replica_init_s": [
+            19.829,
+            19.939,
+            19.93
+          ],
+          "rounded_to_ms": true,
+          "loop_bound_later_corrected": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/issues/44451#issuecomment-2044138374",
+          "sample_kind": "Reporter correction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "changed_loop_stop": 200000000,
+          "restored_loop_stop": 100000000,
+          "reported_restored_time_s": 5.856838226318359,
+          "restored_execution_context_unspecified": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/assets/23566414/06aff9e1-941c-40b6-b694-757c8783a2f5",
+          "sample_kind": "Reporter laptop WSL comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "main_s": [
+            8.731,
+            8.491
+          ],
+          "replica_init_s": [
+            8.712,
+            8.564
+          ],
+          "rounded_to_ms": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ray-project/ray/assets/7553988/cf14b64b-6105-4f76-94bf-b2af70d583c6",
+          "sample_kind": "Maintainer container comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_ray_version": "2.10.0",
+          "main_s": [
+            5.081,
+            5.052,
+            5.061
+          ],
+          "replica_init_s": [
+            5.006,
+            5.052,
+            5.004
+          ],
+          "rounded_to_ms": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/ray-project/ray/assets/23566414/5530a39d-0795-445c-87d5-d1bd10cb8ad8",
+          "sample_kind": "Standalone script timings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "Ray running",
+          "elapsed_s": [
+            6.754319667816162,
+            6.814661979675293,
+            6.759218454360962,
+            6.781437873840332,
+            6.7641401290893555,
+            6.779096841812134
+          ],
+          "run_count": 6,
+          "median_s": 6.771618485450745,
+          "processes_stopped_before_series": null
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/ray-project/ray/assets/23566414/5530a39d-0795-445c-87d5-d1bd10cb8ad8",
+          "sample_kind": "Standalone script timings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "condition": "after stopping Ray",
+          "elapsed_s": [
+            5.400642395019531,
+            5.396501779556274,
+            5.385739088058472,
+            5.33684515953064,
+            5.39591383934021,
+            5.489322185516357
+          ],
+          "run_count": 6,
+          "median_s": 5.396207809448242,
+          "processes_stopped_before_series": 6
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/ray-project/ray/assets/23566414/5530a39d-0795-445c-87d5-d1bd10cb8ad8",
+          "sample_kind": "Elapsed-time comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "median_increase_pct": 25.5,
+          "denominator": "median after stopping Ray",
+          "ordered_groups": true,
+          "randomized_order": false,
+          "dashboard_only_toggle": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/ray-project/ray/issues/44451#issuecomment-2058571137",
+          "sample_kind": "Dashboard setting follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reporter_says_normal_with_dashboard_disabled": true,
+          "separate_elapsed_s": null,
+          "per_process_cpu_profile_available": false
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/ray-project/ray/issues/44451#issuecomment-3649876040",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reason": "no clear next steps",
+          "fix_identified": false
+        },
+        {
+          "id": 12,
+          "source": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/scripts/scripts.py#L416-L421",
+          "sample_kind": "Tagged Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ray 2.10.0 parses the dashboard option as a boolean."
+        },
+        {
+          "id": 13,
+          "source": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/_private/node.py#L1333-L1342",
+          "sample_kind": "Tagged Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Head startup passes the option into API server startup."
+        },
+        {
+          "id": 14,
+          "source": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/_private/services.py#L1243-L1255",
+          "sample_kind": "Tagged Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Startup assembles a dashboard-process command."
+        },
+        {
+          "id": 15,
+          "source": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/_private/services.py#L1284-L1290",
+          "sample_kind": "Tagged Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "With the dashboard disabled the command selects UsageStatsHead and disables the frontend."
+        },
+        {
+          "id": 16,
+          "source": "ray-project/ray/blob/09abba26b5bf2707639bb637c208d062a47b46f6/python/ray/_private/services.py#L1295-L1301",
+          "sample_kind": "Tagged Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reduced configuration still starts a dashboard process."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Stopping Ray changed six processes together. Dashboard-only recovery was qualitative. The 18–20 s container results used a different loop bound. No per-process CPU profile, scheduling trace, or independent dashboard-only repeat measurements were provided. The original release patch is unknown. No local Ray workload was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/44451#issuecomment-2035295647": "ff89f1a30c65148b5cde8e5a789cba8a4c6134f63f8d181e98a5b530416094e9",
+    "https://github.com/ray-project/ray/issues/44451#issuecomment-2041402491": "1af2c0b2eafd9de07370606c147ae84557fd23e5e4b24ab1fd4d61ae96e309e0",
+    "https://github.com/ray-project/ray/issues/44451#issuecomment-2043233996": "f819b5fe116d92c4e6bb7e22c2f31d0e1e2182619cf75e12d561e4f088317ebf",
+    "https://github.com/ray-project/ray/issues/44451#issuecomment-2044138374": "e8c3723a706f828aee67af9adc07d29e7456cd7ce55cbf00c82d9b7312228e6d",
+    "https://github.com/ray-project/ray/issues/44451#issuecomment-2058571137": "3f0ee04e790fcd37fb29d589bdf52327314173629c51d31bb70a73aca03fccb1",
+    "https://github.com/ray-project/ray/issues/44451#issuecomment-3649876040": "98af2cb866c3157aa50b745fd61bfe0432754cbb41b132b01af7644ac89bb2dd"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "ray-2.10.0": "09abba26b5bf2707639bb637c208d062a47b46f6"
+  },
+  "issue_closure": {
+    "utc": "2025-12-13T22:31:34Z",
+    "linked_commit": null,
+    "comment": "https://github.com/ray-project/ray/issues/44451#issuecomment-3649876040"
+  },
+  "metric_screenshots": [
+    {
+      "label": "master",
+      "url": "https://github.com/ray-project/ray/assets/7553988/f92d1d19-3c4e-416b-b0e2-5317754f3ace",
+      "sha256": "ac5f0cce8f68d859334772691e7e2637e0f8810bea78958eefe23e489ff025de",
+      "width": 2824,
+      "height": 502,
+      "comment_id": 2035295647
+    },
+    {
+      "label": "server",
+      "url": "https://github.com/ray-project/ray/assets/23566414/45f1f528-0ea2-4c2a-ab4c-52167cddc8c8",
+      "sha256": "2b8d9124df3e375d935567f2bcfdc0ae06e4766292123838d48d03cf9f697189",
+      "width": 1993,
+      "height": 679,
+      "comment_id": 2041402491
+    },
+    {
+      "label": "wsl",
+      "url": "https://github.com/ray-project/ray/assets/23566414/06aff9e1-941c-40b6-b694-757c8783a2f5",
+      "sha256": "296cee628a85ae93e729810229284f70225b6663430685e9f5b5e334695cc7a7",
+      "width": 1593,
+      "height": 602,
+      "comment_id": 2041402491
+    },
+    {
+      "label": "container",
+      "url": "https://github.com/ray-project/ray/assets/7553988/cf14b64b-6105-4f76-94bf-b2af70d583c6",
+      "sha256": "19d4b4fc568121fb01a8da1605d4599ade9630a42851e583f4cda65c12ef293c",
+      "width": 3450,
+      "height": 1852,
+      "comment_id": 2043233996
+    },
+    {
+      "label": "standalone",
+      "url": "https://github.com/ray-project/ray/assets/23566414/5530a39d-0795-445c-87d5-d1bd10cb8ad8",
+      "sha256": "94f0966092704204e1c058e718d3ef940006de755bf789696e5dc67939fc55b2",
+      "width": 1467,
+      "height": 1039,
+      "comment_id": 2058571137
+    }
+  ]
+}
