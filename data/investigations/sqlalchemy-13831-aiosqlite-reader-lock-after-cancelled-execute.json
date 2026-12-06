@@ -1,0 +1,186 @@
+{
+  "checked_at": "2026-12-06T01:26:25.556319+00:00",
+  "discovery_issue_id": "sqlalchemy--sqlalchemy--13831",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter saw other commits fail for several seconds after a read was cancelled in SQLite rollback-journal mode. Connection invalidation left an active cursor behind. On Python 3.11 and later, closing a sqlite3 connection can leave an outstanding statement alive until its cursor is freed. Upstream triage observed the lock clear at garbage collection. The closing change queues cursor cleanup on interrupted execute and executemany. Its test checks that a later writer can commit. The report also mentions streamed fetches, whose cancellation is outside the evidence for this change.",
+    "zh-CN": "报告者在 SQLite 回滚日志模式下观察到，读任务取消后的数秒内，其他连接提交失败。连接失效后仍有一个活动游标持有读锁。自 Python 3.11 起，关闭 sqlite3 连接后，活动语句可能存活到游标释放。上游观察到垃圾回收释放游标时，读锁随之解除。关闭该问题的提交在 execute 和 executemany 中断时安排关闭游标，回归测试检查后续写事务可以提交。报告也提到流式 fetch，现有修复证据仅覆盖语句执行阶段。"
+  },
+  "issue": "https://github.com/sqlalchemy/sqlalchemy/issues/13831",
+  "source_issue_body_sha256": "ff4147670fd65205c3f404db72f519f7810f3a43d617431b40033730fada1515",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-04T19:57:58Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter, upstream garbage-collection comparison, commit and regression test establish the lock lifetime after interrupted statement execution.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/3aeaa68b50c695ea57644758df5c99f8ca027dd9/lib/sqlalchemy/connectors/asyncio.py#L250-L259",
+      "file_sha256": "015392c9b158102757ee78f5821d6becde318bdb9dfa2f80badedfc4f45ed85c",
+      "scope": "The prior execute path handled ordinary exceptions and had no handler to close a cursor on task cancellation."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/612320cd6acb1aeba745ed1f8e5bafbcc120e799/lib/sqlalchemy/dialects/sqlite/aiosqlite.py#L155-L169",
+      "file_sha256": "da6b8e2e6166ccbee1d3105635ff9bdc1ca884e6ec35c43ff4ad5a4b69aca38c",
+      "scope": "The aiosqlite adapter closes the cursor on exit exceptions. The worker services the close after the interrupted statement."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/612320cd6acb1aeba745ed1f8e5bafbcc120e799/lib/sqlalchemy/connectors/asyncio.py#L250-L275",
+      "file_sha256": "35dd5920a5fbe8f53e1a082405448e0beef720b13afb3a21d450020262fd90fe",
+      "scope": "The closing change calls the cleanup hook in execute and executemany."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/612320cd6acb1aeba745ed1f8e5bafbcc120e799/test/dialect/sqlite/test_async_sqlite.py#L70-L80",
+      "file_sha256": "fe270557815548099ef8b45d342fa5f9d22697645bfd6022e7ce63b134315f7b",
+      "scope": "The regression test checks cancellation and a subsequent writer transaction, expecting two rows."
+    },
+    {
+      "url": "https://github.com/sqlalchemy/sqlalchemy/blob/612320cd6acb1aeba745ed1f8e5bafbcc120e799/doc/build/changelog/unreleased_20/13831.rst#L5-L13",
+      "file_sha256": "a2ca21c95c4337c30e128d7a99a9c6ae1572b48537796d91bb61671080cd3e43",
+      "scope": "The upstream change note ties the lock lifetime to an uncollected cursor on Python 3.11 and later."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "SQLAlchemy 2.1.9 and 2.0.58 reported with aiosqlite 0.22.1. The production interval was reported qualitatively.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13831",
+          "sample_kind": "First three frames of the later writer’s commit traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "commit (lib/sqlalchemy/dialects/sqlite/aiosqlite.py:209)",
+            "do_commit (lib/sqlalchemy/engine/default.py:954)",
+            "_commit_impl (lib/sqlalchemy/engine/base.py:1201)"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13831",
+          "sample_kind": "Production symptom after cancellation of a read",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "writer_failure_interval_reported": "several seconds",
+          "exact_elapsed_time_supplied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13831",
+          "sample_kind": "Reporter comparison of journal modes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rollback_journal_writer_commit_failed": true,
+          "wal_affected_in_report": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13831#issuecomment-7415648527",
+          "sample_kind": "Upstream triage reported on Python 3.14, SQLite 3.51.2 and aiosqlite 0.22.1",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lock_cleared_when_leftover_cursor_collected": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/issues/13831#issuecomment-7415648527",
+          "sample_kind": "Reported plain sqlite3 comparison for outstanding statements",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_passes": [
+            "3.9",
+            "3.10"
+          ],
+          "reported_lock_error": [
+            "3.11",
+            "3.12",
+            "3.13",
+            "3.14",
+            "3.15"
+          ]
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/3aeaa68b50c695ea57644758df5c99f8ca027dd9/lib/sqlalchemy/connectors/asyncio.py#L250-L259",
+          "sample_kind": "Execute cleanup in the parent of the closing commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "handles_exception_class": "Exception"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/612320cd6acb1aeba745ed1f8e5bafbcc120e799/lib/sqlalchemy/dialects/sqlite/aiosqlite.py#L155-L169",
+          "sample_kind": "Closing change in the aiosqlite adapter",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closes_cursor_on_exit_exception": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/612320cd6acb1aeba745ed1f8e5bafbcc120e799/lib/sqlalchemy/connectors/asyncio.py#L250-L275",
+          "sample_kind": "Execution methods wired to the exit cleanup hook",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "methods": [
+            "execute",
+            "executemany"
+          ]
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/612320cd6acb1aeba745ed1f8e5bafbcc120e799/test/dialect/sqlite/test_async_sqlite.py#L70-L80",
+          "sample_kind": "Expected rows in the upstream test source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expected_values_after_writer": [
+            1,
+            2
+          ],
+          "local_test_run": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/sqlalchemy/sqlalchemy/blob/612320cd6acb1aeba745ed1f8e5bafbcc120e799/doc/build/changelog/unreleased_20/13831.rst#L5-L13",
+          "sample_kind": "Changelog scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "cancellation while awaiting statement execution"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 10,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The three contiguous frames locate the later writer’s commit. No lock-holder task ID, exact wait duration, throughput measurement or independent streamed-fetch fix was supplied. The regression test was inspected as published source.",
+  "upstream_comment_sha256": {
+    "https://github.com/sqlalchemy/sqlalchemy/issues/13831#issuecomment-7415648527": "78aec732509b6b96cffb80cd0857aff59c6055d70616f06eca4efe3336b1f16d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 3,
+    "upstream_comment_count": 3
+  },
+  "source_versions": {
+    "parent of closing commit": "3aeaa68b50c695ea57644758df5c99f8ca027dd9",
+    "closing commit": "612320cd6acb1aeba745ed1f8e5bafbcc120e799"
+  },
+  "upstream_closing_commit": "https://github.com/sqlalchemy/sqlalchemy/commit/612320cd6acb1aeba745ed1f8e5bafbcc120e799"
+}
