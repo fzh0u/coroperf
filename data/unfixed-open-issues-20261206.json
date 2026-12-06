@@ -138,8 +138,8 @@
     }
   ],
   "execution": {
-    "candidate_runs": 1184,
-    "coroperf_runs": 522,
+    "candidate_runs": 1368,
+    "coroperf_runs": 650,
     "source_review_only": false
   },
   "capability_evidence": {
@@ -240,6 +240,87 @@
   },
   "provenance": "Fresh source rescreen of existing curated candidates. Original intake records, dates, verification history and frozen corpora are retained unchanged; website has a separate strict projection. next205 adds a newly screened public mock-fixture candidate; earlier tests, rows and evidence retained. next206 adds two conditional public simulated-test candidates; historical records and execution evidence retained. next207 adds an unreproduced Node24 CPU-worker investigation candidate; contextual repairs are not transferred to that scope. next208 screened18unread pages without promoting unsupported runtimes or already diagnosed/fixed scopes; historical candidates, dates and tests retained. next209 adds the pinned Linux Node24 extension-loader timeout as a conditional investigation candidate; companion shell observations and unchanged passing runs are not transferred as diagnosis or repair. next210 adds an unexplained unload/rescan wait with an offline test input; the public writer hypothesis is not promoted to an observed cause or a validated repair.",
   "local_tests": [
+    {
+      "id": "amin-jalali--termocode--709",
+      "reference": "amin-jalali/termocode #709",
+      "url": "https://github.com/amin-jalali/termocode/issues/709",
+      "title": "Flaky: TestSCNMCPServerCrashRestartBehavior",
+      "mechanism": "Go / asynchronous stdio child cleanup and cache reuse",
+      "state": "open",
+      "issue_created_at": "2026-12-01T20:57:31Z",
+      "issue_updated_at": "2026-12-01T20:57:31Z",
+      "source_checked_at": "2026-12-06T20:19:26.321503+00:00",
+      "comments_checked": 0,
+      "timeline_nodes_checked": 0,
+      "complete_thread_review": true,
+      "public_input_available": true,
+      "backend_route_documented": true,
+      "root_cause_confirmed": true,
+      "repair_found": false,
+      "public_repair_validated": false,
+      "local_reproduction_run": true,
+      "local_coroperf_verification_run": true,
+      "source_pin": "fd3612a72afc4bbf774c2dff4f95aaf5c3ac7f4d",
+      "tested_at": "2026-12-06T20:27:26.253332+00:00",
+      "original_failure_reproduced_locally": true,
+      "pr_queries": [
+        {
+          "query": "repo:amin-jalali/termocode is:pr \"#709\"",
+          "url": "https://api.github.com/search/issues?q=repo%3Aamin-jalali/termocode%20is%3Apr%20%22%23709%22",
+          "total_count": 0,
+          "results": []
+        },
+        {
+          "query": "repo:amin-jalali/termocode is:pr \"SCNMCPServerCrashRestartBehavior\"",
+          "url": "https://api.github.com/search/issues?q=repo%3Aamin-jalali/termocode%20is%3Apr%20%22SCNMCPServerCrashRestartBehavior%22",
+          "total_count": 0,
+          "results": []
+        },
+        {
+          "query": "repo:amin-jalali/termocode is:pr \"MCP\" \"crash\" \"restart\"",
+          "url": "https://api.github.com/search/issues?q=repo%3Aamin-jalali/termocode%20is%3Apr%20%22MCP%22%20%22crash%22%20%22restart%22",
+          "total_count": 0,
+          "results": []
+        }
+      ],
+      "repair_pull_requests": [],
+      "associated_pull_requests": [],
+      "question": {
+        "en": "Why did the second tool call get a closed connection when it should have reached a restarted stdio server?",
+        "zh-CN": "服务进程退出后，为什么第二次工具调用收到了连接已关闭的错误？"
+      },
+      "symptom": {
+        "en": "The third of five repetitions failed in the original nightly testkit job. All ten repetitions passed in two later nightly jobs on the same commit.",
+        "zh-CN": "首次夜测中，五次重复的第 3 次失败。随后两晚使用同一提交，这项测试十次全部通过。"
+      },
+      "input": {
+        "en": "Upstream TestSCNMCPServerCrashRestartBehavior, fake tool model, and one-shot self-exiting stdio child.",
+        "zh-CN": "上游 TestSCNMCPServerCrashRestartBehavior、模拟工具模型和仅首次调用时自行退出的 stdio 子进程。"
+      },
+      "contribution": {
+        "en": "CoroPerf used goroutine creation stacks to distinguish the two tool invocations from the process watcher, then aligned the selected PID and both completion channels at each lookup. Holding back the process notification reproduced a closed client with Process.Done still pending. Delaying only the watcher after that notification reproduced the same failure with both channels already closed. The cache entry was still present in both cases.",
+        "zh-CN": "CoroPerf 用协程创建栈区分了两次工具调用和监视进程的协程，并对齐每次查缓存时选中的 PID 与两个完成通道的状态。推迟进程退出通知时，第二次调用看到客户端已关闭、Process.Done 尚未关闭。只在收到退出通知后推迟缓存清理，则两个通道都已关闭，旧缓存仍在，同一错误再次出现。"
+      },
+      "environment": {
+        "en": "These runs used the original test and fake server at fd3612a7, Go 1.26.11 with -race, and the nightly Neovim version 0.11.4 on Linux. With ordinary CPU affinity the unmodified binary passed 24/24 trials. The historical nightly had no per-call trace. Its error and initialization count match the local failure, but its scheduling and the delay before notification remain unknown. The single-CPU counts describe this experiment.",
+        "zh-CN": "本地使用提交 fd3612a7 上的原测试和模拟服务、Linux、Go 1.26.11 竞态检测器，以及与上游 nightly 相同的 Neovim 0.11.4。正常 CPU 亲和性下，未修改的二进制 24 次全部通过。历史 CI 的报错和初始化次数与本地一致，但缺少逐次调用的轨迹，无法确定当时的调度和退出通知延迟。单核运行的发生次数只对应本次实验。"
+      },
+      "local_finding": {
+        "en": "The first tool call loses its stdio connection when the test child exits. The next call can reach Manager.ensure while the manager still caches the old process. ensure accepts that pointer without checking whether its client can still read replies. In the ten failing single-CPU traces with no inserted delays, the second lookup occurred 1.605–5.359 ms after the first closed-connection result. All ten selected the same PID again. Its client Done channel was already closed and its process Done notification was still pending. The second call failed before a replacement server initialized.",
+        "zh-CN": "测试子进程在第一次工具调用时退出，stdio 连接随之关闭。第二次调用到达 Manager.ensure 时，管理器可能还缓存着旧进程。ensure 直接返回该进程，没有检查客户端是否还能接收回复。在同一逻辑 CPU 上、未插入延迟的十份失败轨迹中，第二次查缓存发生在第一次调用返回连接关闭错误后的 1.605 至 5.359 毫秒。十次都再次选中了同一个 PID。当时客户端的 Done 通道已关闭，进程的 Done 通知尚未发出，新服务还没初始化，第二次调用就已失败。"
+      },
+      "local_controls": {
+        "en": "Four test processes shared one logical CPU. The unmodified binary failed 10/32 trials and the traced original logic independently failed 10/32. Checking Client.Done before reusing a cached stdio process passed 32/32 traced trials under that CPU setting. Delaying either the process notification or the watcher cleanup by 300 ms gave 8/8 failures at each site with the original logic. Each corresponding control passed 8/8 with a different PID serving the second call. The first call was issued once.",
+        "zh-CN": "让四个测试进程共用一个逻辑 CPU，未修改的二进制运行 32 次失败 10 次，独立运行的原逻辑追踪组也是 32 次失败 10 次。在复用缓存的 stdio 进程前检查 Client.Done，同样 CPU 条件下 32 次全部通过。分别把进程退出通知或监视协程的缓存清理推迟 300 毫秒，原逻辑每组均失败 8/8 次，对照每组均通过 8/8 次，第二次调用都由不同的 PID 处理，第一次调用只发出一次。"
+      },
+      "local_scope": {
+        "en": "These runs used the original test and fake server at fd3612a7, Go 1.26.11 with -race, and the nightly Neovim version 0.11.4 on Linux. With ordinary CPU affinity the unmodified binary passed 24/24 trials. The historical nightly had no per-call trace. Its error and initialization count match the local failure, but its scheduling and the delay before notification remain unknown. The single-CPU counts describe this experiment.",
+        "zh-CN": "本地使用提交 fd3612a7 上的原测试和模拟服务、Linux、Go 1.26.11 竞态检测器，以及与上游 nightly 相同的 Neovim 0.11.4。正常 CPU 亲和性下，未修改的二进制 24 次全部通过。历史 CI 的报错和初始化次数与本地一致，但缺少逐次调用的轨迹，无法确定当时的调度和退出通知延迟。单核运行的发生次数只对应本次实验。"
+      },
+      "evidence_path": "data/investigations/termocode-709-stale-stdio-client.json",
+      "artifacts_path": "data/investigations/termocode-709-stale-stdio-client.zip",
+      "origin": "existing Open Issues investigation"
+    },
     {
       "id": "keepia--archive--32",
       "reference": "keepia/archive #32",
