@@ -1,0 +1,404 @@
+{
+  "checked_at": "2026-12-06T09:45:03.259598+00:00",
+  "discovery_issue_id": "etcd-io--etcd--17615",
+  "source_discovery_commit": "cc0405f1f3c5052dfa9fd4f56cd088576fa901d3",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter saw BoltDB commits up to 4 s while WAL fsync reached at most 70 ms. An ext4 trace showed a 1,923.91 ms etcd write. A separate function graph placed three roughly 152 ms sleeps in dirty-page throttling during a 455.917 ms write. The reporter said the problem cleared after a kernel upgrade. The captures locate write stalls but do not time individual elections. The new WAL histogram spans buffered writes of a record header and payload, separately from fdatasync. Version 3.5.14 collected the durations without registering the histogram. Version 3.5.15 registers it.",
+    "zh-CN": "报告者观察到 BoltDB 提交最长约 4 秒，WAL fsync 最高约 70 毫秒。ext4 记录中有一次 etcd 写入耗时 1,923.91 毫秒。另一份函数追踪显示，一次 455.917 毫秒的写入在脏页限流路径上休眠了三次，每次约 152 毫秒。报告者升级内核后，问题消失。现有记录可以定位写入停顿，尚无法逐次对应主节点选举。新增的 WAL 直方图计量单条记录头和数据的缓冲写入，fdatasync 另行计时。3.5.14 已采样但未注册该直方图，3.5.15 已注册。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/17615",
+  "source_issue_body_sha256": "226af94d3254e3307a1b43f22a9e8952cdeb307ea83d735c2add44cf589e53e8",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-04-11T18:16:59Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter’s function graph identifies repeated dirty-page throttling sleeps in the measured write. A kernel upgrade cleared the operational symptom. Tagged etcd code verifies the scope and registration of the separate write metric.",
+  "source_lines": [
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/encoder.go#L35-L47",
+      "file_sha256": "a23ae9593b1adfbd94e45b15ddff7fea45b7409130af10fd30623fe54c17232a",
+      "scope": "The WAL encoder writes through a buffered page writer."
+    },
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/encoder.go#L63-L69",
+      "file_sha256": "a23ae9593b1adfbd94e45b15ddff7fea45b7409130af10fd30623fe54c17232a",
+      "scope": "The encoder takes its lock and computes the record checksum before the write timer."
+    },
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/encoder.go#L75-L90",
+      "file_sha256": "a23ae9593b1adfbd94e45b15ddff7fea45b7409130af10fd30623fe54c17232a",
+      "scope": "The encoder marshals and pads the record before passing it to the timed helper."
+    },
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/encoder.go#L117-L130",
+      "file_sha256": "a23ae9593b1adfbd94e45b15ddff7fea45b7409130af10fd30623fe54c17232a",
+      "scope": "One observation spans the header and padded data writes. If the header write fails, the helper returns before recording it."
+    },
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/pkg/ioutil/pagewriter.go#L56-L62",
+      "file_sha256": "c7aa84a8499ad1f6223d37a845e333cc6994ac9e722cc8e533141d3a2924353b",
+      "scope": "A write that fits can just copy to the buffer."
+    },
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/pkg/ioutil/pagewriter.go#L81-L89",
+      "file_sha256": "c7aa84a8499ad1f6223d37a845e333cc6994ac9e722cc8e533141d3a2924353b",
+      "scope": "A larger write can flush buffered data or write complete pages to the underlying writer."
+    },
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/wal.go#L800-L814",
+      "file_sha256": "6ffecc06da7be3381b72f2d44670d876481af1f2bcc91d9ad2f0b79d4080188d",
+      "scope": "The separate sync path flushes the encoder first, then times fdatasync."
+    },
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/wal.go#L814-L823",
+      "file_sha256": "6ffecc06da7be3381b72f2d44670d876481af1f2bcc91d9ad2f0b79d4080188d",
+      "scope": "The fsync histogram observes the duration of the synchronization call."
+    },
+    {
+      "url": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/metrics.go#L31-L38",
+      "file_sha256": "9146f2a5983a601d699bcedcfa00da89630772cfe0aea5001fbe3c5b8d77ea15",
+      "scope": "The new write-duration histogram is expressed in seconds."
+    },
+    {
+      "url": "etcd-io/etcd/blob/bf51a53a7e0452a7e44783c24ec048e6981dd2d7/server/wal/encoder.go#L123-L133",
+      "file_sha256": "c89bf717f43c4fa7629c032bd87ff63f5228e442018fbb6b3cc301d17dc04343",
+      "scope": "Release 3.5.14 collects durations around the two writer calls."
+    },
+    {
+      "url": "etcd-io/etcd/blob/bf51a53a7e0452a7e44783c24ec048e6981dd2d7/server/wal/metrics.go#L48-L51",
+      "file_sha256": "9146f2a5983a601d699bcedcfa00da89630772cfe0aea5001fbe3c5b8d77ea15",
+      "scope": "The 3.5.14 WAL metric initializer registers fsync and the byte counter only."
+    },
+    {
+      "url": "etcd-io/etcd/blob/9a5533382d84999e4e79642e1ec0f8bfa9b70ba8/server/wal/metrics.go#L48-L52",
+      "file_sha256": "7fe4ff61c9e5f4fe76819dc9ce96c2d6755dfdb0ab16c0fd0bcb7788d9490207",
+      "scope": "The 3.5.15 initializer registers the write-duration histogram."
+    },
+    {
+      "url": "etcd-io/etcd/blob/f5d605a93abe2fdfa13880aab0f1f3a4203628dd/server/storage/wal/metrics.go#L48-L52",
+      "file_sha256": "7fe4ff61c9e5f4fe76819dc9ce96c2d6755dfdb0ab16c0fd0bcb7788d9490207",
+      "scope": "The 3.6.0 initializer also registers the write-duration histogram."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "etcd on Linux/ext4, upstream systemd deployment. WAL instrumentation checked against main, v3.5.14, v3.5.15 and v3.6.0.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/17615",
+          "sample_kind": "Reported cluster symptoms",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "bolt_commit_max_reported_s": 4,
+          "wal_fsync_max_reported_ms": 70,
+          "frequent_leader_changes": true,
+          "incident_etcd_version": null,
+          "per_election_timing_alignment_available": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/issues/17615",
+          "sample_kind": "Reporter kernel upgrade",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "problem_resolved_after_kernel_upgrade": true,
+          "original_kernel_version": null,
+          "upgraded_kernel_version": null,
+          "post_upgrade_write_latency_series": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2041365134",
+          "sample_kind": "Original deployment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "process_launched_by": "systemd"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2017512594",
+          "sample_kind": "Reporter write tracing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "slow_path": "ext4_file_write_iter",
+          "reported_wait": "io_schedule_timeout during dirty-page throttling",
+          "global_dirty_page_levels_reported_normal": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/etcd-io/etcd/assets/51102894/bc0172b4-007f-45f5-8e1a-47e6fb254112",
+          "sample_kind": "Highlighted etcd ext4 write",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "elapsed_ms": 1923.91,
+          "operation": "write",
+          "latency_filter_ms": 10
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/etcd-io/etcd/assets/51102894/569d5e37-23f5-4c31-8a28-6f0d65711775",
+          "sample_kind": "Highlighted database file write",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "elapsed_ms": 455.93,
+          "operation": "write",
+          "filename": "db",
+          "bytes_written": 36864
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/etcd-io/etcd/assets/51102894/4fe1131d-fdc5-47ba-9069-bc5fd472fc52",
+          "sample_kind": "Function-graph duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "io_schedule_timeout",
+            "balance_dirty_pages",
+            "balance_dirty_pages_ratelimited",
+            "generic_perform_write",
+            "ext4_buffered_write_iter",
+            "ext4_file_write_iter"
+          ],
+          "ext4_file_write_iter_us": 455916.6,
+          "io_schedule_timeout_calls": 3,
+          "individual_waits_ms_approx": [
+            152,
+            152,
+            152
+          ],
+          "timing_scope": "one reported ext4 write",
+          "matched_to_individual_election": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2041964530",
+          "sample_kind": "Separate upstream observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_kernel": "5.15.0-63",
+          "virtual_cpus": 32,
+          "guest_ram_gib": 64,
+          "dirty_page_counter_outliers": 2,
+          "same_as_original_host": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/etcd-io/etcd/pull/17618",
+          "sample_kind": "Timing instrumentation merge",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "cc32fa85599e616b2ad646bfe36cebd2d44586e7",
+          "merge_utc": "2024-03-31T15:54:20Z"
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/etcd-io/etcd/pull/17616",
+          "sample_kind": "Timing instrumentation merge",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "b671991c9bfcca69c13e1ccba8c97988e4fafc72",
+          "merge_utc": "2024-04-08T07:26:44Z"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2050254472",
+          "sample_kind": "Issue closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "maintainer_closed_as_done": true
+        },
+        {
+          "id": 12,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/encoder.go#L35-L47",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The WAL encoder writes through a buffered page writer."
+        },
+        {
+          "id": 13,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/encoder.go#L63-L69",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The encoder takes its lock and computes the record checksum before the write timer."
+        },
+        {
+          "id": 14,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/encoder.go#L75-L90",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The encoder marshals and pads the record before passing it to the timed helper."
+        },
+        {
+          "id": 15,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/encoder.go#L117-L130",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "One observation spans the header and padded data writes. If the header write fails, the helper returns before recording it."
+        },
+        {
+          "id": 16,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/pkg/ioutil/pagewriter.go#L56-L62",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A write that fits can just copy to the buffer."
+        },
+        {
+          "id": 17,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/pkg/ioutil/pagewriter.go#L81-L89",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A larger write can flush buffered data or write complete pages to the underlying writer."
+        },
+        {
+          "id": 18,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/wal.go#L800-L814",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The separate sync path flushes the encoder first, then times fdatasync."
+        },
+        {
+          "id": 19,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/wal.go#L814-L823",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The fsync histogram observes the duration of the synchronization call."
+        },
+        {
+          "id": 20,
+          "source": "etcd-io/etcd/blob/cc32fa85599e616b2ad646bfe36cebd2d44586e7/server/storage/wal/metrics.go#L31-L38",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The new write-duration histogram is expressed in seconds."
+        },
+        {
+          "id": 21,
+          "source": "etcd-io/etcd/blob/bf51a53a7e0452a7e44783c24ec048e6981dd2d7/server/wal/encoder.go#L123-L133",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Release 3.5.14 collects durations around the two writer calls."
+        },
+        {
+          "id": 22,
+          "source": "etcd-io/etcd/blob/bf51a53a7e0452a7e44783c24ec048e6981dd2d7/server/wal/metrics.go#L48-L51",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.5.14 WAL metric initializer registers fsync and the byte counter only."
+        },
+        {
+          "id": 23,
+          "source": "etcd-io/etcd/blob/9a5533382d84999e4e79642e1ec0f8bfa9b70ba8/server/wal/metrics.go#L48-L52",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.5.15 initializer registers the write-duration histogram."
+        },
+        {
+          "id": 24,
+          "source": "etcd-io/etcd/blob/f5d605a93abe2fdfa13880aab0f1f3a4203628dd/server/storage/wal/metrics.go#L48-L52",
+          "sample_kind": "Pinned WAL implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.6.0 initializer also registers the write-duration histogram."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 24,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original etcd version, pre/post-upgrade kernel versions, post-upgrade latency distribution, and timing per election were not supplied. The 5.15.0-63 observation came from a separate upstream environment. Timing around a buffered PageWriter does not measure exactly one kernel syscall per sample. No cluster or kernel workload was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2017512594": "d0c362a85670c203b95d4a33cea491783e1c7fafe1d5b6c6476f7d7cd2ddb749",
+    "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2041365134": "bb6fa8a0bb17422b06629dfa075ab03cea8a3080d20c5d827444e29aa999da37",
+    "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2041964530": "85bf9ce020518947b6a1d49e90c949e080c5a86242a3a2adbddc01cbaed9c1a3",
+    "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2050254472": "989b40face471bd80a9bd37ce3db760c47e69dd1b086896ef5874d1bb62e2c33"
+  },
+  "discussion_coverage": {
+    "captured_comments": 12,
+    "upstream_comment_count": 12
+  },
+  "source_versions": {
+    "PR 17618 merge": "cc32fa85599e616b2ad646bfe36cebd2d44586e7",
+    "v3.5.14": "bf51a53a7e0452a7e44783c24ec048e6981dd2d7",
+    "v3.6.0": "f5d605a93abe2fdfa13880aab0f1f3a4203628dd",
+    "v3.5.15": "9a5533382d84999e4e79642e1ec0f8bfa9b70ba8"
+  },
+  "upstream_changes": [
+    {
+      "url": "https://github.com/etcd-io/etcd/pull/17618",
+      "revision": "cc32fa85599e616b2ad646bfe36cebd2d44586e7",
+      "merged_at": "2024-03-31T15:54:20Z"
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/pull/17616",
+      "revision": "b671991c9bfcca69c13e1ccba8c97988e4fafc72",
+      "merged_at": "2024-04-08T07:26:44Z"
+    }
+  ],
+  "metric_screenshots": [
+    {
+      "url": "https://github.com/etcd-io/etcd/assets/51102894/bc0172b4-007f-45f5-8e1a-47e6fb254112",
+      "source": "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2017512594",
+      "width": 594,
+      "height": 272,
+      "sha256": "fb7082b6d96c5923ffb217cfb5958e1b779679223abcab5355d18be032938f61"
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/assets/51102894/569d5e37-23f5-4c31-8a28-6f0d65711775",
+      "source": "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2017512594",
+      "width": 615,
+      "height": 289,
+      "sha256": "d5c853dd3d444e65f6b9cc84cf1ac514d154436d76b9d328ecf55380f755eba6"
+    },
+    {
+      "url": "https://github.com/etcd-io/etcd/assets/51102894/4fe1131d-fdc5-47ba-9069-bc5fd472fc52",
+      "source": "https://github.com/etcd-io/etcd/issues/17615#issuecomment-2017512594",
+      "width": 449,
+      "height": 688,
+      "sha256": "df6b268e805ca5794f211d2dbec0edc319ae7c0111bf294cd2930085b26f27d9"
+    }
+  ]
+}
