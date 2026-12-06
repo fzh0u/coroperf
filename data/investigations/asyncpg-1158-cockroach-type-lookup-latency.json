@@ -1,0 +1,330 @@
+{
+  "checked_at": "2026-12-06T08:45:01.964567+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1158",
+  "source_discovery_commit": "f6a390a3f6b8cd73f85a02a5e76dbf6c7293993c",
+  "local_application_execution": false,
+  "summary": {
+    "en": "When a statement needs a type codec the connection has not registered, asyncpg waits for a recursive catalog query. Two such statement fingerprints on the reported CockroachDB Cloud instance had P99 latencies of 13.2 s and 4.5 s across 22 and 17 executions. A separate upstream server trace shows repeated apply-join iterations, with a window operation visible in the expanded seventh iteration. CockroachDB added an optimizer rule that combines compatible grouping and window operations. The catalog-query benchmark went from 8.409 s/op to 84.56 ms/op. The rule is present in v25.1.0. The original cloud deployment has no published post-upgrade timing.",
+    "zh-CN": "准备语句时，若当前连接缺少某个类型的编解码器，asyncpg 会等待递归查询返回类型信息。报告者的 CockroachDB Cloud 实例记录了两类这样的查询，分别执行 22 次和 17 次，P99 为 13.2 秒和 4.5 秒。CockroachDB 上游的独立跟踪显示，执行计划多次迭代关联连接（apply join），展开的第七次迭代包含窗口计算。数据库优化器增加了合并分组和窗口运算的规则，上游类型查询基准从每次 8.409 秒降到 84.56 毫秒。v25.1.0 已包含该规则，原云实例升级后的延迟尚无公开测量。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1158",
+  "source_issue_body_sha256": "2fa07b3c1a7aa270cf6ed0285d5d61d2b7a1387bad696117779951f36e036935",
+  "upstream_state": "open",
+  "upstream_updated_at": "2025-03-06T16:14:23Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The production SQL statistics and asyncpg source localize the wait to type introspection for missing codecs. The separate server trace, benchmark, and optimizer change establish the expensive plan in the upstream benchmark.",
+  "source_lines": [
+    {
+      "url": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/protocol/prepared_stmt.pyx#L78-L90",
+      "file_sha256": "7db850a55b8314443518ec3efac65dac3fa23a44ef53925714e9712a94dedfa7",
+      "scope": "Parameter encoders and result decoders are checked by type OID."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/connection.py#L432-L443",
+      "file_sha256": "2b03b2e84d0cbb7822c7d6aef2bb8c7da44e25793ab56cc73bd846d67ea0c9f6",
+      "scope": "A prepared statement is checked for missing codecs before execution."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/connection.py#L445-L451",
+      "file_sha256": "2b03b2e84d0cbb7822c7d6aef2bb8c7da44e25793ab56cc73bd846d67ea0c9f6",
+      "scope": "The connection waits for type metadata and registers it with its codec settings."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/connection.py#L514-L520",
+      "file_sha256": "2b03b2e84d0cbb7822c7d6aef2bb8c7da44e25793ab56cc73bd846d67ea0c9f6",
+      "scope": "The connection executes its catalog query with the missing type OIDs."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/introspection.py#L98-L116",
+      "file_sha256": "6e28878f9c90301f1119c8764e21f64cfa1c37738eebf19ab328a3158c6050e3",
+      "scope": "The recursive query starts with requested OIDs and follows dependent types including array elements."
+    },
+    {
+      "url": "cockroachdb/cockroach/blob/e5ec46c9865849c0b20ffa1b351372ced6c578b4/pkg/bench/rttanalysis/orm_queries_bench_test.go#L797-L807",
+      "file_sha256": "a1b9cb566491e83032fc6bdfc5dafc2c1fed24729ed0765b3b8eda343af4f4e8",
+      "scope": "The v25.1.0 server benchmark builds eight types and times the catalog SELECT used for type lookup."
+    },
+    {
+      "url": "cockroachdb/cockroach/blob/e5ec46c9865849c0b20ffa1b351372ced6c578b4/pkg/bench/rttanalysis/orm_queries_bench_test.go#L846-L863",
+      "file_sha256": "a1b9cb566491e83032fc6bdfc5dafc2c1fed24729ed0765b3b8eda343af4f4e8",
+      "scope": "The benchmark includes a correlated lookup on the catalog for composite attributes."
+    },
+    {
+      "url": "cockroachdb/cockroach/blob/32886df5483600e2e733815b7aa06427fa6c589c/pkg/sql/opt/norm/rules/groupby.opt#L591-L603",
+      "file_sha256": "703fd825153340c195b6883a3f5f6b657a446576f57c8589b21b8e16e598b828",
+      "scope": "The merged rule combines compatible grouping and window operations."
+    },
+    {
+      "url": "cockroachdb/cockroach/blob/e5ec46c9865849c0b20ffa1b351372ced6c578b4/pkg/sql/opt/norm/rules/groupby.opt#L636-L648",
+      "file_sha256": "703fd825153340c195b6883a3f5f6b657a446576f57c8589b21b8e16e598b828",
+      "scope": "The optimizer rule is present in CockroachDB v25.1.0."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python / SQL",
+      "runtime": "asyncpg source linked in issue 1158, CockroachDB Cloud statement statistics and upstream CockroachDB optimizer benchmark",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/assets/122519877/cc7102c1-7115-4a7d-a5d0-52c1a8b68d68",
+          "sample_kind": "CockroachDB Cloud statement fingerprint",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_row": 1,
+          "executions": 22,
+          "statement_time_s": 11.8,
+          "runtime_share_pct": 49.7,
+          "displayed_contention_ns": 0,
+          "sql_cpu_ms": 2700,
+          "p99_latency_s": 13.2,
+          "window_utc": "Jun 03 19:00 to Jun 05 19:53"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/assets/122519877/cc7102c1-7115-4a7d-a5d0-52c1a8b68d68",
+          "sample_kind": "CockroachDB Cloud statement fingerprint",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_row": 2,
+          "executions": 17,
+          "statement_time_s": 4.5,
+          "runtime_share_pct": 14.6,
+          "displayed_contention_ns": 0,
+          "sql_cpu_ms": 5.6,
+          "p99_latency_s": 4.5,
+          "window_utc": "Jun 03 19:00 to Jun 05 19:53"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1158#issuecomment-2283390618",
+          "sample_kind": "Different connection-delay report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_s": 7,
+          "same_cause_confirmed": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1158#issuecomment-2292266805",
+          "sample_kind": "Upstream source link",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pinned_asyncpg_revision": "85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2",
+          "installed_asyncpg_version": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/cockroachdb/cockroach/issues/128774#issuecomment-2420381317",
+          "sample_kind": "CockroachDB catalog-query benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "iterations": 1,
+          "ns_per_operation": 8409489624,
+          "reported_roundtrips": 0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/user-attachments/assets/6313ef08-e2f0-4bc6-9702-d365a6ab08dd",
+          "sample_kind": "Separate Jaeger trace of catalog query",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "trace_s": 4.97,
+          "displayed_total_spans": 1000,
+          "operator": "apply join",
+          "first_seven_displayed_iteration_ms": [
+            5.53,
+            5.67,
+            5.6,
+            6.33,
+            6.23,
+            5.83,
+            5.56
+          ],
+          "seventh_iteration_window_operator_ms": 4.72,
+          "production_trace": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/cockroachdb/cockroach/issues/128774#issuecomment-2445062961",
+          "sample_kind": "Server plan analysis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "right_input_of_left_join_contains_window": true,
+          "decorrelation_missing_in_reported_plan": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/cockroachdb/cockroach/pull/117499",
+          "sample_kind": "Merged CockroachDB optimizer change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rule": "FoldGroupByAndWindow",
+          "verified_in_release": "25.1.0"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/cockroachdb/cockroach/issues/128774#issuecomment-2576112049",
+          "sample_kind": "Post-change server benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "iterations": 12,
+          "ns_per_operation": 84562028,
+          "original_cloud_instance_retested": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1158#issuecomment-2704307014",
+          "sample_kind": "Upstream follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release_line": "25.1",
+          "production_after_change_p99_s": null
+        },
+        {
+          "id": 11,
+          "source": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/protocol/prepared_stmt.pyx#L78-L90",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Parameter encoders and result decoders are checked by type OID."
+        },
+        {
+          "id": 12,
+          "source": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/connection.py#L432-L443",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A prepared statement is checked for missing codecs before execution."
+        },
+        {
+          "id": 13,
+          "source": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/connection.py#L445-L451",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The connection waits for type metadata and registers it with its codec settings."
+        },
+        {
+          "id": 14,
+          "source": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/connection.py#L514-L520",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The connection executes its catalog query with the missing type OIDs."
+        },
+        {
+          "id": 15,
+          "source": "MagicStack/asyncpg/blob/85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2/asyncpg/introspection.py#L98-L116",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The recursive query starts with requested OIDs and follows dependent types including array elements."
+        },
+        {
+          "id": 16,
+          "source": "cockroachdb/cockroach/blob/e5ec46c9865849c0b20ffa1b351372ced6c578b4/pkg/bench/rttanalysis/orm_queries_bench_test.go#L797-L807",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The v25.1.0 server benchmark builds eight types and times the catalog SELECT used for type lookup."
+        },
+        {
+          "id": 17,
+          "source": "cockroachdb/cockroach/blob/e5ec46c9865849c0b20ffa1b351372ced6c578b4/pkg/bench/rttanalysis/orm_queries_bench_test.go#L846-L863",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The benchmark includes a correlated lookup on the catalog for composite attributes."
+        },
+        {
+          "id": 18,
+          "source": "cockroachdb/cockroach/blob/32886df5483600e2e733815b7aa06427fa6c589c/pkg/sql/opt/norm/rules/groupby.opt#L591-L603",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged rule combines compatible grouping and window operations."
+        },
+        {
+          "id": 19,
+          "source": "cockroachdb/cockroach/blob/e5ec46c9865849c0b20ffa1b351372ced6c578b4/pkg/sql/opt/norm/rules/groupby.opt#L636-L648",
+          "sample_kind": "Pinned implementation or benchmark source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The optimizer rule is present in CockroachDB v25.1.0."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original driver and server versions and the production plan are unspecified. The 7 s connection-delay comment is a separate report. The two cloud P99 values and the pre/post server benchmark measure different workloads. No client workload or database was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/1158#issuecomment-2292266805": "b1056bf23dc499853a9dcb5fa74391cc06f1704882db82a574de3039e15bb53d",
+    "https://github.com/MagicStack/asyncpg/issues/1158#issuecomment-2704307014": "07b47764a6c2316adbb33dfb1ea159454b7d72976389cb8174542a8585d06336",
+    "https://github.com/MagicStack/asyncpg/issues/1158#issuecomment-2283390618": "b9772d8b45ef0309fc510153d5b1ee1340acd911d0884b481362115c4ffc06f1"
+  },
+  "discussion_coverage": {
+    "captured_comments": 15,
+    "upstream_comment_count": 15
+  },
+  "source_versions": {
+    "asyncpg revision linked upstream": "85d7eed40637e7cad73a44ed2439ffeb2a8dc1c2",
+    "CockroachDB PR 117499 merge": "32886df5483600e2e733815b7aa06427fa6c589c",
+    "CockroachDB v25.1.0": "e5ec46c9865849c0b20ffa1b351372ced6c578b4"
+  },
+  "server_change": {
+    "url": "https://github.com/cockroachdb/cockroach/pull/117499",
+    "revision": "32886df5483600e2e733815b7aa06427fa6c589c",
+    "merged_at": "2024-12-13T00:23:22Z",
+    "body_sha256": "777bce35c18baf06cb3348c9541aa781f26ca4dd614388a7cec3e80264892ef6"
+  },
+  "server_comments": {
+    "https://github.com/cockroachdb/cockroach/issues/128774#issuecomment-2420381317": "d90a19bf13c83cb786dbbe2827faa267b7a5b81c1724f914542948cac292a43a",
+    "https://github.com/cockroachdb/cockroach/issues/128774#issuecomment-2445062961": "74e4d1621618521ea0b3bfcd8d7ebfae668a5ee655e1c590db3ddb08026fb5e4",
+    "https://github.com/cockroachdb/cockroach/issues/128774#issuecomment-2576112049": "35ee27f953d9379df84cbd66ffa97acaac01eb119ac5dd7703f05e97b3a19ab6"
+  },
+  "metric_screenshots": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/assets/122519877/cc7102c1-7115-4a7d-a5d0-52c1a8b68d68",
+      "source": "https://github.com/MagicStack/asyncpg/issues/1158",
+      "sha256": "d6da28d1ae536d9152ad112e4a317d07216b09dacb8265e0701ab083bb7d4a84",
+      "width": 1504,
+      "height": 329
+    },
+    {
+      "url": "https://github.com/user-attachments/assets/6313ef08-e2f0-4bc6-9702-d365a6ab08dd",
+      "source": "https://github.com/cockroachdb/cockroach/issues/128774#issuecomment-2420381317",
+      "sha256": "27f37ed4742fb489ae4e4b8d43371e077defed8373ade830200c1f62504b4b62",
+      "width": 3434,
+      "height": 1704
+    }
+  ]
+}
