@@ -1,0 +1,276 @@
+{
+  "checked_at": "2026-12-06T06:09:48.927577+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--4029",
+  "source_discovery_commit": "94737aa31275b3ff7bf458b7bf93077ab6ade905",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter configured 4, 6 and 8 workers on Tokio 1.9.0 with Hyper 0.14 and observed roughly 2, 4 and 6 busy CPUs under comparable wrk load. The 1.9.0 builder passes the full count to the scheduler and launches one worker per slot. Time, signal and I/O handling do not reserve two workers. The reporter’s reduced example with two runtimes did not show the same CPU pattern. A blocked application task was suggested, but the report contains no per-worker measurements or task trace identifying the cause.",
+    "zh-CN": "报告者用 wrk 对 Tokio 1.9.0 和 Hyper 0.14 应用施加相近负载。配置 4、6、8 个工作线程时，观察到约 2、4、6 个 CPU 繁忙。1.9.0 的构建器把完整的配置值传给调度器，并为每个调度位置启动一个工作线程。定时器、信号和 I/O 不会固定占去其中两个。报告者使用两个运行时的简化程序做了对照，未观察到同样现象。上游提出任务可能阻塞工作线程，原应用缺少逐线程测量或任务追踪，利用率差异的根因仍待确认。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/4029",
+  "source_issue_body_sha256": "e3d64d05a614bd86a94d1cd0a707b004c3bdce4089842e65886bfca6ace63cf1",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-08-09T01:41:39Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The user’s CPU observations were checked against both simplified examples, the maintainer response and the scheduler launch path in the tagged release.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/builder.rs#L217-L221",
+      "file_sha256": "05a6e59dd194d1a302b0abd40da54c8cfd97decd9e2495e0867f08336b84e7f3",
+      "scope": "The public setter stores the requested number of workers."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/builder.rs#L545-L550",
+      "file_sha256": "05a6e59dd194d1a302b0abd40da54c8cfd97decd9e2495e0867f08336b84e7f3",
+      "scope": "The builder passes the unmodified configured worker count to the scheduler. The driver is supplied through its parker."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/mod.rs#L45-L49",
+      "file_sha256": "07dc0e198d59e7fb96509228500a008bae3e0ccaedb9035e8189d637c38ff972",
+      "scope": "ThreadPool forwards its size to worker creation."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/worker.rs#L181-L196",
+      "file_sha256": "98e6b3bbffa2b8a86396fdf44e5887aa3cb64c6b75545eb06ce2aaca377b863f",
+      "scope": "Worker creation allocates one scheduler core and local queue per configured slot."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/worker.rs#L209-L219",
+      "file_sha256": "98e6b3bbffa2b8a86396fdf44e5887aa3cb64c6b75545eb06ce2aaca377b863f",
+      "scope": "Every scheduler core becomes a worker in the launch list."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/builder.rs#L565-L569",
+      "file_sha256": "05a6e59dd194d1a302b0abd40da54c8cfd97decd9e2495e0867f08336b84e7f3",
+      "scope": "Building the runtime launches the worker list."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/worker.rs#L323-L329",
+      "file_sha256": "98e6b3bbffa2b8a86396fdf44e5887aa3cb64c6b75545eb06ce2aaca377b863f",
+      "scope": "The launch loop schedules the worker routine once for every entry."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/driver.rs#L169-L183",
+      "file_sha256": "763324ba05d5901acd060532551cc25c539ee9c1c9a5a87b72450fe74f2df394",
+      "scope": "The configured time driver wraps the I/O stack. The builder attaches the driver to the worker parker."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/worker.rs#L364-L376",
+      "file_sha256": "98e6b3bbffa2b8a86396fdf44e5887aa3cb64c6b75545eb06ce2aaca377b863f",
+      "scope": "The worker first looks for a local task, then tries to steal work. It parks if both searches find none."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 1.9.0, Hyper 0.14, reporter-observed application under wrk load",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029",
+          "sample_kind": "Workload and runtime versions",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "server_runtime": "Tokio 1.9.0",
+          "http_library": "Hyper 0.14",
+          "multi_thread_runtime": true,
+          "drivers_enabled": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029",
+          "sample_kind": "Reporter CPU observation in application",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_workers": 4,
+          "reported_busy_cpus_approx": 2,
+          "per_worker_cpu_samples_supplied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894125909",
+          "sample_kind": "Reporter CPU observation in application",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_workers": 6,
+          "reported_busy_cpus_approx": 4,
+          "per_worker_cpu_samples_supplied": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894125909",
+          "sample_kind": "Reporter CPU observation in application",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_workers": 8,
+          "reported_busy_cpus_approx": 6,
+          "per_worker_cpu_samples_supplied": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894125909",
+          "sample_kind": "Historical comparison reported by user",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runtime_series": "Tokio 0.2",
+          "configured_core_threads": 4,
+          "reported_busy_cpus_approx": 4,
+          "patch_version_supplied": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894115505",
+          "sample_kind": "Maintainer explanation of worker count",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_worker_threads_started": 4,
+          "workers_reserved_for_time_signals_or_io": 0,
+          "workers_may_idle": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894139724",
+          "sample_kind": "Reduced Tokio and Hyper example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "original_symptom_observed": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894142546",
+          "sample_kind": "Simplified multi-runtime example",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "outer_workers": 2,
+          "http_workers": 4,
+          "placeholder_http_response": true,
+          "original_symptom_observed": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894374252",
+          "sample_kind": "Proposed application explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "hypothesis": "a task blocking its worker thread",
+          "verified_in_application": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/builder.rs#L217-L221",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The public setter stores the requested number of workers."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/builder.rs#L545-L550",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The builder passes the unmodified configured worker count to the scheduler. The driver is supplied through its parker."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/mod.rs#L45-L49",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "ThreadPool forwards its size to worker creation."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/worker.rs#L181-L196",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Worker creation allocates one scheduler core and local queue per configured slot."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/worker.rs#L209-L219",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Every scheduler core becomes a worker in the launch list."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/builder.rs#L565-L569",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Building the runtime launches the worker list."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/worker.rs#L323-L329",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The launch loop schedules the worker routine once for every entry."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/driver.rs#L169-L183",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The configured time driver wraps the I/O stack. The builder attaches the driver to the worker parker."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tokio-rs/tokio/blob/b280c6dcd72b2607cde68d2b2192480932f48ecb/tokio/src/runtime/thread_pool/worker.rs#L364-L376",
+          "sample_kind": "Tokio 1.9.0 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker first looks for a local task, then tries to steal work. It parks if both searches find none."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 18,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The busy CPU counts are the reporter’s approximate observations. Neither the measurement interval nor per-thread CPU time, throughput, queue depth or a task profile was supplied. The historical Tokio 0.2 comparison has no patch version. No local workload was executed.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894115505": "593cdde914a4f3fef2a7c165a9db4056adce75050c3f1220a9d443ec48656e00",
+    "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894125909": "2a49ee76f77a27b7f12e485d0288b519385ca38314f5a6783ed2cd1157c98ab0",
+    "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894139724": "6866e031b9c00977f5319cade854457547603ea40f85dafaca832f405fa535b0",
+    "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894142546": "f957864147077cab0b26d75419322554acd5b79a4a6e39832bb85a31e2420de9",
+    "https://github.com/tokio-rs/tokio/issues/4029#issuecomment-894374252": "b8c4848fd6169bd0f87a5b5fe368ef4e9d090d51e9b6b41d094ae306a0298e2a"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "Tokio 1.9.0": "b280c6dcd72b2607cde68d2b2192480932f48ecb"
+  }
+}
