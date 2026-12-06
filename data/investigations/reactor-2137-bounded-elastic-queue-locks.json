@@ -1,0 +1,381 @@
+{
+  "checked_at": "2026-12-06T08:27:46.543106+00:00",
+  "discovery_issue_id": "reactor--reactor-core--2137",
+  "source_discovery_commit": "90f01ec1569560bf458ee1b3ea8d00b9f6d60fe7",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Two BlockHound stacks reach a park attempt while task submission checks the JDK delayed-work queue size. A third stack reaches a different lock while inserting a resource into the scheduler’s busy priority queue during worker creation. PR 2909 replaced the busy priority queue with an array. Reactor 3.4.16 still checks the JDK queue size and changes how BlockHound reports that path. In an upstream preliminary benchmark of 1,000 scheduled tasks per operation, the priority queue averaged 29.360 ms and the array 19.148 ms. The incident stacks provide no individual lock-wait timings.",
+    "zh-CN": "两份 BlockHound 栈显示，提交任务前检查容量时，调用线程在读取 JDK 延迟任务队列长度的锁上尝试挂起。第三份栈发生在创建 Worker 时，争用的是调度器把资源加入忙碌资源优先队列时所用的锁。#2909 用数组替换了这个优先队列。3.4.16 仍会检查 JDK 队列长度，同时调整了 BlockHound 对这条路径的报告方式。上游初步基准每组调度 1,000 个任务，优先队列版平均每组 29.360 毫秒，数组版为 19.148 毫秒。现场栈未记录单次等锁时长。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/2137",
+  "source_issue_body_sha256": "b5e3166773d98dd437ba5585ba1a06c432ef2437f7985ab7c8cabbce159d6819",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-02-17T17:10:53Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Three published stacks and the corresponding methods distinguish attempted parking on the JDK task queue from attempted parking on the scheduler’s priority queue. The merged implementation and released source establish which behavior changed.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/22b5f058bedfdfab12d3556c2fa2a53e01e21b72/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L637-L645",
+      "file_sha256": "3fba0ff26dbbbc9f74a038fb5e0a5f2b646c5af0d520276aa0a387de38e91fb1",
+      "scope": "In the 3.4.5 source the capacity check for a finite queue reads its size. Line 641 matches both submission reports."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/22b5f058bedfdfab12d3556c2fa2a53e01e21b72/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L741-L745",
+      "file_sha256": "3fba0ff26dbbbc9f74a038fb5e0a5f2b646c5af0d520276aa0a387de38e91fb1",
+      "scope": "Callable submission checks capacity before delegating to the JDK executor. Line 743 matches both reports."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d0af3ccb6c17bcc19780313473767d92a1e37416/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L339-L349",
+      "file_sha256": "d2185f564d40a4a77da303abe5ee6aecd96eb380a024b98840b3862b933b3817",
+      "scope": "The pre-change scheduler maintained its busy resources in a priority queue."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d0af3ccb6c17bcc19780313473767d92a1e37416/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L389-L397",
+      "file_sha256": "d2185f564d40a4a77da303abe5ee6aecd96eb380a024b98840b3862b933b3817",
+      "scope": "Picking an idle resource inserted it into the busy priority queue. Its add call at line 394 matches the third report."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L460-L466",
+      "file_sha256": "1af66ec6f5b99f40f018bd5a5e17d930b2abf7f54c1bab077b0b555b9bcca988",
+      "scope": "The changed scheduler updates its busy-resource index when it picks an idle resource."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L481-L487",
+      "file_sha256": "1af66ec6f5b99f40f018bd5a5e17d930b2abf7f54c1bab077b0b555b9bcca988",
+      "scope": "When the pool is full and no idle resource is available, selection looks for a busy resource."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L492-L501",
+      "file_sha256": "1af66ec6f5b99f40f018bd5a5e17d930b2abf7f54c1bab077b0b555b9bcca988",
+      "scope": "The selector reads an array snapshot."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L502-L514",
+      "file_sha256": "1af66ec6f5b99f40f018bd5a5e17d930b2abf7f54c1bab077b0b555b9bcca988",
+      "scope": "When multiple resources are busy the selector scans for the smallest mark count."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/02038fdcd4d670d7939c4aec8e38155148337b18/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L726-L734",
+      "file_sha256": "1af66ec6f5b99f40f018bd5a5e17d930b2abf7f54c1bab077b0b555b9bcca988",
+      "scope": "Reactor 3.4.16 retains the check of the JDK task queue size for finite capacities."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/02038fdcd4d670d7939c4aec8e38155148337b18/reactor-core/src/main/java/reactor/core/scheduler/ReactorBlockHoundIntegration.java#L40-L42",
+      "file_sha256": "32098176de3c5cf1c698b8a168f2c01eba5a9ca3168d53d0f8cf0fc9cec62a44",
+      "scope": "The released integration changed BlockHound reporting for the capacity check."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/02038fdcd4d670d7939c4aec8e38155148337b18/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L502-L514",
+      "file_sha256": "1af66ec6f5b99f40f018bd5a5e17d930b2abf7f54c1bab077b0b555b9bcca988",
+      "scope": "The 3.4.16 source includes the array-based selection of a busy resource."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/benchmarks/src/main/java/reactor/core/scheduler/BoundedElasticBusyStructureBenchmark.java#L56-L69",
+      "file_sha256": "d7b282a02796a6153fc63e9042a37bb1e19c846d8a011a4898d1f9fa5fd79f76",
+      "scope": "The merged array benchmark submits 1,000 countdown tasks per JMH operation. Its 100 ms latch wait is a configured limit."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/benchmarks/src/main/java/reactor/core/scheduler/BoundedElasticBusyStructureBenchmark.java#L71-L84",
+      "file_sha256": "d7b282a02796a6153fc63e9042a37bb1e19c846d8a011a4898d1f9fa5fd79f76",
+      "scope": "The priority-queue benchmark uses the same submission count and latch limit."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor Core 3.4.5 is the Spring Boot 2.4.5 managed default and matches the submit frames. Worker-selection source checked at the PR parent and the change at 3.4.16.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/2137#issuecomment-827424069",
+          "sample_kind": "Published BlockHound stack excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "sun.misc.Unsafe.park(Unsafe.java)",
+            "java.util.concurrent.locks.LockSupport.park(LockSupport.java:175)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.parkAndCheckInterrupt(AbstractQueuedSynchronizer.java:836)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireQueued(AbstractQueuedSynchronizer.java:870)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:1199)",
+            "java.util.concurrent.locks.ReentrantLock$NonfairSync.lock(ReentrantLock.java:209)",
+            "java.util.concurrent.locks.ReentrantLock.lock(ReentrantLock.java:285)",
+            "java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.size(ScheduledThreadPoolExecutor.java:979)",
+            "reactor.core.scheduler.BoundedElasticScheduler$BoundedScheduledExecutorService.ensureQueueCapacity(BoundedElasticScheduler.java:641)",
+            "reactor.core.scheduler.BoundedElasticScheduler$BoundedScheduledExecutorService.submit(BoundedElasticScheduler.java:743)",
+            "reactor.core.scheduler.Schedulers.workerSchedule(Schedulers.java:1344)",
+            "reactor.core.scheduler.ExecutorServiceWorker.schedule(ExecutorServiceWorker.java:50)"
+          ],
+          "context": "Reactor Netty tests",
+          "queue_call": "DelayedWorkQueue.size",
+          "captured_frames": 12,
+          "wait_duration_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/2137#issuecomment-843066112",
+          "sample_kind": "Published BlockHound stack excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "java.base/jdk.internal.misc.Unsafe.park(Unsafe.java)",
+            "java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:194)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.parkAndCheckInterrupt(AbstractQueuedSynchronizer.java:885)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireQueued(AbstractQueuedSynchronizer.java:917)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:1240)",
+            "java.base/java.util.concurrent.locks.ReentrantLock.lock(ReentrantLock.java:267)",
+            "java.base/java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.size(ScheduledThreadPoolExecutor.java:1069)",
+            "reactor.core.scheduler.BoundedElasticScheduler$BoundedScheduledExecutorService.ensureQueueCapacity(BoundedElasticScheduler.java:641)",
+            "reactor.core.scheduler.BoundedElasticScheduler$BoundedScheduledExecutorService.submit(BoundedElasticScheduler.java:743)",
+            "reactor.core.scheduler.Schedulers.directSchedule(Schedulers.java:1289)",
+            "reactor.core.scheduler.BoundedElasticScheduler.schedule(BoundedElasticScheduler.java:208)"
+          ],
+          "context": "Spring Boot 2.4.5 application",
+          "queue_call": "DelayedWorkQueue.size",
+          "captured_frames": 11,
+          "wait_duration_ms": null
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/2137#issuecomment-1013968534",
+          "sample_kind": "Published BlockHound stack excerpt",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "java.base/jdk.internal.misc.Unsafe.park(Unsafe.java)",
+            "java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:194)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.parkAndCheckInterrupt(AbstractQueuedSynchronizer.java:885)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireQueued(AbstractQueuedSynchronizer.java:917)",
+            "java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:1240)",
+            "java.base/java.util.concurrent.locks.ReentrantLock.lock(ReentrantLock.java:267)",
+            "java.base/java.util.concurrent.PriorityBlockingQueue.offer(PriorityBlockingQueue.java:478)",
+            "java.base/java.util.concurrent.PriorityBlockingQueue.add(PriorityBlockingQueue.java:460)",
+            "reactor.core.scheduler.BoundedElasticScheduler$BoundedServices.pick(BoundedElasticScheduler.java:394)",
+            "reactor.core.scheduler.BoundedElasticScheduler.createWorker(BoundedElasticScheduler.java:315)"
+          ],
+          "context": "Worker creation",
+          "queue_call": "PriorityBlockingQueue.offer",
+          "captured_frames": 10,
+          "wait_duration_ms": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/issues/2137#issuecomment-1027698980",
+          "sample_kind": "Maintainer differentiated two lock paths",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "size_check": "executor queue size uses locking",
+          "separate_case": "creating a worker used a priority queue",
+          "worker_selection_reproduced_by_maintainer": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/pull/2909",
+          "sample_kind": "Merged change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "commit": "949ba3dd2eb8893ff57376348ee3f43bb28375a9",
+          "busy_resource_index": "array",
+          "worker_selection": "scan for the lowest mark count when all resources are busy",
+          "capacity_check_retained": true,
+          "blockhound_reporting_changed_for_capacity_check": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/reactor/reactor-core/pull/2909#issuecomment-1031733635",
+          "sample_kind": "Preliminary upstream JMH result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "withPriorityQueue",
+          "count": 50,
+          "mean_ms_per_operation": 29.36,
+          "reported_error_ms_per_operation": 0.731,
+          "tasks_per_operation": 1000,
+          "scheduler_thread_cap": 100,
+          "per_task_wait_measured": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/reactor/reactor-core/pull/2909#issuecomment-1031733635",
+          "sample_kind": "Preliminary upstream JMH result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "variant": "withArray",
+          "count": 50,
+          "mean_ms_per_operation": 19.148,
+          "reported_error_ms_per_operation": 2.504,
+          "tasks_per_operation": 1000,
+          "scheduler_thread_cap": 100,
+          "per_task_wait_measured": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/reactor/reactor-core/blob/22b5f058bedfdfab12d3556c2fa2a53e01e21b72/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L637-L645",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In the 3.4.5 source the capacity check for a finite queue reads its size. Line 641 matches both submission reports."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/reactor/reactor-core/blob/22b5f058bedfdfab12d3556c2fa2a53e01e21b72/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L741-L745",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Callable submission checks capacity before delegating to the JDK executor. Line 743 matches both reports."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/reactor/reactor-core/blob/d0af3ccb6c17bcc19780313473767d92a1e37416/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L339-L349",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pre-change scheduler maintained its busy resources in a priority queue."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/reactor/reactor-core/blob/d0af3ccb6c17bcc19780313473767d92a1e37416/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L389-L397",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Picking an idle resource inserted it into the busy priority queue. Its add call at line 394 matches the third report."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L460-L466",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The changed scheduler updates its busy-resource index when it picks an idle resource."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L481-L487",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "When the pool is full and no idle resource is available, selection looks for a busy resource."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L492-L501",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The selector reads an array snapshot."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L502-L514",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "When multiple resources are busy the selector scans for the smallest mark count."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/reactor/reactor-core/blob/02038fdcd4d670d7939c4aec8e38155148337b18/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L726-L734",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Reactor 3.4.16 retains the check of the JDK task queue size for finite capacities."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/reactor/reactor-core/blob/02038fdcd4d670d7939c4aec8e38155148337b18/reactor-core/src/main/java/reactor/core/scheduler/ReactorBlockHoundIntegration.java#L40-L42",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The released integration changed BlockHound reporting for the capacity check."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/reactor/reactor-core/blob/02038fdcd4d670d7939c4aec8e38155148337b18/reactor-core/src/main/java/reactor/core/scheduler/BoundedElasticScheduler.java#L502-L514",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.4.16 source includes the array-based selection of a busy resource."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/benchmarks/src/main/java/reactor/core/scheduler/BoundedElasticBusyStructureBenchmark.java#L56-L69",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged array benchmark submits 1,000 countdown tasks per JMH operation. Its 100 ms latch wait is a configured limit."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/reactor/reactor-core/blob/949ba3dd2eb8893ff57376348ee3f43bb28375a9/benchmarks/src/main/java/reactor/core/scheduler/BoundedElasticBusyStructureBenchmark.java#L71-L84",
+          "sample_kind": "Pinned Reactor implementation or benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The priority-queue benchmark uses the same submission count and latch limit."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The exact deployed Reactor Core and JDK builds were not reported. The stack excerpts locate park attempts, without elapsed time, lock owners, or a dispose-specific stack. The JMH values are preliminary batch measurements, without per-task or per-lock times. No local workload was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/2137#issuecomment-827424069": "a4d8a4fcf125ea43763ae13231e08521efd6d73201b4c4798603b7299593e5a0",
+    "https://github.com/reactor/reactor-core/issues/2137#issuecomment-843066112": "afe6076904d26621b28d7d87b8945dca9f08577ddac0fa6b2dc3071c42d4400d",
+    "https://github.com/reactor/reactor-core/issues/2137#issuecomment-1013968534": "ce997a9bbe09c7a3ae33f7c813b126aeac3ddf4ec91b24c6445a8759fb406b34",
+    "https://github.com/reactor/reactor-core/issues/2137#issuecomment-1027698980": "53f5014544d920003f04a5d251654d0ab8bf97ba3e1834309095a94b6fb2170c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "v3.4.5": "22b5f058bedfdfab12d3556c2fa2a53e01e21b72",
+    "Parent of PR 2909 merge": "d0af3ccb6c17bcc19780313473767d92a1e37416",
+    "PR 2909 merge": "949ba3dd2eb8893ff57376348ee3f43bb28375a9",
+    "v3.4.16": "02038fdcd4d670d7939c4aec8e38155148337b18"
+  },
+  "upstream_change": {
+    "url": "https://github.com/reactor/reactor-core/pull/2909",
+    "merge": "949ba3dd2eb8893ff57376348ee3f43bb28375a9",
+    "parent": "d0af3ccb6c17bcc19780313473767d92a1e37416",
+    "released_source_checked": "v3.4.16"
+  },
+  "benchmark_source": {
+    "url": "https://github.com/reactor/reactor-core/pull/2909#issuecomment-1031733635",
+    "comment_sha256": "93089c895b453f29181068f03285852dd303438f560d46511bf4ca29ffecbaa2"
+  },
+  "dependency_management": {
+    "bootpom": {
+      "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/2.4.5/spring-boot-dependencies-2.4.5.pom",
+      "sha256": "62b14fcbe626f3b15d3491f04b068e481057551df93c7ee6233aadc7df77f750"
+    },
+    "bom": {
+      "url": "https://repo.maven.apache.org/maven2/io/projectreactor/reactor-bom/2020.0.6/reactor-bom-2020.0.6.pom",
+      "sha256": "badb445d569cc5af5fc88064b64280120691266142f039eb95684aa04ee9e6d0"
+    }
+  }
+}
