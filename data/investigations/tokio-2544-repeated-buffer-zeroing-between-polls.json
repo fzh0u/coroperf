@@ -1,0 +1,346 @@
+{
+  "checked_at": "2026-12-06T08:16:21.766975+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2544",
+  "source_discovery_commit": "5725a52d57282a736bb108460acf4e5c54cb2b92",
+  "local_application_execution": false,
+  "summary": {
+    "en": "When a child pipe returned Pending, read_to_end retained the bytes already read but lost track of which spare capacity it had prepared. Later polls could zero the same unused region again. With four children and a roughly 200 MB input, the reporter measured 20 s before and 0.5 s with a prototype that retained this progress. In a separate 2 GB test, Tokio 0.2.21 had still not finished at 16 min, while the PR 2525 branch finished in 4 s. The child-pipe optimization shipped in 0.2.22. Neither timing was reported for that release tag.",
+    "zh-CN": "子进程管道暂时无数据、读取返回 Pending 时，read_to_end 保留了已读字节数，却没有记住备用空间已经清零到哪里。下次轮询可能再次清零同一段内存。原报告用 4 个子进程读取约 200 MB 的输入，记录这个位置的原型使总耗时从 20 秒降到 0.5 秒。另一位测试者使用 2 GB 输入，Tokio 0.2.21 在 16 分钟时仍未完成，带有子进程管道优化的 #2525 分支耗时 4 秒。0.2.22 已包含这项管道优化。两组计时都来自上游分支或原型对照。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2544",
+  "source_issue_body_sha256": "fd89759b1cc40e3858030b329db1bd0325a917bba9cca47971d9ffc34615a3e9",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-07-28T22:45:03Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original polling path, the reporter’s progress-tracking comparison and the independent child-pipe branch comparison localize repeated work to buffer initialization across polls. The published 0.2.22 source contains the pipe-specific change.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/process/mod.rs#L657-L664",
+      "file_sha256": "d32837ed55eff41006f79703bb252aabcf980026c21c0d19bc2f904de0900fe8",
+      "scope": "Command::output waits for the captured output."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/process/mod.rs#L803-L817",
+      "file_sha256": "d32837ed55eff41006f79703bb252aabcf980026c21c0d19bc2f904de0900fe8",
+      "scope": "The capture path drains each child output pipe into a vector with read_to_end."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/process/mod.rs#L881-L899",
+      "file_sha256": "d32837ed55eff41006f79703bb252aabcf980026c21c0d19bc2f904de0900fe8",
+      "scope": "The original child pipes implement poll_read and inherit the default buffer preparation."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/async_read.rs#L76-L84",
+      "file_sha256": "1a4185af984a1e31c68ac356af44fdcc5a3ac233e8b007fe58f76f2d021fcd77",
+      "scope": "The historical default preparation zeros the supplied region."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L12-L16",
+      "file_sha256": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+      "scope": "The future stores the destination and its starting length, with no separate progress field for prepared spare capacity."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L57-L66",
+      "file_sha256": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+      "scope": "Each invocation initializes a local progress guard from the current data length."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L66-L76",
+      "file_sha256": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+      "scope": "Before reading, the helper prepares the spare capacity beyond the data already read."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L76-L85",
+      "file_sha256": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+      "scope": "A successful read advances the data length. A pending read returns control to the runtime."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L35-L40",
+      "file_sha256": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+      "scope": "Leaving the helper restores the visible vector length to the filled prefix."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L98-L101",
+      "file_sha256": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+      "scope": "On the next poll the helper receives the vector and the initial data length without the previous preparation boundary."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/1e54a35325fa371d61c428ead5879a6bb1b0ddf6/tokio/src/process/mod.rs#L881-L889",
+      "file_sha256": "fd29a64b0d8021596c3ff98594e4c1fd11cb850b781d8b6dbcad51786baf9542",
+      "scope": "The merged optimization skips default zeroing for child stdout."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/1e54a35325fa371d61c428ead5879a6bb1b0ddf6/tokio/src/process/mod.rs#L896-L904",
+      "file_sha256": "fd29a64b0d8021596c3ff98594e4c1fd11cb850b781d8b6dbcad51786baf9542",
+      "scope": "The same optimization covers child stderr."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/21f726041cf9a4ca408d97394af220caf90312ed/tokio/src/process/mod.rs#L885-L893",
+      "file_sha256": "b0939c8b54316e9061637e746ddc5bcbea2c9bad89f7c5860ab435b4ed8b25d2",
+      "scope": "The stdout-specific optimization is present in the 0.2.22 release tag."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/21f726041cf9a4ca408d97394af220caf90312ed/tokio/CHANGELOG.md#L14-L16",
+      "file_sha256": "5111c0bfd3302e45c54928d70cebb15abf5fdbe131b1712e3f4bc737e0d6a311",
+      "scope": "The 0.2.22 changelog separately credits PR 2525 for unnecessary zeroing and PR 2541 for a read_line change."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Reported Tokio master f4806591 and the 0.2.21 and 0.2.22 release tags. PR 2525 and PR 2541 merge sources checked.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2544",
+          "sample_kind": "Original reporter’s local child-output workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_file_approx_mb": 200,
+          "concurrent_children": 4,
+          "environment": "Linux 4.19.82-gentoo x86_64",
+          "revision": "f48065910eca238d7ed644807f85c921deb12ec3",
+          "capture": "subprocess output"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/2544",
+          "sample_kind": "Original reporter’s prototype measurement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_wall_s": 20,
+          "prototype_wall_s": 0.5,
+          "elapsed_ratio": 40.0,
+          "change": "retain initialization progress across polls",
+          "comparison_with_released_version": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/2544#issuecomment-630427110",
+          "sample_kind": "Independent Fedora comparison, 2 GB input",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_file_gb": 2,
+          "baseline": "Tokio 0.2.21",
+          "baseline_still_running_at_s": 960,
+          "baseline_completion_time_s": null,
+          "comparison": "PR 2525 branch",
+          "comparison_completed_s": 4,
+          "platform": "Fedora 32, Linux 5.6.12 x86_64"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/2544#issuecomment-630429604",
+          "sample_kind": "Scope of the second comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "child stdout and stderr no longer incur the redundant preparation in this workload"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/pull/2525",
+          "sample_kind": "Merged child-pipe optimization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merge_sha": "1e54a35325fa371d61c428ead5879a6bb1b0ddf6",
+          "verified_release": "0.2.22",
+          "release_wall_s": null
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/2544#issuecomment-632104838",
+          "sample_kind": "Earlier expectation in the issue discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "referenced_pr": 2541
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/pull/2541",
+          "sample_kind": "Check of the separate change mentioned in the discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merge_sha": "954f2b73048d91ec3613e5db901aa17fd6f31bef",
+          "read_to_end_source_equal_to_reported_revision": true,
+          "release_note_scope": "read_line"
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/process/mod.rs#L657-L664",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Command::output waits for the captured output."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/process/mod.rs#L803-L817",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The capture path drains each child output pipe into a vector with read_to_end."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/process/mod.rs#L881-L899",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The original child pipes implement poll_read and inherit the default buffer preparation."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/async_read.rs#L76-L84",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The historical default preparation zeros the supplied region."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L12-L16",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The future stores the destination and its starting length, with no separate progress field for prepared spare capacity."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L57-L66",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Each invocation initializes a local progress guard from the current data length."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L66-L76",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Before reading, the helper prepares the spare capacity beyond the data already read."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L76-L85",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A successful read advances the data length. A pending read returns control to the runtime."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L35-L40",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Leaving the helper restores the visible vector length to the filled prefix."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tokio-rs/tokio/blob/f48065910eca238d7ed644807f85c921deb12ec3/tokio/src/io/util/read_to_end.rs#L98-L101",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "On the next poll the helper receives the vector and the initial data length without the previous preparation boundary."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tokio-rs/tokio/blob/1e54a35325fa371d61c428ead5879a6bb1b0ddf6/tokio/src/process/mod.rs#L881-L889",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged optimization skips default zeroing for child stdout."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tokio-rs/tokio/blob/1e54a35325fa371d61c428ead5879a6bb1b0ddf6/tokio/src/process/mod.rs#L896-L904",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The same optimization covers child stderr."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/tokio-rs/tokio/blob/21f726041cf9a4ca408d97394af220caf90312ed/tokio/src/process/mod.rs#L885-L893",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The stdout-specific optimization is present in the 0.2.22 release tag."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/tokio-rs/tokio/blob/21f726041cf9a4ca408d97394af220caf90312ed/tokio/CHANGELOG.md#L14-L16",
+          "sample_kind": "Version-pinned Tokio source or release note",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 0.2.22 changelog separately credits PR 2525 for unnecessary zeroing and PR 2541 for a read_line change."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 21,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 200 MB and 2 GB observations come from different upstream users and environments. The second baseline is a lower bound, and no individual poll time, zeroed-byte counter or released-0.2.22 wall time was published. The generic helper has the same contents in the four source snapshots. No local benchmark was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/2544#issuecomment-630427110": "67f87e2d675d80278c1a28b2294a6485e4e9be0fe56298c6702e1fa8467b9a4d",
+    "https://github.com/tokio-rs/tokio/issues/2544#issuecomment-630429604": "0fafa1b8b37673be7ba2745882d947f7c4414303bf46ef4e6a4810f380e9f7d6",
+    "https://github.com/tokio-rs/tokio/issues/2544#issuecomment-632104838": "d04fa4b59f5c6ce64fa0194b4fd666d5e7a17f714a715e0a4a3aa38fdbc10ca4"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "Reported Tokio master": "f48065910eca238d7ed644807f85c921deb12ec3",
+    "tokio-0.2.21": "02661ba30aed5d02e142212a323103d1bf84557b",
+    "tokio-0.2.22": "21f726041cf9a4ca408d97394af220caf90312ed",
+    "PR 2541 merge": "954f2b73048d91ec3613e5db901aa17fd6f31bef",
+    "PR 2525 merge": "1e54a35325fa371d61c428ead5879a6bb1b0ddf6"
+  },
+  "upstream_merges": {
+    "2541": {
+      "url": "https://github.com/tokio-rs/tokio/pull/2541",
+      "merge_sha": "954f2b73048d91ec3613e5db901aa17fd6f31bef"
+    },
+    "2525": {
+      "url": "https://github.com/tokio-rs/tokio/pull/2525",
+      "merge_sha": "1e54a35325fa371d61c428ead5879a6bb1b0ddf6"
+    }
+  },
+  "generic_read_to_end_sha256": {
+    "old": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+    "release_old": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+    "merged": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e",
+    "released": "5b52e3e2f8b668e40e4f8abfd7f40efa09427dbfba652886977249848160b83e"
+  }
+}
