@@ -1,0 +1,287 @@
+{
+  "checked_at": "2026-12-06T05:48:27.647318+00:00",
+  "discovery_issue_id": "reactor--reactor-core--783",
+  "source_discovery_commit": "03335bf03bd4bd43d1f227efb2714425cfe7ce75",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the affected StepVerifier test, the only clock advance moved virtual time to second 3,600 while an asynchronously created interval had yet to register. Registration then put its first one-second tick at second 3,601. With no further advance the verifier kept waiting. A separate upstream check found that an extra 10 ms real wait cleared the stall. The closing change preserves a pending advance while the timer queue is empty and applies it after work is enqueued. Reactor 3.1.7 contains the fix and a regression for this scheduling sequence. A distinct double-nested case is marked ignored in that release.",
+    "zh-CN": "在这个 StepVerifier 测试中，异步创建的定时器还未登记，测试就已把虚拟时钟推进到第 3,600 秒。定时器随后将第一次触发定在第 3,601 秒，测试没有再次推进时钟，因此一直等待。上游另一次检查发现，额外等待 10 毫秒真实时间可以让该测试完成。修复后，调度器在任务队列为空时暂存推进量，等任务入队后再处理。Reactor 3.1.7 已包含修复和对应的回归用例，该版本另有一个双重嵌套调度用例标为跳过。"
+  },
+  "issue": "https://github.com/reactor/reactor-core/issues/783",
+  "source_issue_body_sha256": "4105306adaad8416f35fe2cae7a0c22d246a4c7391ebddbc5c6acb6686f2d2f5",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-05-17T14:55:15Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported test variants, maintainer timing check, issue-closing change and versioned scheduler code identify the ordering that leaves the virtual interval pending.",
+  "source_lines": [
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d9d76aba749022466d125890d13e3ba0f23702cd/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L208-L210",
+      "file_sha256": "06225fede2b29f274e8a4626d53ccc139ff1486a32b736690ca6b4dfab3a204c",
+      "scope": "The original scheduler computes an absolute advance target from its current virtual time."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d9d76aba749022466d125890d13e3ba0f23702cd/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L288-L304",
+      "file_sha256": "06225fede2b29f274e8a4626d53ccc139ff1486a32b736690ca6b4dfab3a204c",
+      "scope": "The original scheduler commits the advance even if there are no queued timer tasks."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/d9d76aba749022466d125890d13e3ba0f23702cd/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L375-L384",
+      "file_sha256": "06225fede2b29f274e8a4626d53ccc139ff1486a32b736690ca6b4dfab3a204c",
+      "scope": "A delayed task added afterwards receives a deadline relative to that advanced time."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/66051ffd53632db92b00b0c8ccd0cc27e90432d0/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L297-L310",
+      "file_sha256": "1a2e5da4243eb8f61c9ee8876aa24c9cfd490fda05366cee2af37b19f5c44d45",
+      "scope": "The closing change accumulates a shift and consumes it when the task queue is nonempty."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L297-L310",
+      "file_sha256": "1a2e5da4243eb8f61c9ee8876aa24c9cfd490fda05366cee2af37b19f5c44d45",
+      "scope": "Release 3.1.7 contains the deferred advance and nonempty-queue condition."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L416-L422",
+      "file_sha256": "1a2e5da4243eb8f61c9ee8876aa24c9cfd490fda05366cee2af37b19f5c44d45",
+      "scope": "The release enqueues a delayed timer at its internal base time plus the delay, then drains the queue."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/test/java/reactor/test/StepVerifierTests.java#L1934-L1951",
+      "file_sha256": "fe539bf22dc87a8959754875d4b2b839faa4fb15d643d4801d8ea1706776261d",
+      "scope": "The release regression checks that a one-second interval delivers one item and completes with a single one-hour virtual advance."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/test/java/reactor/test/StepVerifierTests.java#L1953-L1971",
+      "file_sha256": "fe539bf22dc87a8959754875d4b2b839faa4fb15d643d4801d8ea1706776261d",
+      "scope": "A second test expects 61 values and completion after two virtual hours."
+    },
+    {
+      "url": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/test/java/reactor/test/StepVerifierTests.java#L1973-L1977",
+      "file_sha256": "fe539bf22dc87a8959754875d4b2b839faa4fb15d643d4801d8ea1706776261d",
+      "scope": "The release explicitly skips a separate double-nested scheduling case."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "Reactor 3.1.0.BUILD-SNAPSHOT and Java 8u121 in the report, compared with the closing change and v3.1.7.RELEASE source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/reactor/reactor-core/issues/783",
+          "sample_kind": "Reported test environment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reactor": "3.1.0.BUILD-SNAPSHOT",
+          "java": "1.8.0_121"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/reactor/reactor-core/issues/783",
+          "sample_kind": "Original test comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clock": "virtual",
+          "input": "Spring Data",
+          "reported_result": "stalled",
+          "wall_clock_elapsed_measured": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/reactor/reactor-core/issues/783",
+          "sample_kind": "Original test comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clock": "real",
+          "input": "Spring Data",
+          "reported_result": "completed",
+          "wall_clock_elapsed_measured": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/reactor/reactor-core/issues/783",
+          "sample_kind": "Original test comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clock": "virtual",
+          "input": "synchronous mock",
+          "reported_result": "completed",
+          "wall_clock_elapsed_measured": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/reactor/reactor-core/issues/783",
+          "sample_kind": "Dependency-free scheduling case",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_spring_data": false,
+          "input_scheduler": "separate parallel scheduler",
+          "interval_seconds": 1,
+          "virtual_advance_seconds": 3600,
+          "requested_items": 1
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/reactor/reactor-core/issues/783#issuecomment-322195938",
+          "sample_kind": "Maintainer timeline in virtual seconds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "advance_end_s": 3600,
+          "expected_tick_if_registered_first_s": 1,
+          "first_tick_if_registered_late_s": 3601,
+          "further_advance_in_test": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/reactor/reactor-core/issues/783#issuecomment-322225836",
+          "sample_kind": "Upstream follow-up timing check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "extra_real_wait_ms": 10,
+          "reported_hang_cleared": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/reactor/reactor-core/issues/783#issuecomment-371216838",
+          "sample_kind": "Asynchronous interval registration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registration_after_upstream_first_item": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/reactor/reactor-core/commit/66051ffd53632db92b00b0c8ccd0cc27e90432d0",
+          "sample_kind": "Upstream fix and issue closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closing_revision": "66051ffd53632db92b00b0c8ccd0cc27e90432d0",
+          "review_number": 1127
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/reactor/reactor-core/blob/d9d76aba749022466d125890d13e3ba0f23702cd/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L208-L210",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The original scheduler computes an absolute advance target from its current virtual time."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/reactor/reactor-core/blob/d9d76aba749022466d125890d13e3ba0f23702cd/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L288-L304",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The original scheduler commits the advance even if there are no queued timer tasks."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/reactor/reactor-core/blob/d9d76aba749022466d125890d13e3ba0f23702cd/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L375-L384",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A delayed task added afterwards receives a deadline relative to that advanced time."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/reactor/reactor-core/blob/66051ffd53632db92b00b0c8ccd0cc27e90432d0/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L297-L310",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The closing change accumulates a shift and consumes it when the task queue is nonempty."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L297-L310",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Release 3.1.7 contains the deferred advance and nonempty-queue condition."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/main/java/reactor/test/scheduler/VirtualTimeScheduler.java#L416-L422",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release enqueues a delayed timer at its internal base time plus the delay, then drains the queue."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/test/java/reactor/test/StepVerifierTests.java#L1934-L1951",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release regression checks that a one-second interval delivers one item and completes with a single one-hour virtual advance."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/test/java/reactor/test/StepVerifierTests.java#L1953-L1971",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A second test expects 61 values and completion after two virtual hours."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/reactor/reactor-core/blob/e40ff122d97e4c6c678d3e002897aa0efbbe35ae/reactor-test/src/test/java/reactor/test/StepVerifierTests.java#L1973-L1977",
+          "sample_kind": "Versioned scheduler source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release explicitly skips a separate double-nested scheduling case."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 18,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The one-hour advance and one-second interval are virtual durations. The 10 ms value is a separate upstream wall-clock intervention. Neither an elapsed stall duration nor a local application timing was measured.",
+  "upstream_comment_sha256": {
+    "https://github.com/reactor/reactor-core/issues/783#issuecomment-322195938": "bdf6cc44333aa595aa74477fbd9e7c6abb337a69bcf0eaad83331d2e5262a1ab",
+    "https://github.com/reactor/reactor-core/issues/783#issuecomment-322225836": "53ebd783ca4bf97165f2af05d8a9cd98f4fbffd2ad9b9fe017884a82efc1537a",
+    "https://github.com/reactor/reactor-core/issues/783#issuecomment-371216838": "ddcf7173a72be8154fa77a0fc4078a55c6b1d21719a6f36f299d8547ad1a295c"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "Parent of closing change": "d9d76aba749022466d125890d13e3ba0f23702cd",
+    "Issue-closing change": "66051ffd53632db92b00b0c8ccd0cc27e90432d0",
+    "v3.1.7.RELEASE": "e40ff122d97e4c6c678d3e002897aa0efbbe35ae"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/reactor/reactor-core/commit/66051ffd53632db92b00b0c8ccd0cc27e90432d0",
+    "revision": "66051ffd53632db92b00b0c8ccd0cc27e90432d0",
+    "parent": "d9d76aba749022466d125890d13e3ba0f23702cd",
+    "title": "fix #783 Let VirtualTimeScheduler defer advanceTime if queue is empty",
+    "closing_revision": "66051ffd53632db92b00b0c8ccd0cc27e90432d0",
+    "closed_at": "2018-05-01T13:20:15Z",
+    "review_url": "https://github.com/reactor/reactor-core/pull/1127",
+    "pr_merged": true
+  }
+}
