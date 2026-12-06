@@ -1,0 +1,364 @@
+{
+  "checked_at": "2026-12-06T05:34:19.965534+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--1700",
+  "source_discovery_commit": "5d2c2f4e0ffb4eaa6e26ef9a9aaffc986edb3045",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the Tokio 0.1.22 report, the first item arrived at second 1. After a new ten-second timer was inserted, the items due at seconds 2 through 5 all arrived at second 11. The control delivered them at seconds 2, 3, 4 and 5. DelayQueue cleared its wake timer when extracting the first ready entry and returned before arming the next deadline. The following insertion armed the queue for the new, later deadline. The 0.2.9 and 0.2.10 tokio-timer sources show the change in that insertion rule. Tokio PR 2285 restores the next wheel deadline before returning a ready entry. An upstream user verified the fix on Tokio 0.2 and reported that their 0.1 backport attempt was unsuccessful.",
+    "zh-CN": "上游在 Tokio 0.1.22 中观察到，首项在第 1 秒交付。此时插入一个 10 秒后到期的条目，原定第 2、3、4、5 秒交付的四项全部推迟到第 11 秒。对照组中这四项均按时交付。DelayQueue 取出首个到期条目时清空唤醒定时器，在登记下一个截止时间前就返回了。随后插入的条目把队列唤醒时间设到了自己的截止时间。tokio-timer 0.2.9 与 0.2.10 的源码显示了这条插入规则的变更。Tokio 的修复 #2285 在返回到期条目前重新登记下一次唤醒时间。上游验证该修复对 Tokio 0.2 有效，并报告其 Tokio 0.1 回移尝试未成功。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/1700",
+  "source_issue_body_sha256": "6ddc83f0711b7ed6ca3677f5fb10f81160533367aea6fdc3c3cbef3d6c232c77",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-04-16T13:52:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The two upstream timelines, versioned insert and poll logic, merged repair, and independent version-specific check identify why the earlier deadlines were delivered late.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/11e2af66a82c1cb710f9a07ae9450fcb25e67a1e/tokio-timer/src/delay_queue.rs#L342-L349",
+      "file_sha256": "607186a6c4672967aaeab7ff042eb1fa415937ec1b4e1b1efd4efb0218bafdbf",
+      "scope": "In tokio-timer 0.2.9 an insertion leaves an empty wake timer unset."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a69aca850cb4dcc90c2e7e5c38ef0801a4655ee0/tokio-timer/src/delay_queue.rs#L342-L349",
+      "file_sha256": "695b10f0938e00b59e5dd0437abd569e3e9a9dc0a892508a7b9d3cf934717d00",
+      "scope": "In tokio-timer 0.2.10 an insertion arms an empty wake timer for the inserted deadline."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a69aca850cb4dcc90c2e7e5c38ef0801a4655ee0/tokio-timer/src/delay_queue.rs#L675-L682",
+      "file_sha256": "695b10f0938e00b59e5dd0437abd569e3e9a9dc0a892508a7b9d3cf934717d00",
+      "scope": "The legacy queue waits on the armed delay before polling the wheel."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/a69aca850cb4dcc90c2e7e5c38ef0801a4655ee0/tokio-timer/src/delay_queue.rs#L685-L693",
+      "file_sha256": "695b10f0938e00b59e5dd0437abd569e3e9a9dc0a892508a7b9d3cf934717d00",
+      "scope": "The legacy queue clears its timer and returns a ready entry before arming the next wheel deadline."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/1cb1e291c10adf6b4e530cb1475b95ba10fa615f/tokio/src/time/delay_queue.rs#L321-L335",
+      "file_sha256": "ce4a5971de28429b0b28bb43595cefdecf7d4b32271dbb607f9947ebfbd6348a",
+      "scope": "The Tokio 0.2 insert path arms the new deadline when the timer is empty."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/1cb1e291c10adf6b4e530cb1475b95ba10fa615f/tokio/src/time/delay_queue.rs#L724-L733",
+      "file_sha256": "ce4a5971de28429b0b28bb43595cefdecf7d4b32271dbb607f9947ebfbd6348a",
+      "scope": "Before the fix Tokio 0.2 also returns a ready item before setting the next timer."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/6cf1a5b6b8686e5bde107d072d77199aaefcb2ec/tokio/src/time/delay_queue.rs#L724-L732",
+      "file_sha256": "106de359a0a0f4e13f81610e663f4525cf089217f13d1251bfdd6bfe2c8b92bf",
+      "scope": "After removing an entry the merged code arms the next wheel deadline before returning the item."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/6cf1a5b6b8686e5bde107d072d77199aaefcb2ec/tokio/tests/time_delay_queue.rs#L414-L443",
+      "file_sha256": "9ee02154378cf29ca3b5682213c60e5ad1e9c1ad8c21f1af37430338c4fca170",
+      "scope": "The paused-clock test expects all three 100 ms items to remain ready while inserting items with a 500 ms deadline between polls."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 0.1.22 delay queue; tokio-timer 0.2.9 and 0.2.10 source comparison; Tokio 0.2 fix",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Reported timer schedule",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokio": "0.1.22",
+          "initial_deadlines_s": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "later_insert_delay_s": 10,
+          "inserted_after_item": 1,
+          "timestamp_resolution_s": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "later insertion",
+          "item": 1,
+          "log_offset_s": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "later insertion",
+          "item": 2,
+          "log_offset_s": 11
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "later insertion",
+          "item": 3,
+          "log_offset_s": 11
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "later insertion",
+          "item": 4,
+          "log_offset_s": 11
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "later insertion",
+          "item": 5,
+          "log_offset_s": 11
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "later insertion",
+          "item": 10,
+          "log_offset_s": 11
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "control",
+          "item": 1,
+          "log_offset_s": 1
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "control",
+          "item": 2,
+          "log_offset_s": 2
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "control",
+          "item": 3,
+          "log_offset_s": 3
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "control",
+          "item": 4,
+          "log_offset_s": 4
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700",
+          "sample_kind": "Upstream event delivery",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "run": "control",
+          "item": 5,
+          "log_offset_s": 5
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700#issuecomment-546970956",
+          "sample_kind": "Earlier mock-clock checks",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "upstream_reported_pass": true,
+          "extra_poll_before_insert": true
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700#issuecomment-604556394",
+          "sample_kind": "Independent timer version comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_working_timer": "0.2.9",
+          "reported_regression_since": "0.2.10",
+          "displayed_dependency_tree_timer": "0.2.13"
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700#issuecomment-604595356",
+          "sample_kind": "Independent fix check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "verified_tokio_branch": "0.2",
+          "successful_tokio_01_backport_reported": false
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tokio-rs/tokio/issues/1700#issuecomment-2059143483",
+          "sample_kind": "Legacy branch status",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokio_branch": "0.1",
+          "reported_maintained": false
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tokio-rs/tokio/pull/2285",
+          "sample_kind": "Merged timer fix",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merge_commit": "6cf1a5b6b8686e5bde107d072d77199aaefcb2ec",
+          "tokio_branch": "0.2"
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tokio-rs/tokio/blob/11e2af66a82c1cb710f9a07ae9450fcb25e67a1e/tokio-timer/src/delay_queue.rs#L342-L349",
+          "sample_kind": "Versioned timer source or regression assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In tokio-timer 0.2.9 an insertion leaves an empty wake timer unset."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tokio-rs/tokio/blob/a69aca850cb4dcc90c2e7e5c38ef0801a4655ee0/tokio-timer/src/delay_queue.rs#L342-L349",
+          "sample_kind": "Versioned timer source or regression assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In tokio-timer 0.2.10 an insertion arms an empty wake timer for the inserted deadline."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/tokio-rs/tokio/blob/a69aca850cb4dcc90c2e7e5c38ef0801a4655ee0/tokio-timer/src/delay_queue.rs#L675-L682",
+          "sample_kind": "Versioned timer source or regression assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The legacy queue waits on the armed delay before polling the wheel."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/tokio-rs/tokio/blob/a69aca850cb4dcc90c2e7e5c38ef0801a4655ee0/tokio-timer/src/delay_queue.rs#L685-L693",
+          "sample_kind": "Versioned timer source or regression assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The legacy queue clears its timer and returns a ready entry before arming the next wheel deadline."
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/tokio-rs/tokio/blob/1cb1e291c10adf6b4e530cb1475b95ba10fa615f/tokio/src/time/delay_queue.rs#L321-L335",
+          "sample_kind": "Versioned timer source or regression assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The Tokio 0.2 insert path arms the new deadline when the timer is empty."
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/tokio-rs/tokio/blob/1cb1e291c10adf6b4e530cb1475b95ba10fa615f/tokio/src/time/delay_queue.rs#L724-L733",
+          "sample_kind": "Versioned timer source or regression assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Before the fix Tokio 0.2 also returns a ready item before setting the next timer."
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/tokio-rs/tokio/blob/6cf1a5b6b8686e5bde107d072d77199aaefcb2ec/tokio/src/time/delay_queue.rs#L724-L732",
+          "sample_kind": "Versioned timer source or regression assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After removing an entry the merged code arms the next wheel deadline before returning the item."
+        },
+        {
+          "id": 25,
+          "source": "https://github.com/tokio-rs/tokio/blob/6cf1a5b6b8686e5bde107d072d77199aaefcb2ec/tokio/tests/time_delay_queue.rs#L414-L443",
+          "sample_kind": "Versioned timer source or regression assertion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The paused-clock test expects all three 100 ms items to remain ready while inserting items with a 500 ms deadline between polls."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 25,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Event offsets are differences between whole-second upstream timestamps. The initial report does not specify its resolved tokio-timer version. The paused-clock test checks readiness. No local application timings were collected.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/1700#issuecomment-546970956": "132b675b81796841d95533f673e0d6976ac618409c650a7ed6493437f58ab327",
+    "https://github.com/tokio-rs/tokio/issues/1700#issuecomment-604556394": "2cf42b3f9f8ae539db011a12cc77a22d123b7a8a48447e13e603f561a1f0851c",
+    "https://github.com/tokio-rs/tokio/issues/1700#issuecomment-604595356": "7d7468f5075da0d6ddcdfae29337b5ec859b55a66651fc4f22104040db43a7fd",
+    "https://github.com/tokio-rs/tokio/issues/1700#issuecomment-2059143483": "0b8fa53b795a6590dfb8c3a61561834ea8a372a4174e26fe7f103feb4077be1d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "tokio-timer 0.2.9": "11e2af66a82c1cb710f9a07ae9450fcb25e67a1e",
+    "tokio-timer 0.2.10": "a69aca850cb4dcc90c2e7e5c38ef0801a4655ee0",
+    "Tokio 0.2 before PR 2285": "1cb1e291c10adf6b4e530cb1475b95ba10fa615f",
+    "Tokio 0.2 merged fix": "6cf1a5b6b8686e5bde107d072d77199aaefcb2ec"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/tokio-rs/tokio/pull/2285",
+    "title": "time: fix DelayQueue rewriting delay on insert after Poll::Ready",
+    "merged": true,
+    "merge_commit": "6cf1a5b6b8686e5bde107d072d77199aaefcb2ec",
+    "parent": "1cb1e291c10adf6b4e530cb1475b95ba10fa615f",
+    "merged_at": "2020-03-26T19:54:57Z"
+  }
+}
