@@ -1,0 +1,601 @@
+{
+  "checked_at": "2026-12-06T06:05:46.754639+00:00",
+  "discovery_issue_id": "grpc--grpc-go--5961",
+  "source_discovery_commit": "e0531cf50687744029934ccad188490f29ac9b6f",
+  "local_application_execution": false,
+  "summary": {
+    "en": "When the CI package reached its seven-minute deadline, all 20 streaming callers in the dump were waiting in pickerWrapper.pick while trying to obtain a transport. The test parent was in WaitGroup.Wait. The client TLS handshake was still present and a server handshake goroutine was runnable. This one snapshot locates the wait and gives no duration for it. The package finished in 420.256 s. A contributor reported no hang in three sets of 10,000 runs. The published statistics cover one set, with a 1.7 s mean and a 22.7 s maximum. The cause of the connection delay remains unconfirmed.",
+    "zh-CN": "CI 测试包达到 7 分钟时限时，快照中的 20 个并发流调用都停在 pickerWrapper.pick，等待取得传输连接，测试主协程停在 WaitGroup.Wait。此时客户端仍在 TLS 握手，服务端握手协程处于可运行状态。单次快照能定位等待点，无法量出握手或单个请求已等待多久。测试包耗时 420.256 秒。上游另跑了三组、每组 10,000 次，均未遇到停顿。公布耗时的一组平均为 1.7 秒，最长 22.7 秒。连接迟迟未就绪的原因仍待确认。"
+  },
+  "issue": "https://github.com/grpc/grpc-go/issues/5961",
+  "source_issue_body_sha256": "dadca66d006fad04b1a10c779cff9302e98aece8a47633683c2d7c887838bde2",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2023-09-18T01:38:18Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "All 30 goroutines printed in the issue were ingested with their recorded IDs and up to three leaf-first function names. Twenty are in stream creation at the transport picker. A separate upstream repetition series supplies timing context.",
+  "source_lines": [
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/2b4813f8d7ce9f724d716be9cc69af645102af26/test/end2end_test.go#L3729-L3740",
+      "file_sha256": "6c217959c0397c7d8be33315c3513bd88b6dfef3b001e21203e2f81d4b8f2c0a",
+      "scope": "The reference test requests a stream before it enters its response receive loop."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/2b4813f8d7ce9f724d716be9cc69af645102af26/test/end2end_test.go#L3765-L3773",
+      "file_sha256": "6c217959c0397c7d8be33315c3513bd88b6dfef3b001e21203e2f81d4b8f2c0a",
+      "scope": "The reference test starts 20 callers and waits for all of them to return."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/2b4813f8d7ce9f724d716be9cc69af645102af26/picker_wrapper.go#L94-L105",
+      "file_sha256": "1f73bdbfa4a528fdfe8d870287e6cdcba8faa994b1cba3ba66518fd13c9436da",
+      "scope": "The picker can wait when it has no picker or its current picker was already tried. It releases its mutex before waiting."
+    },
+    {
+      "url": "https://github.com/grpc/grpc-go/blob/2b4813f8d7ce9f724d716be9cc69af645102af26/picker_wrapper.go#L112-L121",
+      "file_sha256": "1f73bdbfa4a528fdfe8d870287e6cdcba8faa994b1cba3ba66518fd13c9436da",
+      "scope": "The reference picker checks context termination or wakes on a picker update and retries."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "gRPC-Go CI package on Go 1.19.5, with gRPC-Go v1.52.1 as a source reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "CI package timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "package": "google.golang.org/grpc/test",
+          "configured_timeout_s": 420,
+          "reported_package_elapsed_s": 420.256,
+          "per_rpc_elapsed_available": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "States at the single timeout snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_goroutines": 30,
+          "state_counts": {
+            "running": 1,
+            "chan receive": 3,
+            "select": 22,
+            "runnable": 1,
+            "IO wait": 2,
+            "semacquire": 1
+          }
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111429",
+          "frames": [
+            "testing.(*M).startAlarm.func1"
+          ],
+          "reported_state": "running",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "1",
+          "frames": [
+            "testing.(*T).Run",
+            "testing.runTests.func1",
+            "testing.tRunner"
+          ],
+          "reported_state": "chan receive",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "55891",
+          "frames": [
+            "testing.(*T).Run",
+            "google.golang.org/grpc/internal/grpctest.RunSubTests",
+            "google.golang.org/grpc/test.Test"
+          ],
+          "reported_state": "chan receive",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111413",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111338",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111418",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111397",
+          "frames": [
+            "math/big.nat.montgomery",
+            "math/big.nat.expNNMontgomery",
+            "math/big.nat.expNN"
+          ],
+          "reported_state": "runnable",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111421",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111344",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111411",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111343",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111410",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111419",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111428",
+          "frames": [
+            "internal/poll.runtime_pollWait",
+            "internal/poll.(*pollDesc).wait",
+            "internal/poll.(*pollDesc).waitRead"
+          ],
+          "reported_state": "IO wait",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111415",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111417",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111339",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111336",
+          "frames": [
+            "google.golang.org/grpc.(*ccBalancerWrapper).watcher"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111420",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111414",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111230",
+          "frames": [
+            "sync.runtime_Semacquire",
+            "sync.(*WaitGroup).Wait",
+            "google.golang.org/grpc/test.testServerStreamingConcurrent"
+          ],
+          "reported_state": "semacquire",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111337",
+          "frames": [
+            "google.golang.org/grpc/credentials.(*tlsCreds).ClientHandshake",
+            "google.golang.org/grpc/internal/transport.newHTTP2Client",
+            "google.golang.org/grpc/internal/transport.NewClientTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 25,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111412",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 26,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111342",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 27,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111427",
+          "frames": [
+            "google.golang.org/grpc/internal/transport.newHTTP2Client.func4"
+          ],
+          "reported_state": "chan receive",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 28,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111416",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 29,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111409",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 30,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111341",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 31,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111335",
+          "frames": [
+            "internal/poll.runtime_pollWait",
+            "internal/poll.(*pollDesc).wait",
+            "internal/poll.(*pollDesc).waitRead"
+          ],
+          "reported_state": "IO wait",
+          "streaming_test_call_waiting_in_picker": false
+        },
+        {
+          "id": 32,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Go stack at the package deadline",
+          "capture_reason": "sample",
+          "coroutine_id": "111340",
+          "frames": [
+            "google.golang.org/grpc.(*pickerWrapper).pick",
+            "google.golang.org/grpc.(*ClientConn).getTransport",
+            "google.golang.org/grpc.(*csAttempt).getTransport"
+          ],
+          "reported_state": "select",
+          "streaming_test_call_waiting_in_picker": true
+        },
+        {
+          "id": 33,
+          "source": "https://github.com/grpc/grpc-go/issues/5961",
+          "sample_kind": "Concurrent calls at snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_calls_waiting_in_picker": 20,
+          "test_parent_in_waitgroup": true,
+          "client_handshake_present": true,
+          "server_handshake_runnable": true,
+          "handshake_duration_known": false
+        },
+        {
+          "id": 34,
+          "source": "https://github.com/grpc/grpc-go/issues/5961#issuecomment-1401491919",
+          "sample_kind": "Independent repeated test runs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sets": 3,
+          "runs_per_set": 10000,
+          "reported_hangs": 0
+        },
+        {
+          "id": 35,
+          "source": "https://github.com/grpc/grpc-go/issues/5961#issuecomment-1401491919",
+          "sample_kind": "Timing summary printed for one set",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "runs": 10000,
+          "minimum_s": 0.6,
+          "average_s": 1.7,
+          "maximum_s": 22.7,
+          "reported_deviation_s": 1.3
+        },
+        {
+          "id": 36,
+          "source": "https://github.com/grpc/grpc-go/issues/5961#issuecomment-1478393780",
+          "sample_kind": "Later job reference",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "additional_job_url": "https://github.com/grpc/grpc-go/actions/runs/4461092693/jobs/7834680123?pr=6139",
+          "diagnosis_provided": false
+        },
+        {
+          "id": 37,
+          "source": "https://github.com/grpc/grpc-go/blob/2b4813f8d7ce9f724d716be9cc69af645102af26/test/end2end_test.go#L3729-L3740",
+          "sample_kind": "Versioned gRPC-Go reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference test requests a stream before it enters its response receive loop."
+        },
+        {
+          "id": 38,
+          "source": "https://github.com/grpc/grpc-go/blob/2b4813f8d7ce9f724d716be9cc69af645102af26/test/end2end_test.go#L3765-L3773",
+          "sample_kind": "Versioned gRPC-Go reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference test starts 20 callers and waits for all of them to return."
+        },
+        {
+          "id": 39,
+          "source": "https://github.com/grpc/grpc-go/blob/2b4813f8d7ce9f724d716be9cc69af645102af26/picker_wrapper.go#L94-L105",
+          "sample_kind": "Versioned gRPC-Go reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The picker can wait when it has no picker or its current picker was already tried. It releases its mutex before waiting."
+        },
+        {
+          "id": 40,
+          "source": "https://github.com/grpc/grpc-go/blob/2b4813f8d7ce9f724d716be9cc69af645102af26/picker_wrapper.go#L112-L121",
+          "sample_kind": "Versioned gRPC-Go reference source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference picker checks context termination or wakes on a picker update and retries."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 40,
+      "attributed_observations": 30,
+      "instances": 30,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The timeout covers the whole package. One goroutine dump gives no per-call or handshake duration, cumulative CPU time or proof of why the picker did not obtain a transport. The original CI revision is unknown, and the timing statistics were printed for 10,000 runs only.",
+  "upstream_comment_sha256": {
+    "https://github.com/grpc/grpc-go/issues/5961#issuecomment-1401491919": "0c98e9874938d04cae48ba26327beda031b1187de97b9869db3bd906ff58142c",
+    "https://github.com/grpc/grpc-go/issues/5961#issuecomment-1478393780": "626bce8703acb8e1e2d98d68ccfd4753cd10262f3377feb66167b5d9df5bf61a"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "Reference release v1.52.1, CI revision unspecified": "2b4813f8d7ce9f724d716be9cc69af645102af26"
+  },
+  "upstream_closure": {
+    "createdAt": "2023-03-21T20:36:55Z",
+    "closer": null,
+    "stateReason": "COMPLETED",
+    "url": null
+  },
+  "evidence_access_note": "The original run and job pages returned HTTP 404. The retained issue dump is the source for the timeout and stacks. The release source is a reference, as the tested commit could not be verified."
+}
