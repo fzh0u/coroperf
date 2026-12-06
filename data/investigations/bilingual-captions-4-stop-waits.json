@@ -1,0 +1,976 @@
+{
+  "schema": "coroperf.open-issue-investigation/v1",
+  "case_id": "hamzaahmedwajeeh--bilingual-captions--4",
+  "issue_url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/issues/4",
+  "source_commit": "4c57e22bc11c5711bd49e1f868b370fa0b7eb21f",
+  "tested_at": "2026-12-06T13:14:47.325110+00:00",
+  "upstream": {
+    "state": "open",
+    "last_activity": "2026-11-23T10:43:43Z",
+    "comments": 0,
+    "checked_at": "2026-12-06T13:13:28.472584+00:00",
+    "last_default_branch_commit_at_issue_creation": "4c57e22bc11c5711bd49e1f868b370fa0b7eb21f",
+    "failing_checkout_known": false,
+    "windows_ci": {
+      "name": "windows-latest / Python 3.12",
+      "head": "4c57e22bc11c5711bd49e1f868b370fa0b7eb21f",
+      "conclusion": "success",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/actions/runs/45151617846/job/137614146286"
+    }
+  },
+  "known": {
+    "en": "An operator Stop test once exceeded its six-second limit in a Windows 11 / Python 3.12 suite run. The reporter measured 3.16–3.22 s for healthy standalone pytest calls. The failed Stop elapsed time, phase timings and checkout were not recorded in the issue.",
+    "zh-CN": "Windows 11 / Python 3.12 的一次整套测试中，Stop 超过了六秒限值。报告者在单独运行通过时测得 pytest 调用耗时 3.16–3.22 秒。报告未给出失败那次 Stop 的具体耗时、各阶段计时或检出版本。"
+  },
+  "local_finding": {
+    "en": "In seven local measurements of the upstream Stop assertion, the nonresponding engine consumed 2.001–2.004 s in finish and the caption session spent 1.000–1.002 s draining. Cancellation through completion of the live task took 2.4–30.4 ms, including its nested engine and file-audio cleanup. The longest individual engine close was 0.60 ms. These traces explain the normal three-second Stop. The intermittent Windows overrun is still open.",
+    "zh-CN": "7 次读取原测试断言计时，均看到模拟引擎不回复，finish 等了 2.001–2.004 秒，随后字幕会话又等了 1.000–1.002 秒排空。取消 live 任务到它退出用了 2.4–30.4 毫秒，已包含其中的引擎和文件音源清理。单次引擎关闭最长 0.60 毫秒。这解释了正常停止为何约三秒，Windows 偶发超过六秒的原因仍待定位。"
+  },
+  "coroperf_evidence": {
+    "en": "Five target graphs link the test to the live caption task, engine run task and receiver. The test first waits on the shielded engine task, then on the shielded live task. The engine is sampled waiting for its receiver in _one_connection. The live task joins sx-run during cancellation. Both timer callbacks arrived within 4.21 ms of their deadlines across all seven phase measurements.",
+    "zh-CN": "5 份原测试的 CoroPerf 图将测试、live 字幕任务、引擎运行任务与接收任务关联起来。测试先等待受 shield 保护的引擎任务，再等待 live 任务。采样显示引擎停在 _one_connection 等待接收任务。取消时，live 任务还要等待 sx-run 退出。7 次分段计时中，两个定时器回调相对期限的延迟均在 4.21 毫秒以内。"
+  },
+  "controls": {
+    "en": "The original test passed 14/14 times on Linux, including eight executions across two batches with four pytest processes and four CPU-bound processes sharing one logical CPU. The seven measured Stop intervals were 3.007–3.035 s. They include one run after two neighboring Stop tests. In two traces of the upstream positive control the fake engine acknowledged the flush, the last words were retained and admin_stop returned in 5.5–6.0 ms.",
+    "zh-CN": "Linux 上原测试 14/14 次通过。其中两批各有 4 个 pytest 进程与 4 个计算进程共用一个逻辑 CPU，合计 8 次通过。7 次直接读取的 Stop 耗时为 3.007–3.035 秒，其中一次排在两个相邻停止测试之后。上游阳性对照的两份轨迹中，模拟引擎确认了刷新，末尾字幕被保留，admin_stop 在 5.5–6.0 毫秒内返回。"
+  },
+  "scope": {
+    "en": "Linux x86_64, CPython 3.12.16, pinned uv.lock and generated FileSource audio. The Windows/Python 3.12 CI test step at the same source revision passed. The local pressure test isolated CPU scheduling. The failing Windows 11 machine’s suite order, I/O activity and timer or task traces remain unknown.",
+    "zh-CN": "本地使用 Linux x86_64、CPython 3.12.16、固定的 uv.lock 和 上游生成的 WAV 文件音源。同一提交的 Windows/Python 3.12 CI 测试步骤通过。本地压力对照只施加了 CPU 竞争。原 Windows 11 主机的测试顺序、I/O 活动、定时器与任务轨迹仍未知。"
+  },
+  "required_evidence": {
+    "en": "A failing Windows run with the assertion’s elapsed time, lateness of both deadline callbacks and the cancellation/cleanup intervals would locate the extra seconds. The evidence packet includes a target-only phase probe for a suite run.",
+    "zh-CN": "需要在 Windows 再次失败时保留断言耗时、两个定时器回调的延迟，以及取消和清理耗时，才能判断多出的几秒花在哪里。证据包附有可在整套测试中仅为该用例计时的探针。"
+  },
+  "root_cause_confirmed": false,
+  "original_failure_reproduced_locally": false,
+  "public_repair_validated": false,
+  "node": "tests/test_server_audio.py::test_stop_is_prompt_when_the_engine_will_not_flush",
+  "environment": {
+    "platform": "Linux x86_64",
+    "python": "3.12.16",
+    "pytest": "9.2.0",
+    "pytest_asyncio": "1.5.0",
+    "pytest_timeout": "2.4.0",
+    "numpy": "2.5.5",
+    "full_suite_run": false,
+    "fake_engine": "NeverFinishes",
+    "audio_source": "FileSource, 0.5 s generated WAV",
+    "load": "Linux taskset, one logical CPU, four CPU-bound SHA-256 processes plus four independent target pytest processes; flush-load control has one pytest process"
+  },
+  "measurement_units": "Milliseconds within admin_stop except original assertion_elapsed_ms, which includes entry/return overhead. JUnit times are in seconds. Nested cleanup intervals overlap.",
+  "target_phase_count": 7,
+  "phase_ranges_ms": {
+    "assertion_elapsed_ms": [
+      3007.24862,
+      3035.00442
+    ],
+    "finish_ms": [
+      2000.66303,
+      2004.31911
+    ],
+    "drain_ms": [
+      1000.26578,
+      1002.09916
+    ],
+    "cancel_join_ms": [
+      2.43747,
+      30.40748
+    ],
+    "engine_close_individual_ms": [
+      0.00331,
+      0.59772
+    ],
+    "audio_close_individual_ms": [
+      0.0039,
+      0.02691
+    ],
+    "timeout_callback_late_ms": [
+      0.11653,
+      4.20103
+    ],
+    "flush_control_admin_ms": [
+      5.5005,
+      5.96569
+    ],
+    "admin_ms_outside_finish_and_drain": [
+      3.0250400000002173,
+      31.286830000000236
+    ]
+  },
+  "pinned_sources": {
+    "app/main.py": {
+      "git_blob": "50647986b2ab9c05de0def32befb9f26285f86e2",
+      "sha256": "c207820a9439bce2b1936e7e70522acbd75f727d93aa52e5a6668d1d5df76ee1",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/app/main.py"
+    },
+    "app/soniox_client.py": {
+      "git_blob": "3842360042f119a88e60cc17535c9a24b6197639",
+      "sha256": "8d17a80151eaa574991768320ff75ec69788224b4f5bf440ca1f5921129c6d83",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/app/soniox_client.py"
+    },
+    "app/audio_source.py": {
+      "git_blob": "230b5d2d693c903fd57967e4460ed09b49417ff4",
+      "sha256": "ad3676d421889df5c45fa05614fbc6e3acf9af20c38c3ab13a42ca0f7bdf2fb1",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/app/audio_source.py"
+    },
+    "tests/test_server_audio.py": {
+      "git_blob": "4228003d23177ddcb55e33463aba8cc78c0df0d7",
+      "sha256": "b9110f7b0a5f7d2b4baf3d1543b98874c38b61eb85220ee41a0465f6a30e01f5",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/tests/test_server_audio.py"
+    },
+    "tests/test_soniox_client.py": {
+      "git_blob": "7276272e84c4a6b423c4fbbcec335dba69ee9ebd",
+      "sha256": "5a0bed806c2e277205f49fa1d7cde77d8fce3962168c5fe9b4cb5238a2aa2638",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/tests/test_soniox_client.py"
+    },
+    "tests/conftest.py": {
+      "git_blob": "e40aaec21d206809061113bb37f91212dabd486a",
+      "sha256": "155ca59b719a12b432a28d1b0563908c0ddae643516cd5d24ccc5f4cb740d4a8",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/tests/conftest.py"
+    },
+    "pyproject.toml": {
+      "git_blob": "57e5ef8dd1d4a8779d102fcd21ca4f5614d4d70a",
+      "sha256": "9006cc1583661e607f6263c09707333a6fc3cb509b65cd2b7a787cc930092d13",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/pyproject.toml"
+    },
+    "uv.lock": {
+      "git_blob": "9d2af1de0616f495c35df60a9e3f5ef9864a932b",
+      "sha256": "7dfcc050c0c855615caeb26836a99049f39454603186b585cec4ef7728f465d3",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/uv.lock"
+    },
+    ".github/workflows/tests.yml": {
+      "git_blob": "427bc78245c1f457ea11e9caba39e9a249d62512",
+      "sha256": "edbdce5005c807791797970f3538ef770809653c466680d185e3db7f883a4620",
+      "url": "https://github.com/HamzaAhmedWajeeh/bilingual-captions/blob/4c57e22bc11c5711bd49e1f868b370fa0b7eb21f/.github/workflows/tests.yml"
+    }
+  },
+  "launches": [
+    {
+      "label": "smoke",
+      "mode": "stock",
+      "target": "target",
+      "parallel_pytest": 1,
+      "busy_cpu_processes": 0,
+      "allowed_logical_cpus": "inherited",
+      "returncode": 0,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.118
+        }
+      ],
+      "junit_duration_scope": "total"
+    },
+    {
+      "label": "after-neighbors",
+      "mode": "timing",
+      "target": "target",
+      "parallel_pytest": 1,
+      "busy_cpu_processes": 0,
+      "allowed_logical_cpus": "inherited",
+      "returncode": 0,
+      "nodes": [
+        {
+          "name": "test_stopping_a_live_run_closes_the_socket_and_the_device",
+          "passed": true,
+          "junit_s": 0.062
+        },
+        {
+          "name": "test_stop_keeps_the_last_words",
+          "passed": true,
+          "junit_s": 0.212
+        },
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.113
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 3007.21444,
+        "finish_ms": 2002.88763,
+        "flushed": false,
+        "drain_ms": 1001.30177,
+        "cancel_join_ms": 2.43747,
+        "timeout_callback_late_ms": [
+          2.67559,
+          1.12688
+        ],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.37111
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.00331
+          },
+          {
+            "task": "Task-24",
+            "elapsed_ms": 0.00419
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.0039
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-run",
+            "already_done": false
+          }
+        ],
+        "assertion_elapsed_ms": 3007.24862
+      }
+    },
+    {
+      "label": "busy-flush-1",
+      "mode": "capture",
+      "target": "flush",
+      "parallel_pytest": 1,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 0.253,
+      "nodes": [
+        {
+          "name": "test_stop_keeps_the_last_words",
+          "passed": true,
+          "junit_s": 0.253
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 5.5005,
+        "finish_ms": 0.5548,
+        "flushed": true,
+        "drain_ms": 4.13833,
+        "cancel_join_ms": null,
+        "timeout_callback_late_ms": [],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.25115
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.02677
+          },
+          {
+            "task": "Task-2",
+            "elapsed_ms": 0.02855
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.02496
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-pump",
+            "already_done": false
+          }
+        ]
+      },
+      "coroperf_analysis": {
+        "instances": 11,
+        "observations": 79,
+        "attributed_observations": 79,
+        "creator_links": 5,
+        "recorded_parent_links": 5,
+        "open_at_trace_end": 0,
+        "completed_storage_observed": 0,
+        "observation_kinds": [
+          "semantic_boundary",
+          "task_snapshot"
+        ],
+        "diagnostics": 0,
+        "capture_loss": null,
+        "query_matches": 11,
+        "schema": "corostitch.evidence/v1"
+      },
+      "task_snapshots": {
+        "finish": 0,
+        "drain": 0,
+        "engine_waiting_for_receiver": 0,
+        "receiver": 8
+      }
+    },
+    {
+      "label": "busy-stock-1",
+      "mode": "stock",
+      "target": "target",
+      "parallel_pytest": 4,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.176,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.176
+        }
+      ],
+      "junit_duration_scope": "call"
+    },
+    {
+      "label": "busy-stock-2",
+      "mode": "stock",
+      "target": "target",
+      "parallel_pytest": 4,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.179,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.179
+        }
+      ],
+      "junit_duration_scope": "call"
+    },
+    {
+      "label": "busy-stock-3",
+      "mode": "stock",
+      "target": "target",
+      "parallel_pytest": 4,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.197,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.197
+        }
+      ],
+      "junit_duration_scope": "call"
+    },
+    {
+      "label": "busy-stock-4",
+      "mode": "stock",
+      "target": "target",
+      "parallel_pytest": 4,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.197,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.197
+        }
+      ],
+      "junit_duration_scope": "call"
+    },
+    {
+      "label": "busy-trace-1",
+      "mode": "capture",
+      "target": "target",
+      "parallel_pytest": 4,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.189,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.189
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 3034.9495,
+        "finish_ms": 2002.89518,
+        "flushed": false,
+        "drain_ms": 1000.76749,
+        "cancel_join_ms": 30.40748,
+        "timeout_callback_late_ms": [
+          2.78249,
+          0.61376
+        ],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.2894
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.02656
+          },
+          {
+            "task": "Task-2",
+            "elapsed_ms": 0.02843
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.02603
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-run",
+            "already_done": false
+          }
+        ],
+        "assertion_elapsed_ms": 3035.00442
+      },
+      "coroperf_analysis": {
+        "instances": 10,
+        "observations": 539,
+        "attributed_observations": 537,
+        "creator_links": 5,
+        "recorded_parent_links": 5,
+        "open_at_trace_end": 0,
+        "completed_storage_observed": 0,
+        "observation_kinds": [
+          "semantic_boundary",
+          "task_snapshot"
+        ],
+        "diagnostics": 0,
+        "capture_loss": null,
+        "query_matches": 10,
+        "schema": "corostitch.evidence/v1"
+      },
+      "task_snapshots": {
+        "finish": 79,
+        "drain": 39,
+        "engine_waiting_for_receiver": 118,
+        "receiver": 121
+      }
+    },
+    {
+      "label": "busy-trace-2",
+      "mode": "capture",
+      "target": "target",
+      "parallel_pytest": 4,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.183,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.183
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 3032.75311,
+        "finish_ms": 2000.66303,
+        "flushed": false,
+        "drain_ms": 1002.09916,
+        "cancel_join_ms": 29.11098,
+        "timeout_callback_late_ms": [
+          0.55518,
+          1.9058
+        ],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.20655
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.02685
+          },
+          {
+            "task": "Task-2",
+            "elapsed_ms": 0.02856
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.02478
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-run",
+            "already_done": false
+          }
+        ],
+        "assertion_elapsed_ms": 3032.81254
+      },
+      "coroperf_analysis": {
+        "instances": 10,
+        "observations": 542,
+        "attributed_observations": 540,
+        "creator_links": 5,
+        "recorded_parent_links": 5,
+        "open_at_trace_end": 0,
+        "completed_storage_observed": 0,
+        "observation_kinds": [
+          "semantic_boundary",
+          "task_snapshot"
+        ],
+        "diagnostics": 0,
+        "capture_loss": null,
+        "query_matches": 10,
+        "schema": "corostitch.evidence/v1"
+      },
+      "task_snapshots": {
+        "finish": 79,
+        "drain": 39,
+        "engine_waiting_for_receiver": 118,
+        "receiver": 121
+      }
+    },
+    {
+      "label": "busy-trace-3",
+      "mode": "capture",
+      "target": "target",
+      "parallel_pytest": 4,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.185,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.185
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 3033.55293,
+        "finish_ms": 2004.31911,
+        "flushed": false,
+        "drain_ms": 1000.67311,
+        "cancel_join_ms": 27.68758,
+        "timeout_callback_late_ms": [
+          4.20103,
+          0.51675
+        ],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.25064
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.02772
+          },
+          {
+            "task": "Task-2",
+            "elapsed_ms": 0.02818
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.02691
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-run",
+            "already_done": false
+          }
+        ],
+        "assertion_elapsed_ms": 3033.60761
+      },
+      "coroperf_analysis": {
+        "instances": 10,
+        "observations": 539,
+        "attributed_observations": 537,
+        "creator_links": 5,
+        "recorded_parent_links": 5,
+        "open_at_trace_end": 0,
+        "completed_storage_observed": 0,
+        "observation_kinds": [
+          "semantic_boundary",
+          "task_snapshot"
+        ],
+        "diagnostics": 0,
+        "capture_loss": null,
+        "query_matches": 10,
+        "schema": "corostitch.evidence/v1"
+      },
+      "task_snapshots": {
+        "finish": 79,
+        "drain": 39,
+        "engine_waiting_for_receiver": 118,
+        "receiver": 121
+      }
+    },
+    {
+      "label": "busy-trace-4",
+      "mode": "capture",
+      "target": "target",
+      "parallel_pytest": 4,
+      "busy_cpu_processes": 4,
+      "allowed_logical_cpus": 1,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.172,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.172
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 3021.89893,
+        "finish_ms": 2001.85462,
+        "flushed": false,
+        "drain_ms": 1000.26578,
+        "cancel_join_ms": 18.8686,
+        "timeout_callback_late_ms": [
+          1.69218,
+          0.11653
+        ],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.2248
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.02602
+          },
+          {
+            "task": "Task-2",
+            "elapsed_ms": 0.02746
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.02458
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-run",
+            "already_done": false
+          }
+        ],
+        "assertion_elapsed_ms": 3021.95595
+      },
+      "coroperf_analysis": {
+        "instances": 10,
+        "observations": 540,
+        "attributed_observations": 538,
+        "creator_links": 5,
+        "recorded_parent_links": 5,
+        "open_at_trace_end": 0,
+        "completed_storage_observed": 0,
+        "observation_kinds": [
+          "semantic_boundary",
+          "task_snapshot"
+        ],
+        "diagnostics": 0,
+        "capture_loss": null,
+        "query_matches": 10,
+        "schema": "corostitch.evidence/v1"
+      },
+      "task_snapshots": {
+        "finish": 78,
+        "drain": 40,
+        "engine_waiting_for_receiver": 118,
+        "receiver": 121
+      }
+    },
+    {
+      "label": "flush-trace-1",
+      "mode": "capture",
+      "target": "flush",
+      "parallel_pytest": 1,
+      "busy_cpu_processes": 0,
+      "allowed_logical_cpus": 152,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 0.221,
+      "nodes": [
+        {
+          "name": "test_stop_keeps_the_last_words",
+          "passed": true,
+          "junit_s": 0.221
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 5.96569,
+        "finish_ms": 0.90071,
+        "flushed": true,
+        "drain_ms": 4.17999,
+        "cancel_join_ms": null,
+        "timeout_callback_late_ms": [],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.24616
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.02578
+          },
+          {
+            "task": "Task-2",
+            "elapsed_ms": 0.02644
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.02296
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-pump",
+            "already_done": false
+          }
+        ]
+      },
+      "coroperf_analysis": {
+        "instances": 11,
+        "observations": 75,
+        "attributed_observations": 75,
+        "creator_links": 5,
+        "recorded_parent_links": 5,
+        "open_at_trace_end": 0,
+        "completed_storage_observed": 0,
+        "observation_kinds": [
+          "semantic_boundary",
+          "task_snapshot"
+        ],
+        "diagnostics": 0,
+        "capture_loss": null,
+        "query_matches": 11,
+        "schema": "corostitch.evidence/v1"
+      },
+      "task_snapshots": {
+        "finish": 0,
+        "drain": 0,
+        "engine_waiting_for_receiver": 0,
+        "receiver": 8
+      }
+    },
+    {
+      "label": "solo-stock-a-1",
+      "mode": "stock",
+      "target": "target",
+      "parallel_pytest": 1,
+      "busy_cpu_processes": 0,
+      "allowed_logical_cpus": 152,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.115,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.115
+        }
+      ],
+      "junit_duration_scope": "call"
+    },
+    {
+      "label": "solo-stock-b-1",
+      "mode": "stock",
+      "target": "target",
+      "parallel_pytest": 1,
+      "busy_cpu_processes": 0,
+      "allowed_logical_cpus": 152,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.115,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.115
+        }
+      ],
+      "junit_duration_scope": "call"
+    },
+    {
+      "label": "solo-timing-1",
+      "mode": "timing",
+      "target": "target",
+      "parallel_pytest": 1,
+      "busy_cpu_processes": 0,
+      "allowed_logical_cpus": 152,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.116,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.116
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 3009.39453,
+        "finish_ms": 2002.12625,
+        "flushed": false,
+        "drain_ms": 1001.22018,
+        "cancel_join_ms": 5.28144,
+        "timeout_callback_late_ms": [
+          1.95348,
+          1.09122
+        ],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.42625
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.0137
+          },
+          {
+            "task": "Task-2",
+            "elapsed_ms": 0.00372
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.00862
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-run",
+            "already_done": false
+          }
+        ],
+        "assertion_elapsed_ms": 3009.42686
+      }
+    },
+    {
+      "label": "solo-trace-1",
+      "mode": "capture",
+      "target": "target",
+      "parallel_pytest": 1,
+      "busy_cpu_processes": 0,
+      "allowed_logical_cpus": 152,
+      "returncode": 0,
+      "passed": true,
+      "junit_call_s": 3.117,
+      "nodes": [
+        {
+          "name": "test_stop_is_prompt_when_the_engine_will_not_flush",
+          "passed": true,
+          "junit_s": 3.117
+        }
+      ],
+      "junit_duration_scope": "call",
+      "phases": {
+        "admin_stop_ms": 3008.54688,
+        "finish_ms": 2002.13458,
+        "flushed": false,
+        "drain_ms": 1000.70948,
+        "cancel_join_ms": 4.37742,
+        "timeout_callback_late_ms": [
+          1.75051,
+          0.21079
+        ],
+        "engine_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.59772
+          },
+          {
+            "task": "live",
+            "elapsed_ms": 0.02985
+          },
+          {
+            "task": "Task-2",
+            "elapsed_ms": 0.02788
+          }
+        ],
+        "audio_close": [
+          {
+            "task": "live",
+            "elapsed_ms": 0.02376
+          }
+        ],
+        "quiet_joins": [
+          {
+            "caller": "live",
+            "target": "sx-run",
+            "already_done": false
+          }
+        ],
+        "assertion_elapsed_ms": 3008.6153
+      },
+      "coroperf_analysis": {
+        "instances": 10,
+        "observations": 547,
+        "attributed_observations": 545,
+        "creator_links": 5,
+        "recorded_parent_links": 5,
+        "open_at_trace_end": 0,
+        "completed_storage_observed": 0,
+        "observation_kinds": [
+          "semantic_boundary",
+          "task_snapshot"
+        ],
+        "diagnostics": 0,
+        "capture_loss": null,
+        "query_matches": 10,
+        "schema": "corostitch.evidence/v1"
+      },
+      "task_snapshots": {
+        "finish": 79,
+        "drain": 40,
+        "engine_waiting_for_receiver": 119,
+        "receiver": 123
+      }
+    }
+  ],
+  "analyzer": {
+    "graphs": 7,
+    "target_graphs": 5,
+    "control_graphs": 2,
+    "agent_sha256": "c9c75dbd0c9011220415df3af7deadc4b4e9f4deea7d947cf4091202e67e36a0",
+    "sample_interval_ms": 25
+  },
+  "artifact": {
+    "path": "data/investigations/bilingual-captions-4-stop-waits.zip",
+    "sha256": "fca40f9431750023097d4dec0847a61731c2dd3799a49e54d98ac70f2a0a4adb",
+    "contents": "CoroPerf graphs, analyzer summaries, phase logs, JUnit, pytest output, probe, scoped timing hook, replay harness, source hashes and usage instructions"
+  }
+}
