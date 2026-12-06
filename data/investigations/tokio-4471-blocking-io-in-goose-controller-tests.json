@@ -1,0 +1,318 @@
+{
+  "checked_at": "2026-12-06T06:15:20.375909+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--4471",
+  "source_discovery_commit": "3caed8ebfee8de696ce7d1b2795753555ce207cd",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Two Goose controller tests configured with eight Tokio workers stopped making progress after the update from 1.15 to 1.16.1. A spawned async task performed synchronous socket reads, occupying its worker while waiting for a reply. The reporter traced the change in behavior to a scheduler revision that reduced unnecessary wakeups. Tokio does not guarantee that the counterpart task will run on another worker. The reporter confirmed the controller test completed with an asynchronous TCP stream. The downstream revisions also changed the WebSocket receive to an await and kept both tests at eight workers. No per-worker trace or exact stall duration was published for the original run.",
+    "zh-CN": "Goose 的两个控制器测试均配置 8 个 Tokio 工作线程，从 1.15 更新到 1.16.1 后停滞。异步任务调用同步套接字读取，在等待回复时占住了执行它的工作线程。报告者将现象定位到一项减少多余唤醒的调度改动。Tokio 并不保证负责回复的任务一定在另一线程上运行。报告者确认，TCP 测试改用异步读取后能够完成。下游随后也改为异步等待 WebSocket 消息，两项测试的线程配置都保留为 8。原运行没有逐线程追踪，也未记录确切停顿时长。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/4471",
+  "source_issue_body_sha256": "ea120bc91ef3044d07af7be72947cf589070b07805fb7e9b226c018de2d6f01b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-02-07T17:00:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter located the blocking read, bisected the change in behavior and confirmed recovery after switching to asynchronous I/O. Pinned test sources show both read paths and the worker configuration before and after.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tag1consulting/goose/blob/f649d55dd904ace55582a605b60c50863b700947/tests/controller.rs#L1-L8",
+      "file_sha256": "08ab44dd7cffec08ba01df3287ed4842350a1cbf7fd77c12a8e19a89242b41c6",
+      "scope": "The downstream test imports the synchronous TCP stream."
+    },
+    {
+      "url": "https://github.com/tag1consulting/goose/blob/f649d55dd904ace55582a605b60c50863b700947/tests/controller.rs#L177-L192",
+      "file_sha256": "08ab44dd7cffec08ba01df3287ed4842350a1cbf7fd77c12a8e19a89242b41c6",
+      "scope": "A spawned async task calls the standard synchronous read while waiting for a controller response."
+    },
+    {
+      "url": "https://github.com/tag1consulting/goose/blob/f649d55dd904ace55582a605b60c50863b700947/tests/controller.rs#L196-L205",
+      "file_sha256": "08ab44dd7cffec08ba01df3287ed4842350a1cbf7fd77c12a8e19a89242b41c6",
+      "scope": "The previous WebSocket test also reads its next message synchronously."
+    },
+    {
+      "url": "https://github.com/tag1consulting/goose/blob/f649d55dd904ace55582a605b60c50863b700947/tests/controller.rs#L693-L702",
+      "file_sha256": "08ab44dd7cffec08ba01df3287ed4842350a1cbf7fd77c12a8e19a89242b41c6",
+      "scope": "Both controller tests request eight Tokio workers."
+    },
+    {
+      "url": "https://github.com/tag1consulting/goose/blob/ddbac583c3e9cd2b960652d3a01de477f49e3dd7/tests/controller.rs#L1-L10",
+      "file_sha256": "276902075204e63e62b7e66c9aaa865f5537ef39f04e6dd8a90d831f50f50dbe",
+      "scope": "The TCP rewrite uses the Tokio socket implementation."
+    },
+    {
+      "url": "https://github.com/tag1consulting/goose/blob/ddbac583c3e9cd2b960652d3a01de477f49e3dd7/tests/controller.rs#L182-L195",
+      "file_sha256": "276902075204e63e62b7e66c9aaa865f5537ef39f04e6dd8a90d831f50f50dbe",
+      "scope": "The TCP test now awaits data so the task can yield while its socket is not ready."
+    },
+    {
+      "url": "https://github.com/tag1consulting/goose/blob/e66113140586f20f54807ad5a042826ace0374a6/tests/controller.rs#L192-L202",
+      "file_sha256": "0772ef934d5b7798460c49e67d5305a14138d7bdd11923b4a88a936c966e7e91",
+      "scope": "The subsequent WebSocket rewrite also awaits the next inbound message."
+    },
+    {
+      "url": "https://github.com/tag1consulting/goose/blob/e66113140586f20f54807ad5a042826ace0374a6/tests/controller.rs#L690-L699",
+      "file_sha256": "0772ef934d5b7798460c49e67d5305a14138d7bdd11923b4a88a936c966e7e91",
+      "scope": "The downstream async rewrite keeps eight workers for both tests."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/16a84049676fe168836a6e58d1526990e482bd51/tokio/src/runtime/thread_pool/worker.rs#L511-L520",
+      "file_sha256": "2bd7bb5018cf9e3ebac5fa81064e33e1fe755d4455d7ee574a1a679c9bc106be",
+      "scope": "The earlier scheduler could notify a parked worker when it observed work available for stealing at this point."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/4eed411519783ef6f58cbf74f886f91142b5cfa6/tokio/src/runtime/thread_pool/worker.rs#L511-L520",
+      "file_sha256": "1aac8026303f9dbd1a6801cd613d73beee6ddf43c07280825cea2cb83073fed9",
+      "scope": "The bisected scheduler change adds a check for a worker already searching at this notification site."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/4eed411519783ef6f58cbf74f886f91142b5cfa6/tokio/src/runtime/thread_pool/worker.rs#L623-L631",
+      "file_sha256": "1aac8026303f9dbd1a6801cd613d73beee6ddf43c07280825cea2cb83073fed9",
+      "scope": "The same change refines how the worker enters the searching state when it wakes."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Goose controller tests with Tokio 1.16.1, compared with the two reporter-tested Tokio revisions and downstream test rewrites",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/4471",
+          "sample_kind": "Original controller tests",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "affected_tests": 2,
+          "configured_workers": 8,
+          "test_runtime": "multi_thread",
+          "dependency_tree_tokio": "1.16.1",
+          "previous_series_reported_working": "1.15",
+          "original_stall_duration_measured": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/4471",
+          "sample_kind": "Original waiting operation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_path": "synchronous stream read in controller task",
+          "worker_count_observed": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1030406759",
+          "sample_kind": "Scheduler semantics",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "task_distribution_across_threads_guaranteed": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1030585597",
+          "sample_kind": "Reporter intermediate check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_blocking_attempt_cleared_stall": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1031371044",
+          "sample_kind": "Reporter revision comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "last_working": "16a84049676fe168836a6e58d1526990e482bd51",
+          "first_failing": "4eed411519783ef6f58cbf74f886f91142b5cfa6"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1031656847",
+          "sample_kind": "Reporter verified controller change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prior_io": "std::net::TcpStream",
+          "replacement_io": "tokio::net::TcpStream",
+          "reported_stall_cleared": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1031696892",
+          "sample_kind": "Maintainer explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "blocked_active_workers_can_prevent_progress": true,
+          "idle_workers_may_still_exist": true,
+          "actual_worker_states_measured": false
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tag1consulting/goose/pull/420#issuecomment-1034914835",
+          "sample_kind": "Downstream author follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "controller_fixed_by_async_io_as_reported": true,
+          "gaggle_suite_separate": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tag1consulting/goose/pull/420#issuecomment-1325087986",
+          "sample_kind": "Later independent controller test output",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cases": [
+            "test_telnet_controller",
+            "test_websocket_controller"
+          ],
+          "per_case_elapsed_lower_bound_seconds_exclusive": 60,
+          "same_revision_as_original_verified": false,
+          "exact_duration_known": false
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tag1consulting/goose/blob/f649d55dd904ace55582a605b60c50863b700947/tests/controller.rs#L1-L8",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The downstream test imports the synchronous TCP stream."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tag1consulting/goose/blob/f649d55dd904ace55582a605b60c50863b700947/tests/controller.rs#L177-L192",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A spawned async task calls the standard synchronous read while waiting for a controller response."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tag1consulting/goose/blob/f649d55dd904ace55582a605b60c50863b700947/tests/controller.rs#L196-L205",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The previous WebSocket test also reads its next message synchronously."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tag1consulting/goose/blob/f649d55dd904ace55582a605b60c50863b700947/tests/controller.rs#L693-L702",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Both controller tests request eight Tokio workers."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tag1consulting/goose/blob/ddbac583c3e9cd2b960652d3a01de477f49e3dd7/tests/controller.rs#L1-L10",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The TCP rewrite uses the Tokio socket implementation."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tag1consulting/goose/blob/ddbac583c3e9cd2b960652d3a01de477f49e3dd7/tests/controller.rs#L182-L195",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The TCP test now awaits data so the task can yield while its socket is not ready."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tag1consulting/goose/blob/e66113140586f20f54807ad5a042826ace0374a6/tests/controller.rs#L192-L202",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The subsequent WebSocket rewrite also awaits the next inbound message."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tag1consulting/goose/blob/e66113140586f20f54807ad5a042826ace0374a6/tests/controller.rs#L690-L699",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The downstream async rewrite keeps eight workers for both tests."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tokio-rs/tokio/blob/16a84049676fe168836a6e58d1526990e482bd51/tokio/src/runtime/thread_pool/worker.rs#L511-L520",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The earlier scheduler could notify a parked worker when it observed work available for stealing at this point."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tokio-rs/tokio/blob/4eed411519783ef6f58cbf74f886f91142b5cfa6/tokio/src/runtime/thread_pool/worker.rs#L511-L520",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The bisected scheduler change adds a check for a worker already searching at this notification site."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/tokio-rs/tokio/blob/4eed411519783ef6f58cbf74f886f91142b5cfa6/tokio/src/runtime/thread_pool/worker.rs#L623-L631",
+          "sample_kind": "Pinned Tokio or Goose source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The same change refines how the worker enters the searching state when it wakes."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The exact schedule and occupancy of the eight workers were not measured. The later Goose comment reports only a greater-than-60-second lower bound for two tests on a separate run with an unspecified revision. No local failure scenario was executed.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1030406759": "3bc62cd521e44319403851efb2c1a40af8ae17da1a8771cbc8f095d3570f86ec",
+    "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1030585597": "b0cd53ef22fdc4a2ff9c9561b1f36515713b2757cffc45e7c988095ef6f54100",
+    "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1031371044": "c224499bc9ad76d554b9b1568d590d127c192dd979904cdbd88a02b2c3e6556c",
+    "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1031656847": "d253280ab1c63d5bac20e82a6ba241ff6a3c4a5b59c0bc5e7ecc30e950b3de34",
+    "https://github.com/tokio-rs/tokio/issues/4471#issuecomment-1031696892": "7e52befe3052d71a0e616d9325a5b9cf41e24a5f5de6ad5dcf00ac39d1f45625"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "Goose controller before async refactor": "f649d55dd904ace55582a605b60c50863b700947",
+    "Goose async TCP test revision": "ddbac583c3e9cd2b960652d3a01de477f49e3dd7",
+    "Goose async WebSocket test revision": "e66113140586f20f54807ad5a042826ace0374a6",
+    "Last working Tokio revision reported": "16a84049676fe168836a6e58d1526990e482bd51",
+    "First failing Tokio revision reported": "4eed411519783ef6f58cbf74f886f91142b5cfa6"
+  },
+  "downstream_comments": [
+    {
+      "url": "https://github.com/tag1consulting/goose/pull/420#issuecomment-1034914835",
+      "visible_text_sha256": "77d9fed99f74a10783c14b882d3296fd131de0289d97caee576600642bcc6da8"
+    },
+    {
+      "url": "https://github.com/tag1consulting/goose/pull/420#issuecomment-1325087986",
+      "visible_text_sha256": "295cd2b07590ee58adac1dc2475f863113b52ffdd35d9ed41b77f2c29354a1af"
+    }
+  ]
+}
