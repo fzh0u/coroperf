@@ -1,0 +1,345 @@
+{
+  "schema": "coroperf.open-issue-investigation/v1",
+  "case_id": "prassanna-ravishankar--repowire--756",
+  "issue": "https://github.com/prassanna-ravishankar/repowire/issues/756",
+  "tested_at": "2026-12-06T18:26:18.403031+00:00",
+  "upstream_state": "open",
+  "root_cause_confirmed": true,
+  "original_failure_reproduced_locally": true,
+  "public_repair_validated": false,
+  "completed_test_launches": 132,
+  "coroperf_launches": 68,
+  "outcomes": [
+    {
+      "mode": "early",
+      "delay_ms": null,
+      "n": 12,
+      "outcomes": {
+        "pass": 12
+      }
+    },
+    {
+      "mode": "late",
+      "delay_ms": null,
+      "n": 12,
+      "outcomes": {
+        "holds=3": 12
+      }
+    },
+    {
+      "mode": "natural",
+      "delay_ms": null,
+      "n": 20,
+      "outcomes": {
+        "pass": 20
+      }
+    },
+    {
+      "mode": "stock",
+      "delay_ms": null,
+      "n": 40,
+      "outcomes": {
+        "pass": 40
+      }
+    },
+    {
+      "mode": "timer-probe",
+      "delay_ms": 0,
+      "n": 6,
+      "outcomes": {
+        "pass": 6
+      }
+    },
+    {
+      "mode": "timer-probe",
+      "delay_ms": 25,
+      "n": 6,
+      "outcomes": {
+        "pass": 6
+      }
+    },
+    {
+      "mode": "timer-probe",
+      "delay_ms": 30,
+      "n": 6,
+      "outcomes": {
+        "pass": 2,
+        "holds=3": 4
+      }
+    },
+    {
+      "mode": "timer-probe",
+      "delay_ms": 35,
+      "n": 6,
+      "outcomes": {
+        "holds=3": 6
+      }
+    },
+    {
+      "mode": "timer-stock",
+      "delay_ms": 0,
+      "n": 6,
+      "outcomes": {
+        "pass": 6
+      }
+    },
+    {
+      "mode": "timer-stock",
+      "delay_ms": 25,
+      "n": 6,
+      "outcomes": {
+        "pass": 6
+      }
+    },
+    {
+      "mode": "timer-stock",
+      "delay_ms": 30,
+      "n": 6,
+      "outcomes": {
+        "pass": 4,
+        "holds=3": 2
+      }
+    },
+    {
+      "mode": "timer-stock",
+      "delay_ms": 35,
+      "n": 6,
+      "outcomes": {
+        "holds=3": 6
+      }
+    }
+  ],
+  "capture_totals": {
+    "attributed_observations": 1066,
+    "creator_links": 590,
+    "traced_failures": 22
+  },
+  "local_finding": {
+    "en": "Connecting the bridge starts a catch-up goroutine that checks the held-item count. If it runs after the new item is marked held, it sees one item and sends a reminder. Storing the item and handling the explicit early release each announce the same item too. The test scans the entire received history and expects exactly two frames. In 22 traced failures all three producers reached that scan, 10.249–11.277 ms after the test began sending the early release. The catch-up reminder arrived second in 14 and third in eight.",
+    "zh-CN": "桥接客户端连接时会启动一个补发协程，查询当前暂缓投递的项目数。如果它在新项目被标记为暂缓后才查询，就会读到一项并发送提醒。项目首次暂缓、客户端提前请求释放也各发送一条。测试扫描全部收帧历史，要求恰好两条。22 次带追踪的失败都在开始发送提前释放请求后 10.249 至 11.277 毫秒数到三条。补发提醒有 14 次排在第二、8 次排在第三。"
+  },
+  "validation": {
+    "en": "The untouched test passed 40/40. With only the catch-up worker delayed 35 ms, the original test body counted three in 6/6 runs. The same binary passed 6/6 at zero delay. A separate traced binary reproduced that 0 ms versus 35 ms comparison in all 12 runs. Finishing catch-up before posting the item gave 12/12 passes. Letting both release workers proceed after the first scan gave 12/12 failures.",
+    "zh-CN": "未经修改的原测试 40 次全部通过。仅将补发协程延后 35 毫秒，原测试 6 次都数到三条。同一二进制设为零延迟，6 次都通过。带追踪的另一份构建重复这两组，各 6 次得到相同结果。先完成连接补发再提交项目，12 次均通过。让两个释放协程在首次扫描后继续，12 次均复现。"
+  },
+  "coroperf_evidence": {
+    "en": "CoroPerf linked the Go runtime creation stacks for Store, CatchUp and WebSocket dispatch to three distinct sending goroutines. The local trace build labeled each announcement so its receipt could be aligned with the scan. In six 25 ms traces the test passed on the initial hold and the catch-up reminder alone. The explicit release response arrived after that scan but before the assertion.",
+    "zh-CN": "CoroPerf 用 Go 运行时的创建栈将三个发送协程分别对应到项目存入、连接补发和 WebSocket 请求处理。追踪构建为通知标记来源，将收帧时间与扫描对齐。补发延后 25 毫秒的 6 次追踪全部通过，但扫描数到的是首次暂缓和连接补发。提前释放请求触发的通知在该次扫描后、断言前才到达。"
+  },
+  "limits": {
+    "en": "Measurements cover one loopback integration test on Linux x86-64 with Go 1.26.11 and the race detector. The 35 ms delay is a local scheduling control. The original CI log has no per-frame timestamps or goroutine trace. Seven inspected functions, including the target test and release paths, match default-branch revision 65d5692c. Upstream #756 remains open.",
+    "zh-CN": "实测使用 Linux x86-64、Go 1.26.11 和竞态检测器，范围是原有的本地回环集成测试。35 毫秒是本地施加的调度延迟。原 CI 日志缺少逐帧时间戳和协程轨迹。核对的七个函数（含目标测试及释放路径）与默认分支提交 65d5692c 一致。上游 #756 仍开放。"
+  },
+  "early_send_to_terminal_scan_ms_in_traced_failures": [
+    10.249,
+    11.277
+  ],
+  "example": "runs/late-01",
+  "environment": {
+    "os": "Linux",
+    "machine": "x86_64",
+    "kernel": "6.8.0-138-generic",
+    "go": "go1.26.11 linux/amd64",
+    "race_detector": true,
+    "fixture": "local HTTP/WebSocket/SQLite, upstream synthetic clock",
+    "concurrent_processes": 4,
+    "source_tar_sha256": "a538ca528e3f17abebe68b5c573abf7e0c7dbd448a46a4c5b4ea77746141a370",
+    "go_sum_sha256": "79289c0279cf13c03643f21132969f75de4e5ca1ee281bbd860966019d9d67a1",
+    "binaries": {
+      "stock": "7d5f94f99435f8180ef962619cdffcea272ceb5c0be3b92e571bedaf9940fa5e",
+      "measured": "1c2d4ab37b8c18c3e21d191d16f846861727f158dab19fbe2db875074169b615",
+      "timer-stock": "ec88b84fde8afb303568aaddfb4c8a760c6994ab745a3dbb059a3d3407ec0c38",
+      "timer-probe": "b4e6b24edad62af95d0f125b3bac033ec0721e42e078e893a49f63b9c744e05e"
+    },
+    "coroperf_cli_sha256": "ab7a78b87c192a6e3049a572d612f30cc4d36a4f6bbc3afbf28ee94b299bef84"
+  },
+  "original_source_record": {
+    "path": "data/investigations/repowire-756-notification-count.json",
+    "sha256": "7ab7033caf26135e99060d1a2ec54528965b231fde0810c44713df91eafec457"
+  },
+  "source": {
+    "issue": "https://github.com/prassanna-ravishankar/repowire/issues/756",
+    "checked_at": "2026-12-06T18:19:41.947235+00:00",
+    "updated_at": "2026-12-02T04:49:16Z",
+    "tested_check_commit": "c657ca1a5d441f9b2360586feffcb3e337eddfd0",
+    "head_commit": "65d5692c0f8ebd416d9e518c874ab7bc657e9923",
+    "head_comparison": {
+      "func TestQuietHoursOverTheWire": {
+        "same": true,
+        "pinned_sha256": "0e119bf31058a6bd2653d2f3332bd3f5fe0a38459b4b172861e3a3b588181295",
+        "head_sha256": "0e119bf31058a6bd2653d2f3332bd3f5fe0a38459b4b172861e3a3b588181295",
+        "head_url": "https://raw.githubusercontent.com/prassanna-ravishankar/repowire/65d5692c0f8ebd416d9e518c874ab7bc657e9923/daemon-go/hub/inbox_quiet_test.go"
+      },
+      "func (h *Hub) catchUpInbox": {
+        "same": true,
+        "pinned_sha256": "8b0eaa7ced4a5c9f6546c01fd6ba13ba8ac253c1d236046ab5c8e06c18b96359",
+        "head_sha256": "8b0eaa7ced4a5c9f6546c01fd6ba13ba8ac253c1d236046ab5c8e06c18b96359",
+        "head_url": "https://raw.githubusercontent.com/prassanna-ravishankar/repowire/65d5692c0f8ebd416d9e518c874ab7bc657e9923/daemon-go/hub/ws.go"
+      },
+      "func (i *Inbox) SurfaceRelease": {
+        "same": true,
+        "pinned_sha256": "869f240de2e16fd921a5089ee4debbd172d9fd18055b67fb41a724f192a7b063",
+        "head_sha256": "869f240de2e16fd921a5089ee4debbd172d9fd18055b67fb41a724f192a7b063",
+        "head_url": "https://raw.githubusercontent.com/prassanna-ravishankar/repowire/65d5692c0f8ebd416d9e518c874ab7bc657e9923/daemon-go/service/inbox_quiet.go"
+      },
+      "func (i *Inbox) announceHold": {
+        "same": true,
+        "pinned_sha256": "b6d55447fcd09338e5f2b6ffd8b7507ed0a79c7f8bc1f25e7bb99cb5fb1b18bc",
+        "head_sha256": "b6d55447fcd09338e5f2b6ffd8b7507ed0a79c7f8bc1f25e7bb99cb5fb1b18bc",
+        "head_url": "https://raw.githubusercontent.com/prassanna-ravishankar/repowire/65d5692c0f8ebd416d9e518c874ab7bc657e9923/daemon-go/service/inbox_quiet.go"
+      },
+      "func (i *Inbox) hold(": {
+        "same": true,
+        "pinned_sha256": "e923c11a923a96b1f0ca2f75ef3731193b8e5a2d41b43fb68806b7218760c7ce",
+        "head_sha256": "e923c11a923a96b1f0ca2f75ef3731193b8e5a2d41b43fb68806b7218760c7ce",
+        "head_url": "https://raw.githubusercontent.com/prassanna-ravishankar/repowire/65d5692c0f8ebd416d9e518c874ab7bc657e9923/daemon-go/service/inbox_quiet.go"
+      },
+      "func (i *Inbox) CatchUp": {
+        "same": true,
+        "pinned_sha256": "5e79432ca987f883378cb83bf548beb1906b62ea2f455c20d2346f9e06107b8c",
+        "head_sha256": "5e79432ca987f883378cb83bf548beb1906b62ea2f455c20d2346f9e06107b8c",
+        "head_url": "https://raw.githubusercontent.com/prassanna-ravishankar/repowire/65d5692c0f8ebd416d9e518c874ab7bc657e9923/daemon-go/service/inbox.go"
+      },
+      "func (c *wsClient) loop": {
+        "same": true,
+        "pinned_sha256": "9c26ffb28cfd1dee791e93a26fb41b3d3d66e1949ea17310cb3b5571c5298539",
+        "head_sha256": "9c26ffb28cfd1dee791e93a26fb41b3d3d66e1949ea17310cb3b5571c5298539",
+        "head_url": "https://raw.githubusercontent.com/prassanna-ravishankar/repowire/65d5692c0f8ebd416d9e518c874ab7bc657e9923/daemon-go/hub/routes_inbox_test.go"
+      }
+    },
+    "issue_comments": 0,
+    "timeline_events": [
+      "labeled",
+      "labeled"
+    ],
+    "pr_queries": [
+      {
+        "query": "repo:prassanna-ravishankar/repowire is:pr \"TestQuietHoursOverTheWire\"",
+        "url": "https://api.github.com/search/issues?q=repo%3Aprassanna-ravishankar/repowire%20is%3Apr%20%22TestQuietHoursOverTheWire%22",
+        "total_count": 0,
+        "results": []
+      },
+      {
+        "query": "repo:prassanna-ravishankar/repowire is:pr \"quiet hours\"",
+        "url": "https://api.github.com/search/issues?q=repo%3Aprassanna-ravishankar/repowire%20is%3Apr%20%22quiet%20hours%22",
+        "total_count": 3,
+        "results": [
+          {
+            "number": 646,
+            "title": "feat(slack): Slack is a real inbox surface: threads, receipts, replies, buttons and quiet hours (#468)",
+            "state": "closed",
+            "url": "https://github.com/prassanna-ravishankar/repowire/pull/646"
+          },
+          {
+            "number": 638,
+            "title": "feat(inbox): per-surface quiet hours and digest; the bridge holds the release timer, the daemon checks its own window (#476)",
+            "state": "closed",
+            "url": "https://github.com/prassanna-ravishankar/repowire/pull/638"
+          },
+          {
+            "number": 469,
+            "title": "feat(inbox): human peer with a durable inbox; Telegram as its first surface (#466)",
+            "state": "closed",
+            "url": "https://github.com/prassanna-ravishankar/repowire/pull/469"
+          }
+        ]
+      },
+      {
+        "query": "repo:prassanna-ravishankar/repowire is:pr \"756\"",
+        "url": "https://api.github.com/search/issues?q=repo%3Aprassanna-ravishankar/repowire%20is%3Apr%20%22756%22",
+        "total_count": 1,
+        "results": [
+          {
+            "number": 730,
+            "title": "build(deps): bump the web-minor-and-patch group across 1 directory with 5 updates",
+            "state": "open",
+            "url": "https://github.com/prassanna-ravishankar/repowire/pull/730"
+          }
+        ]
+      }
+    ],
+    "upstream_ci": [
+      {
+        "attempt": 1,
+        "job": "https://github.com/prassanna-ravishankar/repowire/actions/runs/46808460387/job/143212335160",
+        "check_commit": "c657ca1a5d441f9b2360586feffcb3e337eddfd0",
+        "step": "Vet, build, and race-test",
+        "conclusion": "failure",
+        "started_at": "2026-12-02T04:15:09Z",
+        "completed_at": "2026-12-02T04:18:32Z",
+        "boundary_ids": [
+          "3",
+          "4"
+        ],
+        "step_elapsed_s": 203
+      },
+      {
+        "attempt": 2,
+        "job": "https://github.com/prassanna-ravishankar/repowire/actions/runs/46808460387/job/143225471661",
+        "check_commit": "c657ca1a5d441f9b2360586feffcb3e337eddfd0",
+        "step": "Vet, build, and race-test",
+        "conclusion": "success",
+        "started_at": "2026-12-02T04:47:43Z",
+        "completed_at": "2026-12-02T04:50:53Z",
+        "boundary_ids": [
+          "5",
+          "6"
+        ],
+        "step_elapsed_s": 190
+      }
+    ],
+    "pinned_source_links": [
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/hub/inbox_quiet_test.go#L30-L41",
+        "file_sha256": "412d0e57c433df138176a7d6652f7235004f1e188b69f49f28fe1d470413ac27",
+        "scope": "The test finds the first announcement, requests an early release and starts its real-time polling guard."
+      },
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/hub/inbox_quiet_test.go#L42-L60",
+        "file_sha256": "412d0e57c433df138176a7d6652f7235004f1e188b69f49f28fe1d470413ac27",
+        "scope": "Each scan recomputes a cumulative frame count. Reaching two or more stops further scans, then an exact-two assertion is evaluated."
+      },
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/hub/inbox_quiet_test.go#L62-L68",
+        "file_sha256": "412d0e57c433df138176a7d6652f7235004f1e188b69f49f28fe1d470413ac27",
+        "scope": "Advancing the fixture clock and checking final item delivery are after the failed assertion."
+      },
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/hub/routes_inbox_test.go#L125-L136",
+        "file_sha256": "c425a512a23ce7a9d09e60eb42b2704186cc7329778ab39613de2bc5a853285c",
+        "scope": "Each successfully read frame is appended once to the recorded history under the client mutex."
+      },
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/hub/routes_inbox_test.go#L144-L158",
+        "file_sha256": "c425a512a23ce7a9d09e60eb42b2704186cc7329778ab39613de2bc5a853285c",
+        "scope": "Waiting for the first matching frame leaves it in the history."
+      },
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/service/inbox_quiet.go#L75-L89",
+        "file_sha256": "b1a10c1210b8aa978ea061403a3797f28afc6212214cd7221d2698ab368ceb54",
+        "scope": "Holding an item can announce it to the surface."
+      },
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/service/inbox_quiet.go#L93-L106",
+        "file_sha256": "b1a10c1210b8aa978ea061403a3797f28afc6212214cd7221d2698ab368ceb54",
+        "scope": "The frame carries the number of held items. The test counts frames, not the held value within each."
+      },
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/service/inbox_quiet.go#L114-L127",
+        "file_sha256": "b1a10c1210b8aa978ea061403a3797f28afc6212214cd7221d2698ab368ceb54",
+        "scope": "A release during quiet hours can schedule another announcement."
+      },
+      {
+        "url": "https://github.com/prassanna-ravishankar/repowire/blob/c657ca1a5d441f9b2360586feffcb3e337eddfd0/daemon-go/service/inbox.go#L859-L862",
+        "file_sha256": "a4923018e835b30e6bbf985bc8352d0f1c14b05c7ef4e55af3b572d926ca7e13",
+        "scope": "Connection catch-up also invokes the release handler."
+      }
+    ]
+  },
+  "artifact": {
+    "path": "data/investigations/repowire-756-catchup-order.zip",
+    "sha256": "ee8837a21331ce072bcb035b9aebd98b47b28fbb2bc0dc0624112aa4aa833154",
+    "bytes": 448951,
+    "contents": "132 test logs and outcomes, selected native Go trace excerpts and CoroPerf graphs for 68 launches, build and replay scripts."
+  }
+}

@@ -1815,26 +1815,26 @@
       "reference": "prassanna-ravishankar/repowire #756",
       "url": "https://github.com/prassanna-ravishankar/repowire/issues/756",
       "language": "Go",
-      "stage": "follow_up",
-      "root_cause_confirmed": false,
-      "new_execution": false,
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-12-02T04:49:16Z",
-      "last_source_check": "2026-12-05T00:50:23.253017+00:00",
-      "source_review_path": "data/investigations/repowire-756-notification-count.json",
+      "last_source_check": "2026-12-06T18:26:18.403031+00:00",
+      "source_review_path": "data/investigations/repowire-756-catchup-order.json",
       "upstream_follow_up_url": "https://github.com/prassanna-ravishankar/repowire/actions/runs/46808460387/job/143212335160",
       "question": {
         "en": "What did holds = 3 actually count, and did the three-second wait expire?",
         "zh-CN": "holds = 3 实际数的是什么？这次失败能否归因于 3 秒等待到期？"
       },
       "known": {
-        "en": "The issue reports a single CI failure at line 59, a passing retry and 20 passing isolated local runs.",
-        "zh-CN": "上游报告 CI 在第 59 行失败一次，重跑通过，本地单独运行 20 次均通过。"
+        "en": "CI counted three surface_hold frames where the test expected two. A retry passed. The reporter also recorded 20 passing isolated local runs. The CI check used commit c657ca1a.",
+        "zh-CN": "上游 CI 在提交 c657ca1a 上数到三条 surface_hold 通知，测试要求恰好两条。同一提交重跑通过，报告者在本地单独运行的 20 次也都通过。"
       },
       "diagnosis_result": {
-        "en": "The test expected exactly two hold announcements and counted three. It recomputes the count from zero over all received frames, including those already present before the early release. Three reaches the loop’s stopping threshold. Extending the polling budget cannot correct that measured count.",
-        "zh-CN": "测试要求恰好收到两条暂缓投递通知，失败时数到了三条。每轮都从零重新扫描接收历史，提前请求释放之前收到的帧也计入其中。数到三条已达到停止轮询的条件，延长等待无法改变这次已经观察到的计数。"
+        "en": "Connecting the bridge starts a catch-up goroutine that checks the held-item count. If it runs after the new item is marked held, it sees one item and sends a reminder. Storing the item and handling the explicit early release each announce the same item too. The test scans the entire received history and expects exactly two frames. In 22 traced failures all three producers reached that scan, 10.249–11.277 ms after the test began sending the early release. The catch-up reminder arrived second in 14 and third in eight.",
+        "zh-CN": "桥接客户端连接时会启动一个补发协程，查询当前暂缓投递的项目数。如果它在新项目被标记为暂缓后才查询，就会读到一项并发送提醒。项目首次暂缓、客户端提前请求释放也各发送一条。测试扫描全部收帧历史，要求恰好两条。22 次带追踪的失败都在开始发送提前释放请求后 10.249 至 11.277 毫秒数到三条。补发提醒有 14 次排在第二、8 次排在第三。"
       },
       "source_review_result": {
         "en": "The record counts frames of type surface_hold. Each frame can carry its own held-item total. The initial hold, an early release request and connection catch-up can cause announcements. The test captured no sender or timestamp that attributes the extra frame.",
@@ -1845,36 +1845,43 @@
         "zh-CN": "CoroPerf 核对了报告的计数、本地对照及提交 c657ca1 的两次 Go CI 记录。涵盖静态检查、构建和竞态测试的步骤首次用时 3 分 23 秒并失败，重跑用时 3 分 10 秒并通过。两次步骤耗时均无法衡量单条通知的等待。"
       },
       "validation": {
-        "en": "The reader appends each received frame once. Looking up the first hold leaves it in the history. Because each poll resets the counter, polling the same history repeatedly does not itself inflate the count.",
-        "zh-CN": "读取任务每收到一帧就追加一次，查找第一条通知会将它保留在历史中。轮询每次重置计数，因此反复扫描同一份历史不会重复累加。"
+        "en": "The untouched test passed 40/40. With only the catch-up worker delayed 35 ms, the original test body counted three in 6/6 runs. The same binary passed 6/6 at zero delay. A separate traced binary reproduced that 0 ms versus 35 ms comparison in all 12 runs. Finishing catch-up before posting the item gave 12/12 passes. Letting both release workers proceed after the first scan gave 12/12 failures.",
+        "zh-CN": "未经修改的原测试 40 次全部通过。仅将补发协程延后 35 毫秒，原测试 6 次都数到三条。同一二进制设为零延迟，6 次都通过。带追踪的另一份构建重复这两组，各 6 次得到相同结果。先完成连接补发再提交项目，12 次均通过。让两个释放协程在首次扫描后继续，12 次均复现。"
       },
       "patch": {
-        "en": "The issue remains open. The successful retry used the same CI check commit.",
-        "zh-CN": "此 issue 仍开放，两次 CI 检查对应同一提交。"
+        "en": "Waiting for the initial connection catch-up to finish before posting the single test item removed the extra reminder in the ordered control. A test change could synchronize that setup step and verify a reply specifically to the explicit release. No upstream fix was identified in the inspected issue timeline and PR searches.",
+        "zh-CN": "本地对照等待连接补发结束再提交测试项目，额外提醒随之消失。测试可在准备阶段等待补发结束，并核对显式释放请求对应的应答。本次核对的上游时间线和 PR 检索结果中未发现对应修复。"
       },
       "required_evidence": {
-        "en": "The ordered frame history immediately before and after the early release, with timestamps and the emitting path for each announcement.",
-        "zh-CN": "需要提前请求释放前后的有序帧记录，以及每条通知的时间戳和发送来源。"
+        "en": "To attribute the historical CI occurrence, the failing job would need the creation path of the release workers and the ordered frame history through the terminal scan.",
+        "zh-CN": "若要归因到历史 CI 的那一次失败，还需同次运行中释放协程的创建栈，以及截至最后一次扫描的有序收帧记录。"
       },
       "coroperf_addition": {
-        "en": "Align each received announcement with the activity that emitted it and with the early release request.",
-        "zh-CN": "将每条收到的通知与发出它的任务、提前释放请求的时间对齐。"
+        "en": "CoroPerf linked the Go runtime creation stacks for Store, CatchUp and WebSocket dispatch to three distinct sending goroutines. The local trace build labeled each announcement so its receipt could be aligned with the scan. In six 25 ms traces the test passed on the initial hold and the catch-up reminder alone. The explicit release response arrived after that scan but before the assertion.",
+        "zh-CN": "CoroPerf 用 Go 运行时的创建栈将三个发送协程分别对应到项目存入、连接补发和 WebSocket 请求处理。追踪构建为通知标记来源，将收帧时间与扫描对齐。补发延后 25 毫秒的 6 次追踪全部通过，但扫描数到的是首次暂缓和连接补发。提前释放请求触发的通知在该次扫描后、断言前才到达。"
       },
       "diagnosis_plan": {
-        "en": "Determine whether the additional announcement was already in history, came from connection catch-up, or was emitted by another path.",
-        "zh-CN": "先核对多出的一条是否已在历史中，再判定它来自连接补发还是其他发送路径。"
+        "en": "Compare the reconnect and explicit-release creation stacks, then order the receives against the test’s last scan.",
+        "zh-CN": "对照连接补发与显式释放协程的创建栈，将两者的收帧时刻与测试最后一次扫描对齐。"
       },
       "limits": {
-        "en": "There is no per-frame latency or pre-release count. The source identifies the assertion failure, while the origin and intended semantics of the third frame remain unresolved.",
-        "zh-CN": "缺少逐帧延迟和请求释放前的计数。已定位失败的断言，第三条通知的来源及其是否符合预期仍待确认。"
+        "en": "Measurements cover one loopback integration test on Linux x86-64 with Go 1.26.11 and the race detector. The 35 ms delay is a local scheduling control. The original CI log has no per-frame timestamps or goroutine trace. Seven inspected functions, including the target test and release paths, match default-branch revision 65d5692c. Upstream #756 remains open.",
+        "zh-CN": "实测使用 Linux x86-64、Go 1.26.11 和竞态检测器，范围是原有的本地回环集成测试。35 毫秒是本地施加的调度延迟。原 CI 日志缺少逐帧时间戳和协程轨迹。核对的七个函数（含目标测试及释放路径）与默认分支提交 65d5692c 一致。上游 #756 仍开放。"
       },
       "first_step": {
-        "en": "Compare the frame count immediately before release with the first scan that recorded three.",
-        "zh-CN": "对比请求释放前的计数与首次记录三条通知的那次扫描。"
+        "en": "The catch-up count read and the client’s terminal scan determine whether the extra reminder is counted.",
+        "zh-CN": "补发协程何时读取暂缓数、客户端何时完成最后一次扫描，共同决定额外提醒是否被计入。"
       },
-      "last_status_check": "2026-12-05T01:00:03+00:00",
+      "last_status_check": "2026-12-06T18:19:41.947235+00:00",
       "status_check_method": "GitHub issue API",
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "original_failure_reproduced_locally": true,
+      "tested_at": "2026-12-06T18:26:18.403031+00:00",
+      "test_artifacts_path": "data/investigations/repowire-756-catchup-order.zip",
+      "prior_candidate_anchor": "unfixed-prassanna-ravishankar--repowire--756",
+      "reproduction_result": {
+        "en": "The upstream exact-two assertion failed with holds = 3 when only the connection catch-up worker was delayed. The test file and all frame payloads were unchanged in the timer-only build.",
+        "zh-CN": "仅延后连接补发协程即可在上游测试中复现 holds = 3。该对照构建保留原测试文件及全部通知内容。"
+      }
     },
     {
       "id": "marmot-protocol--mdk--3989",
