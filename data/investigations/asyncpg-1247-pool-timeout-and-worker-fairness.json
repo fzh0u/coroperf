@@ -1,0 +1,165 @@
+{
+  "checked_at": "2026-12-06T02:56:39.095330+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1247",
+  "source_discovery_commit": "e3631b6282bfda277b0bfdcf80bdd078383dde52",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A reporter observed a TimeoutError after several minutes under connection-pool contention. The configured timeout was 10 s. The reporter estimated a 2 s rotation under even sharing. The maximum wait for an individual worker was unmeasured. In asyncpg 0.30.0, a release available before the report, acquisition covers both waiting for a holder and acquiring its connection. Context exit also reuses the saved timeout by default when releasing and resetting a connection. No traceback, per-worker timeline or installed version was supplied, so neither the timeout site nor worker starvation is confirmed.",
+    "zh-CN": "报告者称，多个工作协程竞争连接时，程序运行几分钟后出现 TimeoutError。配置的超时为 10 秒。2 秒来自平均分配连接的轮转估算，单个协程的最长等待时间没有实测。核对报告发表前已发布的 asyncpg 0.30.0，借用超时覆盖等待连接持有对象和取得连接两个步骤。退出上下文归还连接时也会默认沿用已保存的超时，重置连接受该次归还的时间预算约束。原报告没有异常栈、逐协程时间线或安装版本，因此超时位置和调度饥饿均待证。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1247",
+  "source_issue_body_sha256": "80c436b14b53c666db6b62f55c1f69dcfa3d0135d269f9479102592a77c63a30",
+  "upstream_state": "open",
+  "upstream_updated_at": "2025-03-18T08:55:44Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The report establishes the configured deadline and a reported TimeoutError. The reference source distinguishes the timers and the objects stored in the queue.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L424-L434",
+      "file_sha256": "a19878242d35c62ce96b7310489e2670e5bbd4d6ff8d85a5b98fc39b6e78f5f8",
+      "scope": "The LIFO queue contains reusable connection holders."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L845-L856",
+      "file_sha256": "a19878242d35c62ce96b7310489e2670e5bbd4d6ff8d85a5b98fc39b6e78f5f8",
+      "scope": "Acquisition first waits for a holder and then acquires the connection associated with it. The timeout is saved on success."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L863-L867",
+      "file_sha256": "a19878242d35c62ce96b7310489e2670e5bbd4d6ff8d85a5b98fc39b6e78f5f8",
+      "scope": "The deadline wraps the full acquisition operation."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L1027-L1031",
+      "file_sha256": "a19878242d35c62ce96b7310489e2670e5bbd4d6ff8d85a5b98fc39b6e78f5f8",
+      "scope": "The asynchronous context manager releases without an explicit timeout override."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L897-L905",
+      "file_sha256": "a19878242d35c62ce96b7310489e2670e5bbd4d6ff8d85a5b98fc39b6e78f5f8",
+      "scope": "Release defaults to the timeout stored on the holder and passes it to holder release."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L213-L219",
+      "file_sha256": "a19878242d35c62ce96b7310489e2670e5bbd4d6ff8d85a5b98fc39b6e78f5f8",
+      "scope": "The release path can spend its remaining time budget on resetting the connection."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg pool of unspecified installed version, with 0.30.0 as the public source reference",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1247",
+          "sample_kind": "Reported workload settings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "worker_count": 100,
+          "pool_capacity": 10,
+          "requested_hold_seconds": 0.2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1247",
+          "sample_kind": "Reporter’s ideal rotation estimate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ideal_rotation_seconds": 2,
+          "individual_maximum_measured": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1247",
+          "sample_kind": "Reported timeout and its configured limit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_timeout_seconds": 10,
+          "reported_exception": "TimeoutError",
+          "reporter_elapsed_description": "after a few minutes",
+          "failing_frame_supplied": false
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L424-L434",
+          "sample_kind": "Objects stored in reference pool queue",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "queue_contents": "connection holders",
+          "reuse_order": "LIFO"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L845-L856",
+          "sample_kind": "Steps inside the reference acquisition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "awaits_holder": true,
+          "then_acquires_connection": true,
+          "records_timeout_on_success": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L863-L867",
+          "sample_kind": "Scope of reference acquisition timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "covers_entire_acquisition": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L1027-L1031",
+          "sample_kind": "Reference context exit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "calls_release_without_override": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L897-L905",
+          "sample_kind": "Timeout used by release in reference version",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "defaults_to_saved_timeout": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L213-L219",
+          "sample_kind": "Timeout budget during reference release",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reset_uses_remaining_budget": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 9,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 200 ms hold and 10 s deadline are settings. The 2 s rotation assumes even sharing and omits overhead. No measured per-worker wait, failing frame or application run was available.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "v0.30.0_public_reference": "bae282ec79157ca1e0018ea0753edefe14c9d50c"
+  }
+}
