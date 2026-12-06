@@ -1,0 +1,387 @@
+{
+  "checked_at": "2026-12-06T06:45:39.484698+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--4934",
+  "source_discovery_commit": "6fddef138286b42eed24b43eb628b5683b6c0243",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With a fixed number of writes in flight, hp_tcp assigned each single-slice write to the next connection in rotation without checking which connection had just finished. The reporter observed only 7–9 of 16 connections sending. PR 4935 selects the connection with the fewest outstanding operations. In ten interleaved runs per build and configuration, median throughput rose from 8.21 to 13.20 GB/s with 16 writes in flight and from 8.37 to 13.66 GB/s with 64. Variability decreased at 16 but increased slightly at 64. In a separate 64-in-flight latency comparison, p90 fell from 400–650 to 142 ms while p50 rose from 17 to 66 ms.",
+    "zh-CN": "在保持固定数量写请求在途的测试中，hp_tcp 按轮转顺序为单分片写请求选择连接，没有考虑哪条连接刚刚空闲。报告者观察到 16 条连接中只有 7–9 条同时发送。修复 #4935 改为选择未完成操作最少的连接。每个版本、每种配置交错测试 10 次后，16 个请求在途时的吞吐中位数从 8.21 升至 13.20 GB/s，64 个在途时从 8.37 升至 13.66 GB/s。16 个在途时波动减小，64 个在途时波动略增。在另一组 64 个在途请求的延迟对照中，p90 从 400–650 降至 142 毫秒，p50 从 17 升至 66 毫秒。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/4934",
+  "source_issue_body_sha256": "1df9eeb44e7b8df4154e3636b07e7cd50944062e7e95799506d2159c7c1aaa6b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-29T13:24:25Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source and measured idle intervals identify a dispatch decision that ignored per-lane load. The upstream patch changes that decision, and the repeated before/after measurements verify the effect on throughput for the tested configurations.",
+  "source_lines": [
+    {
+      "url": "kvcache-ai/Mooncake/blob/d53ddb9f0ebf3ec646f2ff6a0ffaf7ca946e21f8/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L567-L574",
+      "file_sha256": "4fc8a1af1acf6cdc3291591c703408e2efe861fdcc6652e1f7e3b3241b9fea0d",
+      "scope": "The tested baseline advances a sequence number for each destination."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/d53ddb9f0ebf3ec646f2ff6a0ffaf7ca946e21f8/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L580-L587",
+      "file_sha256": "4fc8a1af1acf6cdc3291591c703408e2efe861fdcc6652e1f7e3b3241b9fea0d",
+      "scope": "For a single slice, the baseline uses the sequence modulo the number of connections."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/1fc920f65ffdf159d3f4cf00769aad49e4e11781/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L580-L587",
+      "file_sha256": "4fc8a1af1acf6cdc3291591c703408e2efe861fdcc6652e1f7e3b3241b9fea0d",
+      "scope": "The parent of the merged change still assigns a single slice by the sequence number."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L605-L617",
+      "file_sha256": "25b197f7bba07a58240bca23f9c64d161bb88f5020a671554639dcb87113e322",
+      "scope": "The fix tracks outstanding operations on each lane separately for each destination."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L631-L645",
+      "file_sha256": "25b197f7bba07a58240bca23f9c64d161bb88f5020a671554639dcb87113e322",
+      "scope": "The single-slice selector takes the least-loaded lane, breaking ties from a rotating starting point."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L128-L142",
+      "file_sha256": "25b197f7bba07a58240bca23f9c64d161bb88f5020a671554639dcb87113e322",
+      "scope": "The lane reservation increments the outstanding count and releases it exactly once."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L646-L654",
+      "file_sha256": "25b197f7bba07a58240bca23f9c64d161bb88f5020a671554639dcb87113e322",
+      "scope": "The multi-slice path retains its per-endpoint striping."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L947-L952",
+      "file_sha256": "822232198e4cf995e0a0eec480f62c9dc8dc03618a674151ff7b41f91a8998cb",
+      "scope": "The merged regression test covers releasing counts for reservations discarded before execution."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake hp_tcp on two VMs with host buffers, reporter baseline d53ddb9f compared with PR 4935",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4934",
+          "sample_kind": "Reporter setup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "single_slice_comparison": true,
+          "connection_count": 16,
+          "write_size_mb_as_reported": 16,
+          "total_gb_per_run": 32,
+          "buffer_type": "host DRAM"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4934",
+          "sample_kind": "Initial comparison at 16 in flight",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "classic_tcp_gb_per_s": 13.7,
+          "hp_tcp_gb_per_s_range": [
+            7.9,
+            9.2
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935",
+          "sample_kind": "Pre-fix occupancy measurements",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connections": 16,
+          "connections_sending_range": [
+            7,
+            9
+          ],
+          "per_lane_request_period_ms_approx": 30,
+          "per_lane_sending_time_ms_approx": 15
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935",
+          "sample_kind": "Pre-fix timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lane_response_to_next_header_ms": [
+            14,
+            17
+          ],
+          "client_resubmit_within_ms": 0.6
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935",
+          "sample_kind": "Merged scheduling change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "5805e8455200fa9aa93393de26b8a627601afa44",
+          "job_scope": "single-slice requests",
+          "selection": "fewest outstanding operations",
+          "tie_break": "rotating start"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935",
+          "sample_kind": "Separate single-pair latency comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "in_flight": 64,
+          "old_p50_ms": 17,
+          "new_p50_ms": 66,
+          "old_p90_ms_range": [
+            400,
+            650
+          ],
+          "new_p90_ms": 142
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935",
+          "sample_kind": "Two-pair comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "in_flight_per_pair": 32,
+          "old_hp_tcp_gb_per_s": 10.9,
+          "new_hp_tcp_gb_per_s": 19.2,
+          "classic_tcp_gb_per_s": 19.8
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935#issuecomment-6424497190",
+          "sample_kind": "Interleaved single-pair throughput runs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "before",
+          "in_flight": 16,
+          "runs": 10,
+          "unit": "GB/s",
+          "measurements": [
+            8.21,
+            8.3,
+            8.32,
+            8.21,
+            8.4,
+            8.22,
+            6.1,
+            6.14,
+            14.09,
+            6.09
+          ],
+          "min_rate": 6.09,
+          "reported_median": 8.21,
+          "max_rate": 14.09,
+          "reported_sample_cv_percent": 28.1
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935#issuecomment-6424497190",
+          "sample_kind": "Interleaved single-pair throughput runs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "this PR",
+          "in_flight": 16,
+          "runs": 10,
+          "unit": "GB/s",
+          "measurements": [
+            13.47,
+            12.02,
+            12.12,
+            12.26,
+            11.02,
+            14.45,
+            13.7,
+            14.16,
+            13.38,
+            13.02
+          ],
+          "min_rate": 11.02,
+          "reported_median": 13.2,
+          "max_rate": 14.45,
+          "reported_sample_cv_percent": 8.3
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935#issuecomment-6424497190",
+          "sample_kind": "Interleaved single-pair throughput runs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "before",
+          "in_flight": 64,
+          "runs": 10,
+          "unit": "GB/s",
+          "measurements": [
+            8.27,
+            8.17,
+            8.24,
+            8.44,
+            8.14,
+            9.11,
+            9.25,
+            8.3,
+            9.07,
+            8.85
+          ],
+          "min_rate": 8.14,
+          "reported_median": 8.37,
+          "max_rate": 9.25,
+          "reported_sample_cv_percent": 5.1
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935#issuecomment-6424497190",
+          "sample_kind": "Interleaved single-pair throughput runs",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "this PR",
+          "in_flight": 64,
+          "runs": 10,
+          "unit": "GB/s",
+          "measurements": [
+            13.3,
+            11.72,
+            12.33,
+            14.17,
+            13.55,
+            13.98,
+            13.78,
+            13.01,
+            14.99,
+            13.79
+          ],
+          "min_rate": 11.72,
+          "reported_median": 13.66,
+          "max_rate": 14.99,
+          "reported_sample_cv_percent": 6.9
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/4935#issuecomment-6434112005",
+          "sample_kind": "Review of variability",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cv_dropped_at_16_in_flight": true,
+          "cv_rose_at_64_in_flight": true
+        },
+        {
+          "id": 13,
+          "source": "kvcache-ai/Mooncake/blob/d53ddb9f0ebf3ec646f2ff6a0ffaf7ca946e21f8/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L567-L574",
+          "sample_kind": "Pinned Mooncake implementation or test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The tested baseline advances a sequence number for each destination."
+        },
+        {
+          "id": 14,
+          "source": "kvcache-ai/Mooncake/blob/d53ddb9f0ebf3ec646f2ff6a0ffaf7ca946e21f8/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L580-L587",
+          "sample_kind": "Pinned Mooncake implementation or test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "For a single slice, the baseline uses the sequence modulo the number of connections."
+        },
+        {
+          "id": 15,
+          "source": "kvcache-ai/Mooncake/blob/1fc920f65ffdf159d3f4cf00769aad49e4e11781/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L580-L587",
+          "sample_kind": "Pinned Mooncake implementation or test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The parent of the merged change still assigns a single slice by the sequence number."
+        },
+        {
+          "id": 16,
+          "source": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L605-L617",
+          "sample_kind": "Pinned Mooncake implementation or test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The fix tracks outstanding operations on each lane separately for each destination."
+        },
+        {
+          "id": 17,
+          "source": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L631-L645",
+          "sample_kind": "Pinned Mooncake implementation or test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The single-slice selector takes the least-loaded lane, breaking ties from a rotating starting point."
+        },
+        {
+          "id": 18,
+          "source": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L128-L142",
+          "sample_kind": "Pinned Mooncake implementation or test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The lane reservation increments the outstanding count and releases it exactly once."
+        },
+        {
+          "id": 19,
+          "source": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/src/transport/hp_tcp/hp_tcp_transport.cpp#L646-L654",
+          "sample_kind": "Pinned Mooncake implementation or test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The multi-slice path retains its per-endpoint striping."
+        },
+        {
+          "id": 20,
+          "source": "kvcache-ai/Mooncake/blob/5805e8455200fa9aa93393de26b8a627601afa44/mooncake-transfer-engine/tent/tests/hp_tcp_transport_test.cpp#L947-L952",
+          "sample_kind": "Pinned Mooncake implementation or test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged regression test covers releasing counts for reservations discarded before execution."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The measurements are upstream results from the specified VM network and host-memory workload. The repeated runs summarize throughput, not per-run latency percentiles. In-flight depth changes the effect on variability. No local workload was run.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "Reporter baseline": "d53ddb9f0ebf3ec646f2ff6a0ffaf7ca946e21f8",
+    "Parent of PR 4935": "1fc920f65ffdf159d3f4cf00769aad49e4e11781",
+    "Merged PR 4935": "5805e8455200fa9aa93393de26b8a627601afa44"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/4935",
+    "revision": "5805e8455200fa9aa93393de26b8a627601afa44",
+    "merged": true,
+    "merged_at": "2026-10-29T13:24:24Z",
+    "parent": "1fc920f65ffdf159d3f4cf00769aad49e4e11781",
+    "pr_body_sha256": "546e9cbceff62d49dba8ca91f3390b249f162e8ed37fe0e1b8ba498be57d5747"
+  },
+  "review_comments": {
+    "https://github.com/kvcache-ai/Mooncake/pull/4935#issuecomment-6424497190": "9460a4e01437caa157aeca1835c3c6eae26cc925aa1c0ade6b3f11c530c5b2d1",
+    "https://github.com/kvcache-ai/Mooncake/pull/4935#issuecomment-6434112005": "d6ac5c08e92deea4f7e3166352a1d5262d53ee8b1b789c49a1d9c31b01fe5b0f"
+  }
+}
