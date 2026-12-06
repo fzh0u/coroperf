@@ -1,0 +1,113 @@
+{
+  "checked_at": "2026-12-06T02:14:07.561430+00:00",
+  "discovery_issue_id": "ray-project--ray--66509",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "An application health call in Ray Serve 2.54.1 shared the replica concurrency limit with ordinary requests. The client recorded HTTP 200 after 5.40 seconds. For the same call the replica logged 2.7 ms. About 5.397 seconds fell outside the replica timing. The admission code and upstream discussion link the delay to waiting for capacity. The two clocks alone cannot separate queue time from transport and other overhead.",
+    "zh-CN": "在 Ray Serve 2.54.1 中，应用健康检查与普通请求共用副本并发额度。客户端在 5.40 秒后收到 HTTP 200，同一次请求在副本日志中耗时 2.7 毫秒。约 5.397 秒发生在副本计时区间之外。准入代码和上游讨论将主要延迟定位到等待可用额度。现有两项计时无法单独量出排队、传输等各部分开销。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/66509",
+  "source_issue_body_sha256": "3f53fe1c5e95541ee71faa8f8f25f60d58862910bf4e36268c31d0c754b2a59e",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-12-01T19:11:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The application route waits for the same admission capacity as other application calls. The original report provides paired timings.",
+  "source_lines": [
+    {
+      "url": "https://github.com/ray-project/ray/blob/8768a329d23e43f6c6af095b33f64a08ee61cd80/python/ray/serve/_private/replica.py#L1124-L1129",
+      "file_sha256": "a2aebd3b3c26df6fba8b0e4de59a8932268e525a437eafe7b823dff977af6753",
+      "scope": "The replica can accept a request only when its concurrency semaphore is available."
+    },
+    {
+      "url": "https://github.com/ray-project/ray/blob/8768a329d23e43f6c6af095b33f64a08ee61cd80/python/ray/serve/_private/replica.py#L1331-L1339",
+      "file_sha256": "a2aebd3b3c26df6fba8b0e4de59a8932268e525a437eafe7b823dff977af6753",
+      "scope": "A replica at capacity reports non-acceptance before handling the request."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray Serve 2.54.1 and FastAPI 0.116.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/66509",
+          "sample_kind": "End-to-end time of the reported application health call",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "http_status": 200,
+          "client_elapsed_s": 5.4
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/issues/66509",
+          "sample_kind": "Replica log for that health call",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "http_status": 200,
+          "replica_elapsed_ms": 2.7
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/issues/66509",
+          "sample_kind": "Difference between the rounded timings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_time_outside_replica_timing_s": 5.3973
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/blob/8768a329d23e43f6c6af095b33f64a08ee61cd80/python/ray/serve/_private/replica.py#L1124-L1129",
+          "sample_kind": "Replica admission condition",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_shared_concurrency_limit": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/blob/8768a329d23e43f6c6af095b33f64a08ee61cd80/python/ray/serve/_private/replica.py#L1331-L1339",
+          "sample_kind": "Behavior at capacity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reports_request_not_accepted": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ray-project/ray/issues/66509#issuecomment-5880175107",
+          "sample_kind": "Upstream discussion of the application route",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "health_call_queued_with_application_requests": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The difference is derived from rounded published values. The report contains neither a queue-only timer nor a post-change benchmark.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/66509#issuecomment-5880175107": "808914d49be4ef23775e95b9f6beb5417f6a1f9e2b66f9c118b91945d35838b7"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "ray-2.54.1": "8768a329d23e43f6c6af095b33f64a08ee61cd80"
+  }
+}
