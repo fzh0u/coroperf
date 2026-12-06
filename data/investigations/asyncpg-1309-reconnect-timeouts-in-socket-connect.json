@@ -1,0 +1,460 @@
+{
+  "checked_at": "2026-12-06T03:08:25.155743+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1309",
+  "source_discovery_commit": "28da7e65ebe4b05792b78c6eddda895925c6c7b1",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The first query lost its existing connection. The three subsequent checkout failures and all four pool creation failures show cancellation at sock_connect while opening a new TCP connection. The enclosing timeout context then raised TimeoutError. The four pool creation attempts took 10.001–10.002 s from the application’s start log to its failure log, consistent with its 10 s connection timeout. The traces locate the wait before SQL execution. The underlying reason the connection did not complete remains open.",
+    "zh-CN": "最初的查询在执行中丢失了已有连接。随后 3 次借用连接失败、4 次重建连接池失败，调用栈均显示新 TCP 连接在 sock_connect 中等待时被取消，随后超时上下文抛出 TimeoutError。按应用日志时间戳计算，4 次建池从开始到报错分别相隔 10.002、10.001、10.001、10.001 秒，与配置的 10 秒连接超时吻合。这 7 次等待发生在执行 SQL 之前。TCP 连接为何未能建立仍待证。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1309",
+  "source_issue_body_sha256": "63c94beaed5045f81b181cf689f1396e750496c04a68f9d0dacac7fb054ef179",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-03-03T15:59:20Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The upstream tracebacks identify the socket connection wait, the timeout conversion, and the separate initial query failure.",
+  "source_lines": [
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L845-L850",
+      "file_sha256": "a19878242d35c62ce96b7310489e2670e5bbd4d6ff8d85a5b98fc39b6e78f5f8",
+      "scope": "The reference checkout takes a holder before acquiring its connection."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L442-L446",
+      "file_sha256": "a19878242d35c62ce96b7310489e2670e5bbd4d6ff8d85a5b98fc39b6e78f5f8",
+      "scope": "Pool initialization connects the first holder before continuing."
+    },
+    {
+      "url": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/connect_utils.py#L800-L808",
+      "file_sha256": "bda552ae79a4a37df03e3c355f9c256e8a05d054de1653796f9d1bbab66e5167",
+      "scope": "The connection utility opens the underlying transport at the source location reported in the traceback."
+    },
+    {
+      "url": "https://github.com/python/cpython/blob/da1f6c61ddfec776a4a2baff75eefad99ee5d84b/Lib/asyncio/timeouts.py#L109-L116",
+      "file_sha256": "3e40ca0dca3e54776579797837cd4936d73d04aae09fe0cf83ce1e5449d00163",
+      "scope": "The timeout context translates its own cancellation into TimeoutError at exit."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Upstream Python 3.11 tracebacks, checked against asyncpg 0.30.0 and CPython 3.11.12 reference sources",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "protocol.pyx:bind_execute",
+            "connection.py:_do_execute",
+            "connection.py:__execute",
+            "connection.py:_execute",
+            "connection.py:execute",
+            "pg_client.py:execute",
+            "pg_client.py:wrapper"
+          ],
+          "excerpt": "execute",
+          "exception_name": "ConnectionDoesNotExistError",
+          "sequence_in_excerpt": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "selector_events.py:sock_connect",
+            "base_events.py:_connect_sock",
+            "base_events.py:create_connection",
+            "connect_utils.py:_create_ssl_connection",
+            "connect_utils.py:__connect_addr",
+            "connect_utils.py:_connect_addr",
+            "connect_utils.py:_connect",
+            "connection.py:connect",
+            "pool.py:_get_new_connection",
+            "pool.py:connect",
+            "pool.py:acquire",
+            "pool.py:_acquire_impl",
+            "_asyncio_compat.py:wait_for"
+          ],
+          "excerpt": "execute",
+          "exception_name": "CancelledError",
+          "sequence_in_excerpt": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "timeouts.py:__aexit__",
+            "_asyncio_compat.py:wait_for",
+            "pool.py:_acquire",
+            "pool.py:__aenter__",
+            "pg_client.py:execute",
+            "pg_client.py:wrapper"
+          ],
+          "excerpt": "execute",
+          "exception_name": "TimeoutError",
+          "sequence_in_excerpt": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "selector_events.py:sock_connect",
+            "base_events.py:_connect_sock",
+            "base_events.py:create_connection",
+            "connect_utils.py:_create_ssl_connection",
+            "connect_utils.py:__connect_addr",
+            "connect_utils.py:_connect_addr",
+            "connect_utils.py:_connect",
+            "connection.py:connect",
+            "pool.py:_get_new_connection",
+            "pool.py:connect",
+            "pool.py:acquire",
+            "pool.py:_acquire_impl",
+            "_asyncio_compat.py:wait_for"
+          ],
+          "excerpt": "execute",
+          "exception_name": "CancelledError",
+          "sequence_in_excerpt": 2
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "timeouts.py:__aexit__",
+            "_asyncio_compat.py:wait_for",
+            "pool.py:_acquire",
+            "pool.py:__aenter__",
+            "pg_client.py:execute",
+            "pg_client.py:wrapper"
+          ],
+          "excerpt": "execute",
+          "exception_name": "TimeoutError",
+          "sequence_in_excerpt": 2
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "selector_events.py:sock_connect",
+            "base_events.py:_connect_sock",
+            "base_events.py:create_connection",
+            "connect_utils.py:_create_ssl_connection",
+            "connect_utils.py:__connect_addr",
+            "connect_utils.py:_connect_addr",
+            "connect_utils.py:_connect",
+            "connection.py:connect",
+            "pool.py:_get_new_connection",
+            "pool.py:connect",
+            "pool.py:acquire",
+            "pool.py:_acquire_impl",
+            "_asyncio_compat.py:wait_for"
+          ],
+          "excerpt": "execute",
+          "exception_name": "CancelledError",
+          "sequence_in_excerpt": 3
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "timeouts.py:__aexit__",
+            "_asyncio_compat.py:wait_for",
+            "pool.py:_acquire",
+            "pool.py:__aenter__",
+            "pg_client.py:execute",
+            "pg_client.py:wrapper"
+          ],
+          "excerpt": "execute",
+          "exception_name": "TimeoutError",
+          "sequence_in_excerpt": 3
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "selector_events.py:sock_connect",
+            "base_events.py:_connect_sock",
+            "base_events.py:create_connection",
+            "connect_utils.py:_create_ssl_connection",
+            "connect_utils.py:__connect_addr",
+            "connect_utils.py:_connect_addr",
+            "connect_utils.py:_connect",
+            "connection.py:connect"
+          ],
+          "excerpt": "pool initialization",
+          "exception_name": "CancelledError",
+          "sequence_in_excerpt": 1
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "timeouts.py:__aexit__",
+            "connection.py:connect",
+            "pool.py:_get_new_connection",
+            "pool.py:connect",
+            "pool.py:_initialize",
+            "pool.py:_async__init__",
+            "pg_client.py:connect",
+            "pg_client.py:wrapper"
+          ],
+          "excerpt": "pool initialization",
+          "exception_name": "TimeoutError",
+          "sequence_in_excerpt": 1
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "selector_events.py:sock_connect",
+            "base_events.py:_connect_sock",
+            "base_events.py:create_connection",
+            "connect_utils.py:_create_ssl_connection",
+            "connect_utils.py:__connect_addr",
+            "connect_utils.py:_connect_addr",
+            "connect_utils.py:_connect",
+            "connection.py:connect"
+          ],
+          "excerpt": "pool initialization",
+          "exception_name": "CancelledError",
+          "sequence_in_excerpt": 2
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "timeouts.py:__aexit__",
+            "connection.py:connect",
+            "pool.py:_get_new_connection",
+            "pool.py:connect",
+            "pool.py:_initialize",
+            "pool.py:_async__init__",
+            "pg_client.py:connect",
+            "pg_client.py:wrapper"
+          ],
+          "excerpt": "pool initialization",
+          "exception_name": "TimeoutError",
+          "sequence_in_excerpt": 2
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "selector_events.py:sock_connect",
+            "base_events.py:_connect_sock",
+            "base_events.py:create_connection",
+            "connect_utils.py:_create_ssl_connection",
+            "connect_utils.py:__connect_addr",
+            "connect_utils.py:_connect_addr",
+            "connect_utils.py:_connect",
+            "connection.py:connect"
+          ],
+          "excerpt": "pool initialization",
+          "exception_name": "CancelledError",
+          "sequence_in_excerpt": 3
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "timeouts.py:__aexit__",
+            "connection.py:connect",
+            "pool.py:_get_new_connection",
+            "pool.py:connect",
+            "pool.py:_initialize",
+            "pool.py:_async__init__",
+            "pg_client.py:connect",
+            "pg_client.py:wrapper"
+          ],
+          "excerpt": "pool initialization",
+          "exception_name": "TimeoutError",
+          "sequence_in_excerpt": 3
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "selector_events.py:sock_connect",
+            "base_events.py:_connect_sock",
+            "base_events.py:create_connection",
+            "connect_utils.py:_create_ssl_connection",
+            "connect_utils.py:__connect_addr",
+            "connect_utils.py:_connect_addr",
+            "connect_utils.py:_connect",
+            "connection.py:connect"
+          ],
+          "excerpt": "pool initialization",
+          "exception_name": "CancelledError",
+          "sequence_in_excerpt": 4
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Upstream exception traceback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "timeouts.py:__aexit__",
+            "connection.py:connect",
+            "pool.py:_get_new_connection",
+            "pool.py:connect",
+            "pool.py:_initialize",
+            "pool.py:_async__init__",
+            "pg_client.py:connect",
+            "pg_client.py:wrapper"
+          ],
+          "excerpt": "pool initialization",
+          "exception_name": "TimeoutError",
+          "sequence_in_excerpt": 4
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Pool creation start to logged failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attempt": 1,
+          "interval_ms": 10002
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Pool creation start to logged failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attempt": 2,
+          "interval_ms": 10001
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Pool creation start to logged failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attempt": 3,
+          "interval_ms": 10001
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Pool creation start to logged failure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "attempt": 4,
+          "interval_ms": 10001
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1309",
+          "sample_kind": "Application timeout settings",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connection_timeout_seconds": 10,
+          "command_timeout_seconds": 10
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L845-L850",
+          "sample_kind": "Reference checkout path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "acquires_connection_after_holder": true
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/pool.py#L442-L446",
+          "sample_kind": "Reference pool initialization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "awaits_first_connection": true
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/MagicStack/asyncpg/blob/bae282ec79157ca1e0018ea0753edefe14c9d50c/asyncpg/connect_utils.py#L800-L808",
+          "sample_kind": "Reference transport creation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "opens_connection_via_event_loop": true
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/python/cpython/blob/da1f6c61ddfec776a4a2baff75eefad99ee5d84b/Lib/asyncio/timeouts.py#L109-L116",
+          "sample_kind": "Reference timeout context exit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "translates_deadline_cancellation": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 24,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The wall times bracket application log entries. Coroutine identities, packet or server-side traces, and installed patch versions were not provided. The evidence cannot identify the host or network cause.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "asyncpg_0.30.0_comparison": "bae282ec79157ca1e0018ea0753edefe14c9d50c",
+    "cpython_3.11.12_comparison": "da1f6c61ddfec776a4a2baff75eefad99ee5d84b"
+  }
+}
