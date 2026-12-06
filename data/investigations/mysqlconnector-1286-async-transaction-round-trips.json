@@ -1,0 +1,276 @@
+{
+  "checked_at": "2026-12-06T05:08:30.723941+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--1286",
+  "source_discovery_commit": "0a65dfeabf237c636ed2914c554675ca38c0e31d",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In 2.3.5, BeginTransactionAsync awaited the isolation-level command before it sent START TRANSACTION. That dependency put two database round trips on the transaction-start path. In 2.3.6, with compression off and pipelining enabled, the connector sends both commands together, then checks both replies before returning. This reduces startup to one protocol round trip and keeps the existing isolation-level behavior. When compression is enabled or pipelining disabled, the connector retains two sequential exchanges. Upstream did not report elapsed times.",
+    "zh-CN": "MySqlConnector 2.3.5 的 BeginTransactionAsync 先等待数据库确认隔离级别，再发送 START TRANSACTION，因此异步开启事务需要两次往返。2.3.6 在未启用压缩且允许流水线发送时，将两条命令一起发出，再依次校验两份回复。这样保留了原有隔离级别语义，开启事务只需一次协议往返。启用压缩或禁用流水线时仍分两次收发。上游没有给出节省的毫秒数。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/1286",
+  "source_issue_body_sha256": "99a6df4c2b831498dee2a3cc15a7bc6067bdd32b779b3ee099e4e808abe91f25",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-01-18T15:27:10Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream issue, closing commit, release notes and versioned transaction-start paths agree on the extra serialized wait and the condition under which the fix removes it.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/5f835348b64b6c19f0818a308b9404c38aa6177f/src/MySqlConnector/MySqlConnection.cs#L147-L159",
+      "file_sha256": "357b004bb21cfefd40d8bc0b16cce0bb2492aed1a2394295a550514389f89688",
+      "scope": "In 2.3.5, the unspecified isolation level maps to repeatable read."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/5f835348b64b6c19f0818a308b9404c38aa6177f/src/MySqlConnector/MySqlConnection.cs#L161-L174",
+      "file_sha256": "357b004bb21cfefd40d8bc0b16cce0bb2492aed1a2394295a550514389f89688",
+      "scope": "In 2.3.5, one awaited command sets the isolation level and another starts the transaction."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/e40095084ffd8c5129c202644591c93f8546521c/src/MySqlConnector/MySqlConnection.cs#L152-L165",
+      "file_sha256": "696ba0c9ff609c3522106899d502c74bfa0b9f398f1bc39f1245fb32be0b308e",
+      "scope": "The closing change submits both protocol packets together and checks two replies."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L152-L158",
+      "file_sha256": "274719ceb939796399ee93d886c4d660b7114d34e71a9f2a3be58a4d50152789",
+      "scope": "In 2.3.6, the combined send is used when compression is off and pipelining has not been disabled."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L157-L165",
+      "file_sha256": "274719ceb939796399ee93d886c4d660b7114d34e71a9f2a3be58a4d50152789",
+      "scope": "The combined send precedes both reply reads and both OK checks."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L167-L178",
+      "file_sha256": "274719ceb939796399ee93d886c4d660b7114d34e71a9f2a3be58a4d50152789",
+      "scope": "The compatibility path waits for the first OK before sending the second command and checking its reply."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L181-L183",
+      "file_sha256": "274719ceb939796399ee93d886c4d660b7114d34e71a9f2a3be58a4d50152789",
+      "scope": "The client returns the transaction after processing the replies."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L193-L202",
+      "file_sha256": "274719ceb939796399ee93d886c4d660b7114d34e71a9f2a3be58a4d50152789",
+      "scope": "The same isolation level index is used for Unspecified and RepeatableRead."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L241-L249",
+      "file_sha256": "274719ceb939796399ee93d886c4d660b7114d34e71a9f2a3be58a4d50152789",
+      "scope": "Index three selects repeatable read in the isolation-level command."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/Core/ServerSession.cs#L924-L935",
+      "file_sha256": "a5b143d0f66f02fd75c668e0941a669d1493bcf8383059a44ba0f78ce5c5e9d4",
+      "scope": "The raw-send helper writes the supplied combined bytes."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnectionStringBuilder.cs#L1231-L1233",
+      "file_sha256": "a424e6912048b4cd025715f158e789aae24db5c2911d09e622d39bc6ac3246c6",
+      "scope": "The pipelining connection-string option defaults to true."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 2.3.5 and 2.3.6 async transaction startup",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1286",
+          "sample_kind": "Round-trip count in the upstream issue summary",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operation": "BeginTransactionAsync",
+          "before_round_trips": 2,
+          "after_pipelined_round_trips": 1,
+          "wall_clock_timings_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1286#issuecomment-1445564225",
+          "sample_kind": "Reporter tested a different optimization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "experiment": "omitted the isolation-level command",
+          "qualitative_gain_reported": true,
+          "quantitative_timing_supplied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1286#issuecomment-1446492685",
+          "sample_kind": "Maintainer explained the compatibility requirement",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "retain_default_isolation_semantics": true,
+          "prefer_pipelining": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1286#issuecomment-2010336075",
+          "sample_kind": "Upstream confirmed the fix version",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "fixed_version": "2.3.6"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/commit/e40095084ffd8c5129c202644591c93f8546521c",
+          "sample_kind": "Issue closing commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "e40095084ffd8c5129c202644591c93f8546521c"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/releases/tag/2.3.6",
+          "sample_kind": "Release notes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "2.3.6",
+          "published_at": "2024-03-20T18:29:18Z",
+          "issue_number": 1286
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/5f835348b64b6c19f0818a308b9404c38aa6177f/src/MySqlConnector/MySqlConnection.cs#L147-L159",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 2.3.5, the unspecified isolation level maps to repeatable read."
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/5f835348b64b6c19f0818a308b9404c38aa6177f/src/MySqlConnector/MySqlConnection.cs#L161-L174",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 2.3.5, one awaited command sets the isolation level and another starts the transaction."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/e40095084ffd8c5129c202644591c93f8546521c/src/MySqlConnector/MySqlConnection.cs#L152-L165",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The closing change submits both protocol packets together and checks two replies."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L152-L158",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 2.3.6, the combined send is used when compression is off and pipelining has not been disabled."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L157-L165",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The combined send precedes both reply reads and both OK checks."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L167-L178",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The compatibility path waits for the first OK before sending the second command and checking its reply."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L181-L183",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The client returns the transaction after processing the replies."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L193-L202",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The same isolation level index is used for Unspecified and RepeatableRead."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnection.cs#L241-L249",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Index three selects repeatable read in the isolation-level command."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/Core/ServerSession.cs#L924-L935",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The raw-send helper writes the supplied combined bytes."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/033abeacbc1fc997bca49a37b5d7522c5b095d99/src/MySqlConnector/MySqlConnectionStringBuilder.cs#L1231-L1233",
+          "sample_kind": "Versioned MySqlConnector source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pipelining connection-string option defaults to true."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 17,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The evidence quantifies protocol round trips. No request latency distribution, round-trip time in milliseconds, packet capture or local application benchmark is available in the reviewed material.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/1286#issuecomment-1445564225": "d6de120c2a6c1f6b8cdd76141cc9e2ffc22b4141bde1021c0cdac32400323963",
+    "https://github.com/mysql-net/MySqlConnector/issues/1286#issuecomment-1446492685": "8774fe485739457038f0ab5dac4da6d096a08e4634ecc92599adb45f77974a5c",
+    "https://github.com/mysql-net/MySqlConnector/issues/1286#issuecomment-2010336075": "19888a9d3f00a7b52829bc9bbcfea88116fec666f7620002a90bbe2a6b4c141d"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "2.3.5": "5f835348b64b6c19f0818a308b9404c38aa6177f",
+    "fix for issue 1286": "e40095084ffd8c5129c202644591c93f8546521c",
+    "2.3.6": "033abeacbc1fc997bca49a37b5d7522c5b095d99"
+  },
+  "release_evidence": {
+    "release_url": "https://github.com/mysql-net/MySqlConnector/releases/tag/2.3.6",
+    "tag": "2.3.6",
+    "released_at": "2024-03-20T18:29:18Z",
+    "release_entry": "* Optimization: Use pipelining to begin a transaction: #1286.",
+    "closing_commit": "e40095084ffd8c5129c202644591c93f8546521c",
+    "fix_url": "https://github.com/mysql-net/MySqlConnector/commit/e40095084ffd8c5129c202644591c93f8546521c",
+    "fix_title": "Use pipelining to begin a transaction. Fixes #1286"
+  }
+}
