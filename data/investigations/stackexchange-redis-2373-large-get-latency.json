@@ -1,0 +1,432 @@
+{
+  "checked_at": "2026-12-06T09:00:13.950472+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--2373",
+  "source_discovery_commit": "b556fb4faf796d2d328e8312b28080a754c132d9",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Two release builds read large values on the same VM and Redis 6 cluster, one GET at a time. From ten displayed calls per configuration, median sync/async GET times were 50/40 ms versus 120/100 ms for 10 MB, and 455/470 ms versus 1,110/1,085 ms for 100 MB. The older build used 1.2.6 targeting .NET Framework 4.5.2. The newer build was labeled 2.6.7 targeting 4.8, and its exact package revision is unverified. The client timer spans retrieval of the complete value. Upstream closed the issue after the 3.0 I/O rewrite, without publishing a repeat of the original comparison.",
+    "zh-CN": "两个 Release 构建在同一客户端虚拟机上访问同一 Redis 6 集群，每次只读取一个值。按截图中每组 10 次计时计算，10 MB 同步、异步 GET 的中位数分别从 50、40 毫秒升至 120、100 毫秒。100 MB 时分别从 455、470 毫秒升至 1,110、1,085 毫秒。旧构建使用 1.2.6，目标框架为 .NET Framework 4.5.2。新构建标记为 2.6.7，目标框架为 4.8，实际包修订未核实。客户端计时覆盖取回完整值的过程。上游在 3.0 重写底层 I/O 后关闭了问题，未公布相同工作负载的复测结果。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/2373",
+  "source_issue_body_sha256": "3199b2a26d4e0c5b1464eeb5633d5eb4627d8778a04455be918eceb75167e86b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-07-22T12:09:13Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The displayed data confirm a higher median end-to-end GET duration for both sync and async calls at both payload sizes. The 3.0.0 tagged source confirms the use of RESPite in the rewritten I/O stack.",
+  "source_lines": [
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisDatabase.cs#L1644-L1649",
+      "file_sha256": "c0631f199ba67609873cfaa3f524e0d8576f5b76aef8ae18ead92361b8f49f2f",
+      "scope": "In 1.2.6 StringGet builds a GET message and executes it synchronously."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisDatabase.cs#L1658-L1662",
+      "file_sha256": "c0631f199ba67609873cfaa3f524e0d8576f5b76aef8ae18ead92361b8f49f2f",
+      "scope": "The corresponding async GET uses the same result processor."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisBase.cs#L70-L81",
+      "file_sha256": "756342600b08121136ac54e57bf35a7275e6dbd7617d81d34a3c04901b82b1aa",
+      "scope": "The two entry points dispatch through the synchronous and asynchronous multiplexer paths."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/2be2ae6d7ffe333e629ab675030ceccafee3e68b/src/StackExchange.Redis/StackExchange.Redis.csproj#L58-L60",
+      "file_sha256": "9c5c73d0d88e99654dc7590d3743b3ce99b0728d80a682dcfe121140d2d35d2b",
+      "scope": "The 3.0.0 tag includes the RESPite project."
+    },
+    {
+      "url": "StackExchange/StackExchange.Redis/blob/2be2ae6d7ffe333e629ab675030ceccafee3e68b/src/StackExchange.Redis/PhysicalConnection.Read.cs#L80-L90",
+      "file_sha256": "5e833e867dd528b2c501333ec703b65f1eda2fad951ab2998d2315a4562b8910",
+      "scope": "The 3.0.0 physical connection read loop awaits data into its read buffer."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis 1.2.6 / .NET Framework 4.5.2 versus a build labeled 2.6.7 / .NET Framework 4.8, Redis 6",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2373",
+          "sample_kind": "Original benchmark scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "release_builds": true,
+          "server": "Redis 6 cluster",
+          "same_vm_and_connection_string": true,
+          "operations_in_flight": 1,
+          "connection_creation_outside_get_timer": true,
+          "client_timer_includes_value_presence_check": true,
+          "timed_server_or_network_stages": false
+        },
+        {
+          "id": 2,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "GET samples from console screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_label": "1.2.6",
+          "framework_target": "4.5.2",
+          "payload_decimal_mb": 10,
+          "api": "sync",
+          "elapsed_ms": [
+            60,
+            70,
+            50,
+            50,
+            50,
+            50,
+            50,
+            70,
+            70,
+            40
+          ],
+          "samples": 10,
+          "display_resolution_ms": 10,
+          "median_displayed_ms": 50.0
+        },
+        {
+          "id": 3,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "GET samples from console screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_label": "2.6.7",
+          "framework_target": "4.8",
+          "payload_decimal_mb": 10,
+          "api": "sync",
+          "elapsed_ms": [
+            170,
+            140,
+            140,
+            140,
+            120,
+            110,
+            120,
+            100,
+            100,
+            110
+          ],
+          "samples": 10,
+          "display_resolution_ms": 10,
+          "median_displayed_ms": 120.0
+        },
+        {
+          "id": 4,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "Comparison of medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "payload_decimal_mb": 10,
+          "api": "sync",
+          "newer_over_older_ratio": 2.4,
+          "ratio_from_rounded_samples": true
+        },
+        {
+          "id": 5,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "GET samples from console screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_label": "1.2.6",
+          "framework_target": "4.5.2",
+          "payload_decimal_mb": 10,
+          "api": "async",
+          "elapsed_ms": [
+            50,
+            30,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "samples": 10,
+          "display_resolution_ms": 10,
+          "median_displayed_ms": 40.0
+        },
+        {
+          "id": 6,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "GET samples from console screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_label": "2.6.7",
+          "framework_target": "4.8",
+          "payload_decimal_mb": 10,
+          "api": "async",
+          "elapsed_ms": [
+            120,
+            90,
+            90,
+            100,
+            100,
+            100,
+            90,
+            110,
+            90,
+            100
+          ],
+          "samples": 10,
+          "display_resolution_ms": 10,
+          "median_displayed_ms": 100.0
+        },
+        {
+          "id": 7,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "Comparison of medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "payload_decimal_mb": 10,
+          "api": "async",
+          "newer_over_older_ratio": 2.5,
+          "ratio_from_rounded_samples": true
+        },
+        {
+          "id": 8,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "GET samples from console screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_label": "1.2.6",
+          "framework_target": "4.5.2",
+          "payload_decimal_mb": 100,
+          "api": "sync",
+          "elapsed_ms": [
+            620,
+            480,
+            400,
+            500,
+            590,
+            410,
+            430,
+            370,
+            480,
+            400
+          ],
+          "samples": 10,
+          "display_resolution_ms": 10,
+          "median_displayed_ms": 455.0
+        },
+        {
+          "id": 9,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "GET samples from console screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_label": "2.6.7",
+          "framework_target": "4.8",
+          "payload_decimal_mb": 100,
+          "api": "sync",
+          "elapsed_ms": [
+            1070,
+            1010,
+            1220,
+            1150,
+            1090,
+            1000,
+            1030,
+            1130,
+            1890,
+            1250
+          ],
+          "samples": 10,
+          "display_resolution_ms": 10,
+          "median_displayed_ms": 1110.0
+        },
+        {
+          "id": 10,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "Comparison of medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "payload_decimal_mb": 100,
+          "api": "sync",
+          "newer_over_older_ratio": 2.44,
+          "ratio_from_rounded_samples": true
+        },
+        {
+          "id": 11,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "GET samples from console screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_label": "1.2.6",
+          "framework_target": "4.5.2",
+          "payload_decimal_mb": 100,
+          "api": "async",
+          "elapsed_ms": [
+            480,
+            540,
+            630,
+            450,
+            520,
+            420,
+            460,
+            400,
+            420,
+            520
+          ],
+          "samples": 10,
+          "display_resolution_ms": 10,
+          "median_displayed_ms": 470.0
+        },
+        {
+          "id": 12,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "GET samples from console screenshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_label": "2.6.7",
+          "framework_target": "4.8",
+          "payload_decimal_mb": 100,
+          "api": "async",
+          "elapsed_ms": [
+            1930,
+            1130,
+            1080,
+            1090,
+            1030,
+            1110,
+            1990,
+            1080,
+            1060,
+            1040
+          ],
+          "samples": 10,
+          "display_resolution_ms": 10,
+          "median_displayed_ms": 1085.0
+        },
+        {
+          "id": 13,
+          "source": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+          "sample_kind": "Comparison of medians",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "payload_decimal_mb": 100,
+          "api": "async",
+          "newer_over_older_ratio": 2.309,
+          "ratio_from_rounded_samples": true
+        },
+        {
+          "id": 14,
+          "source": "https://api.nuget.org/v3-flatcontainer/stackexchange.redis/index.json",
+          "sample_kind": "Reported version label",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_label": "2.6.7",
+          "exact_label_in_public_package_index": false,
+          "tested_commit_identified": false
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2373#issuecomment-5045587615",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_resolved_in": "3.0",
+          "upstream_explanation": "low-level I/O core rewrite",
+          "same_workload_post_upgrade_latency_ms": null
+        },
+        {
+          "id": 16,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisDatabase.cs#L1644-L1649",
+          "sample_kind": "Tagged client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 1.2.6 StringGet builds a GET message and executes it synchronously."
+        },
+        {
+          "id": 17,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisDatabase.cs#L1658-L1662",
+          "sample_kind": "Tagged client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The corresponding async GET uses the same result processor."
+        },
+        {
+          "id": 18,
+          "source": "StackExchange/StackExchange.Redis/blob/90236efc1b4a96b212d71d5f0da2d63d1e48254c/StackExchange.Redis/StackExchange/Redis/RedisBase.cs#L70-L81",
+          "sample_kind": "Tagged client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The two entry points dispatch through the synchronous and asynchronous multiplexer paths."
+        },
+        {
+          "id": 19,
+          "source": "StackExchange/StackExchange.Redis/blob/2be2ae6d7ffe333e629ab675030ceccafee3e68b/src/StackExchange.Redis/StackExchange.Redis.csproj#L58-L60",
+          "sample_kind": "Tagged client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.0.0 tag includes the RESPite project."
+        },
+        {
+          "id": 20,
+          "source": "StackExchange/StackExchange.Redis/blob/2be2ae6d7ffe333e629ab675030ceccafee3e68b/src/StackExchange.Redis/PhysicalConnection.Read.cs#L80-L90",
+          "sample_kind": "Tagged client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 3.0.0 physical connection read loop awaits data into its read buffer."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The two builds differ in both the reported client version and target framework. The newer package revision is unconfirmed. Each sample is rounded to 0.01 s and the client logs contain no stage timings or matched 3.0 measurements. Later load-test and timeout reports have different concurrency, versions, payloads or timeout settings. No local workload was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/2373#issuecomment-5045587615": "7e64ca6d2abee1e55e987ec19ff64d7067c11a10b9009fd3dc0865051d35aac2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 18,
+    "upstream_comment_count": 18
+  },
+  "source_versions": {
+    "StackExchange.Redis 1.2.6": "90236efc1b4a96b212d71d5f0da2d63d1e48254c",
+    "StackExchange.Redis 3.0.0": "2be2ae6d7ffe333e629ab675030ceccafee3e68b"
+  },
+  "metric_screenshot": {
+    "url": "https://user-images.githubusercontent.com/125434459/218950419-212d581f-79ac-484d-b73b-3ab10fc65c70.png",
+    "sha256": "dbafcda82e0564619d2225cbaa31699240f801157b40537459aaaf43630d145b",
+    "width": 1883,
+    "height": 704
+  },
+  "package_version_check": {
+    "source": "https://api.nuget.org/v3-flatcontainer/stackexchange.redis/index.json",
+    "reported_newer_version": "2.6.7",
+    "public_index_lists_exact_version": false,
+    "index_sha256": "2c4ef25f49042f43af8621950125ce838a935bb0514d9f65e746b80b68601f42",
+    "actual_binary_commit": null
+  }
+}
