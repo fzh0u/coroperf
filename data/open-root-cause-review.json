@@ -36,6 +36,66 @@
   },
   "candidates": [
     {
+      "id": "pastapastapasta--dashwallet-desktop--293",
+      "reference": "PastaPastaPasta/dashwallet-desktop #293",
+      "language": "Rust / Tokio",
+      "url": "https://github.com/PastaPastaPasta/dashwallet-desktop/issues/293",
+      "stage": "follow_up",
+      "root_cause_confirmed": false,
+      "original_failure_reproduced_locally": false,
+      "local_comparison_only": true,
+      "new_execution": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 1,
+      "last_upstream_activity": "2026-12-05T01:08:52Z",
+      "last_source_check": "2026-12-06T16:54:40.051739+00:00",
+      "last_status_check": "2026-12-06T16:34:01.209365+00:00",
+      "tested_at": "2026-12-06T16:54:40.051739+00:00",
+      "prior_candidate_anchor": "unfixed-pastapastapasta--dashwallet-desktop--293",
+      "source_review_path": "data/investigations/dashwallet-293-unload-rescan.json",
+      "test_artifacts_path": "data/investigations/dashwallet-293-unload-rescan.zip",
+      "question": {
+        "en": "Does unload stall before the unloaded flag, and can the waiting task and the lock holder be identified?",
+        "zh-CN": "卸载在设置 unloaded 标记前停在哪一步，能否识别等待的任务和持锁者？"
+      },
+      "known": {
+        "en": "Linux CI stopped at the first 60 s deadline while waiting for unload to set its flag. The reporter then saw 20/20 solo passes on the PR and 20/20 on 899bb8c0, with slowest runs of 26.1 s and 16.8 s respectively. The earlier #243 describes the same failure.",
+        "zh-CN": "Linux CI 在首次等待 unloaded 标记时触及 60 秒时限。报告者随后在 PR 提交和对照提交 899bb8c0 上各单独重跑 20 次，全部通过，两组最慢分别为 26.1 秒和 16.8 秒。较早的 #243 记录的是同一问题。"
+      },
+      "diagnosis_result": {
+        "en": "In ten low-overhead CoroPerf runs, the unload acquired the wallet manager read lock in 14.5–32.7 µs. From the test taking its read guard to observing the unloaded flag took 6.05–6.43 ms. From the start of the flag write to the next observation took 4.24–4.36 ms, an interval that includes the test’s 5 ms polling sleep. These intervals include marker overhead. The CI timeout remains unexplained.",
+        "zh-CN": "10 次低开销 CoroPerf 采集中，卸载任务取得钱包管理器读锁用了 14.5–32.7 微秒。测试拿到自己的读锁后，经过 6.05–6.43 毫秒观察到 unloaded 标记。从开始写入标记到测试读到它用了 4.24–4.36 毫秒，其中包含测试自身的 5 毫秒轮询等待。这些分段计时含探针开销。CI 的 60 秒超时仍待定位。"
+      },
+      "coroperf_addition": {
+        "en": "The CoroPerf Tokio adapter traced the two tasks spawned by the test, unload and rescan. All 12 graphs replayed with coroPerf analyze. Together they contain 48 poll intervals. Each records both task IDs and both exits. Monotonic markers inside unload bracketed its lifecycle wait, manager read and flag write. Ten traces counted events and two also captured stacks.",
+        "zh-CN": "CoroPerf 的 Tokio 适配器跟踪了测试派生的卸载和重扫任务。12 份轨迹均已用 coroPerf analyze 回放，共记录 48 段 poll，每份都能对上两个任务的运行时 ID 和退出事件。卸载函数内的单调时钟标记分别记录了生命周期锁、管理器读锁和开始写入标记的时刻。10 份轨迹记录事件，另 2 份同时采集调用栈。"
+      },
+      "validation": {
+        "en": "All 52 isolated launches passed with the original two-worker runtime, assertions and 60 s deadline. Twenty uninstrumented launches on 899bb8c0 took 0.61–0.62 s end to end, and twenty on 9db24bc7 took 1.50–1.53 s. Twelve more used the adapter on 9db24bc7. In the ten count-mode runs the setup through the test’s first read guard took 1.176–1.189 s. The unload’s lifecycle gate took 22.3–23.5 µs to enter.",
+        "zh-CN": "52 次单独启动均通过，使用原测试的两个 Tokio worker、原断言及 60 秒时限。未插桩的两组各 20 次，899bb8c0 的进程总耗时为 0.61–0.62 秒，9db24bc7 为 1.50–1.53 秒。另在 9db24bc7 采集 12 次。10 次低开销采集中，从测试开始到测试取得读锁用了 1.176–1.189 秒，卸载任务取得生命周期锁用了 22.3–23.5 微秒。"
+      },
+      "limits": {
+        "en": "Each launch ran the named offline Regtest fixture alone. The test function is byte-identical at the two revisions, but the unload path through the flag write changed. Tokio is 1.54.1 at both pins. dash-spv is 0.45.0 on 899bb8c0 and 0.47.0 on 9db24bc7. The traces cover the two outer tasks. They do not identify every internal SPV task or lock holder. The original CI job ran a larger suite. At the earlier CI failure 7fa02b25 (#243), the test and unload source files match 899bb8c0, but the Cargo lockfile differs.",
+        "zh-CN": "本地每次只运行这一项离线 Regtest 夹具。两个提交的测试函数逐字节相同，写入标记之前的卸载实现已有变化。两版均使用 Tokio 1.54.1。899bb8c0 使用 dash-spv 0.45.0，9db24bc7 使用 0.47.0。轨迹覆盖卸载和重扫两个外层任务，对 SPV 内部任务及锁持有者的观测仍不完整。原 CI 还运行了其他测试。 较早一次 CI 失败（#243，7fa02b25）的测试文件和卸载源文件与 899bb8c0 相同，Cargo.lock 有差异。"
+      },
+      "patch": {
+        "en": "The issue is still open. The proposed reservation-sweep writer has not been observed during the original stall. No repair was validated in these runs.",
+        "zh-CN": "上游 issue 仍开放。原失败缺少能识别写任务的轨迹，目前无法确认是否由 reservation sweep 引起。本轮未验证修复。"
+      },
+      "required_evidence": {
+        "en": "A failing CI run needs timestamps for the test’s read guard, unload’s manager-read request and acquisition, and writer queue and release events on that same lock with task IDs. This would show whether a reservation sweep or another operation was present during the stall.",
+        "zh-CN": "需要在一次失败的 CI 运行中同时记录测试持有读锁的区间、卸载申请和取得管理器读锁的时刻，以及同一把锁上写任务的 ID、入队和释放时刻，才能确认停顿时是否有 reservation sweep 或其他写任务参与。"
+      },
+      "diagnosis_plan": {
+        "en": "Correlate the pre-flag phases with the read and write queue on the same lock in a failing CI job.",
+        "zh-CN": "在发生超时的 CI 中，将设置标记前的各段计时与同一把锁的读写队列对齐。"
+      },
+      "first_step": {
+        "en": "The local test passed on both revisions. The historical wait still needs a failing trace.",
+        "zh-CN": "两个版本的本地测试均通过，原始停顿仍需失败时的轨迹。"
+      }
+    },
+    {
       "id": "leo-labs-ai--pi-mono--713",
       "reference": "leo-labs-ai/pi-mono #713",
       "language": "Node.js / Vitest / V8 Promises",
