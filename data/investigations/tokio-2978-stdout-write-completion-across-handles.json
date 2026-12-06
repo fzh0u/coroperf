@@ -1,0 +1,327 @@
+{
+  "checked_at": "2026-12-06T07:53:08.166492+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--2978",
+  "source_discovery_commit": "eb24b304f8705a0bea4bb281bfc34be6bfcfc0d5",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The loop created a new stdout handle for each line. A handle accepted the newline and handed the write to the blocking pool. Its write_all future could complete while that write was still pending. The next handle tracked only its own writes. With 10,000 input lines the reporter usually saw tens of ordering errors in release builds. One diff showed 8804 and 8805 on one line followed by a blank line. Reusing one handle, or awaiting flush on that handle before dropping it, preserved order in the upstream comparison. PR 8276 documented handle reuse. No timing figures were supplied.",
+    "zh-CN": "循环每行都新建一个 stdout 句柄。句柄把换行符交给阻塞线程池后，write_all 就可能完成，此时换行符仍在等待写出。下一轮的新句柄只跟踪自己的写入，因此下一行可能先出现。报告者输入 10,000 行，发布构建通常有数十处错序。一处输出把 8804 和 8805 连成 88048805，后面跟着一个空行。上游观察到，复用同一个句柄，或在释放前等待该句柄的 flush，都能保持顺序。已合并的 #8276 将复用写法补进了文档。原帖未提供耗时。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/2978",
+  "source_issue_body_sha256": "8aed2cb5f6ecb29312ff64cc2c04a5533196d03c13c02b6952a60de471cc79bf",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-07-14T07:19:00Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source at both ends of the reported version range, the observed diff and the upstream workaround explain how a pending newline could be overtaken when a new stdout handle was created.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/io/stdout.rs#L67-L72",
+      "file_sha256": "35e751837fd6311180d360b007e7cb77cf314118441347c1037aeca59bdbf53f",
+      "scope": "Tokio 0.2.20 creates a new blocking adapter for every call to stdout."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/io/blocking.rs#L116-L131",
+      "file_sha256": "30378c4d6806047ac0f34cb333f158c3dc147d65757bd4452a5fe580c6d9c3c0",
+      "scope": "In 0.2.20 the idle adapter returns the number of bytes accepted after scheduling the underlying write."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/stdout.rs#L67-L72",
+      "file_sha256": "2c1b11ae547b0eec06e2b21039655a2acf34125b789548c7bd362babf5b05cd2",
+      "scope": "Tokio 0.3.0 constructs a new blocking adapter for each stdout handle."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L37-L45",
+      "file_sha256": "3f725ec00c518af7a9c6673bd301c0449e92e829dbbcb9d92be557f72d077e1a",
+      "scope": "The new handle starts idle and keeps its own I/O state."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/util/write_all.rs#L40-L53",
+      "file_sha256": "a53b89e3a716d53fc6cc50a4068200a92edce585c9fefd3c9c21ab158d53d7dc",
+      "scope": "WriteAll consumes the number of bytes accepted by poll_write and returns success once the input is consumed."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L116-L127",
+      "file_sha256": "3f725ec00c518af7a9c6673bd301c0449e92e829dbbcb9d92be557f72d077e1a",
+      "scope": "The adapter copies input, schedules the blocking write, and returns the accepted byte count without polling the task for completion."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/mod.rs#L249-L255",
+      "file_sha256": "22fc591c42b0361e2e54546dee409897e5f4f4505b5f611d970e9d943e5f9226",
+      "scope": "The adapter’s run function schedules a blocking task and its busy state holds that task’s JoinHandle."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/runtime/task/join.rs#L15-L20",
+      "file_sha256": "c6fbecd8b5b68ec5d1ec73e59634c7437ac3e21ee298c3d096122f67efc80956",
+      "scope": "Dropping the JoinHandle detaches the task, so it may continue after the owning stdout handle leaves scope."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L128-L137",
+      "file_sha256": "3f725ec00c518af7a9c6673bd301c0449e92e829dbbcb9d92be557f72d077e1a",
+      "scope": "A second write on the same busy handle polls the previous task before accepting further bytes."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L147-L159",
+      "file_sha256": "3f725ec00c518af7a9c6673bd301c0449e92e829dbbcb9d92be557f72d077e1a",
+      "scope": "The flush path also schedules a flush on the underlying writer when required."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L161-L168",
+      "file_sha256": "3f725ec00c518af7a9c6673bd301c0449e92e829dbbcb9d92be557f72d077e1a",
+      "scope": "Flushing a busy handle first waits for its pending operation."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/33f46a5395cc25b8bf53bca71e972df1c9aa962a/tokio/src/io/stdout.rs#L18-L23",
+      "file_sha256": "d92cd625a4487af959da559889f6c4aa46d808b874b422cc716f9c051f6d3459",
+      "scope": "The merged documentation explains that writes through independent stdout handles may appear out of order."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/33f46a5395cc25b8bf53bca71e972df1c9aa962a/tokio/src/io/stdout.rs#L39-L51",
+      "file_sha256": "d92cd625a4487af959da559889f6c4aa46d808b874b422cc716f9c051f6d3459",
+      "scope": "The documentation shows how to preserve order by reusing one handle."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio stdout, reported 0.2.20 through 0.3.0 on Linux with a current-thread runtime. Source checked at both endpoint tags.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/2978",
+          "sample_kind": "Reporter’s comparison of input and stdout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_lines": 10000,
+          "runtime": "current-thread",
+          "reported_versions": "0.2.20 through 0.3.0",
+          "platforms": [
+            "Linux x86_64",
+            "Linux armv7l"
+          ],
+          "release_result": "usually tens of reorders over the sequence",
+          "debug_result": "few or no differences",
+          "exact_total": null,
+          "elapsed_ms": null
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/2978",
+          "sample_kind": "Published diff hunk",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_lines": [
+            "8804",
+            "8805"
+          ],
+          "output_lines": [
+            "88048805",
+            ""
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/2978",
+          "sample_kind": "Published diff hunk",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "input_lines": [
+            "8818",
+            "8819"
+          ],
+          "output_lines": [
+            "88188819",
+            ""
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/2978#issuecomment-710560731",
+          "sample_kind": "Upstream comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "alternatives": [
+            "await flush on the same handle before it is dropped",
+            "reuse a single stdout handle across iterations"
+          ],
+          "reported_outcome": "both appeared to preserve output order",
+          "residual_error_count_reported": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/2978#issuecomment-751257900",
+          "sample_kind": "Maintainer explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "outstanding_work": "last write on the previous handle",
+          "execution_context": "blocking thread pool",
+          "new_handle_waits_for_previous_handle": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/pull/8276",
+          "sample_kind": "Merged documentation change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "commit": "33f46a5395cc25b8bf53bca71e972df1c9aa962a",
+          "code_execution_changed": false,
+          "documented_usage": "reuse one stdout handle across iterations"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/io/stdout.rs#L67-L72",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Tokio 0.2.20 creates a new blocking adapter for every call to stdout."
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/blob/0f4287ac2bc8950088d20e4a94614b608891bfb5/tokio/src/io/blocking.rs#L116-L131",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In 0.2.20 the idle adapter returns the number of bytes accepted after scheduling the underlying write."
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/stdout.rs#L67-L72",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Tokio 0.3.0 constructs a new blocking adapter for each stdout handle."
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L37-L45",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The new handle starts idle and keeps its own I/O state."
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/util/write_all.rs#L40-L53",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "WriteAll consumes the number of bytes accepted by poll_write and returns success once the input is consumed."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L116-L127",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The adapter copies input, schedules the blocking write, and returns the accepted byte count without polling the task for completion."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/mod.rs#L249-L255",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The adapter’s run function schedules a blocking task and its busy state holds that task’s JoinHandle."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/runtime/task/join.rs#L15-L20",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Dropping the JoinHandle detaches the task, so it may continue after the owning stdout handle leaves scope."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L128-L137",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A second write on the same busy handle polls the previous task before accepting further bytes."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L147-L159",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The flush path also schedules a flush on the underlying writer when required."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tokio-rs/tokio/blob/12f1dffa2d76577ed6a6ed2c15de75d91992f66f/tokio/src/io/blocking.rs#L161-L168",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Flushing a busy handle first waits for its pending operation."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tokio-rs/tokio/blob/33f46a5395cc25b8bf53bca71e972df1c9aa962a/tokio/src/io/stdout.rs#L18-L23",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged documentation explains that writes through independent stdout handles may appear out of order."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tokio-rs/tokio/blob/33f46a5395cc25b8bf53bca71e972df1c9aa962a/tokio/src/io/stdout.rs#L39-L51",
+          "sample_kind": "Version-pinned Tokio source or documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The documentation shows how to preserve order by reusing one handle."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The two published diff hunks are examples. The report gives no exact incident count, wall-time, blocking-thread IDs, or measured delay between writes. The merged PR changes documentation. No local Tokio workload was executed.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/2978#issuecomment-710560731": "264c04b3799c0b399083d60ad1f94cd6d44621c8c47692192781c2b91fadc2c4",
+    "https://github.com/tokio-rs/tokio/issues/2978#issuecomment-751257900": "902f69d9544461fab0a104966f0d5c33a9c83cada5ac6d8b807e6332551bf5d4"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "tokio-0.2.20": "0f4287ac2bc8950088d20e4a94614b608891bfb5",
+    "tokio-0.3.0": "12f1dffa2d76577ed6a6ed2c15de75d91992f66f",
+    "PR 8276 merge": "33f46a5395cc25b8bf53bca71e972df1c9aa962a"
+  },
+  "upstream_documentation_change": {
+    "url": "https://github.com/tokio-rs/tokio/pull/8276",
+    "merge_commit": "33f46a5395cc25b8bf53bca71e972df1c9aa962a",
+    "merged_at": "2026-07-12T13:12:49Z",
+    "path": "tokio/src/io/stdout.rs",
+    "pr_body_sha256": "38d078d2963c7c51f4c83dac90c8b477dc1fabd3bbe289ac917f4af44bbce23d",
+    "diff_sha256": "20038b4784a7b83c064b0ebb281b5921b6bd09a7f8bc4316c5a01a4e41e44b5b"
+  }
+}
