@@ -1,0 +1,258 @@
+{
+  "checked_at": "2026-12-06T04:38:34.093869+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--882",
+  "source_discovery_commit": "b4fafc3b18e91fcb7b8d9258bc53713d7153f06a",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The timeout stack in MySqlConnector 0.69.9 runs from async reader execution through result-set header processing to a socket read. The application used the 30-second default command timeout. The reporter later clarified that the application stopped responding before the database errors appeared, and that the symptoms seemed to disappear after application threading changes. The request-rate chart crosses 6,000 requests per minute. The report supplies no matching per-command duration, thread-pool counters or database response-time distribution. The initial application stall remains unexplained.",
+    "zh-CN": "MySqlConnector 0.69.9 的异步命令在读取结果集头时超时，异常栈一直到套接字读取。应用使用默认的 30 秒命令超时。据报告者后续说明，应用先失去响应，随后出现数据库错误。调整应用中的线程处理后，症状似乎消失。请求量图显示负载曾超过每分钟 6,000 次，无法将该时刻与具体超时对齐。上游缺少逐命令耗时、线程池计数和数据库响应时间分布，应用最初为何停顿仍待确认。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/882",
+  "source_issue_body_sha256": "e8a75388f68680029208a26a24633428b6dc58d7cd10a0a4d26239544546eb6a",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-01-25T06:53:37Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The public exception stack and release source locate the observed wait. The reporter supplied the chronology and a qualitative outcome after application changes.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/Core/ResultSet.cs#L43-L53",
+      "file_sha256": "a5474b179e830131ad714f7746a682de0850ba1ae21045cebf95b0e8c9b836d1",
+      "scope": "Result-set header processing waits for a reply before inspecting its header."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/Core/ServerSession.cs#L759-L767",
+      "file_sha256": "5ac2bca9c6b6e98eb23176812bbd2fc6f7fcd086e90a4c005f16603c299c2b1c",
+      "scope": "Receiving a reply starts a payload read on the active session."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/Core/ServerSession.cs#L786-L801",
+      "file_sha256": "5ac2bca9c6b6e98eb23176812bbd2fc6f7fcd086e90a4c005f16603c299c2b1c",
+      "scope": "The client awaits the payload read and handles a command timeout on this path."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/Protocol/Serialization/BufferedByteReader.cs#L32-L37",
+      "file_sha256": "dfa5bd1567fe6a6c341ba34f97a781ea01f7ca8107909bdf90ef93d7e5579a2e",
+      "scope": "The buffered reader awaits bytes from the underlying handler."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/MySql.Data.MySqlClient/MySqlCommand.cs#L168-L172",
+      "file_sha256": "62270db67932e84e13a84a244e82168d15d44acc4b7254a3fbffe5bdbfd9eccc",
+      "scope": "An unset per-command override uses the connection default."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnectionStringBuilder.cs#L649-L651",
+      "file_sha256": "ef5246e3a6990149764ff970004fb5bc5c62ddb87c96c904ec566e68abe75f12",
+      "scope": "The tagged client specifies a 30-second default command timeout."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 0.69.9 with .NET Core 2.2 and Aurora MySQL",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882",
+          "sample_kind": "Reported application and deployment",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connector_version": "0.69.9",
+          "application_runtime": ".NET Core 2.2",
+          "database_writers": 1,
+          "database_readers": 3,
+          "additional_applications_using_database": 6
+        },
+        {
+          "id": 2,
+          "source": "https://user-images.githubusercontent.com/204297/91858986-45b87500-ec40-11ea-904b-a407a35a30f2.png",
+          "sample_kind": "Application request rate in the report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "plotted_rate_exceeds_requests_per_minute": 6000,
+          "coincidence_with_timeout_verified": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882",
+          "sample_kind": "Command timeout, selected client and framework frames",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException",
+            "System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.GetResult",
+            "MySqlConnector.Protocol.Serialization.BufferedByteReader.ReadBytesAsync",
+            "MySqlConnector.Core.ServerSession.ReceiveReplyAsyncAwaited",
+            "MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync",
+            "MySql.Data.MySqlClient.MySqlDataReader.ActivateResultSet",
+            "MySql.Data.MySqlClient.MySqlDataReader.CreateAsync",
+            "MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync",
+            "MySql.Data.MySqlClient.MySqlCommand.ExecuteDbDataReaderAsync"
+          ],
+          "operation": "asynchronous reader execution",
+          "observed_stage": "receiving the result-set header"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-685912696",
+          "sample_kind": "Default command deadline identified by maintainer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_timeout_seconds": 30
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-685926630",
+          "sample_kind": "Reporter confirmed timeout configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_command_timeout_unchanged": true,
+          "observed_individual_duration_supplied": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-686405358",
+          "sample_kind": "Later log after connection lifetime change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "connection_lifetime_setting_seconds": 600,
+          "header_bytes_expected": 4,
+          "header_bytes_received": 0,
+          "same_command_as_original_established": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-686590167",
+          "sample_kind": "Reporter described concurrent symptoms",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_unresponsive": true,
+          "connections_increased": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-687774914",
+          "sample_kind": "Thread pool starvation proposed in discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "proposed": true,
+          "confirmed_by_thread_pool_trace": false
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-695210537",
+          "sample_kind": "Reporter described order of symptoms",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_became_unresponsive_before_database_errors": true
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-695210537",
+          "sample_kind": "Reporter follow-up after application threading changes",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "symptoms_reportedly_subsided": true,
+          "specific_change_identified": false,
+          "post_change_timings_supplied": false
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/Core/ResultSet.cs#L43-L53",
+          "sample_kind": "Connector 0.69.9 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Result-set header processing waits for a reply before inspecting its header."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/Core/ServerSession.cs#L759-L767",
+          "sample_kind": "Connector 0.69.9 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Receiving a reply starts a payload read on the active session."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/Core/ServerSession.cs#L786-L801",
+          "sample_kind": "Connector 0.69.9 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The client awaits the payload read and handles a command timeout on this path."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/Protocol/Serialization/BufferedByteReader.cs#L32-L37",
+          "sample_kind": "Connector 0.69.9 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The buffered reader awaits bytes from the underlying handler."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/MySql.Data.MySqlClient/MySqlCommand.cs#L168-L172",
+          "sample_kind": "Connector 0.69.9 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An unset per-command override uses the connection default."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/186196b705b05eab585f0c964bf8ea3d9bac9b47/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnectionStringBuilder.cs#L649-L651",
+          "sample_kind": "Connector 0.69.9 source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The tagged client specifies a 30-second default command timeout."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Only the configured deadline is known. The later short-read log has no correlation ID linking it to the original command. The suggested thread pool starvation and the initial cause of the stall remain unverified.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-685912696": "f5d3f4a2785a0f312a3c1f4e5130cded9f258937e38f201c1a4e7e335f1aa5ea",
+    "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-685926630": "9c90286d79b9da8dfed71d19fda74048c824e4406dffad22ca432199af5f0fc8",
+    "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-686405358": "ee6b9f6ce524f1939de5e5228071b4718e18e5dc3be5e3cdaa27e39c1b052fc2",
+    "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-686590167": "e1d6bde424ac8ecba8c328161504e226145c35b487a83f39b8c01c866f30e8c7",
+    "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-687774914": "7fe231f669c62262b253ff84f2f3211088c97e47af7de80d5141599ea95e13c3",
+    "https://github.com/mysql-net/MySqlConnector/issues/882#issuecomment-695210537": "ee0ee05168bf9b41c638c211e063f822ba0ae1dfe8a16a687c786bf98b360524"
+  },
+  "discussion_coverage": {
+    "captured_comments": 7,
+    "upstream_comment_count": 7
+  },
+  "source_versions": {
+    "0.69.9": "186196b705b05eab585f0c964bf8ea3d9bac9b47"
+  },
+  "upstream_attachment": {
+    "url": "https://user-images.githubusercontent.com/204297/91858986-45b87500-ec40-11ea-904b-a407a35a30f2.png",
+    "sha256": "8cf45b5dff6c86de60cf0dc1275eb4f8f429adec3efa98cceea596a503370a64",
+    "width_pixels": 1564,
+    "height_pixels": 597,
+    "media_type": "image/png",
+    "transcription_scope": "The plotted application workload crosses the 6.00k gridline. The reporter describes the unit as requests per minute."
+  }
+}
