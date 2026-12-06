@@ -1,0 +1,178 @@
+{
+  "checked_at": "2026-12-06T03:15:20.039667+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--2777",
+  "source_discovery_commit": "896ca113ddce07c0563881776825d51ff09916d4",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The two production exceptions from client 2.7.4.20928 show different wait stages with the same 10,000 ms client timeout. SET timed out in the synchronous result wait. EXEC was still in the send backlog when its deadline expired. Both snapshots show zero awaiting write and zero sent awaiting response. The next-command fields name UNWATCH and MULTI respectively. The client samples the head command and the bridge counters separately while formatting an exception. No request timeline or server timings establish a common cause.",
+    "zh-CN": "2.7.4.20928 版客户端报告了两条生产异常，超时阈值均为 10,000 毫秒。SET 在同步等待结果时超时，EXEC 在待写队列中超时，尚未发出。两条记录中的待写数和已发送待响应数都是 0，队首命令分别显示为 UNWATCH 和 MULTI。客户端生成异常信息时先读取队首，再单独读取队列计数。这些快照无法还原等待期间的队列状态。上游未提供请求时间线或服务端耗时，两条异常的底层原因仍待证。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/2777",
+  "source_issue_body_sha256": "96c766d422775cda50b036ba422173ca858f7bd3a8e854546cfd3ffcd3adaaf5",
+  "upstream_state": "open",
+  "upstream_updated_at": "2024-08-22T17:25:47Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The two diagnostic messages and matching tagged code identify distinct client timeout stages.",
+  "source_lines": [
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2079-L2095",
+      "file_sha256": "5ba1ecc6a2197193ec944ac6db9e4273eb055854fa50448c6c9ebfbe07f12475",
+      "scope": "The synchronous client waits for a result notification after it submits a message to the bridge."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ExceptionFactory.cs#L247-L250",
+      "file_sha256": "26a6e122e6999d6595d42c1a0ebdb17b49998f66e835449913428d363763cad9",
+      "scope": "The generic command timeout text prints the client timeout setting."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ExceptionFactory.cs#L220-L225",
+      "file_sha256": "26a6e122e6999d6595d42c1a0ebdb17b49998f66e835449913428d363763cad9",
+      "scope": "The explicit backlog timeout message identifies a command that expired before being written."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ExceptionFactory.cs#L318-L328",
+      "file_sha256": "26a6e122e6999d6595d42c1a0ebdb17b49998f66e835449913428d363763cad9",
+      "scope": "The exception builder first reads the head message and then separately requests bridge status."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ExceptionFactory.cs#L337-L343",
+      "file_sha256": "26a6e122e6999d6595d42c1a0ebdb17b49998f66e835449913428d363763cad9",
+      "scope": "Queue fields and writer states come from the bridge status snapshot."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/PhysicalConnection.cs#L1709-L1714",
+      "file_sha256": "e16e3e3f44fa556499a1000819995cc80aeb9f66282dc33759313f74640f40f1",
+      "scope": "The next field peeks at the head of the written-messages queue."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis build 2.7.4.20928, checked against the 2.7.4 source tag",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2777",
+          "sample_kind": "SET client timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "command": "SET",
+          "timeout_limit_ms": 10000,
+          "client_stage": "synchronous result wait"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2777",
+          "sample_kind": "SET exception snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "next_command": "UNWATCH",
+          "awaiting_write": 0,
+          "sent_awaiting_response": 0,
+          "backlog_writer": "SpinningDown",
+          "writer": "Idle"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2777",
+          "sample_kind": "EXEC client timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "command": "EXEC",
+          "timeout_limit_ms": 10000,
+          "client_stage": "backlog before write"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/2777",
+          "sample_kind": "EXEC exception snapshot",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "next_command": "MULTI",
+          "awaiting_write": 0,
+          "sent_awaiting_response": 0,
+          "backlog_writer": "WritingMessage",
+          "writer": "Flushed"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ConnectionMultiplexer.cs#L2079-L2095",
+          "sample_kind": "Synchronous result wait",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "waits_for_result_notification": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ExceptionFactory.cs#L247-L250",
+          "sample_kind": "Generic timeout display",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "prints_configured_timeout": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ExceptionFactory.cs#L220-L225",
+          "sample_kind": "Explicit send-backlog timeout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "before_write": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ExceptionFactory.cs#L318-L328",
+          "sample_kind": "Diagnostic collection order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reads_head_before_bridge_status": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/ExceptionFactory.cs#L337-L343",
+          "sample_kind": "Queue snapshot fields",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "write_queue_field": "qu",
+          "response_queue_field": "qs"
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/c05179fd542d120650239bda8bd151f4da753115/src/StackExchange.Redis/PhysicalConnection.cs#L1709-L1714",
+          "sample_kind": "Head message meaning",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "head_of_written_awaiting_response": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 10,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The thresholds are client settings. The snapshots provide neither server command execution durations nor a timestamped transaction history. No conclusion about a shared cause or server-side execution of SET follows from the available evidence.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "2.7.4": "c05179fd542d120650239bda8bd151f4da753115"
+  }
+}
