@@ -1,0 +1,161 @@
+{
+  "checked_at": "2026-12-06T01:51:33.721947+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--3383",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "After a missed Sentinel notification, READONLY replies left the client routing writes to the former primary until its periodic role check. The upstream log counted 3,728 refusals. The last came 57.87 seconds after the role change. With a five-second check interval that delay was about 2.9 seconds. With the notification delivered, the client changed routes after 0.06 seconds. By the closing commit the client marks the former primary as a replica on READONLY and consults Sentinel on the next heartbeat. The original workload has no published post-fix timing.",
+    "zh-CN": "客户端错过 Sentinel 的切换通知后，收到 READONLY 也未更新节点角色，直到周期检查才改写路由。上游日志记录了 3,728 次写入被拒，最后一次距角色切换 57.87 秒。检查周期调为 5 秒时，该间隔约为 2.9 秒。正常收到通知时，客户端在切换后 0.06 秒更新路由。关闭条目时的版本在收到 READONLY 时将原主节点标为副本，并在下一次心跳向 Sentinel 查询。上游未公布原负载修复后的耗时。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/3383",
+  "source_issue_body_sha256": "30317a0c4733a8c35390edc389d95cc98b8e4543e6df2afdad7bf86b36430ff6",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-02T13:05:52Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The observed routing interval, role-check comparison and merged response path identify delayed role discovery.",
+  "source_lines": [
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/510f791e70158665d7e8207c84d32d0a2b2a2792/src/StackExchange.Redis/ResultProcessor.cs#L301-L315",
+      "file_sha256": "4d54889ba0fc22485a79e571e2113d51b863fd6ff3fb0cd1941a146220d5a649",
+      "scope": "In the reported build the error-kind switch reaches the general error path without a READONLY role update."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/e6807a22cd7270dae7fe78ead0b4b58bec6b0cce/src/StackExchange.Redis/ResultProcessor.cs#L313-L321",
+      "file_sha256": "26e81faaf4e7c7a55ae20999c9065e6be3ec9096de9e9624a0bad567dcf75e15",
+      "scope": "Sentinel-aware role correction was already present in the parent of the issue-closing change."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/6f47bde7c742eff844ca042bfbe6bd570f50863d/docs/Configuration.md#L98-L101",
+      "file_sha256": "dfdca87d8e5a581d57e0878f2c710f291532e1387a3635e37a1739798a3b30a6",
+      "scope": "The default interval between replication-role checks is 60 seconds."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/6f47bde7c742eff844ca042bfbe6bd570f50863d/src/StackExchange.Redis/ResultProcessor.cs#L313-L329",
+      "file_sha256": "8851d366c51efc0448ea23d0bcc91330fb89693e0714d098251a5c5f8896d81f",
+      "scope": "A READONLY response from a node treated as primary now signals a stale role. Sentinel-managed clients mark the endpoint as a replica."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/6f47bde7c742eff844ca042bfbe6bd570f50863d/docs/Configuration.md#L48-L50",
+      "file_sha256": "dfdca87d8e5a581d57e0878f2c710f291532e1387a3635e37a1739798a3b30a6",
+      "scope": "Sentinel-managed clients ask Sentinel on the heartbeat following the role correction."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis with a Sentinel-managed Redis connection",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/3383",
+          "sample_kind": "Write refusals during the reported role change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "writes_refused": 3728,
+          "first_refusal_s": 2.34,
+          "last_refusal_s": 60.2,
+          "role_change_to_last_refusal_s": 57.87
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/3383",
+          "sample_kind": "Shorter role-check interval comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "config_check_seconds": 5,
+          "approx_role_change_to_last_refusal_s": 2.9
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/3383",
+          "sample_kind": "Delivered Sentinel notification comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "role_change_to_client_move_s": 0.06
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/510f791e70158665d7e8207c84d32d0a2b2a2792/src/StackExchange.Redis/ResultProcessor.cs#L301-L315",
+          "sample_kind": "Reported client version",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "role_update_on_readonly": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/e6807a22cd7270dae7fe78ead0b4b58bec6b0cce/src/StackExchange.Redis/ResultProcessor.cs#L313-L321",
+          "sample_kind": "Parent of issue-closing commit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sentinel_managed_role_update_present": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/6f47bde7c742eff844ca042bfbe6bd570f50863d/docs/Configuration.md#L98-L101",
+          "sample_kind": "Documented periodic role check",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_seconds": 60
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/6f47bde7c742eff844ca042bfbe6bd570f50863d/src/StackExchange.Redis/ResultProcessor.cs#L313-L329",
+          "sample_kind": "Merged READONLY handling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "sentinel_managed_marks_former_primary_as_replica": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/6f47bde7c742eff844ca042bfbe6bd570f50863d/docs/Configuration.md#L48-L50",
+          "sample_kind": "Sentinel route refresh",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lookup": "next heartbeat"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/3383#issuecomment-7323929175",
+          "sample_kind": "Follow-up validation in a separate in-process test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "refused_command_retried": false,
+          "post_fix_original_workload_duration_reported": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 9,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Timing endpoints differ between comparisons. The original workload was not timed again after the fix.",
+  "upstream_comment_sha256": {
+    "https://github.com/seredis/StackExchange.Redis/issues/3383#issuecomment-7323929175": "2719b5025cf3a58a2e646294b4a401ff3b5320a618968bc3e396c1fd6ee79553"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "parent of closing change": "e6807a22cd7270dae7fe78ead0b4b58bec6b0cce",
+    "closing change": "6f47bde7c742eff844ca042bfbe6bd570f50863d",
+    "reported client 3.4.35": "510f791e70158665d7e8207c84d32d0a2b2a2792"
+  },
+  "upstream_closing_commit": "https://github.com/seredis/StackExchange.Redis/commit/6f47bde7c742eff844ca042bfbe6bd570f50863d"
+}
