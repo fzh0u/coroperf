@@ -1,0 +1,606 @@
+{
+  "checked_at": "2026-12-06T09:33:42.199965+00:00",
+  "discovery_issue_id": "magicstack--asyncpg--1092",
+  "source_discovery_commit": "70e1f8d302908844f66e02c4de26405dff3ca8c1",
+  "local_application_execution": false,
+  "summary": {
+    "en": "While the producer launched up to 25,000 worker tasks, it timed a separate 1 ms sleep on the same loop. The 13 printed waits with asyncio debug enabled lasted 62.6–487.3 ms. Three printed waits without debug lasted 86.7–172.5 ms. Only waits above 50 ms were logged. The reporter still observed the issue with a 100-connection pool. When they kept the total asyncio task count below 500, their asyncpg tests stopped showing the delay. This identifies high task concurrency as the cause in the posted example. The separate low-load ORM symptom has no diagnosis here.",
+    "zh-CN": "程序在同一事件循环中陆续创建最多 25,000 个工作任务，同时测量主任务请求休眠 1 毫秒后多久恢复。开启 asyncio 调试时，日志列出的 13 次等待为 62.6 至 487.3 毫秒，关闭调试时列出的 3 次为 86.7 至 172.5 毫秒。程序只打印超过 50 毫秒的样本。将连接池扩大到 100 个连接后仍有延迟，报告者把 asyncio 任务总数限制在 500 以下后，asyncpg 测试中未再观察到该现象。该对照将示例中的定时器延迟定位到并发任务过多。另一个低负载 ORM 问题的原因仍待核实。"
+  },
+  "issue": "https://github.com/MagicStack/asyncpg/issues/1092",
+  "source_issue_body_sha256": "60d6abcdb937e290525f87ac0767685e457d4ddd6d7fdbb1dbf4f62710faa098",
+  "upstream_state": "open",
+  "upstream_updated_at": "2023-10-18T13:39:30Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The independent timer measurements, mixed slow callbacks and the reporter’s concurrency control identify event-loop delay under high task load in this example. Pool enlargement alone did not clear it.",
+  "source_lines": [
+    {
+      "url": "MagicStack/asyncpg/blob/9a12d149a8ff5f1a0d252a70a7015dc2876c0148/asyncpg/pool.py#L1019-L1023",
+      "file_sha256": "37c4d95bc9107c319d67b16b00e383d608f865171b623d002b80292208f237d4",
+      "scope": "The default minimum and maximum pool sizes in 0.28.0 are both ten."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/9a12d149a8ff5f1a0d252a70a7015dc2876c0148/asyncpg/pool.py#L414-L418",
+      "file_sha256": "37c4d95bc9107c319d67b16b00e383d608f865171b623d002b80292208f237d4",
+      "scope": "The pool uses an asyncio queue for idle connection holders."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/9a12d149a8ff5f1a0d252a70a7015dc2876c0148/asyncpg/pool.py#L826-L832",
+      "file_sha256": "37c4d95bc9107c319d67b16b00e383d608f865171b623d002b80292208f237d4",
+      "scope": "Pool checkout awaits a holder from this queue."
+    },
+    {
+      "url": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/queues.py#L162-L168",
+      "file_sha256": "c87bb5f2b9af15eea10a8968cb9be123fb8aa61a031584a87d58d304b49be5bd",
+      "scope": "An empty standard asyncio queue suspends the requesting coroutine on a future."
+    },
+    {
+      "url": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/tasks.py#L647-L654",
+      "file_sha256": "d309f59b15566a82bb8c500e22b9e5d5fbd1cb93111e626c010a36a7593b7d24",
+      "scope": "A positive sleep schedules a callback to complete a future and awaits that future."
+    },
+    {
+      "url": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/base_events.py#L1872-L1880",
+      "file_sha256": "70e50fca7688f9304bc28ed7e9f5bcabd2a9d18108decdb02ef91b6f19ec480e",
+      "scope": "The CPython event loop moves due timer callbacks onto the ready queue."
+    },
+    {
+      "url": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/base_events.py#L1882-L1892",
+      "file_sha256": "70e50fca7688f9304bc28ed7e9f5bcabd2a9d18108decdb02ef91b6f19ec480e",
+      "scope": "The loop consumes the ready callbacks in order, taking their count at the start of this stage."
+    },
+    {
+      "url": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/base_events.py#L1893-L1902",
+      "file_sha256": "70e50fca7688f9304bc28ed7e9f5bcabd2a9d18108decdb02ef91b6f19ec480e",
+      "scope": "Debug mode measures a handle invocation and reports elapsed time when it reaches the threshold."
+    },
+    {
+      "url": "MagicStack/asyncpg/blob/9a12d149a8ff5f1a0d252a70a7015dc2876c0148/asyncpg/protocol/protocol.pyx#L776-L777",
+      "file_sha256": "54d16cefd2c2ea236c0f8e3943682ebc5e52a2f8356592e4cfd7b36f61ecb470",
+      "scope": "asyncpg completes the simple-query future when it receives the result."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "asyncpg 0.28.0, PostgreSQL 14.7, CPython 3.9.16 on Ubuntu with a separate 3.10.11 report",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Reported configuration and task creation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "asyncpg": "0.28.0",
+          "postgresql": "14.7",
+          "python": "3.9.16",
+          "also_reported_on_python": "3.10.11",
+          "event_loops_reported": [
+            "asyncio",
+            "uvloop"
+          ],
+          "planned_worker_tasks": 25000,
+          "planned_transactions_per_worker": 10,
+          "original_script_overrides_pool_sizes": false,
+          "measurement_clock": "time.time",
+          "requested_sleep_ms": 1,
+          "print_only_if_above_ms": 50
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092#issuecomment-1766983646",
+          "sample_kind": "Timer scope",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "database_operations_inside_timed_interval": 0,
+          "probe_task_separate_from_workers": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-1",
+          "frames": [
+            "main"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 61,
+          "reported_location_line": 42
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 3851,
+          "elapsed_ms": 62.56461143493652,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-9969",
+          "frames": [
+            "main.<locals>.go"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 95,
+          "reported_location_line": 35
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 4921,
+          "elapsed_ms": 96.0381031036377,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "_SelectorSocketTransport._read_ready"
+          ],
+          "callback_kind": "Handle",
+          "reported_callback_ms": 126
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 5990,
+          "elapsed_ms": 128.0958652496338,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-1",
+          "frames": [
+            "main"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 138,
+          "reported_location_line": 42
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 7064,
+          "elapsed_ms": 139.1909122467041,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-1",
+          "frames": [
+            "main"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 166,
+          "reported_location_line": 42
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 8125,
+          "elapsed_ms": 167.76275634765625,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "_SelectorSocketTransport._read_ready"
+          ],
+          "callback_kind": "Handle",
+          "reported_callback_ms": 193
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 9282,
+          "elapsed_ms": 194.34309005737305,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-21463",
+          "frames": [
+            "main.<locals>.go"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 232,
+          "reported_location_line": 35
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 10635,
+          "elapsed_ms": 232.7420711517334,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "_SelectorSocketTransport._read_ready"
+          ],
+          "callback_kind": "Handle",
+          "reported_callback_ms": 256
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 12092,
+          "elapsed_ms": 257.3966979980469,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-27750",
+          "frames": [
+            "PoolConnectionHolder.release"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 292,
+          "reported_location_line": 198
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 13746,
+          "elapsed_ms": 293.03622245788574,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-31496",
+          "frames": [
+            "main.<locals>.go"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 321,
+          "reported_location_line": 35
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 15671,
+          "elapsed_ms": 321.78592681884766,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-1",
+          "frames": [
+            "main"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 375,
+          "reported_location_line": 42
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 17901,
+          "elapsed_ms": 376.0251998901367,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 25,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-21270",
+          "frames": [
+            "main.<locals>.go"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 418,
+          "reported_location_line": 37
+        },
+        {
+          "id": 26,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 20313,
+          "elapsed_ms": 418.8547134399414,
+          "printed_unit_suffix": "ms",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 27,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Asyncio debug callback",
+          "capture_reason": "sample",
+          "coroutine_id": "Task-46404",
+          "frames": [
+            "PoolConnectionHolder.release"
+          ],
+          "callback_kind": "Task",
+          "reported_callback_ms": 486,
+          "reported_location_line": 198
+        },
+        {
+          "id": 28,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug enabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 23108,
+          "elapsed_ms": 487.2567653656006,
+          "printed_unit_suffix": "m",
+          "unit_from_script": "milliseconds"
+        },
+        {
+          "id": 29,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug disabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 11807,
+          "elapsed_ms": 86.72428131103516
+        },
+        {
+          "id": 30,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug disabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 16438,
+          "elapsed_ms": 117.77758598327637
+        },
+        {
+          "id": 31,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "Timer probe with debug disabled",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "producer_loop_index": 21042,
+          "elapsed_ms": 172.47319221496582
+        },
+        {
+          "id": 32,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092",
+          "sample_kind": "One instrumented simple-query result callback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_total_ms": 151,
+          "reported_set_result_call_ms": 150,
+          "causal_breakdown_within_call_available": false
+        },
+        {
+          "id": 33,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092#issuecomment-1766688556",
+          "sample_kind": "Larger pool control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "min_size": 100,
+          "max_size": 100,
+          "delay_still_observed": true,
+          "per_run_timer_samples_provided": false
+        },
+        {
+          "id": 34,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092#issuecomment-1767176136",
+          "sample_kind": "Maintainer interpretation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "affected_interval": "rescheduling the timer probe under high task concurrency"
+        },
+        {
+          "id": 35,
+          "source": "https://github.com/MagicStack/asyncpg/issues/1092#issuecomment-1768480077",
+          "sample_kind": "Reporter concurrency control",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "criterion": "len(asyncio.all_tasks())",
+          "strict_upper_bound": 500,
+          "timer_problem_reproduced_in_reporter_asyncpg_tests": false,
+          "matched_post_control_timer_series": null,
+          "separate_low_load_orm_issue": true
+        },
+        {
+          "id": 36,
+          "source": "MagicStack/asyncpg/blob/9a12d149a8ff5f1a0d252a70a7015dc2876c0148/asyncpg/pool.py#L1019-L1023",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The default minimum and maximum pool sizes in 0.28.0 are both ten."
+        },
+        {
+          "id": 37,
+          "source": "MagicStack/asyncpg/blob/9a12d149a8ff5f1a0d252a70a7015dc2876c0148/asyncpg/pool.py#L414-L418",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pool uses an asyncio queue for idle connection holders."
+        },
+        {
+          "id": 38,
+          "source": "MagicStack/asyncpg/blob/9a12d149a8ff5f1a0d252a70a7015dc2876c0148/asyncpg/pool.py#L826-L832",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Pool checkout awaits a holder from this queue."
+        },
+        {
+          "id": 39,
+          "source": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/queues.py#L162-L168",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "An empty standard asyncio queue suspends the requesting coroutine on a future."
+        },
+        {
+          "id": 40,
+          "source": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/tasks.py#L647-L654",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A positive sleep schedules a callback to complete a future and awaits that future."
+        },
+        {
+          "id": 41,
+          "source": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/base_events.py#L1872-L1880",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The CPython event loop moves due timer callbacks onto the ready queue."
+        },
+        {
+          "id": 42,
+          "source": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/base_events.py#L1882-L1892",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The loop consumes the ready callbacks in order, taking their count at the start of this stage."
+        },
+        {
+          "id": 43,
+          "source": "python/cpython/blob/595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422/Lib/asyncio/base_events.py#L1893-L1902",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Debug mode measures a handle invocation and reports elapsed time when it reaches the threshold."
+        },
+        {
+          "id": 44,
+          "source": "MagicStack/asyncpg/blob/9a12d149a8ff5f1a0d252a70a7015dc2876c0148/asyncpg/protocol/protocol.pyx#L776-L777",
+          "sample_kind": "Tagged implementation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "asyncpg completes the simple-query future when it receives the result."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 44,
+      "attributed_observations": 10,
+      "instances": 7,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The log is thresholded and gives neither latency percentiles nor simultaneous ready-task counts. One timer line ends in m and is interpreted in milliseconds from the print statement. Debug timing is elapsed wall time for each handle. It does not assign CPU cost to the displayed coroutine line, GC, or an asyncpg function. No matched post-control timing series or local workload run is available. Upstream remains open.",
+  "upstream_comment_sha256": {
+    "https://github.com/MagicStack/asyncpg/issues/1092#issuecomment-1766688556": "e09f27d8e612db07463862e11d743019f9f68fcc112f3113a18e4f9539f0c36d",
+    "https://github.com/MagicStack/asyncpg/issues/1092#issuecomment-1766983646": "85d84c18741322c0bedfd102f1ea5d1d9ee7be1783bc04e9e1274853b9eb4cd5",
+    "https://github.com/MagicStack/asyncpg/issues/1092#issuecomment-1767176136": "49e7ec132d872dc68d5084e9fc83b7d0a23aa0efea09b5ddc0ba8dfd1c282d49",
+    "https://github.com/MagicStack/asyncpg/issues/1092#issuecomment-1768480077": "ebabc48af24d25dd0f615ba9ef7be3a88302bf6ef6ca688313338896a989f3eb"
+  },
+  "discussion_coverage": {
+    "captured_comments": 10,
+    "upstream_comment_count": 10
+  },
+  "source_versions": {
+    "asyncpg v0.28.0": "9a12d149a8ff5f1a0d252a70a7015dc2876c0148",
+    "CPython v3.9.16": "595f9ccb0c059f2fb5bf13643bfc0cdd5b55a422"
+  }
+}
