@@ -1,0 +1,264 @@
+{
+  "checked_at": "2026-12-06T06:55:11.487692+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--449",
+  "source_discovery_commit": "b7fcbad1c2d3fec64b41ec20ec8541ca796212eb",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter observed Windows TCP name lookups completing in order. In the non-WinRT implementation at the time, async_resolve posted each lookup to a private scheduler. One lazily created worker ran blocking getaddrinfo calls for that resolver service before posting results back to the main scheduler. A slow lookup could therefore delay the next one while the caller remained free. Asio 1.36.0 documents a configurable resolver thread count. The default still creates at most one worker on first use. The issue is open, with no per-query timings or before/after benchmark.",
+    "zh-CN": "报告者观察到 Windows 上的异步 TCP 名称查询串行完成。报告同期的非 WinRT 实现会把查询提交给解析服务的专用队列，由一条按需创建的后台线程执行阻塞式 getaddrinfo，再把结果交回主调度器。因此调用方可以继续工作，但同一服务的后一项查询仍须等前一项返回。Asio 1.36.0 支持配置解析线程数，默认仍在首次查询时最多创建一条线程。上游条目仍开放，未提供逐次查询耗时或调整前后的性能对照。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/449",
+  "source_issue_body_sha256": "6abe131d8dc240947921a5679f94dc7bc78fbbb3e32ec11686e20134d33c0573",
+  "upstream_state": "open",
+  "upstream_updated_at": "2022-08-16T09:51:12Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported serialization matches the service’s single-worker ownership, asynchronous submission, synchronous lookup and completion handoff. The later release documentation and source independently establish its configurable worker count.",
+  "source_lines": [
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/ip/basic_resolver.hpp#L1013-L1023",
+      "file_sha256": "47ac7d46e13f51c9ecc88785b95e2225dacfb8c39df3678b5fdab35220c831a3",
+      "scope": "The historical non-WinRT resolver selects the normal protocol-specific service."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/resolver_service.hpp#L87-L103",
+      "file_sha256": "1ab6b17654b549723c5279726eedf48bd5ea0b7d2840e023d468053edede18a2",
+      "scope": "The TCP resolver hands the query operation to its lookup service."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/resolver_service_base.hpp#L123-L132",
+      "file_sha256": "4b665269ab3dbb1179423387e85f14a67dfd19659b999bba9e2ee6ec45db8d62",
+      "scope": "The service owns a private lookup scheduler and a single worker-thread pointer."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/resolver_service_base.ipp#L44-L50",
+      "file_sha256": "f4b0801c298637703655ad76a39c0f515024016f5602868d6fba0bb0c9fb5204",
+      "scope": "The historical resolver service starts with no background thread."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/resolver_service_base.ipp#L129-L137",
+      "file_sha256": "f4b0801c298637703655ad76a39c0f515024016f5602868d6fba0bb0c9fb5204",
+      "scope": "Submitting an asynchronous query posts it to the private work scheduler."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/resolver_service_base.ipp#L145-L153",
+      "file_sha256": "f4b0801c298637703655ad76a39c0f515024016f5602868d6fba0bb0c9fb5204",
+      "scope": "The first submission creates the worker under a lock. Further submissions reuse it."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/resolver_service_base.ipp#L33-L38",
+      "file_sha256": "f4b0801c298637703655ad76a39c0f515024016f5602868d6fba0bb0c9fb5204",
+      "scope": "The worker runs the private scheduler."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/resolve_query_op.hpp#L84-L97",
+      "file_sha256": "429a1b212253d8549a3384d4c71670a29f3fa6a6041715ba63324159378c1946",
+      "scope": "The worker performs the blocking name lookup and then posts the result back to the main scheduler."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/socket_ops.ipp#L3380-L3391",
+      "file_sha256": "af923f39da1b8ca32d3690523a6aefd73bc4e9f0024383e7c6f9b4e4edd5e3d9",
+      "scope": "The background resolver calls the address lookup synchronously on the worker thread."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/231cb29bab30f82712fcd54faaea42424cc6e710/asio/include/asio/detail/impl/resolver_service_base.ipp#L28-L31",
+      "file_sha256": "17cb220b195f2981e6bd074bee3eaf98fa8824da7ba842c61c699f055ec7fdc0",
+      "scope": "Asio 1.36.0 obtains a resolver thread pool from the execution context."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/231cb29bab30f82712fcd54faaea42424cc6e710/asio/include/asio/detail/impl/resolver_thread_pool.ipp#L47-L61",
+      "file_sha256": "350cd871fe6c037e9c1a112ef0cbaed4bd4025fc3e3b321f4cb8736f9d6af8e8",
+      "scope": "A positive configured count starts the selected workers. The default selects one worker for lazy startup."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/231cb29bab30f82712fcd54faaea42424cc6e710/asio/include/asio/detail/impl/resolver_thread_pool.ipp#L111-L117",
+      "file_sha256": "350cd871fe6c037e9c1a112ef0cbaed4bd4025fc3e3b321f4cb8736f9d6af8e8",
+      "scope": "The later implementation creates the configured number of worker threads."
+    },
+    {
+      "url": "chriskohlhoff/asio/blob/231cb29bab30f82712fcd54faaea42424cc6e710/asio/src/doc/overview/configuration.qbk#L179-L190",
+      "file_sha256": "8be13ba4dbbcb8a921377b9bd7d488224e92e3c0a9465190718dc376dc9c2322",
+      "scope": "The 1.36.0 documentation confirms that zero means at most one thread on first use and a positive count starts the specified workers at resolver construction."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Windows TCP lookup using Asio’s non-WinRT resolver, historical master as of 2020-01-04 compared with tagged Asio 1.36.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/449",
+          "sample_kind": "Original observation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "platform": "Windows",
+          "operation": "TCP async_resolve",
+          "lookups_reported_serial": true,
+          "exact_library_revision_provided": false,
+          "lookup_elapsed_times_provided": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/issues/449",
+          "sample_kind": "Reporter’s platform coverage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "native_linux_test_reported_by_original_author": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/chriskohlhoff/asio/issues/449#issuecomment-1061368324",
+          "sample_kind": "Separate implementation discussed upstream",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tested_platform": "Windows 10",
+          "native_alternative": "GetAddrInfoExW",
+          "same_workload_speedup_reported": false,
+          "part_of_upstream_asio_fix": false
+        },
+        {
+          "id": 4,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/ip/basic_resolver.hpp#L1013-L1023",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The historical non-WinRT resolver selects the normal protocol-specific service."
+        },
+        {
+          "id": 5,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/resolver_service.hpp#L87-L103",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The TCP resolver hands the query operation to its lookup service."
+        },
+        {
+          "id": 6,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/resolver_service_base.hpp#L123-L132",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The service owns a private lookup scheduler and a single worker-thread pointer."
+        },
+        {
+          "id": 7,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/resolver_service_base.ipp#L44-L50",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The historical resolver service starts with no background thread."
+        },
+        {
+          "id": 8,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/resolver_service_base.ipp#L129-L137",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Submitting an asynchronous query posts it to the private work scheduler."
+        },
+        {
+          "id": 9,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/resolver_service_base.ipp#L145-L153",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The first submission creates the worker under a lock. Further submissions reuse it."
+        },
+        {
+          "id": 10,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/resolver_service_base.ipp#L33-L38",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker runs the private scheduler."
+        },
+        {
+          "id": 11,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/resolve_query_op.hpp#L84-L97",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker performs the blocking name lookup and then posts the result back to the main scheduler."
+        },
+        {
+          "id": 12,
+          "source": "chriskohlhoff/asio/blob/a304654bc68a15df0bca038114a4ace020a39aed/asio/include/asio/detail/impl/socket_ops.ipp#L3380-L3391",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The background resolver calls the address lookup synchronously on the worker thread."
+        },
+        {
+          "id": 13,
+          "source": "chriskohlhoff/asio/blob/231cb29bab30f82712fcd54faaea42424cc6e710/asio/include/asio/detail/impl/resolver_service_base.ipp#L28-L31",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Asio 1.36.0 obtains a resolver thread pool from the execution context."
+        },
+        {
+          "id": 14,
+          "source": "chriskohlhoff/asio/blob/231cb29bab30f82712fcd54faaea42424cc6e710/asio/include/asio/detail/impl/resolver_thread_pool.ipp#L47-L61",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A positive configured count starts the selected workers. The default selects one worker for lazy startup."
+        },
+        {
+          "id": 15,
+          "source": "chriskohlhoff/asio/blob/231cb29bab30f82712fcd54faaea42424cc6e710/asio/include/asio/detail/impl/resolver_thread_pool.ipp#L111-L117",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The later implementation creates the configured number of worker threads."
+        },
+        {
+          "id": 16,
+          "source": "chriskohlhoff/asio/blob/231cb29bab30f82712fcd54faaea42424cc6e710/asio/src/doc/overview/configuration.qbk#L179-L190",
+          "sample_kind": "Pinned Asio source or release documentation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 1.36.0 documentation confirms that zero means at most one thread on first use and a positive count starts the specified workers at resolver construction."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The exact reporter build, input sequence and per-query timings were not supplied. The issue does not benchmark the 1.36.0 configuration or establish a speedup for native platform API alternatives. The application was not executed locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/chriskohlhoff/asio/issues/449#issuecomment-1061368324": "e2329dae0a672d12a78198ff3ec4c2bb601f9a01d5c32da3f6d64853819b2cc4"
+  },
+  "discussion_coverage": {
+    "captured_comments": 4,
+    "upstream_comment_count": 4
+  },
+  "source_versions": {
+    "Asio master reference at report date": "a304654bc68a15df0bca038114a4ace020a39aed",
+    "Asio 1.36.0": "231cb29bab30f82712fcd54faaea42424cc6e710"
+  }
+}
