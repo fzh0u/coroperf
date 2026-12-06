@@ -1,0 +1,110 @@
+{
+  "checked_at": "2026-12-06T01:37:42.187536+00:00",
+  "discovery_issue_id": "etcd-io--etcd--11098",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The reporter traced the failure to the host program importing etcd through both a GitHub path and go.etcd.io. The startup log lists three duplicate protobuf types. The two-frame stack for goroutine 1 then shows etcd’s generated initializer attempting to register an enum already present in the process registry. The exact module revisions in the stack match both source locations. No startup duration was reported.",
+    "zh-CN": "报告者确认，宿主程序分别通过 GitHub 路径和 go.etcd.io 导入了 etcd。启动日志先列出 3 个重复注册的 protobuf 类型。随后，主 goroutine 的两帧调用栈显示，etcd 的生成代码再次注册了进程注册表中已有的枚举，程序在包初始化时停止。栈中的模块版本与两处源码行号吻合。上游未记录启动耗时。"
+  },
+  "issue": "https://github.com/etcd-io/etcd/issues/11098",
+  "source_issue_body_sha256": "f4381e3ec79abcd3411aa797d34d3d4d330b86de1bf98df7e148fea58a1818bb",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2019-08-31T12:19:16Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter identified both import paths. The main-goroutine stack and matching registry code confirm where the duplicate stopped startup.",
+  "source_lines": [
+    {
+      "url": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/auth/authpb/auth.pb.go#L110-L116",
+      "file_sha256": "e90f312fb300e34c8d8202df4dddfa5891851fa94d6731779505d60aa2ae3bf5",
+      "scope": "The generated etcd package initializer registers protobuf types and then the Permission_Type enum."
+    },
+    {
+      "url": "https://github.com/golang/protobuf/blob/6c65a5562fc06764971b7c5d05c76c75e84bdbf7/proto/properties.go#L449-L461",
+      "file_sha256": "392d420aad688c1afa544dee4a276895151d3c2e788f5b92d0908a43f8491868",
+      "scope": "The shared registry rejects a second enum registration with the same name."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Go",
+      "runtime": "Embedded etcd at 898bd1351fcf with github.com/golang/protobuf v1.3.2",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/etcd-io/etcd/issues/11098",
+          "sample_kind": "Main goroutine stack from the original startup dump",
+          "capture_reason": "sample",
+          "coroutine_id": "1",
+          "frames": [
+            "github.com/golang/protobuf/proto.RegisterEnum",
+            "go.etcd.io/etcd/auth/authpb.init.0"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/etcd-io/etcd/issues/11098",
+          "sample_kind": "Earlier startup log messages",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "duplicate_types_reported": [
+            "authpb.User",
+            "authpb.Permission",
+            "authpb.Role"
+          ],
+          "duplicate_enum": "authpb.Permission_Type"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/etcd-io/etcd/issues/11098#issuecomment-526826073",
+          "sample_kind": "Reporter’s dependency diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "two_etcd_import_paths": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/etcd-io/etcd/blob/898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c/auth/authpb/auth.pb.go#L110-L116",
+          "sample_kind": "Generated etcd package initialization",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registered_enum": "authpb.Permission_Type"
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/golang/protobuf/blob/6c65a5562fc06764971b7c5d05c76c75e84bdbf7/proto/properties.go#L449-L461",
+          "sample_kind": "Shared protobuf enum registry",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "rejects_duplicate_enum": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 1,
+      "instances": 1,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Only the second registration was captured in the stack. There are no request or startup-time measurements.",
+  "upstream_comment_sha256": {
+    "https://github.com/etcd-io/etcd/issues/11098#issuecomment-526826073": "961fc81351ba314a2e6543ff82e0760d4803f9388cdb21bcf9f65417e61177f0"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "etcd pseudo-version from the stack": "898bd1351fcf6e0ebce8d7c8bbbbf3f3e42aa42c",
+    "github.com/golang/protobuf v1.3.2": "6c65a5562fc06764971b7c5d05c76c75e84bdbf7"
+  }
+}

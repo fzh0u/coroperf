@@ -1,0 +1,202 @@
+{
+  "checked_at": "2026-12-06T01:37:42.539714+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--1666",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "After an Aurora failover on MySqlConnector 2.6.2, two pools detected the DNS change and cleared. Their refills went to the former writer: 17 sessions after 186 ms and 64 after 1,069 ms. The log counts 17,496 read-only errors over 646.191 seconds from the first to the last recorded error. The timer remembered the new address, but new sessions resolved the name independently. PR 1669 makes both paths use the pool’s refreshed address cache. The reporter verified cache unit tests. No post-fix production failover duration was supplied.",
+    "zh-CN": "在 MySqlConnector 2.6.2 的一次 Aurora 故障切换中，两个连接池发现 DNS 变化后清空了连接。但是补池时重新解析了主机名，池 2 在清空后 186 毫秒补入 17 个连到旧写节点的会话，池 3 在 1,069 毫秒后补入 64 个。日志共记录 17,496 次只读错误，首末两条错误相隔 646.191 秒。PR #1669 让新会话复用 DNS 检查已刷新的池内地址缓存。报告者确认缓存单元测试通过，上游没有提供修复后的生产切换耗时。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/1666",
+  "source_issue_body_sha256": "5399edb76834f0518c348bf9babb8a52f0601c49d89d21b3462c1b64582db99d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-10-03T15:47:56Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The production timestamps, session counts, original source and merged change explain why newly pooled sessions used the former writer.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/Core/ConnectionPool.cs#L617-L624",
+      "file_sha256": "f23a760eee13d27204f37913e292d9c053f191ff34c803f8a62f73d2531f6dae",
+      "scope": "The timer in the reported version kept its prior DNS results locally."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/Core/ConnectionPool.cs#L637-L658",
+      "file_sha256": "f23a760eee13d27204f37913e292d9c053f191ff34c803f8a62f73d2531f6dae",
+      "scope": "The timer compared its latest lookup to its own prior result, then cleared the pool after detecting a change."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/Core/ServerSession.cs#L1287-L1299",
+      "file_sha256": "4eb5148ad83caddbd285598dedbe94681d8c93b3f3d6ae4a41dd7feea6b6c87b",
+      "scope": "On the reported version a new session did a separate DNS lookup."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/d634e8cd581ceeeee674bd5e5fcd3512dd6cf541/src/MySqlConnector/Core/ConnectionPool.cs#L683-L702",
+      "file_sha256": "55cc3cc5a48a20f3f8d55a5f2260fc8011f4ebbe82b41ceaf3d3ae1bfad0eb75",
+      "scope": "In the closing change the periodic check refreshes the pool cache before clearing the pool."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/d634e8cd581ceeeee674bd5e5fcd3512dd6cf541/src/MySqlConnector/Core/ServerSession.cs#L1226-L1231",
+      "file_sha256": "742c9adc28ca27d49ad2aa7688d5b0b0d3cba0abff06eb8f3870f06d8fc22fe7",
+      "scope": "New sessions for a cached pool hostname consult that shared cache."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/d634e8cd581ceeeee674bd5e5fcd3512dd6cf541/tests/MySqlConnector.Tests/DnsHostAddressCacheTests.cs#L53-L62",
+      "file_sha256": "a5223840ba841fca91d73c22c7dac6a64cc3836cd6baad88618c153396719cf6",
+      "scope": "The published cache unit test checks that a connection lookup sees the addresses supplied by refresh."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "MySqlConnector 2.6.2 on .NET 10 Linux with Amazon Aurora MySQL 8.0.42",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1666",
+          "sample_kind": "Production error interval in the upstream log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_error_time": "09:45:03.488",
+          "last_error_time": "09:55:49.679",
+          "interval_between_first_and_last_error_ms": 646191,
+          "read_only_errors_reported": 17496
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1666",
+          "sample_kind": "Pool refill after DNS-change clear",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_number": 2,
+          "clear_to_reported_refill_ms": 186,
+          "sessions_to_old_writer": 17
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1666",
+          "sample_kind": "Pool refill after DNS-change clear",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_number": 3,
+          "clear_to_reported_refill_ms": 1069,
+          "sessions_to_old_writer": 64
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1666",
+          "sample_kind": "Later DNS timer checks",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_pools": [
+            2,
+            3
+          ],
+          "check_period_seconds": 5,
+          "unchanged_checks_per_pool": 129
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/Core/ConnectionPool.cs#L617-L624",
+          "sample_kind": "Old timer state",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "state_scope": "timer-local"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/Core/ConnectionPool.cs#L637-L658",
+          "sample_kind": "Old change detection",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "compares_with_previous_timer_lookup": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/775689bb3e1ab55d16171e0795264fa746e364c4/src/MySqlConnector/Core/ServerSession.cs#L1287-L1299",
+          "sample_kind": "Old connection path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "resolves_hostname_independently": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1666#issuecomment-5956179596",
+          "sample_kind": "Maintainer diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pool_and_new_connections_should_share_dns_result": true
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/d634e8cd581ceeeee674bd5e5fcd3512dd6cf541/src/MySqlConnector/Core/ConnectionPool.cs#L683-L702",
+          "sample_kind": "Closing change in the pool timer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "refreshes_shared_cache_before_clearing_pool": true
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/d634e8cd581ceeeee674bd5e5fcd3512dd6cf541/src/MySqlConnector/Core/ServerSession.cs#L1226-L1231",
+          "sample_kind": "Closing change for new connections",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_pool_cached_addresses_for_matching_hostname": true
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/d634e8cd581ceeeee674bd5e5fcd3512dd6cf541/tests/MySqlConnector.Tests/DnsHostAddressCacheTests.cs#L53-L62",
+          "sample_kind": "Published cache-level test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "expects_connection_lookup_to_reuse_refreshed_addresses": true
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/1666#issuecomment-5968673537",
+          "sample_kind": "Reporter’s follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cache_unit_tests_reported_passing": true,
+          "production_failover_retimed": false
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 12,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The interval is between two error records in one incident. It does not establish total failover downtime or a post-fix improvement.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/1666#issuecomment-5956179596": "9af68252e98f55abdba703d255909de5297512477347fb5f7db3b510fc672b57",
+    "https://github.com/mysql-net/MySqlConnector/issues/1666#issuecomment-5968673537": "8a57b30b2aebc56a3acf3a5d22afb4e928bb4fa92085567b3112eb90ab2a2d05"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "reported 2.6.2": "775689bb3e1ab55d16171e0795264fa746e364c4",
+    "closing PR 1669": "d634e8cd581ceeeee674bd5e5fcd3512dd6cf541"
+  },
+  "upstream_closing_commit": "https://github.com/mysql-net/MySqlConnector/commit/d634e8cd581ceeeee674bd5e5fcd3512dd6cf541",
+  "upstream_closing_pr": "https://github.com/mysql-net/MySqlConnector/pull/1669"
+}
