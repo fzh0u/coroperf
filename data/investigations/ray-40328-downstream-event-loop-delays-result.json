@@ -1,0 +1,375 @@
+{
+  "checked_at": "2026-12-06T08:36:37.616917+00:00",
+  "discovery_issue_id": "ray-project--ray--40328",
+  "source_discovery_commit": "b787ccba8bd9730f4b006104ced98ceacd0f69a2",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A Ray Serve replica ran ten synchronous jobs. Job 3 logged 2,009.8 ms of processing, while the ingress call fetching that job took 20,101 ms. The downstream replica spent subsequent event-loop turns running blocking handlers before it could deliver the earlier result. A maintainer confirmed timely retrieval in three variants: admitting one request at a time, yielding during the wait, or moving blocking work to an executor. Ray 2.7.0 and 2.7.1 source both call synchronous handlers inline. The client output has no receipt timestamp, and the tested alternatives have no published timings.",
+    "zh-CN": "同一个 Ray Serve 副本执行了 10 个同步任务。任务 3 的处理日志为 2,009.8 毫秒，Ingress 获取该任务结果的调用耗时 20,101 毫秒。后续同步任务继续占用下游副本的事件循环，推迟了先前结果的回传。维护者分别尝试让副本一次只接收一个请求、改用异步等待、将阻塞工作移到执行器，三种情况下都能及时取回结果。Ray 2.7.0 和 2.7.1 的源码均在事件循环内直接调用同步方法。客户端收件时间和三种改动后的延迟均无精确记录。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/40328",
+  "source_issue_body_sha256": "94e664a3a7da00203914c6337353ae10744c74e68c3ab2dfd8bc9b0c52b86044",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-05-17T00:29:47Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream maintainer reproduced the delay and reported three independent changes that restored timely retrieval. The historical unary Serve path invokes the synchronous handler inline, allowing later calls on the replica to delay result handling.",
+  "source_lines": [
+    {
+      "url": "ray-project/ray/blob/b4bba4717f5ba04ee25580fe8f88eed63ef0c5dc/python/ray/serve/_private/replica.py#L849-L859",
+      "file_sha256": "114ab0fc8cf24ce7cde4894ee73b2f7a65bcc99d9af3071b497171479ae7ebf4",
+      "scope": "Ray 2.7.0 wraps the selected handler with sync_to_async and awaits it."
+    },
+    {
+      "url": "ray-project/ray/blob/b4bba4717f5ba04ee25580fe8f88eed63ef0c5dc/python/ray/_private/async_compat.py#L27-L36",
+      "file_sha256": "a797c0ba22040983458b97f23daa77fcc9560cfaa0ac58ef11bc5033d4fd81ee",
+      "scope": "In Ray 2.7.0 the async wrapper calls a synchronous handler inline."
+    },
+    {
+      "url": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/_private/replica.py#L849-L859",
+      "file_sha256": "114ab0fc8cf24ce7cde4894ee73b2f7a65bcc99d9af3071b497171479ae7ebf4",
+      "scope": "Ray 2.7.1 awaits the wrapped unary handler."
+    },
+    {
+      "url": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/_private/async_compat.py#L27-L36",
+      "file_sha256": "a797c0ba22040983458b97f23daa77fcc9560cfaa0ac58ef11bc5033d4fd81ee",
+      "scope": "In Ray 2.7.1 the async wrapper also runs synchronous code inline."
+    },
+    {
+      "url": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/_private/replica.py#L737-L740",
+      "file_sha256": "114ab0fc8cf24ce7cde4894ee73b2f7a65bcc99d9af3071b497171479ae7ebf4",
+      "scope": "Replica processing latency is computed at the server."
+    },
+    {
+      "url": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/_private/replica.py#L749-L755",
+      "file_sha256": "114ab0fc8cf24ce7cde4894ee73b2f7a65bcc99d9af3071b497171479ae7ebf4",
+      "scope": "The access log records the server-side method duration."
+    },
+    {
+      "url": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/handle.py#L900-L911",
+      "file_sha256": "ac46fbe862c9bffe6c7ea2c4cab51ae50557299f4f6548fbc463f8bffa97bca6",
+      "scope": "A deployment call returns a response wrapper for the scheduling coroutine."
+    },
+    {
+      "url": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/handle.py#L631-L635",
+      "file_sha256": "ac46fbe862c9bffe6c7ea2c4cab51ae50557299f4f6548fbc463f8bffa97bca6",
+      "scope": "Awaiting a response waits for assignment and then awaits the result reference."
+    },
+    {
+      "url": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/_private/router.py#L228-L236",
+      "file_sha256": "1bc7af0cb58593864ac3d22263f261bea4af7ace2c5ff9a81b7de8ed3bbe4d1e",
+      "scope": "The scheduler compares ongoing requests with the per-replica concurrency limit."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Ray Serve 2.7+ and 3.0.0 nightly as reported, correlated with tagged 2.7.0 and 2.7.1 source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Reported run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_ray_versions": "2.7+ and 3.0.0 nightly",
+          "exact_build_known": false,
+          "python": "3.9",
+          "os": "Debian 10",
+          "submitted_jobs": 10,
+          "target_job_index": 3,
+          "configured_sync_sleep_s": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 0,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:02,102",
+          "logged_processing_ms": 2006.9
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 1,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:04,113",
+          "logged_processing_ms": 2009.8
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 2,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:06,123",
+          "logged_processing_ms": 2009.3
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 3,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:08,133",
+          "logged_processing_ms": 2009.8
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 4,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:10,144",
+          "logged_processing_ms": 2009.8
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 5,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:12,153",
+          "logged_processing_ms": 2009.4
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 6,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:14,164",
+          "logged_processing_ms": 2009.9
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 7,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:16,173",
+          "logged_processing_ms": 2009.2
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 8,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:18,181",
+          "logged_processing_ms": 2007.6
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Downstream completion log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 9,
+          "replica_pid": 22375,
+          "timestamp": "2023-10-13 20:38:20,189",
+          "logged_processing_ms": 2007.6
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Subsequent work in the same replica",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "from_completed_index": 3,
+          "to_completed_index": 9,
+          "later_jobs": 6,
+          "elapsed_between_completion_logs_ms": 12056,
+          "client_result_timestamp": null
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/ray-project/ray/issues/40328",
+          "sample_kind": "Ingress result retrieval",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "application_job_index": 3,
+          "timestamp": "2023-10-13 20:38:20,191",
+          "logged_method_ms": 20101.0,
+          "response_delivery_ms": null
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/ray-project/ray/issues/40328#issuecomment-1762137784",
+          "sample_kind": "Maintainer comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cases_with_expected_result": 3,
+          "changes": [
+            "Limit downstream outstanding queries to one",
+            "Yield with an asyncio sleep",
+            "Move blocking work to an executor"
+          ],
+          "post_change_duration_ms": null
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/ray-project/ray/issues/40328#issuecomment-1771769132",
+          "sample_kind": "Assignment stage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "remote_returns_response_before_assignment": true,
+          "object_ref_conversion_waits_for_assignment": true
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/ray-project/ray/issues/40328#issuecomment-1842040120",
+          "sample_kind": "Result delivery stage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "blocked_loop": "downstream replica asyncio event loop",
+          "delayed_work": "sending a ready response while later synchronous handlers run"
+        },
+        {
+          "id": 17,
+          "source": "ray-project/ray/blob/b4bba4717f5ba04ee25580fe8f88eed63ef0c5dc/python/ray/serve/_private/replica.py#L849-L859",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ray 2.7.0 wraps the selected handler with sync_to_async and awaits it."
+        },
+        {
+          "id": 18,
+          "source": "ray-project/ray/blob/b4bba4717f5ba04ee25580fe8f88eed63ef0c5dc/python/ray/_private/async_compat.py#L27-L36",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In Ray 2.7.0 the async wrapper calls a synchronous handler inline."
+        },
+        {
+          "id": 19,
+          "source": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/_private/replica.py#L849-L859",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ray 2.7.1 awaits the wrapped unary handler."
+        },
+        {
+          "id": 20,
+          "source": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/_private/async_compat.py#L27-L36",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "In Ray 2.7.1 the async wrapper also runs synchronous code inline."
+        },
+        {
+          "id": 21,
+          "source": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/_private/replica.py#L737-L740",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Replica processing latency is computed at the server."
+        },
+        {
+          "id": 22,
+          "source": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/_private/replica.py#L749-L755",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The access log records the server-side method duration."
+        },
+        {
+          "id": 23,
+          "source": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/handle.py#L900-L911",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A deployment call returns a response wrapper for the scheduling coroutine."
+        },
+        {
+          "id": 24,
+          "source": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/handle.py#L631-L635",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Awaiting a response waits for assignment and then awaits the result reference."
+        },
+        {
+          "id": 25,
+          "source": "ray-project/ray/blob/9f07c12615958c3af3760604f6dcacc4b3758a47/python/ray/serve/_private/router.py#L228-L236",
+          "sample_kind": "Pinned Ray source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The scheduler compares ongoing requests with the per-replica concurrency limit."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 25,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The example uses a blocking sleep as a stand-in for real work. Job indices and process IDs are application-log fields. The 20,101 ms measures the ingress method start to finish. The client receipt line has no timestamp, the exact Ray build is unspecified, and no after-change latency was published. No Ray workload was run locally.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/40328#issuecomment-1762137784": "79e497530912f6fc9a3f2a737abb98d73315df01f33d7b25c693ab3eb13bb1d6",
+    "https://github.com/ray-project/ray/issues/40328#issuecomment-1771769132": "cf4349aa1d15c499a1488677093f8003b15074c0d95cf3c29de7042a564f214f",
+    "https://github.com/ray-project/ray/issues/40328#issuecomment-1842040120": "99ed657b3a4cabd257dec8b55e2ed3e8a8d5a526232c83e1945fe1c2b56fd851"
+  },
+  "discussion_coverage": {
+    "captured_comments": 8,
+    "upstream_comment_count": 8
+  },
+  "source_versions": {
+    "ray-2.7.0": "b4bba4717f5ba04ee25580fe8f88eed63ef0c5dc",
+    "ray-2.7.1": "9f07c12615958c3af3760604f6dcacc4b3758a47"
+  },
+  "issue_closure": {
+    "utc": "2024-05-17T00:29:47Z",
+    "linked_commit": null
+  }
+}
