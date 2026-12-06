@@ -1,0 +1,328 @@
+{
+  "checked_at": "2026-12-06T06:29:09.917906+00:00",
+  "discovery_issue_id": "ray-project--ray--19593",
+  "source_discovery_commit": "7a999de412d804b428a1ebe2be6e4f346314b69c",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A threaded Java actor had two groups with one worker slot each. When the first group was busy, submitting its next task made the core-worker scheduling thread wait for a slot. That thread could not dispatch a later task to the idle second group. PR 24293 changed both actor scheduling queues to post work asynchronously and retained the per-group thread limit. The reporter confirmed that the second group made progress. The blocking calls are present in Ray 1.13.0 and the asynchronous calls in 2.0.0. The report has no elapsed-time measurement.",
+    "zh-CN": "Java Actor 的两个并发组各有一个执行槽位。第一组忙时，核心工作进程的调度线程在提交该组下一个任务时同步等待空位，因此也无法把后续任务派给空闲的第二组。修复 #24293 将有序和乱序调度队列都改为异步入队，保留每组的线程数限制。报告者确认改动后第二组能够返回结果。Ray 1.13.0 的两个队列仍同步等待，2.0.0 已使用异步入队。上游未记录实际停顿时长。"
+  },
+  "issue": "https://github.com/ray-project/ray/issues/19593",
+  "source_issue_body_sha256": "33c6a4b39f2cbf801431919b1d78f0f6be73863f2d8229760c77f8ca9cdb3424",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-05-13T03:30:52Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The parent implementation waits in the submitting scheduler, and both queue implementations changed in the closing patch. The reporter confirmed the revised behavior, and the merged Java regression test asserts completion in the second group.",
+  "source_lines": [
+    {
+      "url": "ray-project/ray/blob/b7cc6010247827442b91dee5a29e76b855c097cf/src/ray/core_worker/transport/actor_scheduling_queue.cc#L146-L157",
+      "file_sha256": "99c184337533784f254d0cdb4fe33a16278d5823cb753cc4acb883f12c94c8bb",
+      "scope": "The ordered scheduler submits to the chosen group before it removes the request and advances."
+    },
+    {
+      "url": "ray-project/ray/blob/b7cc6010247827442b91dee5a29e76b855c097cf/src/ray/core_worker/transport/out_of_order_actor_scheduling_queue.cc#L111-L122",
+      "file_sha256": "a1dfd83fab13d7250a4eebf6943f876c4fbcd26a67ed92ca9607e8dc43b316e7",
+      "scope": "The out-of-order queue also waits for the selected executor before it can advance the queue."
+    },
+    {
+      "url": "ray-project/ray/blob/b7cc6010247827442b91dee5a29e76b855c097cf/src/ray/core_worker/transport/thread_pool.cc#L28-L36",
+      "file_sha256": "174ca9302ca7714357cf972a1f9435c711af0429ce40d14de0a1b56a0cfd2a91",
+      "scope": "The old submitter waits for a worker slot. The running count is reduced only after the posted callback returns."
+    },
+    {
+      "url": "ray-project/ray/blob/b7cc6010247827442b91dee5a29e76b855c097cf/src/ray/core_worker/transport/thread_pool.cc#L45-L48",
+      "file_sha256": "174ca9302ca7714357cf972a1f9435c711af0429ce40d14de0a1b56a0cfd2a91",
+      "scope": "A group is available when the running count is below its configured concurrency."
+    },
+    {
+      "url": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/src/ray/core_worker/transport/thread_pool.h#L43-L47",
+      "file_sha256": "fc80a0055b6cb0ca8c745839e8c03ddf347bbf69b25c550693c2c8679537724c",
+      "scope": "The merged implementation submits the callback directly to the pool."
+    },
+    {
+      "url": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/src/ray/core_worker/transport/thread_pool.cc#L19-L25",
+      "file_sha256": "901ead1fbbee74b9e828cffd8878b1eaa00b8558087ec52ca7a47a55331cda24",
+      "scope": "The worker pool still uses the configured concurrency as its thread count."
+    },
+    {
+      "url": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/src/ray/core_worker/transport/actor_scheduling_queue.cc#L146-L157",
+      "file_sha256": "6e363c817a7ae8d2bfc76d2fd5a74a4bb2775bc015280bb1259b07d034560287",
+      "scope": "The ordered scheduler now enqueues the callback and advances."
+    },
+    {
+      "url": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/src/ray/core_worker/transport/out_of_order_actor_scheduling_queue.cc#L111-L122",
+      "file_sha256": "0d25fb96f4e19c7ab2ef3223561269d34db8f06b843fc6bad3011177e09666a1",
+      "scope": "The out-of-order scheduler also enqueues the callback and advances."
+    },
+    {
+      "url": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/java/test/src/main/java/io/ray/test/ConcurrencyGroupTest.java#L196-L211",
+      "file_sha256": "052f2195854881a5a9fc6ad81f23dfff3a4147bc53e65d6d345fc85765cc11e6",
+      "scope": "The upstream Java cluster test for this issue configures two named groups with one worker slot each."
+    },
+    {
+      "url": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/java/test/src/main/java/io/ray/test/ConcurrencyGroupTest.java#L217-L225",
+      "file_sha256": "052f2195854881a5a9fc6ad81f23dfff3a4147bc53e65d6d345fc85765cc11e6",
+      "scope": "After submitting two tasks to the first group, the Java test checks that the second group returns ok. Its five-second setup wait is not a latency measurement."
+    },
+    {
+      "url": "ray-project/ray/blob/e4ce38d001dbbe09cd21c497fedd03d692b2be3e/src/ray/core_worker/transport/actor_scheduling_queue.cc#L148-L155",
+      "file_sha256": "99c184337533784f254d0cdb4fe33a16278d5823cb753cc4acb883f12c94c8bb",
+      "scope": "Ray 1.13.0 still uses blocking submission in the ordered scheduler."
+    },
+    {
+      "url": "ray-project/ray/blob/e4ce38d001dbbe09cd21c497fedd03d692b2be3e/src/ray/core_worker/transport/out_of_order_actor_scheduling_queue.cc#L113-L120",
+      "file_sha256": "a1dfd83fab13d7250a4eebf6943f876c4fbcd26a67ed92ca9607e8dc43b316e7",
+      "scope": "Ray 1.13.0 also uses blocking submission in the out-of-order scheduler."
+    },
+    {
+      "url": "ray-project/ray/blob/cba26cc83f6b5b8a2ff166594a65cb74c0ec8740/src/ray/core_worker/transport/actor_scheduling_queue.cc#L148-L155",
+      "file_sha256": "6e363c817a7ae8d2bfc76d2fd5a74a4bb2775bc015280bb1259b07d034560287",
+      "scope": "Ray 2.0.0 uses asynchronous submission in the ordered scheduler."
+    },
+    {
+      "url": "ray-project/ray/blob/cba26cc83f6b5b8a2ff166594a65cb74c0ec8740/src/ray/core_worker/transport/out_of_order_actor_scheduling_queue.cc#L113-L120",
+      "file_sha256": "0d25fb96f4e19c7ab2ef3223561269d34db8f06b843fc6bad3011177e09666a1",
+      "scope": "Ray 2.0.0 uses asynchronous submission in the out-of-order scheduler."
+    },
+    {
+      "url": "ray-project/ray/blob/cba26cc83f6b5b8a2ff166594a65cb74c0ec8740/src/ray/core_worker/transport/thread_pool.h#L43-L47",
+      "file_sha256": "fc80a0055b6cb0ca8c745839e8c03ddf347bbf69b25c550693c2c8679537724c",
+      "scope": "Ray 2.0.0 submits the callback without waiting for a free worker in the target group."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Ray Core threaded Java actor, compared with the parent and merge revisions of PR 24293 and tagged versions 1.13.0 and 2.0.0",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/ray-project/ray/issues/19593",
+          "sample_kind": "Original threaded Java actor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "group_count": 2,
+          "configured_concurrency_per_group": [
+            1,
+            1
+          ],
+          "original_version_label": "master",
+          "exact_reporter_commit_known": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/ray-project/ray/issues/19593",
+          "sample_kind": "Reporter’s dispatch sequence",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "first_group_calls": 2,
+          "other_group_calls": 1,
+          "blocked_stage": "core-worker submission to the occupied group",
+          "other_group_result_expected": "ok",
+          "elapsed_time_measured": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/ray-project/ray/issues/19593#issuecomment-948866186",
+          "sample_kind": "Upstream discussion of the executor",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "purpose_as_described": "concurrency control for a thread pool"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/ray-project/ray/issues/19593#issuecomment-1111932813",
+          "sample_kind": "Reporter’s updated result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pull_request": 24293,
+          "reporter_confirmed_async_post_worked": true,
+          "measured_latency_supplied": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/ray-project/ray/pull/24293",
+          "sample_kind": "Merged change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merged_at": "2022-05-13T03:30:52Z",
+          "revision": "2627c7b5bca27e6ff15d913c4e867de573f4442e",
+          "addresses_issue": 19593
+        },
+        {
+          "id": 6,
+          "source": "ray-project/ray/blob/b7cc6010247827442b91dee5a29e76b855c097cf/src/ray/core_worker/transport/actor_scheduling_queue.cc#L146-L157",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The ordered scheduler submits to the chosen group before it removes the request and advances."
+        },
+        {
+          "id": 7,
+          "source": "ray-project/ray/blob/b7cc6010247827442b91dee5a29e76b855c097cf/src/ray/core_worker/transport/out_of_order_actor_scheduling_queue.cc#L111-L122",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The out-of-order queue also waits for the selected executor before it can advance the queue."
+        },
+        {
+          "id": 8,
+          "source": "ray-project/ray/blob/b7cc6010247827442b91dee5a29e76b855c097cf/src/ray/core_worker/transport/thread_pool.cc#L28-L36",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old submitter waits for a worker slot. The running count is reduced only after the posted callback returns."
+        },
+        {
+          "id": 9,
+          "source": "ray-project/ray/blob/b7cc6010247827442b91dee5a29e76b855c097cf/src/ray/core_worker/transport/thread_pool.cc#L45-L48",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A group is available when the running count is below its configured concurrency."
+        },
+        {
+          "id": 10,
+          "source": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/src/ray/core_worker/transport/thread_pool.h#L43-L47",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged implementation submits the callback directly to the pool."
+        },
+        {
+          "id": 11,
+          "source": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/src/ray/core_worker/transport/thread_pool.cc#L19-L25",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker pool still uses the configured concurrency as its thread count."
+        },
+        {
+          "id": 12,
+          "source": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/src/ray/core_worker/transport/actor_scheduling_queue.cc#L146-L157",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The ordered scheduler now enqueues the callback and advances."
+        },
+        {
+          "id": 13,
+          "source": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/src/ray/core_worker/transport/out_of_order_actor_scheduling_queue.cc#L111-L122",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The out-of-order scheduler also enqueues the callback and advances."
+        },
+        {
+          "id": 14,
+          "source": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/java/test/src/main/java/io/ray/test/ConcurrencyGroupTest.java#L196-L211",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The upstream Java cluster test for this issue configures two named groups with one worker slot each."
+        },
+        {
+          "id": 15,
+          "source": "ray-project/ray/blob/2627c7b5bca27e6ff15d913c4e867de573f4442e/java/test/src/main/java/io/ray/test/ConcurrencyGroupTest.java#L217-L225",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After submitting two tasks to the first group, the Java test checks that the second group returns ok. Its five-second setup wait is not a latency measurement."
+        },
+        {
+          "id": 16,
+          "source": "ray-project/ray/blob/e4ce38d001dbbe09cd21c497fedd03d692b2be3e/src/ray/core_worker/transport/actor_scheduling_queue.cc#L148-L155",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ray 1.13.0 still uses blocking submission in the ordered scheduler."
+        },
+        {
+          "id": 17,
+          "source": "ray-project/ray/blob/e4ce38d001dbbe09cd21c497fedd03d692b2be3e/src/ray/core_worker/transport/out_of_order_actor_scheduling_queue.cc#L113-L120",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ray 1.13.0 also uses blocking submission in the out-of-order scheduler."
+        },
+        {
+          "id": 18,
+          "source": "ray-project/ray/blob/cba26cc83f6b5b8a2ff166594a65cb74c0ec8740/src/ray/core_worker/transport/actor_scheduling_queue.cc#L148-L155",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ray 2.0.0 uses asynchronous submission in the ordered scheduler."
+        },
+        {
+          "id": 19,
+          "source": "ray-project/ray/blob/cba26cc83f6b5b8a2ff166594a65cb74c0ec8740/src/ray/core_worker/transport/out_of_order_actor_scheduling_queue.cc#L113-L120",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ray 2.0.0 uses asynchronous submission in the out-of-order scheduler."
+        },
+        {
+          "id": 20,
+          "source": "ray-project/ray/blob/cba26cc83f6b5b8a2ff166594a65cb74c0ec8740/src/ray/core_worker/transport/thread_pool.h#L43-L47",
+          "sample_kind": "Pinned Ray source or regression test",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Ray 2.0.0 submits the callback without waiting for a free worker in the target group."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 20,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The issue names master without an exact build revision. Its configured sleep and the test’s setup wait do not measure scheduling latency. No local actor was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/ray-project/ray/issues/19593#issuecomment-948866186": "3b888b789665f839a2eccd5cd5f86dc5e4dd14618a52770c87bf026b21d0a6b5",
+    "https://github.com/ray-project/ray/issues/19593#issuecomment-1111932813": "9f7dfd3641d6ac757fe46ebc8233dfc070059a89806be82d5fa727db3be048cf"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "Parent of PR 24293": "b7cc6010247827442b91dee5a29e76b855c097cf",
+    "Merged PR 24293": "2627c7b5bca27e6ff15d913c4e867de573f4442e",
+    "Ray 1.13.0": "e4ce38d001dbbe09cd21c497fedd03d692b2be3e",
+    "Ray 2.0.0": "cba26cc83f6b5b8a2ff166594a65cb74c0ec8740"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/ray-project/ray/pull/24293",
+    "merged": true,
+    "merged_at": "2022-05-13T03:30:52Z",
+    "revision": "2627c7b5bca27e6ff15d913c4e867de573f4442e",
+    "parent": "b7cc6010247827442b91dee5a29e76b855c097cf",
+    "body_sha256": "00c2f0aa39b2dd3e6b0d95ea4f910474eea979c984eff4a3a67f695d3c08bd02"
+  }
+}
