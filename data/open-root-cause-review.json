@@ -3155,14 +3155,14 @@
       "reference": "vuka-lang/web #236",
       "url": "https://github.com/vuka-lang/web/issues/236",
       "language": "Go",
-      "stage": "follow_up",
-      "root_cause_confirmed": false,
-      "new_execution": false,
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-12-04T00:42:24Z",
-      "last_source_check": "2026-12-04T22:05:38+00:00",
-      "source_review_path": "data/investigations/vuka-web-236-unmount.json",
+      "last_source_check": "2026-12-06T11:23:31.414135+00:00",
+      "source_review_path": "data/investigations/vuka-236-stop-callback-order.json",
       "upstream_follow_up_url": "https://github.com/vuka-lang/web/blob/e72c765d71f02882ff16eaffa5b2bc2e4dd0c75d/internal/hostproto/pool.go#L197-L210",
       "question": {
         "en": "What has finished when a stop test reads zero unmount callbacks from the fake host?",
@@ -3181,40 +3181,45 @@
         "zh-CN": "测试只用一条连接。连接池把卸载通知交给 Conn.NotifyAsync 后直接返回。回复 stop 前的 Pool.Flush() 等待的是池内计数，这条通知未计入。引擎随后放行停止回复，再限时等待连接端的发送工作结束。宿主收到卸载请求后另起 goroutine 执行回调。"
       },
       "diagnosis_result": {
-        "en": "The tests read the host call log after the stop reply and engine return. Neither event waits for the fake host to record unmount. The mutex makes the snapshot consistent, but it can still contain zero calls. The report has no later snapshot to tell whether the callback ran after the assertion.",
-        "zh-CN": "两个测试都在收到停止回复、引擎返回后读取宿主调用记录。这两个事件都没有等待模拟宿主记下卸载。记录和读取使用同一把锁，因此断言能读到当时确实为零的次数。失败轮次缺少后续记录，无法确定回调是否稍后执行。"
+        "en": "Both tests can snapshot the host log before the unmount callback is recorded. In three WebSocket failures the local write succeeded before the assertion, and the peer recorded the same session 8.3–200.3 µs after it. In one event-stream failure a second read of the same fake found one callback 14.6 µs into the failing branch.",
+        "zh-CN": "两个测试都可能在宿主记下卸载回调前读取计数。3 次 WebSocket 失败中通知均在断言前写出成功，宿主在断言后 8.3–200.3 微秒记下同一会话的回调。另一次事件流失败先读到 0，进入失败分支后 14.6 微秒复读同一模拟宿主，已读到 1。"
       },
       "coroperf_addition": {
-        "en": "Align one session’s notification write, peer dispatch, callback record and assertion with the stop reply.",
-        "zh-CN": "将同一会话的卸载通知写出、宿主分派、回调记账和测试断言对齐到停止回复。"
+        "en": "CoroPerf attributed 563 Go runtime trace events to 480 goroutines. In two of the three traced WebSocket failures, the assertion ran before the peer read the notification. In the third, the peer had read it and its callback had yet to record it.",
+        "zh-CN": "CoroPerf 将 563 条 Go 运行时追踪事件关联到 480 个 goroutine。3 次有追踪的 WebSocket 失败中，2 次断言时宿主尚未读到通知，另 1 次宿主已读到，回调尚未记账。"
       },
       "patch": {
-        "en": "A separate bridge test already waits for the fake to record unmount. The issue supplies no change or before-and-after result for either stop test.",
-        "zh-CN": "同一版本的桥接测试会等到模拟宿主记下卸载后再核对调用顺序。该 issue 尚无针对两个停止测试的修复前后对照。"
+        "en": "The local test-only control waits for the fake to record unmount and then checks the original exactly-one assertion. The engine and its stop deadlines are unchanged. The upstream issue remains open.",
+        "zh-CN": "本地对照让测试先等待模拟宿主记下卸载，再断言次数恰好为 1。两项测试沿用原引擎及停止期限。上游 issue 仍开放。"
       },
       "validation": {
-        "en": "The event-stream test prints a numeric count. The WebSocket test checks the socket close and stopped HTTP listener before reading the count, and prints the call list on failure. The combined report does not allocate failures to individual tests.",
-        "zh-CN": "事件流测试在失败时打印数字。WebSocket 测试还会检查连接关闭和 HTTP 服务停用，然后读取计数，失败时打印调用列表。报告中的次数无法分配到各测试。"
+        "en": "With the bounded wait, all 900 paired invocations and all 1,200 separate event-stream invocations passed. In the separate failure-only observer, one of 1,800 event-stream invocations first read zero and then one.",
+        "zh-CN": "加入有上限的等待后，成对运行的 900 项和单独运行的 1,200 项事件流测试全部通过。仅在断言失败后才观察的另一组 1,800 次事件流运行中，1 次先读到 0、随后读到 1。"
       },
       "required_evidence": {
-        "en": "For the same failed session, the notification write result and its order relative to peer dispatch, callback recording and the count snapshot.",
-        "zh-CN": "同一次失败会话中通知写出的结果，以及宿主分派、回调记账和读取计数的先后顺序。"
+        "en": "An upstream failure trace or an upstream fix run would allow a direct comparison to the local ordering.",
+        "zh-CN": "若取得上游失败追踪或修复后的运行记录，可与本地观测到的顺序直接对照。"
       },
       "diagnosis_plan": {
-        "en": "Check whether the host recorded the notification after the count snapshot, or whether an earlier send or dispatch failed to complete.",
-        "zh-CN": "核对宿主是否在断言之后才记下卸载，并检查更早的发送和分派是否完成。"
+        "en": "Compare a successful write, the peer read and the callback record against the assertion for the same session.",
+        "zh-CN": "将同一会话的写出成功、宿主读取和回调记账时刻与断言对齐。"
       },
       "limits": {
-        "en": "The source snapshot is from main when the issue was filed. Individual failing revisions and event timings were not supplied. The one-second bound applies only to the event-stream test.",
-        "zh-CN": "源码取自提交 issue 时的 main。报告没有各次失败的提交号及事件时间。1 秒的上界仅适用于事件流测试。"
+        "en": "Linux amd64, Go 1.27.4 and the main revision at filing time. The issue gives no exact failing checkout or trace. All 1,500 event-stream tests with full probes passed. The lighter observer captured the zero-to-one transition. Trace intervals include instrumentation overhead.",
+        "zh-CN": "本地为 Linux amd64、Go 1.27.4，使用报告提交时的 main。上游没有给出失败时的确切提交或追踪。带完整探针的事件流测试 1,500 次均通过。轻量复读探针捕获了一次从 0 到 1 的变化。追踪时间包含探针开销。"
       },
       "first_step": {
-        "en": "Compare the fake host’s record time with the assertion for one failed session.",
-        "zh-CN": "对照一次失败会话中模拟宿主的记账时刻与断言时刻。"
+        "en": "Compare any upstream test synchronization change against both repeated workloads.",
+        "zh-CN": "若上游调整测试同步方式，可用这两组重复运行核对修复。"
       },
-      "last_status_check": "2026-12-05T01:00:09+00:00",
-      "status_check_method": "GitHub issue API",
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "last_status_check": "2026-12-06T11:15:02.078982+00:00",
+      "status_check_method": "GitHub issue and timeline APIs",
+      "tested_at": "2026-12-06T11:23:31.414135+00:00",
+      "test_artifacts_path": "data/investigations/vuka-236-stop-callback-order.zip",
+      "reproduction_result": {
+        "en": "The unchanged race-enabled tests ran 450 times each. The WebSocket test read zero in 19 runs and the event-stream test passed all 450. In a separate 1,200-run event-stream sample, three runs read zero.",
+        "zh-CN": "原始测试启用 Go 竞态检测，各执行 450 次。WebSocket 测试有 19 次读到零，事件流测试 450 次均通过。单独运行事件流测试 1,200 次，其中 3 次读到零。"
+      }
     },
     {
       "id": "move-engine--toomanycooks--3",
