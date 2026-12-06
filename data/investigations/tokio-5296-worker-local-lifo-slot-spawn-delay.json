@@ -1,0 +1,371 @@
+{
+  "checked_at": "2026-12-06T04:33:50.538345+00:00",
+  "discovery_issue_id": "tokio-rs--tokio--5296",
+  "source_discovery_commit": "a39febb21e8e80c1de5cb4fc78e14a113db47d2b",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On Tokio 1.22.0 the parent spawned a child, then blocked its worker with a one-second thread sleep. The newest child stayed in a worker-local LIFO slot that peers could not steal from. The next spawn moved the previous child into the local run queue, where peers could pick it up. Eight child prints followed the next parent iteration marker. With six children per round, the first five printed in their own round and the sixth after the next marker in all five complete rounds. Awaiting the parent directly in main placed it outside the worker-local path. The output establishes event order. It has no per-task timestamps.",
+    "zh-CN": "Tokio 1.22.0 中，父任务派发子任务后同步休眠 1 秒，占住了工作线程。最新派发的子任务留在该线程私有的后进先出（LIFO）槽中，其他线程无法取走。下一次派发才将上一个子任务移入可被其他线程取走的运行队列。每轮派发一个时，摘录中的 8 个子任务都在下一轮标记后打印。每轮派发六个时，5 个完整轮次中均是前五个当轮打印，第六个在下一轮标记后打印。直接在 main 中 await 父任务时，父任务运行在工作线程之外。日志只记录了顺序，没有逐任务时间戳。"
+  },
+  "issue": "https://github.com/tokio-rs/tokio/issues/5296",
+  "source_issue_body_sha256": "ca275e28a449bf12330020b95873480ced9912f3eaaaec44fd2c4dcbd3209c2d",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-12-17T14:40:34Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "Both published event sequences, the upstream scheduling explanation and the tagged implementation agree on how the blocking parent delayed the newest child.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L90-L98",
+      "file_sha256": "e274aa89a6fc9663b4d4edb8bd6e20f45f73e42f3b994bba9a6fe006b070d82e",
+      "scope": "A worker has a most-recently-scheduled-task slot and a separate local queue."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L437-L454",
+      "file_sha256": "e274aa89a6fc9663b4d4edb8bd6e20f45f73e42f3b994bba9a6fe006b070d82e",
+      "scope": "The worker checks its slot after polling the current task."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L595-L605",
+      "file_sha256": "e274aa89a6fc9663b4d4edb8bd6e20f45f73e42f3b994bba9a6fe006b070d82e",
+      "scope": "Peer workers obtain work through the remote queue or global queue."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L732-L748",
+      "file_sha256": "e274aa89a6fc9663b4d4edb8bd6e20f45f73e42f3b994bba9a6fe006b070d82e",
+      "scope": "A spawn outside the owning worker uses the shared injection queue."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L759-L775",
+      "file_sha256": "e274aa89a6fc9663b4d4edb8bd6e20f45f73e42f3b994bba9a6fe006b070d82e",
+      "scope": "Placing a new task in the slot pushes its previous occupant onto the local run queue."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/mod.rs#L57-L68",
+      "file_sha256": "ac56be970e65e41441ebf168e682e7e6f4715b3855cad0bdf4d229d89ac8356e",
+      "scope": "The block_on future is driven on its caller thread."
+    },
+    {
+      "url": "https://github.com/tokio-rs/tokio/blob/39766220f4adc969ef7d026e04d752f5dfe55fb9/tokio/src/runtime/scheduler/multi_thread/worker.rs#L786-L803",
+      "file_sha256": "1518b1ba4d681d0653254aacc98c5d2245cb1e9a2995d7bebd46cf64702085d1",
+      "scope": "The separate source revision linked in the discussion shows the same slot replacement."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "Tokio 1.22.0 multi-thread scheduler on Linux",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Configuration in the upstream report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "tokio_version": "1.22.0",
+          "reported_cpu_cores": 4,
+          "reported_hardware_threads": 8,
+          "blocking_sleep_per_loop_ms": 1000
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Single-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 0,
+          "child_print_after_parent_marker": 1
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Single-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 1,
+          "child_print_after_parent_marker": 2
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Single-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 2,
+          "child_print_after_parent_marker": 3
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Single-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 3,
+          "child_print_after_parent_marker": 4
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Single-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 4,
+          "child_print_after_parent_marker": 5
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Single-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 5,
+          "child_print_after_parent_marker": 6
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Single-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 6,
+          "child_print_after_parent_marker": 7
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Single-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 7,
+          "child_print_after_parent_marker": 8
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296",
+          "sample_kind": "Reporter compared the top-level await",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "ran_parent_directly_in_main": true,
+          "expected_interleaving_reported": true
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350527608",
+          "sample_kind": "Six-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 0,
+          "child_print_after_parent_marker": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "child_order_in_array": "spawn order, first to sixth"
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350527608",
+          "sample_kind": "Six-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 1,
+          "child_print_after_parent_marker": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            2
+          ],
+          "child_order_in_array": "spawn order, first to sixth"
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350527608",
+          "sample_kind": "Six-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 2,
+          "child_print_after_parent_marker": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            3
+          ],
+          "child_order_in_array": "spawn order, first to sixth"
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350527608",
+          "sample_kind": "Six-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 3,
+          "child_print_after_parent_marker": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            4
+          ],
+          "child_order_in_array": "spawn order, first to sixth"
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350527608",
+          "sample_kind": "Six-child example, observed print order",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "spawn_iteration": 4,
+          "child_print_after_parent_marker": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            5
+          ],
+          "child_order_in_array": "spawn order, first to sixth"
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350652512",
+          "sample_kind": "Maintainer identified the delay",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "stage": "worker-local LIFO slot",
+          "stealable_by_peer": false
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1352985710",
+          "sample_kind": "Maintainer explained the top-level comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "parent_context": "block_on outside a worker",
+          "has_worker_lifo_slot": false
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1356290991",
+          "sample_kind": "Reporter acknowledged the scheduling explanation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "accepted_explanation": true
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L90-L98",
+          "sample_kind": "Scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A worker has a most-recently-scheduled-task slot and a separate local queue."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L437-L454",
+          "sample_kind": "Scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker checks its slot after polling the current task."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L595-L605",
+          "sample_kind": "Scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Peer workers obtain work through the remote queue or global queue."
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L732-L748",
+          "sample_kind": "Scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A spawn outside the owning worker uses the shared injection queue."
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/worker.rs#L759-L775",
+          "sample_kind": "Scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Placing a new task in the slot pushes its previous occupant onto the local run queue."
+        },
+        {
+          "id": 24,
+          "source": "https://github.com/tokio-rs/tokio/blob/bf31759bff624a04e31cdb84fbb13c19105771dc/tokio/src/runtime/scheduler/multi_thread/mod.rs#L57-L68",
+          "sample_kind": "Scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The block_on future is driven on its caller thread."
+        },
+        {
+          "id": 25,
+          "source": "https://github.com/tokio-rs/tokio/blob/39766220f4adc969ef7d026e04d752f5dfe55fb9/tokio/src/runtime/scheduler/multi_thread/worker.rs#L786-L803",
+          "sample_kind": "Scheduler source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The separate source revision linked in the discussion shows the same slot replacement."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 25,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Parent markers and child prints are ordered output. The one-second value configures a blocking sleep. No task start timestamps, exact wait durations, trace instance IDs or throughput measurements were supplied.",
+  "upstream_comment_sha256": {
+    "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350527608": "724fcf11746ee1be0f7cf580e02f6d3ad31aa66bb439b007abec7968b3eb4bd7",
+    "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350652512": "5a531ea415f8e2129b15c66011e827cb6cf2ecefbb33f9e33bc1b408bf09b48d",
+    "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1350655899": "01f497180fa6a6fda2c5c4eb5d0d32ed6208b0c11fcd4c613137634a79a65ce8",
+    "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1352985710": "74465a63065ff9b9676266b9c67086c81f251d9b8004ce850794cd35812847f0",
+    "https://github.com/tokio-rs/tokio/issues/5296#issuecomment-1356290991": "092eedfe9eff10add627adbacce4a72a0f712a6d4feddf3d9a09e664558f7ff4"
+  },
+  "discussion_coverage": {
+    "captured_comments": 9,
+    "upstream_comment_count": 9
+  },
+  "source_versions": {
+    "tokio-1.22.0": "bf31759bff624a04e31cdb84fbb13c19105771dc",
+    "revision linked in upstream discussion": "39766220f4adc969ef7d026e04d752f5dfe55fb9"
+  }
+}
