@@ -1,0 +1,298 @@
+{
+  "checked_at": "2026-12-06T05:29:58.311085+00:00",
+  "discovery_issue_id": "tikv--tikv--11596",
+  "source_discovery_commit": "9f8fa18f7a4ad6ebba402557be74a45deb028be0",
+  "local_application_execution": false,
+  "summary": {
+    "en": "Under sysbench read_only, the highest displayed snapshot P99.99 was 985.9 ms on one node, versus 13.2 and 12.3 ms on the other two. On the affected node the P99.9 series reached 643.0 ms and P99 reached 0.8195 ms. Its Raftstore P99.99 maxima were 5.12 ms for appending the log and 1.99 ms for proposal waiting. The snapshot tail and the creation rate of hot-read leader transfers both peaked around 17:44:30. The rate reached 8 operators/min. No per-request trace, transfer completion record or controlled comparison establishes what caused the snapshot tail.",
+    "zh-CN": "在 sysbench 只读负载下，一台节点的异步快照 P99.99 在图示窗口内最高达到 985.9 毫秒，另外两台分别为 13.2 和 12.3 毫秒。异常节点的快照 P99.9 最高为 643.0 毫秒，P99 最高为 0.8195 毫秒。该节点的 Raftstore 日志追加和提案等待 P99.99 最高分别为 5.12 和 1.99 毫秒。快照尾延迟和热点读区域 leader 迁移的调度创建速率都在约 17:44:30 达峰，后者最高为每分钟 8 个。上游缺少请求级追踪、迁移完成记录和对照实验，尾延迟的根因仍待确认。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/11596",
+  "source_issue_body_sha256": "159c5949a2657dc32d7e96cdea999adfec20db7e0f1a84ed195587a44d6f355c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2021-12-17T01:01:23Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The upstream screenshots isolate the affected node and the extreme percentiles. The historical metric implementation identifies the timer interval. The PD panel reports creation of scheduling operators.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tikv/tikv/blob/d6174284102f94582eb51c9308510d85ae779022/src/server/raftkv.rs#L432-L437",
+      "file_sha256": "8de440b7e9eac77d5aae86a0797b8805e22f173d1e797b5a94ebbb1562f68da9",
+      "scope": "The reference path starts timing immediately before dispatching the snapshot."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/d6174284102f94582eb51c9308510d85ae779022/src/server/raftkv.rs#L451-L457",
+      "file_sha256": "8de440b7e9eac77d5aae86a0797b8805e22f173d1e797b5a94ebbb1562f68da9",
+      "scope": "A successful snapshot completion records elapsed time in the snapshot histogram."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/d6174284102f94582eb51c9308510d85ae779022/src/server/metrics.rs#L458-L464",
+      "file_sha256": "6bff89456e9b36d112dc44df632fca290666e95015f754f584cc3d12f02cb936",
+      "scope": "TiKV registers the storage-engine asynchronous request duration histogram in seconds."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/d6174284102f94582eb51c9308510d85ae779022/metrics/grafana/tikv_details.json#L17269-L17275",
+      "file_sha256": "0716d41bce76f934c3426c9deb4aa6c38b6052cba007c530202fa653e7c81e76",
+      "scope": "The historical dashboard filters the storage async-request duration histogram for snapshots. Its heatmap query is a reference for the metric family."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "TiKV under sysbench read_only, December 2021 report, exact deployed revision unspecified",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/11596",
+          "sample_kind": "Upstream workload and hypothesis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "workload": "sysbench read_only",
+          "suggested_factor": "leader transfers",
+          "factor_verified": false
+        },
+        {
+          "id": 2,
+          "source": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+          "sample_kind": "Snapshot percentile series, maximum displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "snapshot outlier",
+          "percentile": 99.99,
+          "max_ms": 985.9
+        },
+        {
+          "id": 3,
+          "source": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+          "sample_kind": "Snapshot percentile series, maximum displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "snapshot outlier",
+          "percentile": 99.9,
+          "max_ms": 643.0
+        },
+        {
+          "id": 4,
+          "source": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+          "sample_kind": "Snapshot percentile series, maximum displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "snapshot outlier",
+          "percentile": 99,
+          "max_ms": 0.8195
+        },
+        {
+          "id": 5,
+          "source": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+          "sample_kind": "Snapshot percentile series, maximum displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "peer A",
+          "percentile": 99.99,
+          "max_ms": 13.2
+        },
+        {
+          "id": 6,
+          "source": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+          "sample_kind": "Snapshot percentile series, maximum displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "peer B",
+          "percentile": 99.99,
+          "max_ms": 12.3
+        },
+        {
+          "id": 7,
+          "source": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+          "sample_kind": "Snapshot percentile series, maximum displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "peer A",
+          "percentile": 99.9,
+          "max_ms": 0.995
+        },
+        {
+          "id": 8,
+          "source": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+          "sample_kind": "Snapshot percentile series, maximum displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "peer B",
+          "percentile": 99.9,
+          "max_ms": 0.9855
+        },
+        {
+          "id": 9,
+          "source": "https://user-images.githubusercontent.com/20279863/145006056-fa736d84-8a86-4353-a2cc-433704902c7a.png",
+          "sample_kind": "Raftstore percentile series, maxima displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "snapshot outlier",
+          "percentile": 99.99,
+          "append_log_max_ms": 5.12,
+          "proposal_wait_max_ms": 1.99
+        },
+        {
+          "id": 10,
+          "source": "https://user-images.githubusercontent.com/20279863/145006056-fa736d84-8a86-4353-a2cc-433704902c7a.png",
+          "sample_kind": "Raftstore percentile series, maxima displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "peer A",
+          "percentile": 99.99,
+          "append_log_max_ms": 5.11,
+          "proposal_wait_max_ms": 1.98
+        },
+        {
+          "id": 11,
+          "source": "https://user-images.githubusercontent.com/20279863/145006056-fa736d84-8a86-4353-a2cc-433704902c7a.png",
+          "sample_kind": "Raftstore percentile series, maxima displayed",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "node": "peer B",
+          "percentile": 99.99,
+          "append_log_max_ms": 5.12,
+          "proposal_wait_max_ms": 3.95
+        },
+        {
+          "id": 12,
+          "source": "https://user-images.githubusercontent.com/20279863/145006149-eb07121e-7693-460a-b744-3c8b2ac168ee.png",
+          "sample_kind": "PD operator creation rate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "operator": "transfer-hot-read-leader",
+          "unit": "operators per minute",
+          "maximum": 8.0,
+          "average": 4.0,
+          "latest": 2.67
+        },
+        {
+          "id": 13,
+          "source": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+          "sample_kind": "Time of displayed snapshot tail peak",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_clock": "17:44:30",
+          "node": "snapshot outlier",
+          "per_request_trace": false
+        },
+        {
+          "id": 14,
+          "source": "https://user-images.githubusercontent.com/20279863/145006149-eb07121e-7693-460a-b744-3c8b2ac168ee.png",
+          "sample_kind": "Time of displayed operator creation peak",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_clock": "17:44:30",
+          "construct": "creation rate",
+          "transfer_completion_measured": false
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/tikv/tikv/issues/11596#issuecomment-996334109",
+          "sample_kind": "Upstream follow-up",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "followup_requested": true,
+          "posted_causal_test": false
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/tikv/tikv/blob/d6174284102f94582eb51c9308510d85ae779022/src/server/raftkv.rs#L432-L437",
+          "sample_kind": "TiKV source at the time of reporting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference path starts timing immediately before dispatching the snapshot."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/tikv/tikv/blob/d6174284102f94582eb51c9308510d85ae779022/src/server/raftkv.rs#L451-L457",
+          "sample_kind": "TiKV source at the time of reporting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A successful snapshot completion records elapsed time in the snapshot histogram."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/tikv/tikv/blob/d6174284102f94582eb51c9308510d85ae779022/src/server/metrics.rs#L458-L464",
+          "sample_kind": "TiKV source at the time of reporting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "TiKV registers the storage-engine asynchronous request duration histogram in seconds."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/tikv/tikv/blob/d6174284102f94582eb51c9308510d85ae779022/metrics/grafana/tikv_details.json#L17269-L17275",
+          "sample_kind": "TiKV source at the time of reporting",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The historical dashboard filters the storage async-request duration histogram for snapshots. Its heatmap query is a reference for the metric family."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The screenshots show maxima of percentile series over a display window. They do not map individual snapshots to transfers or decompose a single request, and the issue supplies no controlled rerun or confirmed cause.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/11596#issuecomment-996334109": "87baa69a023301e8473eb81bfb977ac34a110faa8ee7744cd49f791e232b684f"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "Default branch at issue opening, deployed version unspecified": "d6174284102f94582eb51c9308510d85ae779022"
+  },
+  "metric_screenshots": [
+    {
+      "name": "snapshot",
+      "panels": "Storage async snapshot duration",
+      "url": "https://user-images.githubusercontent.com/20279863/145005979-1d6b3f64-7867-4049-8237-658ad4d82a7e.png",
+      "sha256": "887d2770503167d08c19673b84d0fada6b9d456985facf52b7a4554b5cccbc9e",
+      "width_pixels": 1860,
+      "height_pixels": 544
+    },
+    {
+      "name": "raftstore",
+      "panels": "Append-log and proposal-wait duration by server",
+      "url": "https://user-images.githubusercontent.com/20279863/145006056-fa736d84-8a86-4353-a2cc-433704902c7a.png",
+      "sha256": "a9877434b711f1e7e92b393078b951822cea812876aa2bba16f36c738e937066",
+      "width_pixels": 1842,
+      "height_pixels": 1070
+    },
+    {
+      "name": "leadership",
+      "panels": "Schedule-operator creation rate, balance direction and capacity",
+      "url": "https://user-images.githubusercontent.com/20279863/145006149-eb07121e-7693-460a-b744-3c8b2ac168ee.png",
+      "sha256": "30eec8b7689adaf76ecd97b7a156f036c6f50ec83c9e2bc460c588c7cfc1d92b",
+      "width_pixels": 1848,
+      "height_pixels": 1530
+    }
+  ]
+}
