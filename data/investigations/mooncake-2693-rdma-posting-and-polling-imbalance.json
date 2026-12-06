@@ -1,0 +1,436 @@
+{
+  "checked_at": "2026-12-06T09:10:56.817532+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--2693",
+  "source_discovery_commit": "8ca227e14f9e2df4306a8d3448884f75ab494810",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With one queue pair, each GPU transferred 160,000 blocks of 4,096 bytes. Four batches took 221–236 ms and four took 647–682 ms. The fastest and slowest differed by 3.09×. In v0.3.11.post1 the two default RDMA workers each posted a fixed set of shards, but only worker 0 also polled the single completion queue. It had less time to post. The receiver NIC helped select the shard, so changing the receiver could change which GPUs slowed down. PR #2696 dedicated worker 0 to polling and redistributed all posting shards. Its author reported comparable performance across the two groups after the fix, without publishing per-GPU follow-up timings.",
+    "zh-CN": "在单个队列对（QP）下，每张 GPU 传输 160,000 个 4,096 字节的数据块。4 张卡整批耗时 221 至 236 毫秒，另 4 张为 647 至 682 毫秒，最慢与最快相差 3.09 倍。v0.3.11.post1 默认有两个 RDMA 工作线程，各自负责固定分片，只有线程 0 还要轮询唯一的完成队列，留给它提交传输的时间更少。接收端网卡参与分片选择，所以更换接收端会改变哪些卡变慢。修复 #2696 让线程 0 专职轮询，并把所有分片交给发送线程。作者复测后报告两组性能已接近，未公布修复后的逐卡耗时。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/2693",
+  "source_issue_body_sha256": "910efd52a8e767ad1eaab78bce31eabc15256c64f45e3f749a089d7e3e916540",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-07-02T01:53:32Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The observed imbalance is traced to asymmetric posting capacity in the default RDMA worker pool. The release and merged code support the mechanism, and the fix author verified convergence across multiple GPU models.",
+  "source_lines": [
+    {
+      "url": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/include/config.h#L36-L36",
+      "file_sha256": "d7c089b7e9736b15a8f24640978c0af59144fe87ab969c60af401967822fc868",
+      "scope": "The release default is one completion queue per context."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/include/config.h#L50-L50",
+      "file_sha256": "d7c089b7e9736b15a8f24640978c0af59144fe87ab969c60af401967822fc868",
+      "scope": "The release default is two workers per context."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L111-L118",
+      "file_sha256": "7322f79f1819807ffb40337a2ab2513c0f178a2d380c2cce99e941683b163967",
+      "scope": "The sender selects a device using the destination address and peer segment."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L143-L150",
+      "file_sha256": "7322f79f1819807ffb40337a2ab2513c0f178a2d380c2cce99e941683b163967",
+      "scope": "The peer NIC device index contributes to the shard that receives each slice."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L173-L182",
+      "file_sha256": "7322f79f1819807ffb40337a2ab2513c0f178a2d380c2cce99e941683b163967",
+      "scope": "Each worker takes a fixed strided subset of posting shards."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L269-L276",
+      "file_sha256": "7322f79f1819807ffb40337a2ab2513c0f178a2d380c2cce99e941683b163967",
+      "scope": "The completion queue scan starts at the worker index. With one queue, only worker zero polls."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L416-L419",
+      "file_sha256": "7322f79f1819807ffb40337a2ab2513c0f178a2d380c2cce99e941683b163967",
+      "scope": "Each worker posts its shares of sends and then enters the completion poll path."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/11d0b485fbf57ab64a8fe37b38d7575fc1e441d9/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L540-L543",
+      "file_sha256": "726b12a0c26c7368cc639aa81751d1e22ad8041a1b1e6506a1ac6e48269e4509",
+      "scope": "Immediately before the fix each transfer worker still invokes both paths."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L68-L74",
+      "file_sha256": "dc4bbff234e80a593f0b9c5a9694891337de15b2f60c029ebc3c0e145d896f56",
+      "scope": "With multiple workers thread zero polls and the others post. A sole worker does both."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L76-L85",
+      "file_sha256": "dc4bbff234e80a593f0b9c5a9694891337de15b2f60c029ebc3c0e145d896f56",
+      "scope": "Posting workers are renumbered from zero over the reduced worker count."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L298-L302",
+      "file_sha256": "dc4bbff234e80a593f0b9c5a9694891337de15b2f60c029ebc3c0e145d896f56",
+      "scope": "The remapped posting workers cover all shards."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L392-L399",
+      "file_sha256": "dc4bbff234e80a593f0b9c5a9694891337de15b2f60c029ebc3c0e145d896f56",
+      "scope": "The polling worker scans every completion queue."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L585-L592",
+      "file_sha256": "dc4bbff234e80a593f0b9c5a9694891337de15b2f60c029ebc3c0e145d896f56",
+      "scope": "The worker loop executes only the roles enabled for its thread."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake v0.3.11.post1 internode GPU Direct RDMA, checked against PR 2696 and its parent",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/2693",
+          "sample_kind": "Internode GPU Direct RDMA benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "message_bytes": 4096,
+          "batch_blocks_per_gpu": 160000,
+          "queue_pairs": 1,
+          "affected_versions_include": "v0.3.11.post1",
+          "reported_gpu_pattern_changes": [
+            "receiver host",
+            "receiver topology binding"
+          ],
+          "sender_changes_had_little_effect": true
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Per-GPU batch result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 0,
+          "blocks": 160000,
+          "bytes_per_block": 4096,
+          "batch_latency_us": 647048.77,
+          "displayed_bandwidth": 0.9433,
+          "displayed_bandwidth_unit": "GB/s",
+          "matching_bandwidth_divisor_bytes": 1073741824
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Per-GPU batch result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 1,
+          "blocks": 160000,
+          "bytes_per_block": 4096,
+          "batch_latency_us": 220616.58,
+          "displayed_bandwidth": 2.7666,
+          "displayed_bandwidth_unit": "GB/s",
+          "matching_bandwidth_divisor_bytes": 1073741824
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Per-GPU batch result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 2,
+          "blocks": 160000,
+          "bytes_per_block": 4096,
+          "batch_latency_us": 231618.55,
+          "displayed_bandwidth": 2.6352,
+          "displayed_bandwidth_unit": "GB/s",
+          "matching_bandwidth_divisor_bytes": 1073741824
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Per-GPU batch result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 3,
+          "blocks": 160000,
+          "bytes_per_block": 4096,
+          "batch_latency_us": 681740.63,
+          "displayed_bandwidth": 0.8953,
+          "displayed_bandwidth_unit": "GB/s",
+          "matching_bandwidth_divisor_bytes": 1073741824
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Per-GPU batch result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 4,
+          "blocks": 160000,
+          "bytes_per_block": 4096,
+          "batch_latency_us": 235893.73,
+          "displayed_bandwidth": 2.5874,
+          "displayed_bandwidth_unit": "GB/s",
+          "matching_bandwidth_divisor_bytes": 1073741824
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Per-GPU batch result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 5,
+          "blocks": 160000,
+          "bytes_per_block": 4096,
+          "batch_latency_us": 650409.56,
+          "displayed_bandwidth": 0.9384,
+          "displayed_bandwidth_unit": "GB/s",
+          "matching_bandwidth_divisor_bytes": 1073741824
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Per-GPU batch result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 6,
+          "blocks": 160000,
+          "bytes_per_block": 4096,
+          "batch_latency_us": 650310.86,
+          "displayed_bandwidth": 0.9386,
+          "displayed_bandwidth_unit": "GB/s",
+          "matching_bandwidth_divisor_bytes": 1073741824
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Per-GPU batch result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpu": 7,
+          "blocks": 160000,
+          "bytes_per_block": 4096,
+          "batch_latency_us": 229146.99,
+          "displayed_bandwidth": 2.6636,
+          "displayed_bandwidth_unit": "GB/s",
+          "matching_bandwidth_divisor_bytes": 1073741824
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+          "sample_kind": "Across the eight GPU batches",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "mean_latency_us": 443348.21,
+          "min_latency_us": 220616.58,
+          "max_latency_us": 681740.63,
+          "max_over_min_latency": 3.09,
+          "fast_gpu_ids": [
+            1,
+            2,
+            4,
+            7
+          ],
+          "slow_gpu_ids": [
+            0,
+            3,
+            5,
+            6
+          ]
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/2696",
+          "sample_kind": "Upstream diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_workers_per_context": 2,
+          "default_completion_queues_per_context": 1,
+          "polling_and_posting_worker": 0,
+          "post_capacity_on_polling_worker": "lower",
+          "shard_inputs": [
+            "target_id",
+            "peer device_id"
+          ]
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/2696",
+          "sample_kind": "Upstream validation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "environments": [
+            "Mooncake",
+            "NIXL + Mooncake",
+            "vLLM-based applications"
+          ],
+          "hardware": "multiple GPU models",
+          "reported_outcome": "previously slower GPUs reached comparable performance",
+          "quantitative_post_fix_gpu_results": null
+        },
+        {
+          "id": 13,
+          "source": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/include/config.h#L36-L36",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release default is one completion queue per context."
+        },
+        {
+          "id": 14,
+          "source": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/include/config.h#L50-L50",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The release default is two workers per context."
+        },
+        {
+          "id": 15,
+          "source": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L111-L118",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The sender selects a device using the destination address and peer segment."
+        },
+        {
+          "id": 16,
+          "source": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L143-L150",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The peer NIC device index contributes to the shard that receives each slice."
+        },
+        {
+          "id": 17,
+          "source": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L173-L182",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Each worker takes a fixed strided subset of posting shards."
+        },
+        {
+          "id": 18,
+          "source": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L269-L276",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The completion queue scan starts at the worker index. With one queue, only worker zero polls."
+        },
+        {
+          "id": 19,
+          "source": "kvcache-ai/Mooncake/blob/e9c61075720039bcfc5fffd19f847608402be3d0/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L416-L419",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Each worker posts its shares of sends and then enters the completion poll path."
+        },
+        {
+          "id": 20,
+          "source": "kvcache-ai/Mooncake/blob/11d0b485fbf57ab64a8fe37b38d7575fc1e441d9/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L540-L543",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Immediately before the fix each transfer worker still invokes both paths."
+        },
+        {
+          "id": 21,
+          "source": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L68-L74",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "With multiple workers thread zero polls and the others post. A sole worker does both."
+        },
+        {
+          "id": 22,
+          "source": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L76-L85",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Posting workers are renumbered from zero over the reduced worker count."
+        },
+        {
+          "id": 23,
+          "source": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L298-L302",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The remapped posting workers cover all shards."
+        },
+        {
+          "id": 24,
+          "source": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L392-L399",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The polling worker scans every completion queue."
+        },
+        {
+          "id": 25,
+          "source": "kvcache-ai/Mooncake/blob/4e571bad98a0727b00944828dcb7c8281ea5951d/mooncake-transfer-engine/src/transport/rdma_transport/worker_pool.cpp#L585-L592",
+          "sample_kind": "Pinned transport source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The worker loop executes only the roles enabled for its thread."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 25,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The screenshot measures whole batches. Its bandwidth header reads GB/s and its values match payload bytes divided by elapsed seconds and 2^30. Per-shard timings, worker utilization and a numeric after-fix breakdown are absent. No local multi-GPU RDMA run was performed.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/2693#issuecomment-4849894037": "3c21e172a53203af3c70f8ef37c259bc1e53317c6f8206ac94656e9b54d55910"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "Mooncake v0.3.11.post1": "e9c61075720039bcfc5fffd19f847608402be3d0",
+    "PR 2696 parent": "11d0b485fbf57ab64a8fe37b38d7575fc1e441d9",
+    "PR 2696 merge": "4e571bad98a0727b00944828dcb7c8281ea5951d"
+  },
+  "upstream_fix": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/2696",
+    "merge": "4e571bad98a0727b00944828dcb7c8281ea5951d",
+    "parent": "11d0b485fbf57ab64a8fe37b38d7575fc1e441d9",
+    "description_text_sha256": "d6d2b35dacf4d72ed8839a619cfe376aeec8155743ea3eb2db1c03be693c3b25"
+  },
+  "metric_screenshot": {
+    "url": "https://github.com/user-attachments/assets/997f2569-c1e0-4244-a793-bd0978009cf4",
+    "sha256": "b0cc717b354a8f95d6e29d1be044c852d06c426724751d3e59c22b0bc824d39f",
+    "width": 1680,
+    "height": 668
+  }
+}
