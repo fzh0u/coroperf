@@ -1,0 +1,125 @@
+{
+  "checked_at": "2026-12-06T02:52:36.619080+00:00",
+  "discovery_issue_id": "chriskohlhoff--asio--336",
+  "source_discovery_commit": "14fd4cc8fb6e849c62a2bd5436a770f0b9fc40ed",
+  "local_application_execution": false,
+  "summary": {
+    "en": "After a system and Boost migration, the reporter saw delays before async_read_some handlers ran. Both setups served 300 connections. Moving to 300 I/O services with one thread each still left the delay. The reporter then moved application request handling to a separate pool and reported normal operation. Boost 1.59 dispatches completion handlers on threads running the I/O service. The observations are consistent with request work delaying dispatch. No timings or stack traces establish the wait site or a specific kernel or Boost regression.",
+    "zh-CN": "系统和 Boost 迁移后，报告者观察到 async_read_some 的完成回调有时迟迟没有执行。迁移前后均报告有 300 个连接。改成 300 个 I/O 服务、每个服务一个线程后，延迟仍在。随后将应用请求处理移到独立线程池，报告者称运行恢复正常。Boost 1.59 在驱动 I/O 服务的线程上执行完成回调，这与请求处理占用线程、推迟回调的解释一致。上游没有给出回调延迟数值或等待栈，具体等待位置和迁移引发变化的原因仍待证。"
+  },
+  "issue": "https://github.com/chriskohlhoff/asio/issues/336",
+  "source_issue_body_sha256": "e28b6da35460e2556d0b67b67d6e88fcfd13105c6a43e2ac496b45ddd90bb162",
+  "upstream_state": "open",
+  "upstream_updated_at": "2018-10-11T15:33:15Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The reporter documented two different thread-pool changes and their qualitative outcomes. Tagged Boost documentation identifies which threads can invoke a handler.",
+  "source_lines": [
+    {
+      "url": "https://github.com/boostorg/asio/blob/36f5fda32fd518714c00ae6fe23a352ed64a7f66/include/boost/asio/io_service.hpp#L83-L88",
+      "file_sha256": "b89a8825f8e945049bb8cb92f01303b37b0aa137409b3a60cb70b0a9be32ec44",
+      "scope": "The reported Boost 1.59.0 API dispatches completion handlers on threads executing the event loop."
+    },
+    {
+      "url": "https://github.com/boostorg/asio/blob/36f5fda32fd518714c00ae6fe23a352ed64a7f66/include/boost/asio/io_service.hpp#L252-L258",
+      "file_sha256": "b89a8825f8e945049bb8cb92f01303b37b0aa137409b3a60cb70b0a9be32ec44",
+      "scope": "Multiple callers of run() form a pool from which the service selects threads to invoke handlers."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Boost.Asio 1.34.1 before migration and Boost 1.59 and 1.68 reported after migration",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/chriskohlhoff/asio/issues/336",
+          "sample_kind": "Original environment, reporter description",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "os": "CentOS 5.7 32-bit",
+          "boost": "1.34.1",
+          "reported_connections": 300,
+          "reported_read_delay": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/chriskohlhoff/asio/issues/336",
+          "sample_kind": "Environment after migration, reporter description",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "os": "Debian Jessie 64-bit",
+          "boost": "1.59",
+          "also_tested": "1.68",
+          "reported_connections": 300,
+          "reported_read_delay": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/chriskohlhoff/asio/issues/336#issuecomment-426397842",
+          "sample_kind": "Per-service I/O thread comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "io_services": 300,
+          "threads_per_io_service": 1,
+          "delay_persisted": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/chriskohlhoff/asio/issues/336#issuecomment-429001498",
+          "sample_kind": "Separate pool for application request handling",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "request_work_moved_to_separate_pool": true,
+          "reported_result": "worked normally",
+          "latency_measurement_supplied": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/boostorg/asio/blob/36f5fda32fd518714c00ae6fe23a352ed64a7f66/include/boost/asio/io_service.hpp#L83-L88",
+          "sample_kind": "Completion handler dispatch contract",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "boost": "1.59.0",
+          "completion_runs_on_event_loop_thread": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/boostorg/asio/blob/36f5fda32fd518714c00ae6fe23a352ed64a7f66/include/boost/asio/io_service.hpp#L252-L258",
+          "sample_kind": "I/O service run pool contract",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "boost": "1.59.0",
+          "run_callers_form_handler_pool": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 6,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The migration changed the operating system, architecture and Boost version. No per-handler elapsed time, queue length, wait stack or locally reproduced cause was reported.",
+  "upstream_comment_sha256": {
+    "https://github.com/chriskohlhoff/asio/issues/336#issuecomment-426397842": "f2d772997d994cfb30d92b98d6df4e3a8f136f47d91f6ca4b118b280ff6d349e",
+    "https://github.com/chriskohlhoff/asio/issues/336#issuecomment-429001498": "6784317f5c9ade8d9945ed9d8880822dec5fa6d0b199343ff5d62e1a1509619e"
+  },
+  "discussion_coverage": {
+    "captured_comments": 6,
+    "upstream_comment_count": 6
+  },
+  "source_versions": {
+    "boost-1.59.0": "36f5fda32fd518714c00ae6fe23a352ed64a7f66"
+  }
+}
