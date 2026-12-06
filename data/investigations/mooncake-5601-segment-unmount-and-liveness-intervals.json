@@ -1,0 +1,153 @@
+{
+  "checked_at": "2026-12-06T00:04:51.104355+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--5601",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A two-node Mooncake 0.3.14 deployment reserved a 160 GB segment per node. Its active and suspicion intervals were each set to 300 seconds. On the master fallback path, expiry of the first interval starts the second. Only after the client goes offline does the master schedule segment cleanup. The quoted timestamps are 08:01:45 for suspected and 08:06:45 for offline and unmount, a measured gap of 300 seconds. The roughly 10-minute figure is the sum of both configured intervals from last liveness, subject to monitor and cleanup scheduling. The issue supplies no end-to-end timing for the proposed change in open PR #5640.",
+    "zh-CN": "该部署使用 Mooncake 0.3.14，共两个节点，每个节点保留 160 GB 内存段。主控端的存活超时和疑似离线等待期均配置为 300 秒。走超时清理路径时，第一段到期后才开始计算第二段，客户端转为离线后才安排卸载。报告给出的两条日志时间是 08:01:45 标记疑似离线，08:06:45 转为离线并卸载，两者实测相隔 300 秒。从上次存活记录算起，两个配置值合计约 10 分钟，实际完成时间还取决于监控轮询和清理任务调度。PR #5640 仍未合并，报告没有给出采用该改动后的端到端耗时。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/5601",
+  "source_issue_body_sha256": "196e1244759d6da6f2e04a2083a0954d8c713cf9aa38749b463aa167ae8ad30e",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-18T12:39:12Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The source and the two reported timestamps account for the delay on the master-side fallback path. The client-side reason for entering that path is outside this timing conclusion.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/include/client_liveness.h#L145-L152",
+      "file_sha256": "b65465fb66b271a8d6a0170c503ba0ff10daabbc8adb0bdd8d8eb8088639c2a6",
+      "scope": "Expiry of the active interval starts the suspicion interval at the monitor’s observation time."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/include/client_liveness.h#L153-L164",
+      "file_sha256": "b65465fb66b271a8d6a0170c503ba0ff10daabbc8adb0bdd8d8eb8088639c2a6",
+      "scope": "The state can transition to offline after the separate suspicion interval expires."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/src/master_service.cpp#L10230-L10235",
+      "file_sha256": "40899db810afcb48b6dc9bc6c6ad08b70005b688362dd7f58ec531a115c84a5b",
+      "scope": "The master supplies both configured intervals when it evaluates a client’s liveness."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/src/master_service.cpp#L10316-L10321",
+      "file_sha256": "40899db810afcb48b6dc9bc6c6ad08b70005b688362dd7f58ec531a115c84a5b",
+      "scope": "On retirement the master schedules the cleanup work."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/src/master_service.cpp#L2733-L2738",
+      "file_sha256": "40899db810afcb48b6dc9bc6c6ad08b70005b688362dd7f58ec531a115c84a5b",
+      "scope": "The offboarding path logs the offline memory segment unmount."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake v0.3.14 standalone deployment, reported master fallback timing",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5601",
+          "sample_kind": "Reported deployment configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "nodes": 2,
+          "segment_size_per_node_gb": 160,
+          "active_ttl_s": 300,
+          "suspicion_ttl_s": 300
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5601",
+          "sample_kind": "Reported master log timestamps",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suspected_at": "08:01:45",
+          "offline_and_unmount_at": "08:06:45",
+          "elapsed_s": 300
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5601",
+          "sample_kind": "Nominal fallback timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "nominal_active_plus_suspicion_s": 600,
+          "reference": "last liveness observation"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/include/client_liveness.h#L145-L152",
+          "sample_kind": "Active state evaluation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "suspicion_clock_starts_at_transition": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/include/client_liveness.h#L153-L164",
+          "sample_kind": "Suspected state evaluation",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clock_origin": "suspected_since"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/src/master_service.cpp#L10230-L10235",
+          "sample_kind": "Master configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "uses_separate_active_and_suspicion_intervals": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/src/master_service.cpp#L10316-L10321",
+          "sample_kind": "Offline cleanup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "schedules_retirement_work": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c/mooncake-store/src/master_service.cpp#L2733-L2738",
+          "sample_kind": "Cleanup log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "records_offline_memory_unmount": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The log pair measures only the second interval. The issue does not provide a timestamp for the last heartbeat or process exit in that pair. The configured segment size is capacity, not a resident-memory measurement.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "v0.3.14": "e1ea5d31bb5e46ff2df9f90e7c2fbaf52fcdee8c"
+  },
+  "upstream_change": {
+    "html_url": "https://github.com/kvcache-ai/Mooncake/pull/5640",
+    "state": "open",
+    "merged": false
+  }
+}
