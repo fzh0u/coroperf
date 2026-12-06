@@ -1,0 +1,271 @@
+{
+  "checked_at": "2026-12-06T03:55:01.398157+00:00",
+  "discovery_issue_id": "tikv--tikv--8724",
+  "source_discovery_commit": "5685ba10281605aea5a9f44995af130b85708d8d",
+  "local_application_execution": false,
+  "summary": {
+    "en": "A local reader could forward a snapshot request to raftstore when its cached ReadDelegate was stale, even when raftstore could serve the read locally. PR #9292 checks the delegate version and reloads changed metadata from StoreMeta before making that decision. In the PR author’s read-only benchmark, the local_read proposal rate peaked at about 1,200 ops/s before the change and 19.5 ops/s after it. The read_index peak was 32.4 and 32.6 ops/s respectively. The dashboard measures proposal rates. Request latency was not reported.",
+    "zh-CN": "本地读线程缓存的 ReadDelegate 元数据过期时，可能将快照请求转交给 raftstore，即使 raftstore 最终仍能执行本地读。PR #9292 增加了版本检查，在决定是否转交前从 StoreMeta 刷新已变更的元数据。上游只读基准中，raftstore 的 local_read 提案峰值从约 1,200 次/秒降至 19.5 次/秒，read_index 峰值则从 32.4 变为 32.6 次/秒。图表记录的是提案速率，上游没有报告单次请求延迟。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/8724",
+  "source_issue_body_sha256": "a0463009c7859f4629dce3c76c31118e7a07280241b79e2df54499b235afb93b",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2021-01-11T08:43:50Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The original issue shows excess local_read proposals. The merged PR names stale delegate state as a forwarding path, changes the lookup, and includes a separate before-and-after read-only benchmark.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tikv/tikv/blob/6d8feca478233b607d9acae0851e8e47f43241db/components/raftstore/src/store/worker/read.rs#L460-L469",
+      "file_sha256": "b6795135cd7afa549cc9301f5feba6e5320f47f2fbd7e6935964d736b5672376",
+      "scope": "On a local check that returned no delegate for the request, an existing cache entry could break the loop before a StoreMeta refresh."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/6d8feca478233b607d9acae0851e8e47f43241db/components/raftstore/src/store/worker/read.rs#L492-L496",
+      "file_sha256": "b6795135cd7afa549cc9301f5feba6e5320f47f2fbd7e6935964d736b5672376",
+      "scope": "The fallback dropped the cached delegate and forwarded the current request. A later request could fetch a fresh delegate."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/eb8df1220de38fee66e8e0db63e7d9a554bb0366/components/raftstore/src/store/worker/read.rs#L224-L229",
+      "file_sha256": "8f053af25d80977c0af808884e8dc49105c18cf9568bfd03d711431d0a701fac",
+      "scope": "Updating the shared delegate advances its version."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/eb8df1220de38fee66e8e0db63e7d9a554bb0366/components/raftstore/src/store/worker/read.rs#L405-L421",
+      "file_sha256": "8f053af25d80977c0af808884e8dc49105c18cf9568bfd03d711431d0a701fac",
+      "scope": "A local reader reuses an up-to-date delegate and refreshes an outdated or missing entry from StoreMeta before deciding how to serve the request."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/eb8df1220de38fee66e8e0db63e7d9a554bb0366/components/raftstore/src/store/worker/read.rs#L521-L537",
+      "file_sha256": "8f053af25d80977c0af808884e8dc49105c18cf9568bfd03d711431d0a701fac",
+      "scope": "A valid leader lease is still required for local execution. Failed lease checks still forward the request."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "TiKV raftstore LocalReader. PR 9292 was checked against its parent and merged revision.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://user-images.githubusercontent.com/16376959/93971094-f75f4780-fda1-11ea-898c-7233cf87bf2b.png",
+          "sample_kind": "Original issue dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "series": "local_read",
+          "max_ops_per_s": 6600,
+          "current_ops_per_s": 1900,
+          "display_rounded": true
+        },
+        {
+          "id": 2,
+          "source": "https://user-images.githubusercontent.com/16376959/93971094-f75f4780-fda1-11ea-898c-7233cf87bf2b.png",
+          "sample_kind": "Original issue dashboard",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "series": "read_index",
+          "max_ops_per_s": 220.9,
+          "current_ops_per_s": 67.6
+        },
+        {
+          "id": 3,
+          "source": "https://user-images.githubusercontent.com/28501710/103735088-45821900-5028-11eb-9a2e-71649e9dd5c2.png",
+          "sample_kind": "Read-only benchmark before",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "local_read_max_ops_per_s": 1200,
+          "read_index_max_ops_per_s": 32.4,
+          "local_read_display": "1.2K ops"
+        },
+        {
+          "id": 4,
+          "source": "https://user-images.githubusercontent.com/28501710/103735104-4d41bd80-5028-11eb-9c4d-dfe36877ec77.png",
+          "sample_kind": "Read-only benchmark after",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "local_read_max_ops_per_s": 19.5,
+          "read_index_max_ops_per_s": 32.6
+        },
+        {
+          "id": 5,
+          "source": "https://user-images.githubusercontent.com/28501710/103735104-4d41bd80-5028-11eb-9c4d-dfe36877ec77.png",
+          "sample_kind": "Change in peak local_read proposal rate",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "baseline_source": "https://user-images.githubusercontent.com/28501710/103735088-45821900-5028-11eb-9a2e-71649e9dd5c2.png",
+          "approx_percent_reduction": 98.4,
+          "statistic": "panel maximum"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tikv/tikv/pull/9292#issuecomment-755105740",
+          "sample_kind": "PR author’s secondary benchmark observations",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "lease_expiry_rejections": "lower",
+          "qps": "slight improvement reported",
+          "quantified_qps_change": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tikv/tikv/issues/8724#issuecomment-727842338",
+          "sample_kind": "Upstream discussion correction",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "line_specific_initial_suspicion_withdrawn": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/tikv/tikv/pull/9292",
+          "sample_kind": "Merged PR for issue 8724",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "number": 9292,
+          "fix": "refresh stale read-delegate metadata before local read checks"
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/tikv/tikv/blob/6d8feca478233b607d9acae0851e8e47f43241db/components/raftstore/src/store/worker/read.rs#L460-L469",
+          "sample_kind": "Previous cache lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "could stop before refreshing existing entry"
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/tikv/tikv/blob/6d8feca478233b607d9acae0851e8e47f43241db/components/raftstore/src/store/worker/read.rs#L492-L496",
+          "sample_kind": "Previous fallback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "evict cached delegate and forward command"
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/tikv/tikv/blob/eb8df1220de38fee66e8e0db63e7d9a554bb0366/components/raftstore/src/store/worker/read.rs#L224-L229",
+          "sample_kind": "ReadDelegate progress update",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "advance version"
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/tikv/tikv/blob/eb8df1220de38fee66e8e0db63e7d9a554bb0366/components/raftstore/src/store/worker/read.rs#L405-L421",
+          "sample_kind": "New delegate lookup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "reuse current version or reload from StoreMeta"
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/tikv/tikv/blob/eb8df1220de38fee66e8e0db63e7d9a554bb0366/components/raftstore/src/store/worker/read.rs#L521-L537",
+          "sample_kind": "New fallback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "forward when lease check fails"
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 13,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The original dashboard and the PR benchmark are separate captures. The percentage uses the rounded 1.2K panel maximum. The evidence does not assign a cause to every redirect or quantify queue delay, per-read latency, or an exact QPS gain. Genuine lease expiry still requires forwarding.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/8724#issuecomment-727842338": "3676606f85d07240e32ad056fe33e2a41391e463f172cbc68841bd7610af0281"
+  },
+  "discussion_coverage": {
+    "captured_comments": 2,
+    "upstream_comment_count": 2
+  },
+  "source_versions": {
+    "parent of PR 9292": "6d8feca478233b607d9acae0851e8e47f43241db",
+    "merged PR 9292": "eb8df1220de38fee66e8e0db63e7d9a554bb0366"
+  },
+  "upstream_pull_request": {
+    "url": "https://github.com/tikv/tikv/pull/9292",
+    "merged_at": "2021-01-11T08:43:50Z",
+    "body_sha256": "65ab5cb662204a69cbceac6ae93529c4d45f61d979e26173e621d588468843fb",
+    "merge_commit": "eb8df1220de38fee66e8e0db63e7d9a554bb0366"
+  },
+  "benchmark_comments": {
+    "https://github.com/tikv/tikv/pull/9292#issuecomment-755102484": "f69e915d32fb047ab2a836a7883b0ee5887649c12950b2563f932c563ad011e0",
+    "https://github.com/tikv/tikv/pull/9292#issuecomment-755105740": "fe9c42d38b1624ee545d4ba71d817dbd46f9efe758f554c28c287cb488550f63"
+  },
+  "upstream_charts": [
+    {
+      "url": "https://user-images.githubusercontent.com/16376959/93971094-f75f4780-fda1-11ea-898c-7233cf87bf2b.png",
+      "source": "https://github.com/tikv/tikv/issues/8724",
+      "sha256": "66eefcb14e324da09e53409a7a17f3f0bb36b75efd6eeb74486049fed1ac3902",
+      "width": 1520,
+      "height": 550,
+      "description": "Issue dashboard, proposals per server"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/28501710/103735088-45821900-5028-11eb-9a2e-71649e9dd5c2.png",
+      "source": "https://github.com/tikv/tikv/pull/9292#issuecomment-755102484",
+      "sha256": "de94d340d253ceb95e73bed9d3c8cd6d88a1a6f38e2b25b810e5f60716793ef4",
+      "width": 1644,
+      "height": 536,
+      "description": "Read-only benchmark, proposal rates before"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/28501710/103735104-4d41bd80-5028-11eb-9c4d-dfe36877ec77.png",
+      "source": "https://github.com/tikv/tikv/pull/9292#issuecomment-755102484",
+      "sha256": "71d0fa152d5e417af59a707fc86193849b0811fb17bdb90d74f8ec081c8ab422",
+      "width": 1828,
+      "height": 544,
+      "description": "Read-only benchmark, proposal rates after"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/28501710/103735515-2f288d00-5029-11eb-8350-a8aab3ad187a.png",
+      "source": "https://github.com/tikv/tikv/pull/9292#issuecomment-755105740",
+      "sha256": "cf5f36ebacbc0e43ea01fd13e629b5cbfa61780077586a151e10c40ae99e7d78",
+      "width": 1056,
+      "height": 538,
+      "description": "Lease expiry rejection before"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/28501710/103735531-3bace580-5029-11eb-8d8e-618115d84582.png",
+      "source": "https://github.com/tikv/tikv/pull/9292#issuecomment-755105740",
+      "sha256": "ea2b0eafd3c856c06f97b9d995d1a7d6defc691f125693a101151d716da57b61",
+      "width": 1066,
+      "height": 548,
+      "description": "Lease expiry rejection after"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/28501710/103735553-4798a780-5029-11eb-9740-9e43e11813ba.png",
+      "source": "https://github.com/tikv/tikv/pull/9292#issuecomment-755105740",
+      "sha256": "931f8b9f8a8daeb90537105cb97c7cdac6d539e448946d137651fb8376684aad",
+      "width": 810,
+      "height": 542,
+      "description": "QPS before"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/28501710/103735581-541d0000-5029-11eb-87e4-9827086cbe6d.png",
+      "source": "https://github.com/tikv/tikv/pull/9292#issuecomment-755105740",
+      "sha256": "82c89f6466963f936afa6661525b71537ce1e7e8a06f57f864fcfe9092dd4070",
+      "width": 700,
+      "height": 556,
+      "description": "QPS after"
+    }
+  ]
+}
