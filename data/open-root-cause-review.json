@@ -36,6 +36,68 @@
   },
   "candidates": [
     {
+      "id": "kzarzycki--omnigent--2482",
+      "reference": "kzarzycki/omnigent #2482",
+      "language": "Python / asyncio / pytest-xdist",
+      "url": "https://github.com/kzarzycki/omnigent/issues/2482",
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
+      "upstream_state": "open",
+      "upstream_comment_count": 0,
+      "last_upstream_activity": "2026-12-01T10:09:11Z",
+      "last_source_check": "2026-12-06T13:01:42.867259+00:00",
+      "last_status_check": "2026-12-06T13:00:29.785511+00:00",
+      "tested_at": "2026-12-06T13:01:42.867259+00:00",
+      "prior_candidate_anchor": "unfixed-kzarzycki--omnigent--2482",
+      "source_review_path": "data/investigations/omnigent-2482-startup-import.json",
+      "test_artifacts_path": "data/investigations/omnigent-2482-startup-import.zip",
+      "question": {
+        "en": "What consumes the one-second budget before all three host startup events arrive?",
+        "zh-CN": "宿主启动的三个事件到齐前，哪一步耗尽了一秒等待预算？"
+      },
+      "known": {
+        "en": "The reporter saw one timeout alongside 10,743 passes on commit 0950a5a4a8ff. An unchanged rerun passed. This test waits up to one second for discovery, connection and prewarm to start. Its zygote mock posts an event from a worker thread to the event loop.",
+        "zh-CN": "报告者在 0950a5a4a8ff 遇到一次超时，同批另有 10,743 项通过，原提交重跑通过。该测试给发现、连接及预热三个启动事件共一秒预算。模拟的 zygote 通过工作线程向事件循环投递预热事件。"
+      },
+      "diagnosis_result": {
+        "en": "Under CPU contention, HostProcess.run synchronously imports omnigent.host.workspace_service on the event-loop thread before creating the prewarm and discovery tasks. Across 12 failing traces the import took 1.379–1.427 s. The thread used 114–118 ms of CPU and spent 1.265–1.311 s runnable on the CPU queue. Every one-second deadline fell inside that import.",
+        "zh-CN": "CPU 竞争时，HostProcess.run 在事件循环线程上同步首次导入 omnigent.host.workspace_service，随后才创建预热和能力发现任务。12 条失败轨迹中的导入耗时为 1.379–1.427 秒，其中线程实际使用 CPU 114–118 毫秒，就绪后等待 CPU 1.265–1.311 秒。12 次的一秒期限都落在导入期间。"
+      },
+      "coroperf_addition": {
+        "en": "In every failing CoroPerf graph the test created three Event.wait tasks and HostProcess.run. The host created the prewarm and discovery tasks 1.474–1.532 s after the wait began. Source-line and thread-scheduler measurements put the deadline inside the preceding import. All three mocked callbacks were eventually delivered.",
+        "zh-CN": "每份失败轨迹都把测试关联到三个 Event.wait 任务和 HostProcess.run。开始等待后 1.474–1.532 秒，宿主才创建预热与发现任务。源码行计时与线程调度计数将期限定位在此前的同步导入中。三个模拟回调最终均已送达。"
+      },
+      "reproduction_result": {
+        "en": "In the unmodified test on the reported commit, the cold one-CPU stress run failed at tests/host/test_connect.py line 4384. Cancellation of Event.wait in asyncio/locks.py led to TimeoutError in wait_for. The single-process test passed.",
+        "zh-CN": "在报告提交的原测试上，单核运行的冷启动压力组均在 tests/host/test_connect.py 第 4384 行失败。asyncio/locks.py 中的 Event.wait 被取消，wait_for 随后抛出 TimeoutError。单进程对照通过。"
+      },
+      "validation": {
+        "en": "Twelve workers shared one logical CPU. With cold imports the original test timed out in 24/24 executions over two runs without probes and 12/12 with CoroPerf. Loading that module before test entry yielded 12/12 passes with CoroPerf and 12/12 with only the preload hook. All runs kept the original one-second deadline. The measured wait after preload was 20–152 ms.",
+        "zh-CN": "12 个 worker 共用一个逻辑 CPU。冷启动的原测试在两轮无探针运行中 24/24 超时，开启 CoroPerf 时 12/12 超时。只把该模块提前到测试入口前导入，开启 CoroPerf 和仅保留提前导入钩子两组各 12/12 通过。所有运行沿用原来的一秒期限。提前导入后实测等待 20–152 毫秒。"
+      },
+      "limits": {
+        "en": "Linux x86_64, CPython 3.12.16 and the reporting commit’s locked CI dependencies. Local stress used xdist --dist=each so all 12 workers exercised the reported test concurrently. The upstream affected-test script distributes files. A local --dist=loadfile control selecting this one test passed. The original VM’s CPU allocation, module cache state and per-worker timings are unknown.",
+        "zh-CN": "本地使用 Linux x86_64、CPython 3.12.16 及报告提交锁定的 CI 依赖。压力对照用 xdist --dist=each 让 12 个 worker 同时执行该测试。上游脚本按文件分配测试。本地按上游的 --dist=loadfile 只选该测试时通过。原云主机的 CPU 配额、模块缓存和各 worker 计时仍未知。"
+      },
+      "patch": {
+        "en": "Moving the import outside the timed test removed the local timeout. This is a timing control. The issue remains open and the inspected thread identifies no accepted repair.",
+        "zh-CN": "提前导入是本地移动耗时位置的对照。上游 issue 仍开放，所查讨论中尚无已接受的修复。"
+      },
+      "required_evidence": {
+        "en": "A timing trace from a failing upstream worker showing module cache state, import elapsed time and task creation relative to the deadline would establish whether the same mechanism occurred on the cloud VM.",
+        "zh-CN": "若上游再次失败，记录该 worker 的模块缓存状态、导入用时，以及两个任务相对期限的创建时刻，即可核对原云主机是否遇到了同一机制。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the cache state and import interval in the affected worker with the local cold and preloaded controls. Its task creation timestamps distinguish host startup delay from later callback delivery.",
+        "zh-CN": "将故障 worker 的缓存状态和导入区间与本地冷启动、提前导入两组对照。任务创建时间可以区分宿主启动延迟和后续回调投递延迟。"
+      },
+      "first_step": {
+        "en": "Verified locally under CPU contention. The workspace-service import crossed the entire remaining deadline before prewarm or discovery could start. A failing cloud trace is still needed for upstream attribution.",
+        "zh-CN": "本地已验证 CPU 竞争下的根因。预热与发现启动前，工作区服务模块的首次导入已耗尽剩余预算。上游云主机是否同因仍需当时的轨迹。"
+      }
+    },
+    {
       "id": "placheckij--claude-remote-mcp--300",
       "reference": "placheckij/claude-remote-mcp #300",
       "language": "Python / asyncio",

@@ -1,0 +1,522 @@
+{
+  "schema": "coroperf.open-issue-investigation/v1",
+  "case_id": "kzarzycki--omnigent--2482",
+  "tested_at": "2026-12-06T13:01:42.867259+00:00",
+  "issue_url": "https://github.com/kzarzycki/omnigent/issues/2482",
+  "state_check": {
+    "state": "open",
+    "comments": 0,
+    "checked_at": "2026-12-06T13:00:29.785511+00:00",
+    "updated_at": "2026-12-01T10:09:11Z"
+  },
+  "source_commit": "0950a5a4a8ff625525fc513ab73a42bbc7e8e909",
+  "node": "tests/host/test_connect.py::test_run_prewarms_zygote_during_capability_discovery",
+  "upstream_report": {
+    "en": "The reporter saw one timeout alongside 10,743 passes on commit 0950a5a4a8ff. An unchanged rerun passed. This test waits up to one second for discovery, connection and prewarm to start. Its zygote mock posts an event from a worker thread to the event loop.",
+    "zh-CN": "报告者在 0950a5a4a8ff 遇到一次超时，同批另有 10,743 项通过，原提交重跑通过。该测试给发现、连接及预热三个启动事件共一秒预算。模拟的 zygote 通过工作线程向事件循环投递预热事件。"
+  },
+  "local_finding": {
+    "en": "Under CPU contention, HostProcess.run synchronously imports omnigent.host.workspace_service on the event-loop thread before creating the prewarm and discovery tasks. Across 12 failing traces the import took 1.379–1.427 s. The thread used 114–118 ms of CPU and spent 1.265–1.311 s runnable on the CPU queue. Every one-second deadline fell inside that import.",
+    "zh-CN": "CPU 竞争时，HostProcess.run 在事件循环线程上同步首次导入 omnigent.host.workspace_service，随后才创建预热和能力发现任务。12 条失败轨迹中的导入耗时为 1.379–1.427 秒，其中线程实际使用 CPU 114–118 毫秒，就绪后等待 CPU 1.265–1.311 秒。12 次的一秒期限都落在导入期间。"
+  },
+  "comparison": {
+    "en": "Twelve workers shared one logical CPU. With cold imports the original test timed out in 24/24 executions over two runs without probes and 12/12 with CoroPerf. Loading that module before test entry yielded 12/12 passes with CoroPerf and 12/12 with only the preload hook. All runs kept the original one-second deadline. The measured wait after preload was 20–152 ms.",
+    "zh-CN": "12 个 worker 共用一个逻辑 CPU。冷启动的原测试在两轮无探针运行中 24/24 超时，开启 CoroPerf 时 12/12 超时。只把该模块提前到测试入口前导入，开启 CoroPerf 和仅保留提前导入钩子两组各 12/12 通过。所有运行沿用原来的一秒期限。提前导入后实测等待 20–152 毫秒。"
+  },
+  "coroperf_evidence": {
+    "en": "In every failing CoroPerf graph the test created three Event.wait tasks and HostProcess.run. The host created the prewarm and discovery tasks 1.474–1.532 s after the wait began. Source-line and thread-scheduler measurements put the deadline inside the preceding import. All three mocked callbacks were eventually delivered.",
+    "zh-CN": "每份失败轨迹都把测试关联到三个 Event.wait 任务和 HostProcess.run。开始等待后 1.474–1.532 秒，宿主才创建预热与发现任务。源码行计时与线程调度计数将期限定位在此前的同步导入中。三个模拟回调最终均已送达。"
+  },
+  "upstream_scope": {
+    "en": "Linux x86_64, CPython 3.12.16 and the reporting commit’s locked CI dependencies. Local stress used xdist --dist=each so all 12 workers exercised the reported test concurrently. The upstream affected-test script distributes files. A local --dist=loadfile control selecting this one test passed. The original VM’s CPU allocation, module cache state and per-worker timings are unknown.",
+    "zh-CN": "本地使用 Linux x86_64、CPython 3.12.16 及报告提交锁定的 CI 依赖。压力对照用 xdist --dist=each 让 12 个 worker 同时执行该测试。上游脚本按文件分配测试。本地按上游的 --dist=loadfile 只选该测试时通过。原云主机的 CPU 配额、模块缓存和各 worker 计时仍未知。"
+  },
+  "repair_status": {
+    "en": "Moving the import outside the timed test removed the local timeout. This is a timing control. The issue remains open and the inspected thread identifies no accepted repair.",
+    "zh-CN": "提前导入是本地移动耗时位置的对照。上游 issue 仍开放，所查讨论中尚无已接受的修复。"
+  },
+  "original_failure_reproduced_locally": true,
+  "local_cause_confirmed": true,
+  "reported_vm_cause_confirmed": false,
+  "public_repair_validated": false,
+  "source_anchors": {
+    "test": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/tests/host/test_connect.py#L4356-L4396",
+    "host_start": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/omnigent/host/connect.py#L5694-L5716",
+    "synchronous_import": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/omnigent/host/connect.py#L4312-L4317",
+    "runner": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/.claude/skills/cloud-dev/run-affected-tests.sh#L45-L47"
+  },
+  "pinned_sources": {
+    "tests/host/test_connect.py": {
+      "sha256": "13c4b506f90f9707b67576d8ff77ba381b693c0071e82be77595780307a255e2",
+      "git_blob": "bc20ceb35a0c1087f9be3792e23cfa2ee99db23a",
+      "url": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/tests/host/test_connect.py"
+    },
+    "omnigent/host/connect.py": {
+      "sha256": "ad84633d48b40af0ad8d1ef1fb63ecf3ff15da66f3dde96ca05b200de8be75b2",
+      "git_blob": "0688f46a8eabcc07b000da232292ba70e47e9ce8",
+      "url": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/omnigent/host/connect.py"
+    },
+    "omnigent/host/workspace_service.py": {
+      "sha256": "2ef8e23057090d15e254ddcd9f7e4cc2c2d48f9457aec27c8cb0f526e76f699a",
+      "git_blob": "287a5efcf72a804d9676305a5a4abaca53ddcfed",
+      "url": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/omnigent/host/workspace_service.py"
+    },
+    "uv.lock": {
+      "sha256": "1bd8197ecdcb00c7390ff41c28cc6d6bebd3b966bbd40e0e2e8fb24b5b05c738",
+      "git_blob": "af74a92094d98c95ad9d2157912db342da1e6e57",
+      "url": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/uv.lock"
+    },
+    "pyproject.toml": {
+      "sha256": "f711a24d7c13324e7db469b9328e2b403ec3a4b0997800a19f1f4a435cc1192e",
+      "git_blob": "17bf6dbd5299b0e5628a0437d9123b4e3fd0ef73",
+      "url": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/pyproject.toml"
+    },
+    "mise.toml": {
+      "sha256": "24c406aafc0c3d7336ad4df931735b76245b88cf877e9cf4684b1374c75cc5ed",
+      "git_blob": "789ed0d69aaf205fde92b21427f101b86e746045",
+      "url": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/mise.toml"
+    },
+    ".claude/skills/cloud-dev/run-affected-tests.sh": {
+      "sha256": "6828ddbdfc3d293427c0d52b42063f6bf6c3cf0803906dcaa8a9c0e29610bb8a",
+      "git_blob": "9cda027b8347d1741e0dac1d167fe36b65c1d454",
+      "url": "https://github.com/kzarzycki/omnigent/blob/0950a5a4a8ff625525fc513ab73a42bbc7e8e909/.claude/skills/cloud-dev/run-affected-tests.sh"
+    }
+  },
+  "environment": {
+    "platform": "Linux x86_64",
+    "python": "3.12.16",
+    "pytest": "9.0.3",
+    "pytest_xdist": "3.8.0",
+    "pytest_asyncio": "1.4.0",
+    "uvicorn": "0.49.0",
+    "protobuf": "6.33.6",
+    "setup": "First build stopped at the UI toolchain check (Node 12.22.9, required 22.13.0). The documented OMNIGENT_SKIP_WEB_UI=true build succeeded. Initial smoke used the test group. Subsequent runs used the pinned all extra and test/lint groups.",
+    "bytecode_writes_disabled_for": [
+      "single-original",
+      "paired-original",
+      "six-original"
+    ]
+  },
+  "instrumentation": {
+    "agent": "CoroPerf asyncio task capture, one graph per tested worker",
+    "sample_interval_target_ms": 20,
+    "phase_clock": "monotonic_ns within worker",
+    "scheduler": "Linux /proc/thread-self/schedstat; difference across entry to the import and entry to the next executable line",
+    "junit": "Call durations for the CI-extras runs include work outside wait_for. The initial smoke records JUnit total.",
+    "collector_sha256": {
+      "agents/python/corostitch_agent.py": "c9c75dbd0c9011220415df3af7deadc4b4e9f4deea7d947cf4091202e67e36a0",
+      "scripts/corostitch.py": "ab7a78b87c192a6e3049a572d612f30cc4d36a4f6bbc3afbf28ee94b299bef84",
+      "agents/python/_coroperf_creation.cpython-312-x86_64-linux-gnu.so": "d1c33925b2b9ce936517b3de5df1b7f8432dfee04c34a4ac969f0c6ee0ec8032",
+      "agents/python/_coroperf_online.cpython-312-x86_64-linux-gnu.so": "7817ea059d00c4371b0932d7927c92bf15ce4e8e8b4ccf164dbfce05cf5af587",
+      "agents/python/_coroperf_records.cpython-312-x86_64-linux-gnu.so": "e86da69069e9dc765f6d9a543d82f66a21989c953f684c3ddb76a3458ae86229"
+    }
+  },
+  "pytest_launches": [
+    {
+      "label": "initial",
+      "workers": 0,
+      "mode": "stock",
+      "environment": "test-group",
+      "logical_cpus": "inherited",
+      "dist": null,
+      "passed": 1,
+      "failed": 0,
+      "duration_scope": "JUnit total",
+      "junit_seconds": [
+        2.421
+      ]
+    },
+    {
+      "label": "single-original",
+      "workers": 0,
+      "mode": "stock",
+      "dist": null,
+      "logical_cpus": 152,
+      "environment": "CI extras",
+      "passed": 1,
+      "failed": 0,
+      "junit_call_s_range": [
+        0.959,
+        0.959
+      ]
+    },
+    {
+      "label": "paired-original",
+      "workers": 2,
+      "mode": "stock",
+      "dist": "each",
+      "logical_cpus": 2,
+      "environment": "CI extras",
+      "passed": 2,
+      "failed": 0,
+      "junit_call_s_range": [
+        0.941,
+        0.944
+      ]
+    },
+    {
+      "label": "six-original",
+      "workers": 6,
+      "mode": "stock",
+      "dist": "each",
+      "logical_cpus": 2,
+      "environment": "CI extras",
+      "passed": 6,
+      "failed": 0,
+      "junit_call_s_range": [
+        2.387,
+        2.454
+      ]
+    },
+    {
+      "label": "capture-single",
+      "workers": 0,
+      "mode": "capture",
+      "dist": null,
+      "logical_cpus": 152,
+      "environment": "CI extras",
+      "passed": 1,
+      "failed": 0,
+      "junit_call_s_range": [
+        0.981,
+        0.981
+      ]
+    },
+    {
+      "label": "timed-six",
+      "workers": 6,
+      "mode": "timing",
+      "dist": "each",
+      "logical_cpus": 2,
+      "environment": "CI extras",
+      "passed": 6,
+      "failed": 0,
+      "junit_call_s_range": [
+        1.234,
+        1.249
+      ]
+    },
+    {
+      "label": "stock-eight-one",
+      "workers": 8,
+      "mode": "stock",
+      "dist": "each",
+      "logical_cpus": 1,
+      "environment": "CI extras",
+      "passed": 8,
+      "failed": 0,
+      "junit_call_s_range": [
+        3.038,
+        3.067
+      ]
+    },
+    {
+      "label": "twelve-stock",
+      "workers": 12,
+      "mode": "stock",
+      "dist": "each",
+      "logical_cpus": 1,
+      "environment": "CI extras",
+      "passed": 0,
+      "failed": 12,
+      "junit_call_s_range": [
+        3.788,
+        4.435
+      ]
+    },
+    {
+      "label": "twelve-capture",
+      "workers": 12,
+      "mode": "capture",
+      "dist": "each",
+      "logical_cpus": 1,
+      "environment": "CI extras",
+      "passed": 0,
+      "failed": 12,
+      "junit_call_s_range": [
+        4.486,
+        4.567
+      ]
+    },
+    {
+      "label": "twelve-preimport",
+      "workers": 12,
+      "mode": "preimport-capture",
+      "dist": "each",
+      "logical_cpus": 1,
+      "environment": "CI extras",
+      "passed": 12,
+      "failed": 0,
+      "junit_call_s_range": [
+        4.32,
+        4.411
+      ]
+    },
+    {
+      "label": "twelve-stock-repeat",
+      "workers": 12,
+      "mode": "stock",
+      "dist": "each",
+      "logical_cpus": 1,
+      "environment": "CI extras",
+      "passed": 0,
+      "failed": 12,
+      "junit_call_s_range": [
+        4.254,
+        4.427
+      ]
+    },
+    {
+      "label": "twelve-preimport-only",
+      "workers": 12,
+      "mode": "preimport",
+      "dist": "each",
+      "logical_cpus": 1,
+      "environment": "CI extras",
+      "passed": 12,
+      "failed": 0,
+      "junit_call_s_range": [
+        4.216,
+        4.302
+      ]
+    },
+    {
+      "label": "upstream-loadfile-control",
+      "workers": 2,
+      "mode": "stock",
+      "dist": "loadfile",
+      "logical_cpus": 2,
+      "environment": "CI extras",
+      "passed": 1,
+      "failed": 0,
+      "junit_call_s_range": [
+        0.555,
+        0.555
+      ]
+    }
+  ],
+  "coroperf_graphs_per_launch": {
+    "capture-single": 1,
+    "twelve-capture": 12,
+    "twelve-preimport": 12
+  },
+  "phase_measurements": {
+    "capture-single": {
+      "worker_count": 1,
+      "ranges": {
+        "import_wall_ms": [
+          268.6333,
+          268.6333
+        ],
+        "import_thread_cpu_ms": [
+          268.5833,
+          268.5833
+        ],
+        "import_runnable_wait_ms": [
+          0.4161,
+          0.4161
+        ],
+        "import_enter_from_wait_ms": [
+          4.577,
+          4.577
+        ],
+        "import_exit_from_wait_ms": [
+          273.2103,
+          273.2103
+        ],
+        "prewarm_submit_from_wait_ms": [
+          286.5531,
+          286.5531
+        ],
+        "discovery_from_wait_ms": [
+          286.6993,
+          286.6993
+        ],
+        "connect_from_wait_ms": [
+          286.1049,
+          286.1049
+        ],
+        "prewarm_from_wait_ms": [
+          287.2879,
+          287.2879
+        ],
+        "wait_end_from_wait_ms": [
+          287.4679,
+          287.4679
+        ]
+      },
+      "deadline_inside_import": 0,
+      "workspace_preimported": 0,
+      "wait_outcomes": {
+        "returned": 1
+      }
+    },
+    "timed-six": {
+      "worker_count": 6,
+      "ranges": {
+        "import_wall_ms": [
+          335.436,
+          344.8636
+        ],
+        "import_thread_cpu_ms": [
+          113.1518,
+          113.8463
+        ],
+        "import_runnable_wait_ms": [
+          222.5348,
+          231.4145
+        ],
+        "import_enter_from_wait_ms": [
+          5.2674,
+          10.1249
+        ],
+        "import_exit_from_wait_ms": [
+          344.7885,
+          350.131
+        ],
+        "prewarm_submit_from_wait_ms": [
+          355.9466,
+          366.195
+        ],
+        "discovery_from_wait_ms": [
+          356.0593,
+          366.5696
+        ],
+        "connect_from_wait_ms": [
+          355.7183,
+          365.1843
+        ],
+        "prewarm_from_wait_ms": [
+          356.1224,
+          366.657
+        ],
+        "wait_end_from_wait_ms": [
+          356.2078,
+          366.7559
+        ]
+      },
+      "deadline_inside_import": 0,
+      "workspace_preimported": 0,
+      "wait_outcomes": {
+        "returned": 6
+      }
+    },
+    "twelve-capture": {
+      "worker_count": 12,
+      "ranges": {
+        "import_wall_ms": [
+          1379.0143,
+          1427.4152
+        ],
+        "import_thread_cpu_ms": [
+          114.1343,
+          118.4669
+        ],
+        "import_runnable_wait_ms": [
+          1264.8534,
+          1311.0927
+        ],
+        "import_enter_from_wait_ms": [
+          23.1178,
+          58.5994
+        ],
+        "import_exit_from_wait_ms": [
+          1415.4069,
+          1476.0252
+        ],
+        "prewarm_submit_from_wait_ms": [
+          1474.6383,
+          1537.9635
+        ],
+        "discovery_from_wait_ms": [
+          1474.783,
+          1555.837
+        ],
+        "connect_from_wait_ms": [
+          1474.1602,
+          1532.5647
+        ],
+        "prewarm_from_wait_ms": [
+          1475.2268,
+          1556.4193
+        ],
+        "wait_end_from_wait_ms": [
+          1474.2658,
+          1532.672
+        ]
+      },
+      "deadline_inside_import": 12,
+      "workspace_preimported": 0,
+      "wait_outcomes": {
+        "TimeoutError": 12
+      }
+    },
+    "twelve-preimport": {
+      "worker_count": 12,
+      "ranges": {
+        "import_wall_ms": [
+          0.0232,
+          0.0279
+        ],
+        "import_thread_cpu_ms": [
+          0.0,
+          0.0
+        ],
+        "import_runnable_wait_ms": [
+          0.0,
+          0.0
+        ],
+        "import_enter_from_wait_ms": [
+          7.0438,
+          55.2522
+        ],
+        "import_exit_from_wait_ms": [
+          7.0674,
+          55.2755
+        ],
+        "prewarm_submit_from_wait_ms": [
+          19.9658,
+          142.444
+        ],
+        "discovery_from_wait_ms": [
+          20.1017,
+          151.4878
+        ],
+        "connect_from_wait_ms": [
+          19.7134,
+          129.3725
+        ],
+        "prewarm_from_wait_ms": [
+          20.2186,
+          151.6453
+        ],
+        "wait_end_from_wait_ms": [
+          20.3857,
+          151.9344
+        ]
+      },
+      "deadline_inside_import": 0,
+      "workspace_preimported": 12,
+      "wait_outcomes": {
+        "returned": 12
+      }
+    }
+  },
+  "task_graph_checks": {
+    "graphs_analyzed": 25,
+    "host_parent_and_three_test_waiters_verified": 25,
+    "failure_prewarm_created_from_wait_ms": [
+      1473.7165,
+      1528.5279
+    ],
+    "failure_discovery_created_from_wait_ms": [
+      1474.0715,
+      1532.4681
+    ]
+  },
+  "artifact": {
+    "path": "data/investigations/omnigent-2482-startup-import.zip",
+    "sha256": "e4adcae946252d94123ae2f2544ddd353b740b07acc9298ad753e5822020534d",
+    "contents": "Per-worker CoroPerf graphs and phase logs, analyzer metrics, JUnit, pytest output, pinned source hashes, launcher, probe and replay directions. Local path prefixes and JUnit hostnames normalized."
+  }
+}
