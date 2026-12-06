@@ -1,0 +1,302 @@
+{
+  "checked_at": "2026-12-06T03:58:44.653832+00:00",
+  "discovery_issue_id": "lmcache--lmcache--2275",
+  "source_discovery_commit": "0b61303ca5947f7f211233fb94082bf483909b8d",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On eight H20 GPUs with vLLM 0.11.0, the reporter saw about 140 running requests at peak with 4,096 input and 1,024 output tokens. LMCache did not raise that peak. With one output token, 256 requests took 75 s with LMCache and 69 s without it (+8.7%). In the attached log, six samples ten seconds apart each show one running request while the waiting count falls from 219 to 29. The screenshot does not identify the mode. The client concurrency limit and the engine’s sampled running count measure different things. The evidence does not identify what limited admission or caused the six-second gap.",
+    "zh-CN": "报告者使用 8 张 H20 和 vLLM 0.11.0，输入 4,096、输出 1,024 个 token 时，观察到运行中请求的峰值约为 140，启用 LMCache 后未提高。输出缩短到 1 个 token 后，256 个请求启用 LMCache 耗时 75 秒，未启用时为 69 秒，整批耗时增加 8.7%。所附日志中，连续六次间隔 10 秒的采样都显示 1 个请求在运行，等待数从 219 降至 29。截图未标明是否启用 LMCache。256 是客户端并发上限，运行中请求数是引擎采样时的队列长度。现有证据无法确定限制并发的环节，也无法归因这 6 秒差值。"
+  },
+  "issue": "https://github.com/LMCache/LMCache/issues/2275",
+  "source_issue_body_sha256": "95c01e4031ff644f9bf30b268e938e357938db99fafd7b4cd937b79f49627d4e",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-04-19T02:20:39Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The reported workload settings and wall times were cross-checked with the reporter’s comments. Eight timestamped scheduler samples were transcribed from the attached image. The tagged vLLM source identifies how client and engine counts are obtained.",
+  "source_lines": [
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/benchmarks/serve.py#L593-L604",
+      "file_sha256": "5dcfbc9cb735450d9399cc65d7a7fecad8e9b841c5f7ea0fad90f0eb0b768d97",
+      "scope": "The benchmark caps its in-flight request calls with a client-side semaphore."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/v1/core/sched/scheduler.py#L1183-L1188",
+      "file_sha256": "357ac414a5b5da8c3423984dd1fdde860584a0d417c30ac2ee25874ea9e5a04c",
+      "scope": "The scheduler supplies instantaneous running and waiting queue lengths, plus GPU KV utilization."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/v1/metrics/loggers.py#L105-L115",
+      "file_sha256": "7e5d70ea9488e2a7c5f1d40daed6bdf956cfe0a15f267caead88d9d76f750bfa",
+      "scope": "The periodic logger uses the most recently received scheduler statistics."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/v1/core/sched/scheduler.py#L334-L340",
+      "file_sha256": "357ac414a5b5da8c3423984dd1fdde860584a0d417c30ac2ee25874ea9e5a04c",
+      "scope": "The scheduler considers waiting requests with a remaining token budget and checks its running-request limit."
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/v1/core/sched/scheduler.py#L72-L75",
+      "file_sha256": "357ac414a5b5da8c3423984dd1fdde860584a0d417c30ac2ee25874ea9e5a04c",
+      "scope": "The scheduler takes its running-request limit and batch token budget from its own configuration."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "vLLM 0.11.0 with LMCacheConnectorV1, Qwen3-235B-A22B-Instruct-2507, 8-way tensor parallelism",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3673341558",
+          "sample_kind": "Reported long-output configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gpus": 8,
+          "gpu_model": "H20",
+          "tensor_parallel_size": 8,
+          "vllm": "0.11.0",
+          "input_tokens": 4096,
+          "output_tokens": 1024,
+          "client_concurrency_limit": 256,
+          "requests": 256
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3673341558",
+          "sample_kind": "Reported long-output result",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approx_peak_running": 140,
+          "higher_with_lmcache": false,
+          "total_throughput_with_lmcache": "slightly lower as reported",
+          "numerical_throughput_supplied": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3702504069",
+          "sample_kind": "Upstream hypothesis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "possible_factor": "decode overhead",
+          "basis": "different setup"
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3714460431",
+          "sample_kind": "Reported single-output-token comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "output_tokens": 1,
+          "requests": 256,
+          "with_lmcache_s": 75,
+          "without_lmcache_s": 69,
+          "reported_running_both": 1
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3714460431",
+          "sample_kind": "Derived difference in total wall time",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "difference_s": 6,
+          "relative_increase_percent": 8.7,
+          "baseline": "without LMCache"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+          "sample_kind": "Engine 000 periodic scheduler log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_time": "04:00:33",
+          "running": 1,
+          "waiting": 219,
+          "gpu_kv_usage_percent": 0.0
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+          "sample_kind": "Engine 000 periodic scheduler log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_time": "04:00:43",
+          "running": 1,
+          "waiting": 181,
+          "gpu_kv_usage_percent": 0.1
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+          "sample_kind": "Engine 000 periodic scheduler log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_time": "04:00:53",
+          "running": 1,
+          "waiting": 143,
+          "gpu_kv_usage_percent": 0.1
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+          "sample_kind": "Engine 000 periodic scheduler log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_time": "04:01:03",
+          "running": 1,
+          "waiting": 105,
+          "gpu_kv_usage_percent": 0.1
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+          "sample_kind": "Engine 000 periodic scheduler log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_time": "04:01:13",
+          "running": 1,
+          "waiting": 67,
+          "gpu_kv_usage_percent": 0.2
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+          "sample_kind": "Engine 000 periodic scheduler log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_time": "04:01:23",
+          "running": 1,
+          "waiting": 29,
+          "gpu_kv_usage_percent": 0.2
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+          "sample_kind": "Engine 000 periodic scheduler log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_time": "04:01:33",
+          "running": 0,
+          "waiting": 0,
+          "gpu_kv_usage_percent": 0.0
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+          "sample_kind": "Engine 000 periodic scheduler log",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "displayed_time": "04:01:43",
+          "running": 0,
+          "waiting": 0,
+          "gpu_kv_usage_percent": 0.0
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/benchmarks/serve.py#L593-L604",
+          "sample_kind": "Client request limit",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "controlled_by": "benchmark semaphore"
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/v1/core/sched/scheduler.py#L1183-L1188",
+          "sample_kind": "Engine scheduler counters",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "running": "length of running queue",
+          "waiting": "length of waiting queue"
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/v1/metrics/loggers.py#L105-L115",
+          "sample_kind": "Logger sample semantics",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statistic": "latest scheduler counts"
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/v1/core/sched/scheduler.py#L334-L340",
+          "sample_kind": "Server admission checks",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gates": [
+            "remaining token budget",
+            "running-request limit"
+          ],
+          "binding_gate_identified": false
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/vllm-project/vllm/blob/b8b302cde434df8c9289a2b465406b47ebab1c2d/vllm/v1/core/sched/scheduler.py#L72-L75",
+          "sample_kind": "Server-side running cap",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "configured_by": "max_num_seqs",
+          "effective_value_reported": false
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/LMCache/LMCache/issues/2275#issuecomment-4275000910",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_for_inactivity": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The screenshot gives periodic observations from one unlabeled log. It cannot establish a continuous peak, per-request wait or an external-cache hit rate. The initial long-output throughput comparison has no numeric totals. There are no paired scheduler traces, component timings or repeated runs for the six-second difference.",
+  "upstream_comment_sha256": {
+    "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3673341558": "e4cc38cd7f43b856bb37105561ddda1e8bb8e38b054a730a00c33f44583d0af7",
+    "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3702504069": "a8da169c45c08bb2bfa356f42d413e57e8cec7bd7f3fd40a4df8a813f5bb3c18",
+    "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3714460431": "67c6d15e3946597cfc24e911a4ca0cab0863a7db3cf07251b427e571484deb1c",
+    "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3714463074": "475195abd79a18f84fef38dfdebaf2d5a07a56368e426f121c6965287dd03be8",
+    "https://github.com/LMCache/LMCache/issues/2275#issuecomment-4275000910": "36de0ed28938cc325b4904bbd078a7e66f899d686ce469c49438ed157bae012b"
+  },
+  "discussion_coverage": {
+    "captured_comments": 12,
+    "upstream_comment_count": 12
+  },
+  "source_versions": {
+    "vLLM v0.11.0": "b8b302cde434df8c9289a2b465406b47ebab1c2d"
+  },
+  "scheduler_screenshot": {
+    "url": "https://github.com/user-attachments/assets/b8a88460-8328-468c-a87c-fc0f91f64073",
+    "source": "https://github.com/LMCache/LMCache/issues/2275#issuecomment-3714463074",
+    "sha256": "a64248e78404cce92a7ecc5656db1e1888344cea4b6425424881aa7bb429233c",
+    "width": 1901,
+    "height": 277,
+    "mode_label_present": false
+  }
+}
