@@ -1,0 +1,727 @@
+{
+  "checked_at": "2026-12-06T09:19:24.689701+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--5535",
+  "source_discovery_commit": "c6aeedf0a0fb9037a8b8d12f72ada446b0d8e4de",
+  "local_application_execution": false,
+  "summary": {
+    "en": "At revision 504f2ae, offloading 500 keys with 206,062,500 entries already indexed took 51.614 s. File writing took 0.415 ms. The subsequent reserve under the exclusive metadata lock took 51.612 s as the single hash table grew. Reserve stayed below 0.002 ms in all six controls with spare capacity. PR #5536 replaced the table with 4,096 shards. In a separate benchmark growing to 100 million objects, median peak lock hold across three runs fell from 19,286.682 to 13.051 ms, while whole-offload p99 rose from 1.769 to 3.127 ms. Production request stalls lacked a lock trace to establish their attribution.",
+    "zh-CN": "在提交 504f2ae 上，索引已有 206,062,500 条记录时，顺序卸载 500 个键耗时 51.614 秒。写文件只用 0.415 毫秒，随后在元数据独占锁内执行的 reserve() 用了 51.612 秒，期间整张哈希表扩容。六个容量充足的对照样本中，reserve() 均低于 0.002 毫秒。修复 #5536 将索引拆为 4,096 个分片。在另一组增长到 1 亿个对象的基准中，三轮持锁峰值的中位数从 19,286.682 毫秒降至 13.051 毫秒，整批卸载的 p99 则从 1.769 毫秒升至 3.127 毫秒。生产请求缺少锁追踪，其端到端延迟的归因仍待验证。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+  "source_issue_body_sha256": "c8db4483945a85af9b6d69130f923f4fccbed99f1d8833bc640a0a7475de2c34",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-11-17T02:54:59Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The twelve instrumented sequential batches identify whole-table rehash inside the exclusive metadata lock as the cause of the measured growth pauses. The upstream fix and its separate three-run comparison verify the change in peak lock hold.",
+  "source_lines": [
+    {
+      "url": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/include/storage_backend.h#L1345-L1347",
+      "file_sha256": "b667a0c869846622cdd94f596385212c9d94c023cbad94e730dbd13a98cf5223",
+      "scope": "The measured version stores all object metadata in one hash table protected by the backend mutex."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/src/storage_backend.cpp#L1754-L1760",
+      "file_sha256": "1aa3599bee0b3203b313e34c7727760b17519e3e1a8a9fd83bead3f7a93d0f7e",
+      "scope": "The bucket file write completes before the metadata commit."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/src/storage_backend.cpp#L1769-L1777",
+      "file_sha256": "1aa3599bee0b3203b313e34c7727760b17519e3e1a8a9fd83bead3f7a93d0f7e",
+      "scope": "BatchOffload takes the exclusive metadata lock for commit."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/src/storage_backend.cpp#L1795-L1798",
+      "file_sha256": "1aa3599bee0b3203b313e34c7727760b17519e3e1a8a9fd83bead3f7a93d0f7e",
+      "scope": "Keys absent from the index are selected for insertion."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/src/storage_backend.cpp#L1813-L1819",
+      "file_sha256": "1aa3599bee0b3203b313e34c7727760b17519e3e1a8a9fd83bead3f7a93d0f7e",
+      "scope": "Under the lock the old backend requests capacity for current entries plus the new batch before insertion."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/storage_backend.h#L1346-L1348",
+      "file_sha256": "04bf3a5f130e055976910effb42549a6c32d66b792d92f47fd992d081fbf36e3",
+      "scope": "The merged backend uses a sharded object index under the same mutex."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/src/storage_backend.cpp#L1769-L1777",
+      "file_sha256": "5df035a4401866c1291ee40b07dc653cf3191c59c8ea1ded3744d5300e60f09c",
+      "scope": "The fix retains the backend metadata lock around the commit."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/src/storage_backend.cpp#L1811-L1818",
+      "file_sha256": "5df035a4401866c1291ee40b07dc653cf3191c59c8ea1ded3744d5300e60f09c",
+      "scope": "The merged commit path inserts the selected keys directly into the sharded index."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/common/sharded_map.h#L18-L24",
+      "file_sha256": "4a6b9318fac3fa8d8062f9fd4a2a6ccd10b675d7c5a4c34938299f9533fc3180",
+      "scope": "Boost 1.82 and later use node maps and older versions use the standard map."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/common/sharded_map.h#L26-L32",
+      "file_sha256": "4a6b9318fac3fa8d8062f9fd4a2a6ccd10b675d7c5a4c34938299f9533fc3180",
+      "scope": "The object index has 4096 shards by default."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/common/sharded_map.h#L44-L48",
+      "file_sha256": "4a6b9318fac3fa8d8062f9fd4a2a6ccd10b675d7c5a4c34938299f9533fc3180",
+      "scope": "Each insert grows only its selected sub-map when needed."
+    },
+    {
+      "url": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/common/sharded_map.h#L75-L86",
+      "file_sha256": "4a6b9318fac3fa8d8062f9fd4a2a6ccd10b675d7c5a4c34938299f9533fc3180",
+      "scope": "The mixed key hash selects a sub-map in a fixed array."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake Store at 504f2ae, GCC 13.3 and libstdc++ on Ubuntu 24.04, with correction in PR 5536",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Native sequential offload benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "revision": "504f2ae4a307abe095d3baa75d40ed2661b6481b",
+          "keys_per_batch": 500,
+          "key_bytes": 64,
+          "value_bytes": 64,
+          "write_mode": "buffered POSIX",
+          "environment": "Ubuntu 24.04, GCC 13.3, libstdc++, Release",
+          "offload_workers": 0,
+          "cases_per_growth_or_control_at_each_scale": 1
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "no_growth_control",
+          "nominal_keys": 1000000,
+          "batch_keys": 500,
+          "index_before": 1000000,
+          "index_after": 1000500,
+          "buckets_before": 1056323,
+          "buckets_after": 1056323,
+          "offload_ms": 0.961201,
+          "file_write_ms": 0.467662,
+          "reserve_ms": 0.001088,
+          "reserve_cpu_ms": 0.000876,
+          "offload_cpu_ms": 0.770304,
+          "serial_read_before_ms": 0.018428,
+          "serial_read_after_ms": 0.016725,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4371165190359484,
+            4371165190827146,
+            4371165190962211,
+            4371165190963299
+          ]
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "natural_growth",
+          "nominal_keys": 1000000,
+          "batch_keys": 500,
+          "index_before": 1056000,
+          "index_after": 1056500,
+          "buckets_before": 1056323,
+          "buckets_after": 1142821,
+          "offload_ms": 173.172586,
+          "file_write_ms": 0.519767,
+          "reserve_ms": 171.852782,
+          "reserve_cpu_ms": 171.794164,
+          "offload_cpu_ms": 172.910711,
+          "serial_read_before_ms": 0.021572,
+          "serial_read_after_ms": 0.035224,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4371165326575990,
+            4371165327095757,
+            4371165327211019,
+            4371165499063801
+          ]
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "no_growth_control",
+          "nominal_keys": 10000000,
+          "batch_keys": 500,
+          "index_before": 10000000,
+          "index_after": 10000500,
+          "buckets_before": 10352717,
+          "buckets_after": 10352717,
+          "offload_ms": 0.958085,
+          "file_write_ms": 0.369794,
+          "reserve_ms": 0.000795,
+          "reserve_cpu_ms": 0.000664,
+          "offload_cpu_ms": 0.821109,
+          "serial_read_before_ms": 0.02265,
+          "serial_read_after_ms": 0.02037,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4402116155463342,
+            4402116155833136,
+            4402116155951291,
+            4402116155952086
+          ]
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "natural_growth",
+          "nominal_keys": 10000000,
+          "batch_keys": 500,
+          "index_before": 10352500,
+          "index_after": 10353000,
+          "buckets_before": 10352717,
+          "buckets_after": 11200489,
+          "offload_ms": 2938.280545,
+          "file_write_ms": 0.368584,
+          "reserve_ms": 2936.821312,
+          "reserve_cpu_ms": 2936.696498,
+          "offload_cpu_ms": 2938.033211,
+          "serial_read_before_ms": 0.020602,
+          "serial_read_after_ms": 0.081709,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4402116980831123,
+            4402116981199707,
+            4402116981323338,
+            4402119918144650
+          ]
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "no_growth_control",
+          "nominal_keys": 50000000,
+          "batch_keys": 500,
+          "index_before": 50000000,
+          "index_after": 50000500,
+          "buckets_before": 54061849,
+          "buckets_after": 54061849,
+          "offload_ms": 1.051274,
+          "file_write_ms": 0.444689,
+          "reserve_ms": 0.000921,
+          "reserve_cpu_ms": 0.000823,
+          "offload_cpu_ms": 0.886024,
+          "serial_read_before_ms": 0.020452,
+          "serial_read_after_ms": 0.016574,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4402337004833591,
+            4402337005278280,
+            4402337005381172,
+            4402337005382093
+          ]
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "natural_growth",
+          "nominal_keys": 50000000,
+          "batch_keys": 500,
+          "index_before": 54061500,
+          "index_after": 54062000,
+          "buckets_before": 54061849,
+          "buckets_after": 58488943,
+          "offload_ms": 11577.775111,
+          "file_write_ms": 0.398651,
+          "reserve_ms": 11576.121455,
+          "reserve_cpu_ms": 11574.605362,
+          "offload_cpu_ms": 11576.126633,
+          "serial_read_before_ms": 0.027435,
+          "serial_read_after_ms": 0.073585,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4402347682911157,
+            4402347683309808,
+            4402347683480180,
+            4402359259601635
+          ]
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "no_growth_control",
+          "nominal_keys": 100000000,
+          "batch_keys": 500,
+          "index_before": 100000000,
+          "index_after": 100000500,
+          "buckets_before": 101473717,
+          "buckets_after": 101473717,
+          "offload_ms": 1.15573,
+          "file_write_ms": 0.3722,
+          "reserve_ms": 0.001395,
+          "reserve_cpu_ms": 0.0012,
+          "offload_cpu_ms": 1.024263,
+          "serial_read_before_ms": 0.127614,
+          "serial_read_after_ms": 0.020555,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4371698818773212,
+            4371698819145412,
+            4371698819315596,
+            4371698819316991
+          ]
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "natural_growth",
+          "nominal_keys": 100000000,
+          "batch_keys": 500,
+          "index_before": 101473500,
+          "index_after": 101474000,
+          "buckets_before": 101473717,
+          "buckets_after": 109783337,
+          "offload_ms": 22102.609629,
+          "file_write_ms": 0.397538,
+          "reserve_ms": 22100.892619,
+          "reserve_cpu_ms": 22094.630988,
+          "offload_cpu_ms": 22096.20858,
+          "serial_read_before_ms": 0.020748,
+          "serial_read_after_ms": 0.085255,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4371703000493703,
+            4371703000891241,
+            4371703001003406,
+            4371725101896025
+          ]
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "no_growth_control",
+          "nominal_keys": 150000000,
+          "batch_keys": 500,
+          "index_before": 150000000,
+          "index_after": 150000500,
+          "buckets_before": 150406843,
+          "buckets_after": 150406843,
+          "offload_ms": 1.150453,
+          "file_write_ms": 0.419059,
+          "reserve_ms": 0.000884,
+          "reserve_cpu_ms": 0.000711,
+          "offload_cpu_ms": 0.993951,
+          "serial_read_before_ms": 0.032157,
+          "serial_read_after_ms": 0.020079,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4371985100645502,
+            4371985101064561,
+            4371985101198805,
+            4371985101199689
+          ]
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "natural_growth",
+          "nominal_keys": 150000000,
+          "batch_keys": 500,
+          "index_before": 150406500,
+          "index_after": 150407000,
+          "buckets_before": 150406843,
+          "buckets_after": 162723577,
+          "offload_ms": 39183.656712,
+          "file_write_ms": 0.488627,
+          "reserve_ms": 39181.784023,
+          "reserve_cpu_ms": 39176.038109,
+          "offload_cpu_ms": 39177.731985,
+          "serial_read_before_ms": 0.027127,
+          "serial_read_after_ms": 0.094022,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4371986268682510,
+            4371986269171137,
+            4371986269318039,
+            4372025451102062
+          ]
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "no_growth_control",
+          "nominal_keys": 200000000,
+          "batch_keys": 500,
+          "index_before": 200000000,
+          "index_after": 200000500,
+          "buckets_before": 206062531,
+          "buckets_after": 206062531,
+          "offload_ms": 1.635616,
+          "file_write_ms": 0.50968,
+          "reserve_ms": 0.001424,
+          "reserve_cpu_ms": 0.001137,
+          "offload_cpu_ms": 1.461372,
+          "serial_read_before_ms": 0.054175,
+          "serial_read_after_ms": 0.032651,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4372301951029417,
+            4372301951539097,
+            4372301951843723,
+            4372301951845147
+          ]
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Upstream offload stage timing",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "measurement": "natural_growth",
+          "nominal_keys": 200000000,
+          "batch_keys": 500,
+          "index_before": 206062500,
+          "index_after": 206063000,
+          "buckets_before": 206062531,
+          "buckets_after": 222936881,
+          "offload_ms": 51614.041131,
+          "file_write_ms": 0.414518,
+          "reserve_ms": 51612.156243,
+          "reserve_cpu_ms": 51602.655769,
+          "offload_cpu_ms": 51604.375114,
+          "serial_read_before_ms": 0.025121,
+          "serial_read_after_ms": 0.112628,
+          "read_checks_ok": true,
+          "event_timestamps_ns": [
+            4372321170432346,
+            4372321170846864,
+            4372321170962382,
+            4372372783118625
+          ]
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Production incident",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "approximate_reconstructed_indexed_objects": 109800000,
+          "offload_batch_s": 50.166,
+          "prefill_queue_s": 52.458,
+          "decode_kv_readiness_and_transfer_s": 58.966,
+          "lock_trace_present": false
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/5535",
+          "sample_kind": "Production slow-batch survey",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "clients": 24,
+          "window_hours": 6,
+          "slow_batch_threshold_s": 10,
+          "slow_batches": 22,
+          "slow_batch_duration_range_s": [
+            32,
+            67
+          ],
+          "slow_batches_crossing_estimated_capacity": 16,
+          "capacity_estimated_from_logs": true
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5536",
+          "sample_kind": "Median of three per-run peak metadata lock holds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cumulative_objects": 100000,
+          "official_main_ms": 7.244,
+          "node_2048_shards_ms": 0.646,
+          "node_4096_shards_ms": 0.693,
+          "runs_per_variant": 3,
+          "interval": "inside the exclusive metadata commit, after acquisition"
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5536",
+          "sample_kind": "Median of three per-run peak metadata lock holds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cumulative_objects": 1000000,
+          "official_main_ms": 111.412,
+          "node_2048_shards_ms": 1.066,
+          "node_4096_shards_ms": 0.737,
+          "runs_per_variant": 3,
+          "interval": "inside the exclusive metadata commit, after acquisition"
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5536",
+          "sample_kind": "Median of three per-run peak metadata lock holds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cumulative_objects": 10000000,
+          "official_main_ms": 1850.386,
+          "node_2048_shards_ms": 5.174,
+          "node_4096_shards_ms": 3.375,
+          "runs_per_variant": 3,
+          "interval": "inside the exclusive metadata commit, after acquisition"
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5536",
+          "sample_kind": "Median of three per-run peak metadata lock holds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cumulative_objects": 50000000,
+          "official_main_ms": 10035.633,
+          "node_2048_shards_ms": 12.287,
+          "node_4096_shards_ms": 8.049,
+          "runs_per_variant": 3,
+          "interval": "inside the exclusive metadata commit, after acquisition"
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5536",
+          "sample_kind": "Median of three per-run peak metadata lock holds",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cumulative_objects": 100000000,
+          "official_main_ms": 19286.682,
+          "node_2048_shards_ms": 20.006,
+          "node_4096_shards_ms": 13.051,
+          "runs_per_variant": 3,
+          "interval": "inside the exclusive metadata commit, after acquisition"
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5536",
+          "sample_kind": "PR 5536 cumulative 100M write benchmark",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "objects": 100000000,
+          "runs_per_variant": 3,
+          "statistic": "median of per-run statistics",
+          "metric_order": [
+            "official main",
+            "4096 Boost node shards"
+          ],
+          "whole_offload_peak_ms": [
+            19287.626,
+            145.886
+          ],
+          "whole_offload_p99_ms": [
+            1.769,
+            3.127
+          ],
+          "sum_of_timed_offloads_s": [
+            467.643,
+            200.871
+          ],
+          "boost_version": "1.83"
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/kvcache-ai/Mooncake/commit/cfcd88434afb372c9aab923f9b28106112ce7e2f",
+          "sample_kind": "Upstream closure",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merged_pr": 5536,
+          "revision": "cfcd88434afb372c9aab923f9b28106112ce7e2f",
+          "closed_at": "2026-11-17T02:55:00Z"
+        },
+        {
+          "id": 23,
+          "source": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/include/storage_backend.h#L1345-L1347",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The measured version stores all object metadata in one hash table protected by the backend mutex."
+        },
+        {
+          "id": 24,
+          "source": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/src/storage_backend.cpp#L1754-L1760",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The bucket file write completes before the metadata commit."
+        },
+        {
+          "id": 25,
+          "source": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/src/storage_backend.cpp#L1769-L1777",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "BatchOffload takes the exclusive metadata lock for commit."
+        },
+        {
+          "id": 26,
+          "source": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/src/storage_backend.cpp#L1795-L1798",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Keys absent from the index are selected for insertion."
+        },
+        {
+          "id": 27,
+          "source": "kvcache-ai/Mooncake/blob/504f2ae4a307abe095d3baa75d40ed2661b6481b/mooncake-store/src/storage_backend.cpp#L1813-L1819",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Under the lock the old backend requests capacity for current entries plus the new batch before insertion."
+        },
+        {
+          "id": 28,
+          "source": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/storage_backend.h#L1346-L1348",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged backend uses a sharded object index under the same mutex."
+        },
+        {
+          "id": 29,
+          "source": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/src/storage_backend.cpp#L1769-L1777",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The fix retains the backend metadata lock around the commit."
+        },
+        {
+          "id": 30,
+          "source": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/src/storage_backend.cpp#L1811-L1818",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged commit path inserts the selected keys directly into the sharded index."
+        },
+        {
+          "id": 31,
+          "source": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/common/sharded_map.h#L18-L24",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Boost 1.82 and later use node maps and older versions use the standard map."
+        },
+        {
+          "id": 32,
+          "source": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/common/sharded_map.h#L26-L32",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The object index has 4096 shards by default."
+        },
+        {
+          "id": 33,
+          "source": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/common/sharded_map.h#L44-L48",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Each insert grows only its selected sub-map when needed."
+        },
+        {
+          "id": 34,
+          "source": "kvcache-ai/Mooncake/blob/cfcd88434afb372c9aab923f9b28106112ce7e2f/mooncake-store/include/common/sharded_map.h#L75-L86",
+          "sample_kind": "Pinned backend source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The mixed key hash selects a sub-map in a fixed array."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 34,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Each growth boundary and spare-capacity control was measured once. Production counts and request intervals were reconstructed from logs without a lock trace. The PR measured cumulative growth to 100M objects with Boost node maps. Its lock measurements exclude lock acquisition wait and file writes. The original 206M boundary has no matched post-fix measurement here. No local large-index workload was run.",
+  "upstream_comment_sha256": {
+    "https://github.com/kvcache-ai/Mooncake/issues/5535#issuecomment-6905465501": "9747f926db279a7bb844210df5d85d7a32035876a43c29d64fc16b1fa1b4fe19"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "Measured main": "504f2ae4a307abe095d3baa75d40ed2661b6481b",
+    "PR 5536 merge": "cfcd88434afb372c9aab923f9b28106112ce7e2f"
+  },
+  "upstream_fix": {
+    "pr_url": "https://github.com/kvcache-ai/Mooncake/pull/5536",
+    "merge_url": "https://github.com/kvcache-ai/Mooncake/commit/cfcd88434afb372c9aab923f9b28106112ce7e2f",
+    "closed_at": "2026-11-17T02:55:00Z",
+    "revision": "cfcd88434afb372c9aab923f9b28106112ce7e2f",
+    "pr_description_text_sha256": "0e25023eb170a179a81da19079c0b6074abcb89e5735b1fa2e721e2d5245d652"
+  }
+}

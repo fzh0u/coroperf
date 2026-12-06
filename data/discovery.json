@@ -14,9 +14,9 @@
   "execution_policy": "Read-only metadata collection. No issue code, linked commands or reproductions are executed.",
   "counts": {
     "no_async_signal": 445,
-    "excluded_after_review": 285,
+    "excluded_after_review": 286,
     "external_environment_required": 46,
-    "needs_review": 570,
+    "needs_review": 569,
     "skipped_review": 169,
     "already_catalogued": 8,
     "component_reproduced": 4,
@@ -37980,12 +37980,11 @@
       "async_signal": true,
       "observed_at": "2026-12-06T08:04:44+00:00",
       "heat": 7.2136,
-      "status": "needs_review",
-      "reason": "Search candidate. CoroPerf applicability and reproduction are unverified.",
+      "status": "excluded_after_review",
+      "reason": "Direct stage timings identify whole-index rehash under the metadata lock. Merged PR 5536 limits rehash to individual shards and reports a lower peak lock hold in the 100M-object benchmark.",
       "query_kinds": [
         "discussion-depth"
-      ],
-      "coverage_rank": 567
+      ]
     },
     {
       "id": "kvcache-ai--mooncake--5681",
@@ -38010,7 +38009,7 @@
       "query_kinds": [
         "discussion-depth"
       ],
-      "coverage_rank": 568
+      "coverage_rank": 567
     },
     {
       "id": "kvcache-ai--mooncake--6094",
@@ -38059,7 +38058,7 @@
       "query_kinds": [
         "recent"
       ],
-      "coverage_rank": 569
+      "coverage_rank": 568
     },
     {
       "id": "kvcache-ai--mooncake--6106",
@@ -38086,7 +38085,7 @@
       "query_kinds": [
         "recent"
       ],
-      "coverage_rank": 570
+      "coverage_rank": 569
     },
     {
       "id": "kvcache-ai--mooncake--6116",
@@ -47972,7 +47971,6 @@
     "kvcache-ai--mooncake--5374",
     "sidorares--node-mysql2--4651",
     "npgsql--npgsql--6790",
-    "kvcache-ai--mooncake--5535",
     "kvcache-ai--mooncake--5681",
     "kvcache-ai--mooncake--6105",
     "kvcache-ai--mooncake--6106"
@@ -83739,6 +83737,16 @@
         "https://fzh0u.github.io/coroperf/data/investigations/asyncpg-329-pool-reset-in-serial-query-loop.json"
       ],
       "reviewed_at": "2026-12-06T09:14:25.057819+00:00"
+    },
+    "kvcache-ai--mooncake--5535": {
+      "status": "excluded_after_review",
+      "reason": "Direct stage timings identify whole-index rehash under the metadata lock. Merged PR 5536 limits rehash to individual shards and reports a lower peak lock hold in the 100M-object benchmark.",
+      "reason_zh": "分阶段计时将停顿定位到元数据锁内的整表扩容。已合入的 #5536 将扩容限制在各分片内，上游在 1 亿对象的基准中测得持锁峰值下降。",
+      "sources": [
+        "https://github.com/kvcache-ai/Mooncake/issues/5535",
+        "https://fzh0u.github.io/coroperf/data/investigations/mooncake-5535-sequential-offload-index-rehash.json"
+      ],
+      "reviewed_at": "2026-12-06T09:19:24.689701+00:00"
     }
   },
   "supplemental_records": [
@@ -93623,6 +93631,15 @@
       "summary_zh": "报告者在本机使用 asyncpg 0.17.0 和 PostgreSQL 9.6.9，串行执行 1,999 次查询，共耗时 1.8 秒。每次查询都要借还连接，正常归还时，驱动会等待 PostgreSQL 执行会话重置 SQL，随后连接才回到池中。维护者在同一台笔记本上改为整轮共用一次借出的连接，asyncio 下总耗时从 0.66 秒降至 0.13 秒，uvloop 下从 0.47 秒降至 0.11 秒。报告者也确认改法有效。原计时包含整轮查询和关闭连接池，各次重置和查询的耗时未单独测量。",
       "path": "data/investigations/asyncpg-329-pool-reset-in-serial-query-loop.json",
       "checked_at": "2026-12-06T09:14:25.057819+00:00"
+    },
+    {
+      "id": "mooncake-5535-sequential-offload-index-rehash",
+      "title": "Mooncake #5535 · Rehashing the object index held the metadata lock for 51.6 seconds",
+      "title_zh": "Mooncake #5535 · 对象索引扩容持有元数据锁，顺序卸载停顿 51.6 秒",
+      "summary": "At revision 504f2ae, offloading 500 keys with 206,062,500 entries already indexed took 51.614 s. File writing took 0.415 ms. The subsequent reserve under the exclusive metadata lock took 51.612 s as the single hash table grew. Reserve stayed below 0.002 ms in all six controls with spare capacity. PR #5536 replaced the table with 4,096 shards. In a separate benchmark growing to 100 million objects, median peak lock hold across three runs fell from 19,286.682 to 13.051 ms, while whole-offload p99 rose from 1.769 to 3.127 ms. Production request stalls lacked a lock trace to establish their attribution.",
+      "summary_zh": "在提交 504f2ae 上，索引已有 206,062,500 条记录时，顺序卸载 500 个键耗时 51.614 秒。写文件只用 0.415 毫秒，随后在元数据独占锁内执行的 reserve() 用了 51.612 秒，期间整张哈希表扩容。六个容量充足的对照样本中，reserve() 均低于 0.002 毫秒。修复 #5536 将索引拆为 4,096 个分片。在另一组增长到 1 亿个对象的基准中，三轮持锁峰值的中位数从 19,286.682 毫秒降至 13.051 毫秒，整批卸载的 p99 则从 1.769 毫秒升至 3.127 毫秒。生产请求缺少锁追踪，其端到端延迟的归因仍待验证。",
+      "path": "data/investigations/mooncake-5535-sequential-offload-index-rehash.json",
+      "checked_at": "2026-12-06T09:19:24.689701+00:00"
     }
   ],
   "deferred_registry": [
@@ -121183,16 +121200,17 @@
     "previous_observed_at": "2026-12-06T06:19:18+00:00",
     "comparable_window": false
   },
-  "ledger_refreshed_at": "2026-12-06T09:14:52+00:00",
+  "ledger_refreshed_at": "2026-12-06T09:20:03+00:00",
   "progress_summary": {
     "source": "report_update",
-    "assembled_at": "2026-12-06T09:14:52+00:00",
+    "assembled_at": "2026-12-06T09:20:03+00:00",
     "comparison_reported_at": "2026-12-06T08:16:04+00:00",
     "verified_catalogue_entries": 140,
     "new_verified_ids": [],
-    "review_decisions": 1432,
+    "review_decisions": 1433,
     "new_review_decision_ids": [
       "kvcache-ai--mooncake--2693",
+      "kvcache-ai--mooncake--5535",
       "lmcache--lmcache--1316",
       "magicstack--asyncpg--322",
       "magicstack--asyncpg--329",
