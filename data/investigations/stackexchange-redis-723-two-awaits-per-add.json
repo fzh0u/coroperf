@@ -1,0 +1,261 @@
+{
+  "checked_at": "2026-12-06T04:49:47.881087+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--723",
+  "source_discovery_commit": "1eb1b13e6b297527be12039e35720cc8b7b8b7f8",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the Windows .NET Core 1.1 test, each Add awaited RPUSH and then HSET. Across 20,000 calls, the outer async timer averaged 0.7413 ms per pair. The per-command profiler totals were 1.98 s for RPUSH and 1.99 s for HSET, equivalent to about 0.1985 ms per pair. The profiler excludes caller-side await time. The synchronous comparison averaged 0.6399 ms per Add. The reporter said batching or a transaction removed most overhead, but supplied no post-change timing or trace separating continuation scheduling, serialization and other caller work.",
+    "zh-CN": "在 Windows 的 .NET Core 1.1 测试中，每次 Add 先等待 RPUSH 完成，再等待 HSET。20,000 次调用的异步外层计时平均为每次 0.7413 毫秒。命令 profiler 记录 RPUSH 合计 1.98 秒、HSET 合计 1.99 秒，折算为每次 Add 约 0.1985 毫秒。该 profiler 的命令计时不含调用方等待任务的时间。同步对照平均为每次 Add 0.6399 毫秒。报告者称使用批处理或事务后大部分开销消失。上游缺少改动后的计时，现有数据也无法确定两种计时的差值中有多少来自任务恢复执行前的等待。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/723",
+  "source_issue_body_sha256": "24a3a8944734b41910721d256dd8eddba695a1323fa71fc4455b3c6f8ad7d287",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2017-10-27T04:20:09Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The wrapper and both sets of timing rows establish the two-command sequence and explain why the stopwatch and profiler measure different intervals.",
+  "source_lines": [
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/RedisDatabase.cs#L933-L937",
+      "file_sha256": "c0631f199ba67609873cfaa3f524e0d8576f5b76aef8ae18ead92361b8f49f2f",
+      "scope": "The default single-value list append constructs an RPUSH command and returns its task."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/RedisDatabase.cs#L404-L410",
+      "file_sha256": "c0631f199ba67609873cfaa3f524e0d8576f5b76aef8ae18ead92361b8f49f2f",
+      "scope": "For a non-null value the default single-field hash write uses HSET and returns its task."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/IProfiler.cs#L80-L89",
+      "file_sha256": "b442016c9608801036c957e515f33a4ef22b16647289efd1044f892e7be2bb28",
+      "scope": "The profiler distinguishes send-to-response time from the following completion interval."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/IProfiler.cs#L91-L96",
+      "file_sha256": "b442016c9608801036c957e515f33a4ef22b16647289efd1044f892e7be2bb28",
+      "scope": "ElapsedTime measures one command and excludes consumer task-await time."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/RedisBatch.cs#L83-L90",
+      "file_sha256": "92a70843624410a8aae60bcea8a68938b4fb5a19b19568fdfe5ae91546ca54d5",
+      "scope": "A batch stores pending commands and returns the callers’ tasks."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/RedisBatch.cs#L55-L65",
+      "file_sha256": "92a70843624410a8aae60bcea8a68938b4fb5a19b19568fdfe5ae91546ca54d5",
+      "scope": "Batch execution enqueues the grouped messages."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "Windows .NET Core 1.1 with StackExchange.Redis, exact client version unspecified",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Reported benchmark setup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "platform": "Windows",
+          "runtime": ".NET Core 1.1",
+          "add_calls": 20000,
+          "whole_test_reported_over_seconds": 15
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Timed asynchronous wrapper",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "commands_per_add": 2,
+          "await_order": [
+            "ListRightPushAsync",
+            "HashSetAsync"
+          ],
+          "second_call_includes_serialization": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Client profiler command row",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "command": "HSET",
+          "calls": 20000,
+          "total_seconds": 1.99,
+          "rounded_mean_ms": 0.1,
+          "creation_to_enqueued_ms": 0.0,
+          "enqueued_to_sending_ms": 0.01,
+          "sent_to_response_ms": 0.09,
+          "response_to_completion_ms": 0.0
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Client profiler command row",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "command": "RPUSH",
+          "calls": 20000,
+          "total_seconds": 1.98,
+          "rounded_mean_ms": 0.1,
+          "creation_to_enqueued_ms": 0.0,
+          "enqueued_to_sending_ms": 0.01,
+          "sent_to_response_ms": 0.09,
+          "response_to_completion_ms": 0.0
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Application timer in asynchronous run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "Add/Identity",
+          "calls": 20000,
+          "total_seconds": 0.0,
+          "mean_ms": 0.0
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Application timer in asynchronous run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "get_bytes",
+          "calls": 20000,
+          "total_seconds": 0.140625,
+          "mean_ms": 0.00703125
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Application timer in asynchronous run",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "Add/Redis awaits",
+          "calls": 20000,
+          "total_seconds": 14.8251953,
+          "mean_ms": 0.741259765
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Application timer in synchronous comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "scope": "Add",
+          "calls": 20000,
+          "total_seconds": 12.7978516,
+          "mean_ms": 0.63989258
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Per-Add comparison derived from rounded profiler totals",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "combined_command_seconds": 3.97,
+          "add_calls": 20000,
+          "approx_combined_command_ms_per_add": 0.1985,
+          "async_wrapper_ms_per_add": 0.741259765
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/723",
+          "sample_kind": "Reporter follow-up using grouping",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reported_alternatives": [
+            "batch",
+            "transaction"
+          ],
+          "overhead_mostly_eliminated_by_report": true,
+          "after_change_timing_supplied": false
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/RedisDatabase.cs#L933-L937",
+          "sample_kind": "Historical client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The default single-value list append constructs an RPUSH command and returns its task."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/RedisDatabase.cs#L404-L410",
+          "sample_kind": "Historical client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "For a non-null value the default single-field hash write uses HSET and returns its task."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/IProfiler.cs#L80-L89",
+          "sample_kind": "Historical client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The profiler distinguishes send-to-response time from the following completion interval."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/IProfiler.cs#L91-L96",
+          "sample_kind": "Historical client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "ElapsedTime measures one command and excludes consumer task-await time."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/RedisBatch.cs#L83-L90",
+          "sample_kind": "Historical client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A batch stores pending commands and returns the callers’ tasks."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/8c94c7b41b231b27d8a9367d8e942bb72b87d81e/StackExchange.Redis/StackExchange/Redis/RedisBatch.cs#L55-L65",
+          "sample_kind": "Historical client source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Batch execution enqueues the grouped messages."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 16,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The command totals are rounded. The source snapshot is from default-branch history at reporting time. The report omits the installed client version, continuation delays and timing after grouping.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "Default-branch history at issue opening, exact client build unspecified": "8c94c7b41b231b27d8a9367d8e942bb72b87d81e"
+  }
+}
