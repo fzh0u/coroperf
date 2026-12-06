@@ -1,0 +1,400 @@
+{
+  "checked_at": "2026-12-06T07:35:18.531172+00:00",
+  "discovery_issue_id": "kvcache-ai--mooncake--4995",
+  "source_discovery_commit": "71f8a4321b98b56ccf460951a36abc2635493573",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On Linux 5.10 with one NVMe SSD, Mooncake read one bucket file at a time and waited for each group of up to 32 reads to finish before submitting more. In the v0.3.13-based comparison in PR 5204, the author warmed up 512 batches and combined cross-bucket submission with refilling the queue as reads finished. With one batch in flight, average SSD load time fell from about 86 to 70 ms and throughput rose from 3.39–3.44 to 3.92 GB/s. The patch changes both scheduling choices together. The RFC’s cold-start registration measurements are a separate experiment. The PR remains open.",
+    "zh-CN": "在 Linux 5.10、单块 NVMe SSD 的测试中，Mooncake 逐个桶文件读取，每组最多 32 个读请求，整组完成后才提交下一组。PR #5204 的作者在基于 v0.3.13 的构建上预热 512 批，再将跨桶请求合并，并在读请求完成时补充队列。只有一个批次在途时，平均每批 SSD 加载耗时从约 86 毫秒降至 70 毫秒，吞吐从两次基线测得的 3.39–3.44 GB/s 升至 3.92 GB/s。这组对照测到两项调度改动的合计效果。RFC 中的冷启动注册数据来自另一组实验。该 PR 仍开放。"
+  },
+  "issue": "https://github.com/kvcache-ai/Mooncake/issues/4995",
+  "source_issue_body_sha256": "01a741441472a218df773bcf26c35786f6acb2a5070546cfff04fddaa7937b6c",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-10-27T10:22:02Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The release source identifies two submission barriers. The warmed upstream comparison isolates their combined effect from startup registration on this workload.",
+  "source_lines": [
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/829d95ff7984b9a32e050e592bef49a2500419a5/mooncake-store/src/uring_file.cpp#L51-L59",
+      "file_sha256": "cc1c0714d98c5f89e3d156681fbcd35a74e350b292b36ed039d21fc52a590997",
+      "scope": "The reference source sets depth 32 and gives each calling thread its own ring."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/829d95ff7984b9a32e050e592bef49a2500419a5/mooncake-store/src/uring_file.cpp#L73-L84",
+      "file_sha256": "cc1c0714d98c5f89e3d156681fbcd35a74e350b292b36ed039d21fc52a590997",
+      "scope": "Fixed-buffer reads can register the global arena on an individual thread’s ring."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/uring_file.cpp#L159-L165",
+      "file_sha256": "e95b714d5cf2c69a894b71b513ad70f33303cc94c1386fdb77febc23dd39edf8",
+      "scope": "The v0.3.13 release processes reads in fixed-size groups bounded by the ring depth."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/uring_file.cpp#L183-L189",
+      "file_sha256": "e95b714d5cf2c69a894b71b513ad70f33303cc94c1386fdb77febc23dd39edf8",
+      "scope": "The old loop advances only after collecting the current group."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/uring_file.cpp#L395-L408",
+      "file_sha256": "e95b714d5cf2c69a894b71b513ad70f33303cc94c1386fdb77febc23dd39edf8",
+      "scope": "The collector submits the group and waits for its expected completions."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/storage_backend.cpp#L1973-L1979",
+      "file_sha256": "235208a6d4a8e529288dc3a32ed8a44f2caab1adf83b1afbceaaaeca67c85c73",
+      "scope": "The bucket backend visits the files in a loop."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/storage_backend.cpp#L2024-L2030",
+      "file_sha256": "235208a6d4a8e529288dc3a32ed8a44f2caab1adf83b1afbceaaaeca67c85c73",
+      "scope": "The old backend calls and waits for batch_read inside that per-bucket loop."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/19ded3ff83cd30c3ea6054ff0ddbfac4937ce725/mooncake-store/src/uring_file.cpp#L324-L331",
+      "file_sha256": "544f221b07d8ced8a9f738b14ef9d454d898670b31e1269c32f298bddab96ead",
+      "scope": "The PR base still waits for a full group before advancing."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/storage_backend.cpp#L2067-L2074",
+      "file_sha256": "80e679bb08125d59d79003f074da1f70c37d109937cf5e5fccf98d9914bb4add",
+      "scope": "The proposed code gathers read plans across bucket files."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/storage_backend.cpp#L2088-L2099",
+      "file_sha256": "80e679bb08125d59d79003f074da1f70c37d109937cf5e5fccf98d9914bb4add",
+      "scope": "Descriptors keep their file, and the backend sends them to one combined read call."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/uring_file.cpp#L317-L327",
+      "file_sha256": "b08ea5fd06486bca7c064bc60235458f2797b3c901e13837a30d5e38bfb70b4c",
+      "scope": "The proposal fills available slots up to the depth bound."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/uring_file.cpp#L357-L368",
+      "file_sha256": "b08ea5fd06486bca7c064bc60235458f2797b3c901e13837a30d5e38bfb70b4c",
+      "scope": "It waits for a completion and frees slots as matching completions arrive."
+    },
+    {
+      "url": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/uring_file.cpp#L386-L394",
+      "file_sha256": "b08ea5fd06486bca7c064bc60235458f2797b3c901e13837a30d5e38bfb70b4c",
+      "scope": "After reaping ready completions it returns to the refill loop without waiting for the entire original group."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C++",
+      "runtime": "Mooncake Store io_uring bucket backend on Linux 5.10; tagged v0.3.13 and pinned proposal source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4995",
+          "sample_kind": "RFC workload",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "linux_kernel": "5.10",
+          "nvme_drives": 1,
+          "staging_arena_gib": 10,
+          "client_threads": 16,
+          "reader_processes": 1,
+          "approx_object_mb": 1.8,
+          "approx_batch_mb": 430,
+          "throughput_basis": "unique bytes / wall time"
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4995",
+          "sample_kind": "Reported cold registration on the chunks-only variant",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "arena_chunk_limit_gib": 1,
+          "approx_registrations": 200,
+          "caller_pool_threads_on_host": 128,
+          "n1_cold_gb_s": 1.3,
+          "n1_warm_gb_s": 3.52,
+          "reported_early_error": -706
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4995",
+          "sample_kind": "RFC comparison (GB/s)",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "current",
+          "n1": [
+            3.01
+          ],
+          "n2": [
+            4.78
+          ],
+          "n4": [
+            6.11
+          ],
+          "two_endpoints_denote_reported_range": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4995",
+          "sample_kind": "RFC comparison (GB/s)",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "build": "combined RFC with 8 readers and depth 32",
+          "n1": [
+            3.6,
+            3.8
+          ],
+          "n2": [
+            5.7,
+            6.2
+          ],
+          "n4": [
+            6.2,
+            6.4
+          ],
+          "two_endpoints_denote_reported_range": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/kvcache-ai/Mooncake/issues/4995",
+          "sample_kind": "Combined RFC startup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "dedicated_read_threads": 8,
+          "registrations": 8,
+          "approx_seconds_after_start": 3,
+          "applies_to_separate_warmed_pr_test": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5204",
+          "sample_kind": "Steady-state follow-up method",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "warmup_batches": 512,
+          "benchmark_version": "v0.3.13-based",
+          "measured_patch": "sliding-window reads and cross-bucket batching",
+          "dedicated_threads_added_by_patch": false,
+          "fixed_buffer_registration_changed_by_patch": false,
+          "reported_data_verified": true,
+          "reported_errors": 0
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5204",
+          "sample_kind": "Warm steady-state throughput, GB/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reader_processes": 1,
+          "concurrent_batch_reads": 1,
+          "before_runs_gb_s": [
+            3.44,
+            3.39
+          ],
+          "proposal_gb_s": 3.92
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5204",
+          "sample_kind": "Warm steady-state throughput, GB/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reader_processes": 1,
+          "concurrent_batch_reads": 2,
+          "before_runs_gb_s": [
+            5.08,
+            5.04
+          ],
+          "proposal_gb_s": 6.23
+        },
+        {
+          "id": 9,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5204",
+          "sample_kind": "Warm steady-state throughput, GB/s",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reader_processes": 1,
+          "concurrent_batch_reads": 4,
+          "before_runs_gb_s": [
+            5.85,
+            5.91
+          ],
+          "proposal_gb_s": 6.23
+        },
+        {
+          "id": 10,
+          "source": "https://github.com/kvcache-ai/Mooncake/pull/5204",
+          "sample_kind": "Warm SSD load duration per batch",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "concurrent_batch_reads": 1,
+          "aggregation": "mean",
+          "before_approx_ms": 86,
+          "after_ms": 70,
+          "request_latency_percentile_supplied": false
+        },
+        {
+          "id": 11,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/829d95ff7984b9a32e050e592bef49a2500419a5/mooncake-store/src/uring_file.cpp#L51-L59",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The reference source sets depth 32 and gives each calling thread its own ring."
+        },
+        {
+          "id": 12,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/829d95ff7984b9a32e050e592bef49a2500419a5/mooncake-store/src/uring_file.cpp#L73-L84",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Fixed-buffer reads can register the global arena on an individual thread’s ring."
+        },
+        {
+          "id": 13,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/uring_file.cpp#L159-L165",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The v0.3.13 release processes reads in fixed-size groups bounded by the ring depth."
+        },
+        {
+          "id": 14,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/uring_file.cpp#L183-L189",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old loop advances only after collecting the current group."
+        },
+        {
+          "id": 15,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/uring_file.cpp#L395-L408",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The collector submits the group and waits for its expected completions."
+        },
+        {
+          "id": 16,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/storage_backend.cpp#L1973-L1979",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The bucket backend visits the files in a loop."
+        },
+        {
+          "id": 17,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/e5598b0992cc258b06d22f24d875480e8931a28e/mooncake-store/src/storage_backend.cpp#L2024-L2030",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The old backend calls and waits for batch_read inside that per-bucket loop."
+        },
+        {
+          "id": 18,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/19ded3ff83cd30c3ea6054ff0ddbfac4937ce725/mooncake-store/src/uring_file.cpp#L324-L331",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The PR base still waits for a full group before advancing."
+        },
+        {
+          "id": 19,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/storage_backend.cpp#L2067-L2074",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The proposed code gathers read plans across bucket files."
+        },
+        {
+          "id": 20,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/storage_backend.cpp#L2088-L2099",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Descriptors keep their file, and the backend sends them to one combined read call."
+        },
+        {
+          "id": 21,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/uring_file.cpp#L317-L327",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The proposal fills available slots up to the depth bound."
+        },
+        {
+          "id": 22,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/uring_file.cpp#L357-L368",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "It waits for a completion and frees slots as matching completions arrive."
+        },
+        {
+          "id": 23,
+          "source": "https://github.com/kvcache-ai/Mooncake/blob/6d987d336ed391cdb910daf60fc7dc97970e6160/mooncake-store/src/uring_file.cpp#L386-L394",
+          "sample_kind": "Pinned Mooncake source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After reaping ready completions it returns to the refill loop without waiting for the entire original group."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 23,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The author identifies a v0.3.13-based benchmark build and does not give its exact commit. The RFC main snapshot, release and PR revisions are source references. The warm comparison does not isolate the two scheduling changes from each other. The SSD timings are per-batch means. No local NVMe benchmark was run.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "Mooncake main as of RFC date": "829d95ff7984b9a32e050e592bef49a2500419a5",
+    "PR 5204 base reference": "19ded3ff83cd30c3ea6054ff0ddbfac4937ce725",
+    "PR 5204 head": "6d987d336ed391cdb910daf60fc7dc97970e6160",
+    "Mooncake v0.3.13 release reference": "e5598b0992cc258b06d22f24d875480e8931a28e"
+  },
+  "main_reference": {
+    "sha": "829d95ff7984b9a32e050e592bef49a2500419a5",
+    "date": "2026-10-27T07:32:59Z",
+    "until": "2026-10-27T08:33:45Z",
+    "branch": "main"
+  },
+  "performance_pr": {
+    "url": "https://github.com/kvcache-ai/Mooncake/pull/5204",
+    "state": "open",
+    "merged": false,
+    "head": "6d987d336ed391cdb910daf60fc7dc97970e6160",
+    "body_sha256": "225188de7a9afc164ad758a87dac44d7e9d1954088983d2f461df2124645940f",
+    "tested_build": "v0.3.13-based; exact benchmark commit unspecified"
+  }
+}
