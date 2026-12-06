@@ -1,0 +1,83 @@
+{
+  "checked_at": "2026-12-06T02:28:39.021039+00:00",
+  "discovery_issue_id": "stackexchange--stackexchange.redis--3367",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "In the reported refusal case, Redis still counted one subscriber while the client handler received zero messages. Version 3.4.20 removes the last local handler before the server confirms the unsubscribe. A refused command can therefore leave the two sides with different subscription state. The report distinguishes a refused command from a command that times out and may still complete. No bandwidth or buffer usage was measured.",
+    "zh-CN": "在上游记录的取消订阅被拒案例中，Redis 仍统计到一个订阅者，客户端处理器收到的消息数为零。3.4.20 版在服务端确认前就移除了最后一个本地处理器，因此拒绝响应会让两端订阅状态不一致。报告另行说明，超时的命令之后仍可能完成。上游没有测量带宽或缓冲区占用。"
+  },
+  "issue": "https://github.com/seredis/StackExchange.Redis/issues/3367",
+  "source_issue_body_sha256": "2ab764797d1e0498806a7e2ec2eaac92471e30277ffa40fe907ddcb4ee01fc20",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2026-12-02T15:00:17Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reported server count, client delivery count and version-matched removal order explain the divergence after refusal.",
+  "source_lines": [
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/aa1e5c06741361b690abd40733657d6f60fd08ee/src/StackExchange.Redis/RedisSubscriber.cs#L317-L324",
+      "file_sha256": "60fb4c47f07bb4648d5cfed08e98b165a4a1a30038e00e17eb46c20dda96723c",
+      "scope": "The asynchronous unsubscribe path first unregisters the local handler, then sends a server unsubscribe when required."
+    },
+    {
+      "url": "https://github.com/StackExchange/StackExchange.Redis/blob/aa1e5c06741361b690abd40733657d6f60fd08ee/src/StackExchange.Redis/RedisSubscriber.cs#L340-L350",
+      "file_sha256": "60fb4c47f07bb4648d5cfed08e98b165a4a1a30038e00e17eb46c20dda96723c",
+      "scope": "The final handler removal deletes the client-side subscription entry."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "StackExchange.Redis 3.4.20 with standalone Redis 8.10.2",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/seredis/StackExchange.Redis/issues/3367",
+          "sample_kind": "Server and client observations after a refused unsubscribe",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "server_subscriber_count": 1,
+          "client_messages_delivered": 0
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/aa1e5c06741361b690abd40733657d6f60fd08ee/src/StackExchange.Redis/RedisSubscriber.cs#L317-L324",
+          "sample_kind": "Ordering in version 3.4.20",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "local_removal_precedes_server_confirmation": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/StackExchange/StackExchange.Redis/blob/aa1e5c06741361b690abd40733657d6f60fd08ee/src/StackExchange.Redis/RedisSubscriber.cs#L340-L350",
+          "sample_kind": "Removal of the last local handler",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "local_entry_removed": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 3,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The counts apply to the reported refused unsubscribe. No resource-cost estimate or post-fix rate was supplied.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "3.4.20": "aa1e5c06741361b690abd40733657d6f60fd08ee"
+  }
+}

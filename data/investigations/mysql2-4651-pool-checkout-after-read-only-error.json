@@ -1,0 +1,109 @@
+{
+  "checked_at": "2026-12-06T02:28:39.017883+00:00",
+  "discovery_issue_id": "sidorares--node-mysql2--4651",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "On mysql2 3.24.6 the reporter compared connection IDs after a simulated read-only database error. The pool-managed query changed from ID 299 to 300. Manual checkout and release returned ID 300 again. The pool query wrapper discards the affected connection, while ordinary manual release makes it available again. These IDs establish reuse in the test. There is no production failover duration in the report.",
+    "zh-CN": "在 mysql2 3.24.6 的只读错误对照中，池管理的查询先后使用连接 299 和 300。手动借出并归还时，两次取得的都是连接 300。池查询的错误处理会丢弃该连接，普通手动归还则让连接重新可用。连接编号验证了测试中的复用行为。上游没有测量生产故障切换耗时。"
+  },
+  "issue": "https://github.com/sidorares/node-mysql2/issues/4651",
+  "source_issue_body_sha256": "070d45174eb1ec99ee34ede8f78279ca4232f45869caf652ed8affa5f1a965e0",
+  "upstream_state": "open",
+  "upstream_updated_at": "2026-11-04T02:08:44Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The connection IDs and version-matched pool cleanup paths explain the observed reuse.",
+  "source_lines": [
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/7f65d9af6e2cc87fea33cce9319c11faf266363a/lib/base/pool.js#L262-L274",
+      "file_sha256": "839b6976430f366228a3864c13952aded8f7944d5d9b8363f0edb35213c8d060",
+      "scope": "The pool query wrapper discards the connection on a recognized read-only error."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/7f65d9af6e2cc87fea33cce9319c11faf266363a/lib/pool_connection.js#L19-L29",
+      "file_sha256": "be6309630e898a8bc1d8d013799a4510735b9a0b8324b72921de277f6e42473b",
+      "scope": "Releasing a manually checked-out connection returns it to the pool."
+    },
+    {
+      "url": "https://github.com/sidorares/node-mysql2/blob/7f65d9af6e2cc87fea33cce9319c11faf266363a/lib/base/pool.js#L178-L188",
+      "file_sha256": "839b6976430f366228a3864c13952aded8f7944d5d9b8363f0edb35213c8d060",
+      "scope": "In the normal idle return path the pool makes the connection available again."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "JavaScript",
+      "runtime": "mysql2 3.24.6 and MySQL 8.0.44",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/sidorares/node-mysql2/issues/4651",
+          "sample_kind": "Connection IDs in the reporter’s comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "api": "query",
+          "first_id": 299,
+          "next_id": 300
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/sidorares/node-mysql2/issues/4651",
+          "sample_kind": "Connection IDs in the reporter’s comparison",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "api": "getConnection",
+          "first_id": 300,
+          "next_id": 300
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/sidorares/node-mysql2/blob/7f65d9af6e2cc87fea33cce9319c11faf266363a/lib/base/pool.js#L262-L274",
+          "sample_kind": "Pool-managed query error cleanup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "discards_connection": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/sidorares/node-mysql2/blob/7f65d9af6e2cc87fea33cce9319c11faf266363a/lib/pool_connection.js#L19-L29",
+          "sample_kind": "Release after manual checkout",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "returns_connection_to_pool": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/sidorares/node-mysql2/blob/7f65d9af6e2cc87fea33cce9319c11faf266363a/lib/base/pool.js#L178-L188",
+          "sample_kind": "Ordinary idle return path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "makes_connection_available": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 5,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The error was simulated. No production traffic or failover latency was measured.",
+  "upstream_comment_sha256": {},
+  "discussion_coverage": {
+    "captured_comments": 0,
+    "upstream_comment_count": 0
+  },
+  "source_versions": {
+    "v3.24.6": "7f65d9af6e2cc87fea33cce9319c11faf266363a"
+  }
+}
