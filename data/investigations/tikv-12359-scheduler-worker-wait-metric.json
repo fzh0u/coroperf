@@ -1,0 +1,327 @@
+{
+  "checked_at": "2026-12-06T08:33:01.707531+00:00",
+  "discovery_issue_id": "tikv--tikv--12359",
+  "source_discovery_commit": "6224b8417a09b48e2869758c4650a42135ce5295",
+  "local_application_execution": false,
+  "summary": {
+    "en": "During a heavy TPC-C run on TiKV 5.4.0, scheduler command P99 peaked at 1.1 min and latch-wait P99 at 16.1 s. The async-write heatmap stayed at or below the 64 ms bucket. The two P99s come from separate histograms. The reporter estimated an unexplained 45 s, but individual worker waits and their contribution to the spike are unknown. The 5.4.0 pool handler did not time scheduled wakes. PR 12441 added a histogram from scheduling to worker handling, visible in 6.2.0. The report has no repeat run with that metric.",
+    "zh-CN": "TiKV 5.4.0 在高负载 TPC-C 测试中，调度命令 P99 峰值为 1.1 分钟，等待 latch 的 P99 峰值为 16.1 秒，异步写入热图中有数据的最高一档为 64 毫秒。两个 P99 来自独立的直方图。报告者估计约有 45 秒未获解释，现场数据无法确定单个请求等待工作线程的时长。5.4.0 在线程开始处理任务时没有记录这段等待。#12441 增加了从任务被调度到工作线程开始处理的等待直方图，6.2.0 已包含该指标。上游没有提供使用新指标的复测数据。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/12359",
+  "source_issue_body_sha256": "a7d708e7356e2623d585cd1333532f3fab0bb10583ce10e4ae684b2c48b9aad7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2022-06-01T11:56:28Z",
+  "root_cause_confirmed": false,
+  "confirmation_scope": "The source confirms an instrumentation gap between scheduling and worker handling in the reported version. The peak latency itself remains unattributed.",
+  "source_lines": [
+    {
+      "url": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/src/storage/txn/scheduler.rs#L145-L157",
+      "file_sha256": "280bdc5bb9bb64b099ebe81d63f3c0143ee72651416032022f938c3b257faead",
+      "scope": "TiKV 5.4.0 starts separate timers and observes elapsed latch time at on_schedule."
+    },
+    {
+      "url": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/src/storage/txn/scheduler.rs#L399-L407",
+      "file_sha256": "280bdc5bb9bb64b099ebe81d63f3c0143ee72651416032022f938c3b257faead",
+      "scope": "After acquiring the latch, the scheduler records latch time and hands off the task."
+    },
+    {
+      "url": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/src/storage/txn/scheduler.rs#L467-L475",
+      "file_sha256": "280bdc5bb9bb64b099ebe81d63f3c0143ee72651416032022f938c3b257faead",
+      "scope": "Execution is submitted to the scheduler pool selected by command priority."
+    },
+    {
+      "url": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/components/tikv_util/src/yatp_pool/mod.rs#L103-L107",
+      "file_sha256": "319f03c74ba34305407edd463d07e5c1d6f26a06cfb0965affa3693be90c30a8",
+      "scope": "The 5.4.0 runner enters the task handler without measuring time since scheduling."
+    },
+    {
+      "url": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/metrics/grafana/tikv_details.json#L18298-L18303",
+      "file_sha256": "6660ca3fae358e9ab18adfc643bac32010be76d32f4a35f033d0103abeee6207",
+      "scope": "Command P99 uses the one-minute rate of command-duration histogram buckets."
+    },
+    {
+      "url": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/metrics/grafana/tikv_details.json#L18433-L18438",
+      "file_sha256": "6660ca3fae358e9ab18adfc643bac32010be76d32f4a35f033d0103abeee6207",
+      "scope": "Latch P99 uses a separate histogram over the same aggregation window."
+    },
+    {
+      "url": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/metrics/grafana/tikv_details.json#L17139-L17144",
+      "file_sha256": "6660ca3fae358e9ab18adfc643bac32010be76d32f4a35f033d0103abeee6207",
+      "scope": "The async write heatmap uses bucket count changes over one minute."
+    },
+    {
+      "url": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/components/tikv_util/src/yatp_pool/mod.rs#L113-L120",
+      "file_sha256": "5fef24909ad426ed5f1e785118ab8593cb78cd18aa33626e7d406e6792353df1",
+      "scope": "The merged runner records the elapsed interval from the scheduling timestamp before handling the task."
+    },
+    {
+      "url": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/components/tikv_util/src/yatp_pool/metrics.rs#L19-L24",
+      "file_sha256": "c1232701fdb3a33cf3491ecf61a0bcb4b8947ceeb2835f04b51858e38faed597",
+      "scope": "The histogram is labeled by pool name."
+    },
+    {
+      "url": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/metrics/grafana/tikv_details.json#L19976-L19986",
+      "file_sha256": "c421490cd2814d623d76beaa580f63f7b174eb8a3f9bef8a14eabffa7593fdac",
+      "scope": "The transaction scheduler heatmap selects scheduler worker pools."
+    },
+    {
+      "url": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/metrics/grafana/tikv_details.json#L4507-L4519",
+      "file_sha256": "c421490cd2814d623d76beaa580f63f7b174eb8a3f9bef8a14eabffa7593fdac",
+      "scope": "The P99 panel aggregates wait histogram buckets by pool name."
+    },
+    {
+      "url": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/components/tikv_util/src/yatp_pool/mod.rs#L321-L336",
+      "file_sha256": "5fef24909ad426ed5f1e785118ab8593cb78cd18aa33626e7d406e6792353df1",
+      "scope": "The upstream test expects six samples from three tasks that each await a timer."
+    },
+    {
+      "url": "tikv/tikv/blob/4f717716a515a8047d91f4cbeef219f41c20dc2c/components/tikv_util/src/yatp_pool/mod.rs#L114-L120",
+      "file_sha256": "5b397106568aef431058a62045efa905b76cf2b63632b751525f490f21393c07",
+      "scope": "The TiKV 6.2.0 release contains the elapsed-time observation before task handling."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "TiKV 5.4.0 / CentOS 7 upstream TPC-C dashboard, PR 12441 and TiKV 6.2.0 source",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/12359",
+          "sample_kind": "Workload and reported gap",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "version": "5.4.0",
+          "os": "CentOS 7",
+          "workload": "heavy TPC-C",
+          "reporter_approx_unexplained_s": 45,
+          "incident_worker_queue_wait_s": null,
+          "cpu_cause_verified": false
+        },
+        {
+          "id": 2,
+          "source": "https://user-images.githubusercontent.com/9442422/163115900-52e4f9e2-3fa5-4076-b92b-9191fd85ecf9.png",
+          "sample_kind": "Scheduler command duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statistic": "window maxima of plotted series",
+          "apparent_peak_time": "14:17:30",
+          "p99_max_display": 1.1,
+          "p99_display_unit": "min",
+          "p95_max_s": 54.1,
+          "mean_series_max_s": 8.9
+        },
+        {
+          "id": 3,
+          "source": "https://user-images.githubusercontent.com/9442422/163115900-52e4f9e2-3fa5-4076-b92b-9191fd85ecf9.png",
+          "sample_kind": "Scheduler latch wait duration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "statistic": "window maxima of plotted series",
+          "apparent_peak_time": "14:17:30",
+          "p99_max_display": 16.1,
+          "p99_display_unit": "s",
+          "p95_max_s": 15.2,
+          "mean_series_max_s": 5.3
+        },
+        {
+          "id": 4,
+          "source": "https://user-images.githubusercontent.com/9442422/163259816-5f73391e-b532-429e-bfee-42d3953a72ec.png",
+          "sample_kind": "Async write heatmap",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "upper_visible_write_bucket_ms": 64,
+          "per_request_samples": false
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tikv/tikv/issues/12359#issuecomment-1100778416",
+          "sample_kind": "Upstream triage",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "issue_type": "enhancement"
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tikv/tikv/pull/12441",
+          "sample_kind": "Merged instrumentation change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "merged": true,
+          "verified_release": "6.2.0",
+          "instrumented_unit": "each scheduled wake with a timestamp",
+          "post_change_incident_latency_s": null
+        },
+        {
+          "id": 7,
+          "source": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/src/storage/txn/scheduler.rs#L145-L157",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "TiKV 5.4.0 starts separate timers and observes elapsed latch time at on_schedule."
+        },
+        {
+          "id": 8,
+          "source": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/src/storage/txn/scheduler.rs#L399-L407",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "After acquiring the latch, the scheduler records latch time and hands off the task."
+        },
+        {
+          "id": 9,
+          "source": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/src/storage/txn/scheduler.rs#L467-L475",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Execution is submitted to the scheduler pool selected by command priority."
+        },
+        {
+          "id": 10,
+          "source": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/components/tikv_util/src/yatp_pool/mod.rs#L103-L107",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The 5.4.0 runner enters the task handler without measuring time since scheduling."
+        },
+        {
+          "id": 11,
+          "source": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/metrics/grafana/tikv_details.json#L18298-L18303",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Command P99 uses the one-minute rate of command-duration histogram buckets."
+        },
+        {
+          "id": 12,
+          "source": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/metrics/grafana/tikv_details.json#L18433-L18438",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Latch P99 uses a separate histogram over the same aggregation window."
+        },
+        {
+          "id": 13,
+          "source": "tikv/tikv/blob/b5262299604df88711d9ed4b84d43e9c507749a2/metrics/grafana/tikv_details.json#L17139-L17144",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The async write heatmap uses bucket count changes over one minute."
+        },
+        {
+          "id": 14,
+          "source": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/components/tikv_util/src/yatp_pool/mod.rs#L113-L120",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The merged runner records the elapsed interval from the scheduling timestamp before handling the task."
+        },
+        {
+          "id": 15,
+          "source": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/components/tikv_util/src/yatp_pool/metrics.rs#L19-L24",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The histogram is labeled by pool name."
+        },
+        {
+          "id": 16,
+          "source": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/metrics/grafana/tikv_details.json#L19976-L19986",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The transaction scheduler heatmap selects scheduler worker pools."
+        },
+        {
+          "id": 17,
+          "source": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/metrics/grafana/tikv_details.json#L4507-L4519",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The P99 panel aggregates wait histogram buckets by pool name."
+        },
+        {
+          "id": 18,
+          "source": "tikv/tikv/blob/a5987f34ade71caa34cc340c953bd67de5901ace/components/tikv_util/src/yatp_pool/mod.rs#L321-L336",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The upstream test expects six samples from three tasks that each await a timer."
+        },
+        {
+          "id": 19,
+          "source": "tikv/tikv/blob/4f717716a515a8047d91f4cbeef219f41c20dc2c/components/tikv_util/src/yatp_pool/mod.rs#L114-L120",
+          "sample_kind": "Pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The TiKV 6.2.0 release contains the elapsed-time observation before task handling."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 19,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "Window maxima and storage histogram buckets cannot identify matched requests. The incident includes no worker-wait samples, causal CPU profile, or post-change workload run. CoroPerf analyzed the existing evidence locally without executing TiKV.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/12359#issuecomment-1100778416": "08f383bce3464d55af220b32992ee4fdfbdf541c1980efa7fbae6b7a763dad27"
+  },
+  "discussion_coverage": {
+    "captured_comments": 1,
+    "upstream_comment_count": 1
+  },
+  "source_versions": {
+    "TiKV v5.4.0": "b5262299604df88711d9ed4b84d43e9c507749a2",
+    "PR 12441 merged revision": "a5987f34ade71caa34cc340c953bd67de5901ace",
+    "TiKV v6.2.0": "4f717716a515a8047d91f4cbeef219f41c20dc2c"
+  },
+  "upstream_change": {
+    "url": "https://github.com/tikv/tikv/pull/12441",
+    "merged_at": "2022-06-01T11:56:28Z",
+    "commit": "a5987f34ade71caa34cc340c953bd67de5901ace",
+    "pr_body_sha256": "7e792a2d149266679456c7896d1e6e7ab3606ff03368b51cb8e06a507c3c9a8f",
+    "changes": "Add scheduling wait instrumentation and dashboard panels"
+  },
+  "metric_screenshots": [
+    {
+      "url": "https://user-images.githubusercontent.com/9442422/163115900-52e4f9e2-3fa5-4076-b92b-9191fd85ecf9.png",
+      "sha256": "8457440c9f6968c83984d315f49a07e2a616d00ed91eab133a93956b96c43d54",
+      "width": 3278,
+      "height": 654,
+      "label": "Scheduler command and latch latency"
+    },
+    {
+      "url": "https://user-images.githubusercontent.com/9442422/163259816-5f73391e-b532-429e-bfee-42d3953a72ec.png",
+      "sha256": "d5abc414d7a138bf295d0d7ac39a9d41c2eff63ea3f7cab6a464c28135cfaffe",
+      "width": 3602,
+      "height": 618,
+      "label": "Storage snapshot and write heatmaps"
+    }
+  ]
+}
