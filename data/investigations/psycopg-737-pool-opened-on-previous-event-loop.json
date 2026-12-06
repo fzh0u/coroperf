@@ -1,0 +1,338 @@
+{
+  "checked_at": "2026-12-06T09:23:45.144706+00:00",
+  "discovery_issue_id": "psycopg--psycopg--737",
+  "source_discovery_commit": "04bc961a6732041b6a43f536cdf2d6f8ea594c83",
+  "local_application_execution": false,
+  "summary": {
+    "en": "With Python 3.12, psycopg 3.1.16 and psycopg_pool 3.2.1, the first asyncio.run opened the pool and started its background workers. That run closed its loop before the second run requested a connection. Checkout timed out before SELECT 1. The reported 30.00 s is the timeout configured by the pool, whose error message prints that setting. With open=False, explicitly opening on the first loop still hung. Opening on the second loop immediately before checkout worked, according to the reporter. No successful-run latency was supplied.",
+    "zh-CN": "报告者使用 Python 3.12、psycopg 3.1.16 和 psycopg_pool 3.2.1。第一次 asyncio.run 打开连接池并启动后台任务，返回时取消未完成的任务并关闭事件循环。第二次运行在新循环里借连接，等到超时，尚未执行 SELECT 1。报错显示的 30.00 秒是池配置的借用期限。设置 open=False 后，在第一个循环里显式打开池仍会卡住。报告者改在第二个循环借用前打开，确认成功，未给出成功时的耗时。"
+  },
+  "issue": "https://github.com/psycopg/psycopg/issues/737",
+  "source_issue_body_sha256": "b2ae1ddf9355d8d979921cdea5a8060580f655f7108665715eea602b4ee95b40",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2024-02-18T16:37:27Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The reporter changed the loop where opening occurred while retaining the two-loop program. Only opening on the checkout loop succeeded. Tagged source ties worker lifetime to the opening loop and places the timeout at checkout.",
+  "source_lines": [
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L48-L59",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "The pool defaults to a 30-second checkout timeout and three maintenance workers."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L100-L104",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "Construction opens the pool when the open argument is omitted."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L362-L367",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "Opening normally returns while the worker tasks populate the minimum size."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L393-L402",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "Open creates the task queue and scheduler, starts workers and schedules initial work."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L422-L432",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "Opening spawns the scheduler and workers and queues the initial connections."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/_acompat.py#L111-L119",
+      "file_sha256": "19ed887d9ba4abf2b015d085c5942be81ebcb36c54d3dd3e11304fcc6117109f",
+      "scope": "The async pool starts each runner as a task on the running event loop."
+    },
+    {
+      "url": "python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/asyncio/runners.py#L136-L141",
+      "file_sha256": "005535b70acf976133dda890b7c7f9076401fd7b532afeb27a1a68e863219072",
+      "scope": "The default Python runner allocates a new loop at startup."
+    },
+    {
+      "url": "python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/asyncio/runners.py#L193-L194",
+      "file_sha256": "005535b70acf976133dda890b7c7f9076401fd7b532afeb27a1a68e863219072",
+      "scope": "asyncio.run scopes the supplied coroutine to a runner context."
+    },
+    {
+      "url": "python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/asyncio/runners.py#L65-L78",
+      "file_sha256": "005535b70acf976133dda890b7c7f9076401fd7b532afeb27a1a68e863219072",
+      "scope": "Runner shutdown cancels pending tasks and closes its loop."
+    },
+    {
+      "url": "python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/asyncio/runners.py#L197-L205",
+      "file_sha256": "005535b70acf976133dda890b7c7f9076401fd7b532afeb27a1a68e863219072",
+      "scope": "The shutdown helper cancels and awaits the outstanding loop tasks."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L190-L194",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "The connection context awaits checkout before exposing the connection to application SQL."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L210-L227",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "Checkout computes a deadline and reports the configured timeout rounded to two decimals when it expires."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L255-L268",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "With no ready connection the pool puts the client on its wait queue."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L270-L275",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "The client waits for a connection assignment outside the pool lock."
+    },
+    {
+      "url": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L764-L775",
+      "file_sha256": "687c78e98506732bd2488fea5ee4b921419b8e0c3bb1ccca0655199208ce4f01",
+      "scope": "A supplied connection is assigned to a waiting client or returned to the idle queue."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Python",
+      "runtime": "Python 3.12, psycopg 3.1.16, psycopg_pool 3.2.1. Runner source reference CPython 3.12.0.",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/psycopg/psycopg/issues/737",
+          "sample_kind": "Reported application and pool configuration",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "python": "3.12",
+          "psycopg": "3.1.16",
+          "psycopg_pool": "3.2.1",
+          "min_size": 1,
+          "max_size": 10,
+          "asyncio_run_calls": 2
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/psycopg/psycopg/issues/737",
+          "sample_kind": "Implicit opening in the first event loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "open_loop": 1,
+          "checkout_loop": 2,
+          "reported_result": "PoolTimeout",
+          "reported_deadline_s": 30.0,
+          "sql_reached": false,
+          "checkout_line_in_report": 190,
+          "elapsed_time_measured_independently": false
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/psycopg/psycopg/issues/737",
+          "sample_kind": "Successful deferred opening",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "construction_loop": 1,
+          "constructor_open": false,
+          "open_loop": 2,
+          "checkout_loop": 2,
+          "reporter_says_successful": true,
+          "reported_checkout_elapsed_s": null
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/psycopg/psycopg/issues/737#issuecomment-1948602585",
+          "sample_kind": "Explicit opening in the first event loop",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "constructor_open": false,
+          "open_loop": 1,
+          "checkout_loop": 2,
+          "reporter_observed_hang": true,
+          "reported_second_timeout_duration_s": null
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/psycopg/psycopg/issues/737#issuecomment-1949299668",
+          "sample_kind": "Reporter additional cases",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "explicit_loop_case_without_asyncio_run": 1,
+          "fastapi_testclient_cases": 3,
+          "reported_fastapi_workarounds": 2
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/psycopg/psycopg/issues/737#issuecomment-1950533877",
+          "sample_kind": "Maintainer clarification",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "cross_loop_pool_use_supported": false,
+          "fastapi_resource_lifecycle": "open during application lifespan",
+          "constructor_warning_changes_cross_loop_support": false
+        },
+        {
+          "id": 7,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L48-L59",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The pool defaults to a 30-second checkout timeout and three maintenance workers."
+        },
+        {
+          "id": 8,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L100-L104",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Construction opens the pool when the open argument is omitted."
+        },
+        {
+          "id": 9,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L362-L367",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Opening normally returns while the worker tasks populate the minimum size."
+        },
+        {
+          "id": 10,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L393-L402",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Open creates the task queue and scheduler, starts workers and schedules initial work."
+        },
+        {
+          "id": 11,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L422-L432",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Opening spawns the scheduler and workers and queues the initial connections."
+        },
+        {
+          "id": 12,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/_acompat.py#L111-L119",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The async pool starts each runner as a task on the running event loop."
+        },
+        {
+          "id": 13,
+          "source": "python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/asyncio/runners.py#L136-L141",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The default Python runner allocates a new loop at startup."
+        },
+        {
+          "id": 14,
+          "source": "python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/asyncio/runners.py#L193-L194",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "asyncio.run scopes the supplied coroutine to a runner context."
+        },
+        {
+          "id": 15,
+          "source": "python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/asyncio/runners.py#L65-L78",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Runner shutdown cancels pending tasks and closes its loop."
+        },
+        {
+          "id": 16,
+          "source": "python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/asyncio/runners.py#L197-L205",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The shutdown helper cancels and awaits the outstanding loop tasks."
+        },
+        {
+          "id": 17,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L190-L194",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The connection context awaits checkout before exposing the connection to application SQL."
+        },
+        {
+          "id": 18,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L210-L227",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "Checkout computes a deadline and reports the configured timeout rounded to two decimals when it expires."
+        },
+        {
+          "id": 19,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L255-L268",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "With no ready connection the pool puts the client on its wait queue."
+        },
+        {
+          "id": 20,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L270-L275",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "The client waits for a connection assignment outside the pool lock."
+        },
+        {
+          "id": 21,
+          "source": "psycopg/psycopg/blob/55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3/psycopg_pool/psycopg_pool/pool_async.py#L764-L775",
+          "sample_kind": "Version-pinned source",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "behavior": "A supplied connection is assigned to a waiting client or returned to the idle queue."
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 21,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The error formats the configured deadline. It gives no independently timed checkout interval or SQL execution time. The successful variant has no timing or pool-worker trace. The exact Python 3.12 patch release was not reported. No local application run was performed.",
+  "upstream_comment_sha256": {
+    "https://github.com/psycopg/psycopg/issues/737#issuecomment-1948602585": "df67240bbeb688bf2202743f3560c16713dccf631e934abc5dfa462d9a4cc181",
+    "https://github.com/psycopg/psycopg/issues/737#issuecomment-1949299668": "db64312f675b827af0d483bb7a89f029c25052740a699b8b7dbf884055a1b9b9",
+    "https://github.com/psycopg/psycopg/issues/737#issuecomment-1950533877": "e2ad6d9b9ebb743bbe0dcd8b48e670e23df02b9dd7614364da4e905287c51374"
+  },
+  "discussion_coverage": {
+    "captured_comments": 14,
+    "upstream_comment_count": 14
+  },
+  "source_versions": {
+    "psycopg_pool 3.2.1": "55c28e5f8a4caa4a84f8f2d5461b6c4f8d27cbd3",
+    "CPython 3.12.0 runner reference": "0fb18b02c8ad56299d6a2910be0bab8ad601ef24"
+  }
+}
