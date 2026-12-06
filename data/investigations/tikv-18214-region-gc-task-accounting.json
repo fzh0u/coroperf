@@ -1,0 +1,134 @@
+{
+  "checked_at": "2026-12-06T00:50:17.937284+00:00",
+  "discovery_issue_id": "tikv--tikv--18214",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "An on-call report traced a stalled region GC round to its task counter. The scheduling path held the counter mutex while a callback for work the worker had declined tried to acquire it again. PR 18220 excludes those tasks from completion accounting. The discussion quotes defaults of one worker thread and 4,096 pending tasks. The incident did not include a measured queue depth or stall duration.",
+    "zh-CN": "一次值班报告将区域垃圾回收停顿定位到任务计数。调度路径仍持有计数锁时，未被工作线程接收的任务进入回调，回调又等待同一把锁。PR #18220 让这类任务跳过完成计数。讨论中提到的 1 个工作线程和 4,096 个队列槽位是默认配置，现场没有记录实际排队数或停顿时长。"
+  },
+  "issue": "https://github.com/tikv/tikv/issues/18214",
+  "source_issue_body_sha256": "bf3fefc635dfd62a7a447ecf392577d5e6217b548ff144c18eb90e8cee126c31",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2025-02-18T16:00:06Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The incident report, original accounting path and merged correction identify the GC stall mechanism.",
+  "source_lines": [
+    {
+      "url": "https://github.com/tikv/tikv/blob/caf82d2864d1501af733bf60c99a7732e105144b/src/server/gc_worker/gc_manager.rs#L516-L525",
+      "file_sha256": "8c2d81d1cd0ea5e119feeff737373ee3c19d252d9d746cf0809122da104d7f77",
+      "scope": "The callback originally reacquired the task-counter mutex and counted a completion for every result."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/caf82d2864d1501af733bf60c99a7732e105144b/src/server/gc_worker/gc_manager.rs#L526-L529",
+      "file_sha256": "8c2d81d1cd0ea5e119feeff737373ee3c19d252d9d746cf0809122da104d7f77",
+      "scope": "The dispatch path still held that counter lock when handing off a region."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/0032744672308e2188ea48da92557ecc5d7ef726/src/server/gc_worker/gc_manager.rs#L517-L529",
+      "file_sha256": "10ce6b1f2afc1478831432a4cb82221872237a5e0d39d12feb0c3c73c7c1ebca",
+      "scope": "PR 18220 skips completion accounting for work the worker did not accept."
+    },
+    {
+      "url": "https://github.com/tikv/tikv/blob/caf82d2864d1501af733bf60c99a7732e105144b/src/server/gc_worker/gc_worker.rs#L65-L69",
+      "file_sha256": "b430a45912e4159f542e15a5128a46c22497002f8d2d2aaea14d6107dcf13abe",
+      "scope": "The pending queue limit is a configured capacity in tasks."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Rust",
+      "runtime": "TiKV region-by-region GC, report-linked revision and issue-closing commit",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/tikv/tikv/issues/18214",
+          "sample_kind": "Upstream report of a stalled region GC round",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "gc_progress_stalled": true,
+          "measured_stall_duration_supplied": false
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/tikv/tikv/issues/18214#issuecomment-2662420319",
+          "sample_kind": "Upstream incident provenance",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "on_call_report": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/tikv/tikv/issues/18214#issuecomment-2664600127",
+          "sample_kind": "Defaults quoted in issue discussion",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "default_worker_threads": 1,
+          "pending_queue_capacity_tasks": 4096
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/tikv/tikv/blob/caf82d2864d1501af733bf60c99a7732e105144b/src/server/gc_worker/gc_manager.rs#L516-L525",
+          "sample_kind": "Original completion callback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "updates_task_count_under_mutex": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/tikv/tikv/blob/caf82d2864d1501af733bf60c99a7732e105144b/src/server/gc_worker/gc_manager.rs#L526-L529",
+          "sample_kind": "Original scheduler handoff",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "holds_counter_mutex_during_handoff": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/tikv/tikv/blob/0032744672308e2188ea48da92557ecc5d7ef726/src/server/gc_worker/gc_manager.rs#L517-L529",
+          "sample_kind": "Issue-closing change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "accounts_for_worker_busy_as_completion": false
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/tikv/tikv/blob/caf82d2864d1501af733bf60c99a7732e105144b/src/server/gc_worker/gc_worker.rs#L65-L69",
+          "sample_kind": "Source queue capacity",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "pending_queue_capacity_tasks": 4096
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The report does not quantify stall duration, effective settings, queue occupancy or throughput before and after the fix.",
+  "upstream_comment_sha256": {
+    "https://github.com/tikv/tikv/issues/18214#issuecomment-2662420319": "c59bcbe9f090ed5df277e0071bde9c136dbd8e3c448c8732d66a1b797208b81d",
+    "https://github.com/tikv/tikv/issues/18214#issuecomment-2664600127": "8e79276033803bc4e3168071e16cc85f67ad23073ae7c943a94dc35d7e368a12"
+  },
+  "discussion_coverage": {
+    "captured_comments": 5,
+    "upstream_comment_count": 5
+  },
+  "source_versions": {
+    "report-linked GC manager revision": "caf82d2864d1501af733bf60c99a7732e105144b",
+    "issue-closing commit": "0032744672308e2188ea48da92557ecc5d7ef726"
+  }
+}

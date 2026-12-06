@@ -1,0 +1,138 @@
+{
+  "checked_at": "2026-12-06T00:50:18.255329+00:00",
+  "discovery_issue_id": "pgjdbc--pgjdbc--1206",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The six-frame debugger stack on pgJDBC 42.2.2 and Java 10.0.1 runs from the JVM finalizer thread through PgConnection.finalize() into close(). After connection setup failed, the partially constructed connection still reached finalization with no query executor. The original close path dereferenced it. The issue-closing change checks for a missing executor before cleanup. The stack identifies the cleanup path. It gives no finalizer queue depth, delay or retained-memory measurement.",
+    "zh-CN": "在 pgJDBC 42.2.2 和 Java 10.0.1 上，调试器的六帧调用栈从 JVM 终结线程经过 PgConnection.finalize() 进入 close()。连接建立失败后，尚未获得查询执行器的连接对象仍会进入终结流程，旧版 close() 访问空执行器时抛出异常。关闭该 issue 的提交增加了空值检查。调用栈定位了清理路径，上游没有测量终结队列长度、延迟或残留内存。"
+  },
+  "issue": "https://github.com/pgjdbc/pgjdbc/issues/1206",
+  "source_issue_body_sha256": "49e9c9e6c6e071662d05be4358206bbb1c3874ca68945539fbf52dbc13fa96c7",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2018-06-05T08:48:38Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The upstream debugger stack, version-matched source, diagnosis and closing change identify the finalizer exception.",
+  "source_lines": [
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/jdbc/PgConnection.java#L193-L196",
+      "file_sha256": "0d9e3887a706e4612c94a7a5df0b1a3267a34f51375473538a02f144966b05d1",
+      "scope": "The executor is assigned only after opening a connection returns successfully."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/jdbc/PgConnection.java#L657-L661",
+      "file_sha256": "0d9e3887a706e4612c94a7a5df0b1a3267a34f51375473538a02f144966b05d1",
+      "scope": "In 42.2.2, close calls the executor without checking for a null field."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/jdbc/PgConnection.java#L875-L884",
+      "file_sha256": "0d9e3887a706e4612c94a7a5df0b1a3267a34f51375473538a02f144966b05d1",
+      "scope": "The finalizer calls the same close implementation."
+    },
+    {
+      "url": "https://github.com/pgjdbc/pgjdbc/blob/03a1441bbe98525412df754d3934141bc3b12168/pgjdbc/src/main/java/org/postgresql/jdbc/PgConnection.java#L657-L665",
+      "file_sha256": "47a0cb94b52e5119073caeaed7a82888de9a0890c644bc3697efbeecbf999532",
+      "scope": "The closing commit returns early for a connection with no executor."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "Java",
+      "runtime": "pgJDBC 42.2.2, Java 10.0.1 on Windows 7 x64",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/1206",
+          "sample_kind": "Contiguous finalizer stack in the upstream debugger report",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "org.postgresql.jdbc.PgConnection.close(PgConnection.java:659)",
+            "org.postgresql.jdbc.PgConnection.finalize(PgConnection.java:881)",
+            "java.lang.System$2.invokeFinalize(System.java:2125)",
+            "java.lang.ref.Finalizer.runFinalizer(Finalizer.java:102)",
+            "java.lang.ref.Finalizer.access$100(Finalizer.java:34)",
+            "java.lang.ref.Finalizer$FinalizerThread.run(Finalizer.java:217)"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/1206#issuecomment-392571844",
+          "sample_kind": "Version reported by the user",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "driver_version": "42.2.2"
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/pgjdbc/pgjdbc/issues/1206#issuecomment-394623608",
+          "sample_kind": "Upstream diagnosis",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "failed_construction_can_leave_executor_null": true
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/jdbc/PgConnection.java#L193-L196",
+          "sample_kind": "Connection setup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "executor_assigned_on_open_success": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/jdbc/PgConnection.java#L657-L661",
+          "sample_kind": "Original cleanup",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "guards_missing_executor": false
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/c9b1678f519243cb4b044e1bc7cab59070ac1a58/pgjdbc/src/main/java/org/postgresql/jdbc/PgConnection.java#L875-L884",
+          "sample_kind": "Finalizer",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "calls_connection_close": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/pgjdbc/pgjdbc/blob/03a1441bbe98525412df754d3934141bc3b12168/pgjdbc/src/main/java/org/postgresql/jdbc/PgConnection.java#L657-L665",
+          "sample_kind": "Issue-closing change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "skips_close_if_executor_is_null": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 7,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The submitted stack is an upstream observation without timestamps or coroutine IDs. No runtime performance impact is quantified.",
+  "upstream_comment_sha256": {
+    "https://github.com/pgjdbc/pgjdbc/issues/1206#issuecomment-392571844": "c925aa55ee8ec718af0ea423926561a4a881cba3de094dcf3db01db2b7ded727",
+    "https://github.com/pgjdbc/pgjdbc/issues/1206#issuecomment-394623608": "14ef7755a88ac1630c29ca5b67fecd1f1f4011f65f7d500211a9ddd66adbfed8"
+  },
+  "discussion_coverage": {
+    "captured_comments": 12,
+    "upstream_comment_count": 12
+  },
+  "source_versions": {
+    "pgJDBC 42.2.2": "c9b1678f519243cb4b044e1bc7cab59070ac1a58",
+    "issue-closing commit": "03a1441bbe98525412df754d3934141bc3b12168"
+  }
+}

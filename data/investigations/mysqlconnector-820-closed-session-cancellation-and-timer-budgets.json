@@ -1,0 +1,148 @@
+{
+  "checked_at": "2026-12-06T00:50:18.577535+00:00",
+  "discovery_issue_id": "mysql-net--mysqlconnector--820",
+  "source_discovery_commit": "e25374e12dc044244dba2be1ea6f29cc2d4be9dc",
+  "local_application_execution": false,
+  "summary": {
+    "en": "The .NET timer dispatched cancellation and MySqlCommand.Cancel reached a connection that was already closed. The session getter threw. In the reporter’s example the client token had a 15-second budget and the server statement limit was shortened to 14 seconds. The reporter stopped seeing the timer exception after this change but still saw separate socket-disposal messages. The driver fix returns early when cancellation reaches a closed connection. The issue supplies configured limits and a stack excerpt, with no measured query latency.",
+    "zh-CN": ".NET 定时器派发取消回调时，MySqlCommand.Cancel 访问了已关闭的连接，读取会话时抛出异常。报告者的示例将客户端取消时限设为 15 秒，把服务端语句时限缩短到 14 秒。调整后报告者未再看到定时器异常，仍能看到另一类套接字释放日志。驱动修复让取消操作遇到已关闭连接时直接返回。上游给出了配置和调用栈，没有查询延迟实测值。"
+  },
+  "issue": "https://github.com/mysql-net/MySqlConnector/issues/820",
+  "source_issue_body_sha256": "42ffee47fca88a1743b4eb4077448a27e0b3949211f86621f29462738e962559",
+  "upstream_state": "closed",
+  "upstream_updated_at": "2020-11-08T04:43:53Z",
+  "root_cause_confirmed": true,
+  "confirmation_scope": "The contiguous closed-session exception frames, registered callback, reporter follow-up and closing change identify this failure path.",
+  "source_lines": [
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/060f94c0397750023309b95902cb5f8365e8c2f7/src/MySqlConnector/MySql.Data.MySqlClient/MySqlCommand.cs#L315-L323",
+      "file_sha256": "a8fbf9445a76042bb2f2c26cf02691423bd44ec94b19311c9cc60ea0d359243f",
+      "scope": "The command registers its Cancel method on the cancellation token."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/060f94c0397750023309b95902cb5f8365e8c2f7/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L454-L458",
+      "file_sha256": "c95f93d26d599d95fd2528435d33d3d458188307e64f04dd40fe450947043d62",
+      "scope": "The old cancel path accessed the session property immediately."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/060f94c0397750023309b95902cb5f8365e8c2f7/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L441-L450",
+      "file_sha256": "c95f93d26d599d95fd2528435d33d3d458188307e64f04dd40fe450947043d62",
+      "scope": "The session property can throw when the connection is closed."
+    },
+    {
+      "url": "https://github.com/mysql-net/MySqlConnector/blob/8fae1c79b4f7536ab8e6c3325746ad72b3ea4782/src/MySqlConnector/MySqlConnection.cs#L688-L692",
+      "file_sha256": "43db2c151852144ef6d39a13c71d2143985b5c2bcc21799384cb79a71ef20450",
+      "scope": "The issue-closing change returns before cancellation if the connection is no longer open."
+    }
+  ],
+  "coroperf": {
+    "input": {
+      "schema_version": 1,
+      "language": "C#",
+      "runtime": "ASP.NET Core 3.1, report-linked MySqlConnector source and closing commit",
+      "frame_order": "leaf_to_root",
+      "segments": [
+        {
+          "id": 1,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/820",
+          "sample_kind": "Contiguous excerpt for the closed-session exception",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [
+            "MySql.Data.MySqlClient.MySqlConnection.get_Session() in /_/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs:line 488",
+            "MySql.Data.MySqlClient.MySqlConnection.Cancel(ICancellableCommand command) in /_/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs:line 521",
+            "System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)"
+          ]
+        },
+        {
+          "id": 2,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/820#issuecomment-629707089",
+          "sample_kind": "Maintainer interpretation of the timer frames",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "callback_dispatched_via_dotnet_timer": true
+        },
+        {
+          "id": 3,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/820#issuecomment-630021008",
+          "sample_kind": "Reporter’s configured timeouts",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "client_token_timeout_s": 15,
+          "server_execution_timeout_s": 14,
+          "server_value_derived_from_subtraction_s": 1
+        },
+        {
+          "id": 4,
+          "source": "https://github.com/mysql-net/MySqlConnector/issues/820#issuecomment-633014576",
+          "sample_kind": "Reporter after timeout ordering change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "timer_exception_still_seen": false,
+          "other_socket_disposal_messages_still_seen": true
+        },
+        {
+          "id": 5,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/060f94c0397750023309b95902cb5f8365e8c2f7/src/MySqlConnector/MySql.Data.MySqlClient/MySqlCommand.cs#L315-L323",
+          "sample_kind": "Cancellation callback",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "registers_command_cancel": true
+        },
+        {
+          "id": 6,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/060f94c0397750023309b95902cb5f8365e8c2f7/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L454-L458",
+          "sample_kind": "Original command cancel path",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "reads_session_property": true
+        },
+        {
+          "id": 7,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/060f94c0397750023309b95902cb5f8365e8c2f7/src/MySqlConnector/MySql.Data.MySqlClient/MySqlConnection.cs#L441-L450",
+          "sample_kind": "Closed session",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "session_lookup_can_throw": true
+        },
+        {
+          "id": 8,
+          "source": "https://github.com/mysql-net/MySqlConnector/blob/8fae1c79b4f7536ab8e6c3325746ad72b3ea4782/src/MySqlConnector/MySqlConnection.cs#L688-L692",
+          "sample_kind": "Issue-closing change",
+          "capture_reason": "sample",
+          "coroutine_id": null,
+          "frames": [],
+          "closed_connection_cancel_returns": true
+        }
+      ],
+      "edges": []
+    },
+    "result": {
+      "observations": 8,
+      "attributed_observations": 0,
+      "instances": 0,
+      "creator_links": 0,
+      "diagnostics": 0
+    }
+  },
+  "limits": "The 15 and 14 seconds are configured limits. Upstream logs are interleaved. Only three contiguous frames of the closed-session exception are included. The other socket-disposal messages have no established cause here.",
+  "upstream_comment_sha256": {
+    "https://github.com/mysql-net/MySqlConnector/issues/820#issuecomment-629707089": "c9cc5bedfaad3db90d117127d262226ee1328bdfcaaa447f15f942da7fd304ae",
+    "https://github.com/mysql-net/MySqlConnector/issues/820#issuecomment-630021008": "12fa51a13eae1924e60af4d7ecfb4d41708cccc077e37610e5a210e3871e3298",
+    "https://github.com/mysql-net/MySqlConnector/issues/820#issuecomment-633014576": "57d481e1aaf34b80d9bdc2e654d9db16a6c0304fbc048a084dd18e93fc0dc1e2"
+  },
+  "discussion_coverage": {
+    "captured_comments": 11,
+    "upstream_comment_count": 11
+  },
+  "source_versions": {
+    "report-linked driver revision": "060f94c0397750023309b95902cb5f8365e8c2f7",
+    "issue-closing commit": "8fae1c79b4f7536ab8e6c3325746ad72b3ea4782"
+  }
+}
