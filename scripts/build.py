@@ -7,6 +7,7 @@ from datetime import datetime
 from html import escape
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from copy_text import CASE_LANGUAGES, CONTRIBUTION_KINDS, COPY, FEATURES, ISSUE_KINDS
 
@@ -444,10 +445,61 @@ def outcomes(cases, text, csv_path):
     </section>"""
 
 
-def diagnostic_outcomes(language):
+def diagnostic_case_index(cases, atlas, language):
     text = COPY[language]
-    with (ROOT / "data/diagnostic-outcomes.csv").open(encoding="utf-8", newline="") as source:
-        cases = list(csv.DictReader(source))
+    outcome_labels = {
+        "Root cause supported": text["outcomes_supported"],
+        "Investigation narrowed": text["outcomes_narrowed"],
+        "Fix submitted": text["outcomes_fix"],
+    }
+    with (ROOT / "data/diagnostic-case-titles.csv").open(encoding="utf-8", newline="") as source:
+        titles = {row["issue_url"]: row[language] for row in csv.DictReader(source)}
+    atlas_by_url = {case["url"].lower(): case for case in atlas}
+    groups = {}
+    for case in cases:
+        groups.setdefault(case["language"], []).append(case)
+    totals = Counter(case["outcome"] for case in cases)
+    stats = "".join(f'<li><strong>{totals[key]}</strong> {label}</li>' for key, label in outcome_labels.items())
+    sections = []
+    jumps = []
+    for name, items in groups.items():
+        slug = {"C++": "cpp", "C#": "csharp", "JS/TS": "js-ts"}.get(name, name.lower())
+        anchor = "diagnostic-" + slug
+        jumps.append(f'<a href="#{anchor}">{escape(name)} <span>{len(items)}</span></a>')
+        entries = []
+        for row in items:
+            url = row["issue_url"]
+            path = urlsplit(url).path.strip("/").split("/")
+            ref = f"{path[0]}/{path[1]} #{path[-1]}" if path[-2] == "issues" else path[-1]
+            record = atlas_by_url.get(url.lower())
+            title = case_title(record, language) if record else titles[url]
+            links = [f'<a href="{escape(row["upstream_reference"])}">{text["diagnostic_reference"]}</a>']
+            if record:
+                links.append(f'<a href="evidence/{escape(record["id"])}.html">{text["diagnostic_trace"]}</a>')
+            entries.append(f"""<li class="diagnostic-case">
+              <a class="diagnostic-issue" href="{escape(url)}"><span>{escape(ref)}</span>{escape(title)}</a>
+              <div class="diagnostic-result">{outcome_labels[row["outcome"]]}</div>
+              <details><summary>{text["diagnostic_evidence"]}</summary>
+                <p lang="en">{escape(row["evidence_summary"])}</p>
+                <p lang="en">{escape(row["replay_scope"])}</p>
+                <div class="case-links">{" · ".join(links)}</div>
+              </details>
+            </li>""")
+        sections.append(f"""<section class="diagnostic-language" aria-labelledby="{anchor}">
+          <h2 id="{anchor}">{escape(name)} <span>{len(items)}</span></h2>
+          <ul class="diagnostic-list">{"".join(entries)}</ul>
+        </section>""")
+    return f"""<section class="wrap diagnostic-index" id="diagnostic-cases" aria-labelledby="diagnostic-index-title">
+      <div class="diagnostic-heading"><h1 id="diagnostic-index-title">{text["diagnostic_index"].format(count=len(cases))}</h1>
+        <a href="#diagnostic-outcomes">{text["outcomes_title"]}</a></div>
+      <ul class="diagnostic-stats">{stats}</ul>
+      <nav class="diagnostic-jumps" aria-label="{text["outcomes_language"]}">{"".join(jumps)}</nav>
+      {"".join(sections)}
+    </section>"""
+
+
+def diagnostic_outcomes(cases, language):
+    text = COPY[language]
     columns = ("Root cause supported", "Investigation narrowed", "Fix submitted")
     counts = Counter((row["language"], row["outcome"]) for row in cases)
     totals = Counter(row["outcome"] for row in cases)
@@ -461,7 +513,7 @@ def diagnostic_outcomes(language):
         "outcomes_language", "outcomes_supported", "outcomes_narrowed", "outcomes_fix", "outcomes_total"))
     total_cells = "".join(f"<td>{n}</td>" for n in [*(totals[column] for column in columns), len(cases)])
     cohorts = Counter(row["cohort"] for row in cases)
-    scope = text["outcomes_scope"].format(
+    scope = text["diagnostic_scope"].format(
         retrospective=len(cases) - totals["Fix submitted"],
         corpus=cohorts["Original diagnosis audit"] + cohorts["Additional corpus replay"],
         archive=cohorts["Additional archived replay"], repairs=totals["Fix submitted"])
@@ -519,11 +571,14 @@ def index_page(snapshot, language):
     followup_link = ""
     if snapshot.get("deferred_followups"):
         followup_link = f'<a href="research.html#deferred-followups">{text["deferred_followups"]}</a>'
+    with (ROOT / "data/diagnostic-outcomes.csv").open(encoding="utf-8", newline="") as source:
+        diagnostic_cases = list(csv.DictReader(source))
     body = f"""
+    {diagnostic_case_index(diagnostic_cases, cases, language)}
     <section class="wrap hero" aria-labelledby="hero-title">
       <div>
         <p class="eyebrow">{text["atlas"]}</p>
-        <h1 id="hero-title">{text["hero_a"]}<br>{text["hero_b"]} <em>{text["hero_em"]}</em></h1>
+        <h2 id="hero-title">{text["hero_a"]}<br>{text["hero_b"]} <em>{text["hero_em"]}</em></h2>
         <p class="hero-copy">{text["hero_copy"]}</p>
         <div class="actions"><a class="button" href="#issues">{text["browse"]}</a><a href="#outcomes">{text["outcomes"]}</a></div>
       </div>
@@ -541,7 +596,7 @@ def index_page(snapshot, language):
       <div class="section-head"><h2 id="coverage">{text["coverage"]}</h2><span class="small">{text["snapshot"]} · <time>{escape(snapshot["corpus_date"])}</time></span></div>
       <dl class="stats">{numbers}</dl>
     </section>
-    {diagnostic_outcomes(language)}
+    {diagnostic_outcomes(diagnostic_cases, language)}
     <section class="wrap block" id="issues" aria-labelledby="issues-title">
       <div class="section-head"><h2 id="issues-title">{text["issues"]}</h2><a href="{data}cases.json" download>{text["download"]}</a></div>
       <p class="section-copy">{text["index_copy"]}</p>

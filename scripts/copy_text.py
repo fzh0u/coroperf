@@ -10,9 +10,13 @@ FIX_STATES = ("verified", "merged", "proposed", "guidance", "workaround", "local
 SOURCE_TOKEN_STAGES = ("slice_to_merge", "merge_to_left", "merge_to_right")
 
 LABELS = {
+    "diagnostic_index": ("{count} coroutine cases", "{count} 个协程诊断案例"),
+    "diagnostic_evidence": ("Case evidence", "逐案证据（英文）"),
+    "diagnostic_reference": ("Upstream evidence", "上游证据"),
+    "diagnostic_trace": ("Execution trace", "执行轨迹"),
     "outcomes_title": ("Diagnostic outcomes by language", "按语言汇总诊断结果"),
     "outcomes_download": ("Download case evidence (CSV)", "下载逐案证据（CSV）"),
-    "outcomes_scope": (
+    "diagnostic_scope": (
         "Table 3 counts each issue once. Of {retrospective} selected retrospective issues, {corpus} came from the 139-issue caller-recovery study and {archive} from additional archived replays. A further {repairs} issues have locally tested fixes submitted upstream. The case records identify which conclusions used creation history, native stacks or additional probes and controls.",
         "表 3 按 issue 去重。入选的 {retrospective} 个回顾案例中，{corpus} 个来自 139 例调用者恢复实验，{archive} 个来自其他复现归档。另外 {repairs} 个案例已在本地验证修复并向上游提交补丁。逐案记录说明了各项结论所依据的创建历史、原生栈、额外探针或对照实验。",
     ),
