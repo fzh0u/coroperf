@@ -3479,14 +3479,14 @@
       "reference": "move-engine/TooManyCooks #3",
       "url": "https://github.com/move-engine/TooManyCooks/issues/3",
       "language": "C++20",
-      "stage": "follow_up",
-      "root_cause_confirmed": false,
-      "new_execution": false,
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-12-04T08:02:56Z",
-      "last_source_check": "2026-12-04T22:00:19+00:00",
-      "source_review_path": "data/investigations/toomanycooks-3-teardown.json",
+      "last_source_check": "2026-12-07T02:46:11.446778+00:00",
+      "source_review_path": "data/investigations/toomanycooks-3-post-join-spin.json",
       "upstream_follow_up_url": "https://github.com/move-engine/TooManyCooks/pull/2",
       "question": {
         "en": "Which part of single-worker shutdown can explain the timeouts across two different worker wait implementations?",
@@ -3505,51 +3505,59 @@
         "zh-CN": "使用 6.5 开发头文件的版本选择 Linux 的 futex_waitv。使用原版 5.15 头文件的回移版本选择共享原子变量等待。两次运行使用相同内核，两个修订的工作线程 join 和后续计数检查代码一致。"
       },
       "diagnosis_result": {
-        "en": "A cause specific to futex_waitv cannot account for both builds. After join, shutdown polls for equal wake and consumption counts. If they differed there, the only producer had already returned and the worker had exited, so neither could change them. The failure records do not show whether join returned.",
-        "zh-CN": "仅凭 futex_waitv 的行为无法解释两次超时。join 返回后，关闭线程会轮询生产者唤醒计数与工作线程消费计数，直到两者相等。若此时两数不等，唯一的生产者已经返回，工作线程也已退出，两数就不会再改变。失败记录尚不能确认 join 是否返回。"
+        "en": "After post returns, teardown requests stop. The sole worker can take the stop branch while the priority-1 queue still contains the item that woke it. The producer has counted one wake, but the worker increments its matching count only when it consumes an item from an armed queue. The worker exits with that count at zero. Join then returns and the shutdown caller spins waiting for 1 to equal 0. In this one-poster program both counts stay fixed.",
+        "zh-CN": "post 返回后，teardown 请求停止。此时优先级 1 的队列里还可能留着刚刚唤醒工作线程的任务。提交线程已经记下 1 次唤醒，工作线程只有从已登记等待的队列取出任务才会增加对应计数。它先响应停止请求，带着 0 次消费退出。join 随即返回，关闭线程却还在循环等待 1 和 0 相等。这个程序只有一个提交线程，两个计数都不会再变。"
       },
       "coroperf_addition": {
-        "en": "Use caller and worker stacks from the same timeout to distinguish a pending join from the caller polling counters after the worker exits.",
-        "zh-CN": "用同一次超时的调用线程栈和工作线程栈，区分调用方仍在 join 中等待，还是已在工作线程退出后轮询计数。"
+        "en": "CoroPerf aligned the worker-exit and post-join stacks with the two queue wake counters and the consumption count. Independent GDB samples of unmodified binaries put the only remaining thread in the post-join loop in eight of nine runs. In seven of those runs 21 repeated snapshots also read the same counts directly from the original binary: priority-0 wakes 0, priority-1 wakes 1 and consumes 0. The stack-only pilot supplied three more loop samples. One debugger run finished all rounds.",
+        "zh-CN": "CoroPerf 对齐了工作线程退出和 join 返回后的原生调用栈、两个队列的唤醒计数以及消费计数。独立用 GDB 采样原二进制时，9 次中有 8 次看到唯一剩余的线程停在 join 后的循环。其间 7 次运行共 21 个快照直接从原程序读到同一组数值，优先级 0 唤醒 0 次，优先级 1 唤醒 1 次，消费计数为 0。另一次仅采栈的运行得到 3 个相同位置的快照。还有一次在调试器下完成了全部轮次。"
       },
       "patch": {
-        "en": "Fork PR #2 backported support for older headers. Its separate idle-worker shutdown checks passed. The issue still reports the first-round timeout on the backport revision.",
-        "zh-CN": "分支仓库的 PR #2 回移了对旧版头文件的支持，并通过了单独的空闲工作线程关闭检查。该 PR 的提交仍在本 issue 的第一轮遇到超时。"
+        "en": "The issue remains open. Fork PR #2 changes the worker wait implementation for older Linux headers. Both sides of that change reproduce the same post-join spin. The default branch at source review has the same ex_cpu_st.ipp as the tested 609d623 revision.",
+        "zh-CN": "issue 仍开放。分支 PR #2 为旧 Linux 头文件更换了工作线程的等待实现。变更前后都复现了相同的 join 后自旋。核查时默认分支的 ex_cpu_st.ipp 与实测提交 609d623 相同。"
       },
       "validation": {
-        "en": "The teardown contract allows queued work to be discarded. The reported failure is that shutdown did not return within the process budget. The successful controls show how the outcome changed when the caller waited for completion.",
-        "zh-CN": "执行器的接口允许关闭时丢弃排队任务。报告中的故障是关闭操作在进程时限内没有返回。成功对照说明，调用方等到任务完成后再关闭，两组的结果都随之改变。"
+        "en": "Using the posted program unchanged, eight immediate-stop launches on each revision timed out at four seconds in the first round (16/16). Median process CPU was 3.98 s per invocation on each build. When the caller waited for the task before stopping, every launch finished all 20 rounds, 320 rounds in total. In the separate probe builds every stalled round had a pending priority-1 item on worker exit and wake/consumption counts of 1/0 after join. The 320 wait-before-stop control rounds recorded 1/1.",
+        "zh-CN": "直接运行上游程序，每个版本各做 8 次立即关闭测试，16 次全部在第一轮触及 4 秒上限。两个版本每次运行的进程 CPU 时间中位数都是 3.98 秒。先等任务完成再关闭，每次都能完成 20 轮，合计 320 轮。在单独加入探针的构建中，每个卡住的轮次都在工作线程退出时留下一个优先级 1 的任务，join 后唤醒与消费计数为 1/0。先等任务完成的 320 个对照轮次均为 1/1。"
       },
       "required_evidence": {
-        "en": "A stack from the shutdown caller, the worker state, and the producer and consumer counts from the same failed round.",
-        "zh-CN": "同一失败轮次的关闭调用栈、工作线程状态，以及生产者和消费者两侧的计数。"
+        "en": "A future repair needs validation for both the posted shutdown case and concurrent producer completion.",
+        "zh-CN": "后续修复需要覆盖此处的关闭用例，并验证并发提交者完成时的行为。"
       },
       "diagnosis_plan": {
-        "en": "Check whether the caller passed join. If it did, compare the final counts with the last consumed queue entry.",
-        "zh-CN": "先确认调用方是否已从 join 返回。若已返回，再核对最终计数和最后一次队列消费。"
+        "en": "Compare the posted and consumed queue counts at worker exit and after join.",
+        "zh-CN": "对照工作线程退出和 join 返回后两个时点的唤醒与消费计数。"
       },
       "limits": {
-        "en": "The reports cover two revisions and a shared kernel. Neither includes measured CPU use, a failed-run syscall trace or evidence that both stopped on the same instruction.",
-        "zh-CN": "两组数据来自同一内核上的两个修订。现有材料缺少失败轮次的 CPU 用量和系统调用轨迹，也无法证明两次都停在同一条指令上。"
+        "en": "The local Linux 6.8 x86-64 runs used GCC 11.4, two priorities, one pinned CPU, one worker and one posting thread. The reporter used GCC 16.2 and a different kernel. Native thread stacks establish the shutdown location in these runs. Historical failed-process stacks were unavailable. The wait-before-stop control changes caller ordering. A library repair covering concurrent producers remains unverified.",
+        "zh-CN": "本地在 x86-64 Linux 6.8、GCC 11.4 下运行，使用两个优先级、一个逻辑 CPU、一个工作线程和一个提交线程。上游使用 GCC 16.2 和不同内核，历史失败进程没有留下栈。本地原生线程栈定位了关闭停顿。对照改变的是调用顺序，覆盖并发提交者的库修复仍待验证。"
       },
       "first_step": {
-        "en": "Locate the caller at the deadline, either inside join or beyond it.",
-        "zh-CN": "查看超时当刻的调用栈，确认执行位置是否已越过 join。"
+        "en": "Verified the shutdown caller is spinning after the worker joined.",
+        "zh-CN": "已验证关闭线程在工作线程退出并被 join 后仍在自旋。"
       },
-      "last_status_check": "2026-12-05T01:00:09+00:00",
+      "last_status_check": "2026-12-07T02:36:32.218004+00:00",
       "status_check_method": "GitHub issue API",
-      "status_check_error": "HTTP Error 403: rate limit exceeded",
       "preparation_result": {
-        "en": "Local build attempt at 609d623: the posted C++20 test did not compile with the host’s Linux 5.15 development headers, which lack the futex_waitv declarations required by this revision. Skipped before execution in this batch.",
-        "zh-CN": "本轮在 609d623 提交编译上游 C++20 测试时失败。本机 Linux 5.15 开发头文件缺少该提交所需的 futex_waitv 声明，已在运行前跳过。"
+        "en": "Built 609d623 with exported Linux 6.8 futex declarations, and bf86816 with the host Linux 5.15 headers using its shared atomic wait. This supplies the missing build input recorded in the earlier review.",
+        "zh-CN": "为 609d623 提供导出的 Linux 6.8 futex 声明，补齐了上一轮缺少的构建输入。bf86816 则使用本机 Linux 5.15 头文件，走共享原子变量等待路径。"
       },
       "last_local_build_attempt": {
-        "revision": "609d62395fb6e9f64eb38b420e72b00abe52cf0f",
-        "step": "compiling the posted C++20 program with unmodified headers",
-        "outcome": "skipped for this batch before execution",
-        "tested": false,
-        "error": "The host has Linux 5.15 development headers. This revision requires futex_waitv and SYS_futex_waitv, which these headers do not declare.",
-        "checked_at": "2026-12-06T11:27:15.055909+00:00"
+        "revisions": [
+          "609d62395fb6e9f64eb38b420e72b00abe52cf0f",
+          "bf86816af66c87bcdd2ca509b9ec4baa5b16db66"
+        ],
+        "checked_at": "2026-12-07T02:46:11.446778+00:00",
+        "tested": true,
+        "outcome": "built and executed both reported revisions"
+      },
+      "original_failure_reproduced_locally": true,
+      "tested_at": "2026-12-07T02:46:11.446778+00:00",
+      "prior_candidate_anchor": "unfixed-move-engine--toomanycooks--3",
+      "test_artifacts_path": "data/investigations/toomanycooks-3-post-join-spin.zip",
+      "reproduction_result": {
+        "en": "Both reported revisions reached the four-second external timeout on every unmodified immediate-stop launch. Sampled shutdown callers stayed in the counter comparison with the worker already gone.",
+        "zh-CN": "在两个报告提交上，未经修改的程序每次立即关闭都触及外部 4 秒上限。栈采样时工作线程已经退出，关闭线程仍在检查计数。"
       }
     },
     {
@@ -3629,7 +3637,7 @@
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-12-04T13:40:07Z",
-      "last_source_check": "2026-12-04T21:32:35+00:00",
+      "last_source_check": "2026-12-07T02:37:07.418730+00:00",
       "source_review_path": "data/investigations/vardy-186-priority-wait.json",
       "upstream_follow_up_url": "https://github.com/Vardy-Party/Client/actions/runs/47344161272/job/145079435370",
       "question": {
@@ -3680,9 +3688,24 @@
         "en": "Capture cancellation and observer disposal on the same delay.",
         "zh-CN": "在同一次等待中捕获令牌取消和测试回调注销的先后顺序。"
       },
-      "last_status_check": "2026-12-05T01:00:10+00:00",
+      "last_status_check": "2026-12-07T02:34:52.317212+00:00",
       "status_check_method": "GitHub issue API",
-      "status_check_error": "HTTP Error 403: rate limit exceeded"
+      "reproducer_input_check": [
+        {
+          "url": "https://nuget.pkg.github.com/Vardy-Party/index.json",
+          "status": 401,
+          "checked_at": "2026-12-07T02:37:07.009029+00:00"
+        },
+        {
+          "url": "https://api.nuget.org/v3-flatcontainer/vardyparty.localservice.client/index.json",
+          "status": 404,
+          "checked_at": "2026-12-07T02:37:07.418730+00:00"
+        }
+      ],
+      "preparation_result": {
+        "en": "Skipped local execution at dependency lookup. CI uses the Vardy-Party GitHub Packages feed with a read token. Anonymous access returned HTTP 401, and the public NuGet entry for the required VardyParty.LocalService.Client package returned HTTP 404.",
+        "zh-CN": "本轮在检查依赖时跳过本地执行。上游 CI 用只读令牌访问 Vardy-Party 的 GitHub Packages 源，匿名访问返回 HTTP 401。公开 NuGet 源中，测试依赖的 VardyParty.LocalService.Client 包返回 HTTP 404。"
+      }
     },
     {
       "id": "fbamboo--eaief-product--42",

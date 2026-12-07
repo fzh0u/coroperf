@@ -22,7 +22,7 @@
     },
     {
       "reference": "move-engine/TooManyCooks #3",
-      "reason": "Issue explicitly references existing compatibility PR #2; exclude conservatively from the strict no-associated-PR view. Its counter hypothesis is not treated as runtime-confirmed root cause."
+      "reason": "Compatibility PR #2 keeps this entry outside the strict no-associated-PR intake. A subsequent local test verified the post-join spin on both reported revisions."
     },
     {
       "reference": "yakubilik/divan #13",
@@ -138,8 +138,8 @@
     }
   ],
   "execution": {
-    "candidate_runs": 1368,
-    "coroperf_runs": 650,
+    "candidate_runs": 1441,
+    "coroperf_runs": 691,
     "source_review_only": false
   },
   "capability_evidence": {
@@ -240,6 +240,103 @@
   },
   "provenance": "Fresh source rescreen of existing curated candidates. Original intake records, dates, verification history and frozen corpora are retained unchanged; website has a separate strict projection. next205 adds a newly screened public mock-fixture candidate; earlier tests, rows and evidence retained. next206 adds two conditional public simulated-test candidates; historical records and execution evidence retained. next207 adds an unreproduced Node24 CPU-worker investigation candidate; contextual repairs are not transferred to that scope. next208 screened18unread pages without promoting unsupported runtimes or already diagnosed/fixed scopes; historical candidates, dates and tests retained. next209 adds the pinned Linux Node24 extension-loader timeout as a conditional investigation candidate; companion shell observations and unchanged passing runs are not transferred as diagnosis or repair. next210 adds an unexplained unload/rescan wait with an offline test input; the public writer hypothesis is not promoted to an observed cause or a validated repair.",
   "local_tests": [
+    {
+      "id": "move-engine--toomanycooks--3",
+      "reference": "move-engine/TooManyCooks #3",
+      "url": "https://github.com/move-engine/TooManyCooks/issues/3",
+      "title": "ex_cpu_st teardown can hang immediately after a completed post",
+      "mechanism": "C++20 / single-worker executor shutdown",
+      "state": "open",
+      "issue_created_at": "2026-12-04T08:02:56Z",
+      "issue_updated_at": "2026-12-04T08:02:56Z",
+      "source_checked_at": "2026-12-07T02:36:32.218004+00:00",
+      "comments_checked": 0,
+      "timeline_nodes_checked": 2,
+      "complete_thread_review": true,
+      "public_input_available": true,
+      "backend_route_documented": true,
+      "root_cause_confirmed": true,
+      "repair_found": false,
+      "public_repair_validated": false,
+      "local_reproduction_run": true,
+      "local_coroperf_verification_run": true,
+      "source_pin": "609d62395fb6e9f64eb38b420e72b00abe52cf0f",
+      "tested_revisions": {
+        "waitv": "609d62395fb6e9f64eb38b420e72b00abe52cf0f",
+        "fallback": "bf86816af66c87bcdd2ca509b9ec4baa5b16db66"
+      },
+      "tested_at": "2026-12-07T02:46:11.446778+00:00",
+      "original_failure_reproduced_locally": true,
+      "pr_queries": [
+        {
+          "query": "repo:move-engine/TooManyCooks is:pr \"#3\"",
+          "url": "https://api.github.com/search/issues?q=repo%3Amove-engine/TooManyCooks%20is%3Apr%20%22%233%22",
+          "total_count": 0,
+          "results": []
+        },
+        {
+          "query": "repo:move-engine/TooManyCooks is:pr \"teardown\"",
+          "url": "https://api.github.com/search/issues?q=repo%3Amove-engine/TooManyCooks%20is%3Apr%20%22teardown%22",
+          "total_count": 1,
+          "results": [
+            {
+              "title": "Add manual executor post notifications",
+              "state": "closed",
+              "number": 1,
+              "html_url": "https://github.com/move-engine/TooManyCooks/pull/1"
+            }
+          ]
+        }
+      ],
+      "repair_pull_requests": [],
+      "associated_pull_requests": [
+        {
+          "number": 2,
+          "url": "https://github.com/move-engine/TooManyCooks/pull/2",
+          "role": "worker-wait compatibility context"
+        },
+        {
+          "number": 3,
+          "url": "https://github.com/move-engine/xmake-repo/pull/3",
+          "role": "worker-wait compatibility context"
+        }
+      ],
+      "question": {
+        "en": "Which part of single-worker shutdown can explain the timeouts across two different worker wait implementations?",
+        "zh-CN": "两种工作线程等待机制下都出现了超时。单线程执行器的关闭过程可能停在哪一步？"
+      },
+      "symptom": {
+        "en": "On both reported revisions, shutting down immediately after post returned hit the four-second process timeout in the first round. Waiting for the task to complete before shutdown let all 20 rounds finish on each revision.",
+        "zh-CN": "上游报告的两个修订均在 post 返回后立即关闭执行器时，于第一轮触及 4 秒的进程超时。先等任务完成再关闭时，两个修订各完成了 20 轮。"
+      },
+      "input": {
+        "en": "The issue’s one-poster C++20 program, compiled and run on both reported revisions.",
+        "zh-CN": "上游给出的单提交线程 C++20 程序，在两个报告提交上分别编译运行。"
+      },
+      "contribution": {
+        "en": "CoroPerf aligned the worker-exit and post-join stacks with the two queue wake counters and the consumption count. Independent GDB samples of unmodified binaries put the only remaining thread in the post-join loop in eight of nine runs. In seven of those runs 21 repeated snapshots also read the same counts directly from the original binary: priority-0 wakes 0, priority-1 wakes 1 and consumes 0. The stack-only pilot supplied three more loop samples. One debugger run finished all rounds.",
+        "zh-CN": "CoroPerf 对齐了工作线程退出和 join 返回后的原生调用栈、两个队列的唤醒计数以及消费计数。独立用 GDB 采样原二进制时，9 次中有 8 次看到唯一剩余的线程停在 join 后的循环。其间 7 次运行共 21 个快照直接从原程序读到同一组数值，优先级 0 唤醒 0 次，优先级 1 唤醒 1 次，消费计数为 0。另一次仅采栈的运行得到 3 个相同位置的快照。还有一次在调试器下完成了全部轮次。"
+      },
+      "environment": {
+        "en": "Built 609d623 with exported Linux 6.8 futex declarations, and bf86816 with the host Linux 5.15 headers using its shared atomic wait. This supplies the missing build input recorded in the earlier review.",
+        "zh-CN": "为 609d623 提供导出的 Linux 6.8 futex 声明，补齐了上一轮缺少的构建输入。bf86816 则使用本机 Linux 5.15 头文件，走共享原子变量等待路径。"
+      },
+      "local_finding": {
+        "en": "After post returns, teardown requests stop. The sole worker can take the stop branch while the priority-1 queue still contains the item that woke it. The producer has counted one wake, but the worker increments its matching count only when it consumes an item from an armed queue. The worker exits with that count at zero. Join then returns and the shutdown caller spins waiting for 1 to equal 0. In this one-poster program both counts stay fixed.",
+        "zh-CN": "post 返回后，teardown 请求停止。此时优先级 1 的队列里还可能留着刚刚唤醒工作线程的任务。提交线程已经记下 1 次唤醒，工作线程只有从已登记等待的队列取出任务才会增加对应计数。它先响应停止请求，带着 0 次消费退出。join 随即返回，关闭线程却还在循环等待 1 和 0 相等。这个程序只有一个提交线程，两个计数都不会再变。"
+      },
+      "local_controls": {
+        "en": "Using the posted program unchanged, eight immediate-stop launches on each revision timed out at four seconds in the first round (16/16). Median process CPU was 3.98 s per invocation on each build. When the caller waited for the task before stopping, every launch finished all 20 rounds, 320 rounds in total. In the separate probe builds every stalled round had a pending priority-1 item on worker exit and wake/consumption counts of 1/0 after join. The 320 wait-before-stop control rounds recorded 1/1.",
+        "zh-CN": "直接运行上游程序，每个版本各做 8 次立即关闭测试，16 次全部在第一轮触及 4 秒上限。两个版本每次运行的进程 CPU 时间中位数都是 3.98 秒。先等任务完成再关闭，每次都能完成 20 轮，合计 320 轮。在单独加入探针的构建中，每个卡住的轮次都在工作线程退出时留下一个优先级 1 的任务，join 后唤醒与消费计数为 1/0。先等任务完成的 320 个对照轮次均为 1/1。"
+      },
+      "local_scope": {
+        "en": "The local Linux 6.8 x86-64 runs used GCC 11.4, two priorities, one pinned CPU, one worker and one posting thread. The reporter used GCC 16.2 and a different kernel. Native thread stacks establish the shutdown location in these runs. Historical failed-process stacks were unavailable. The wait-before-stop control changes caller ordering. A library repair covering concurrent producers remains unverified.",
+        "zh-CN": "本地在 x86-64 Linux 6.8、GCC 11.4 下运行，使用两个优先级、一个逻辑 CPU、一个工作线程和一个提交线程。上游使用 GCC 16.2 和不同内核，历史失败进程没有留下栈。本地原生线程栈定位了关闭停顿。对照改变的是调用顺序，覆盖并发提交者的库修复仍待验证。"
+      },
+      "evidence_path": "data/investigations/toomanycooks-3-post-join-spin.json",
+      "artifacts_path": "data/investigations/toomanycooks-3-post-join-spin.zip",
+      "origin": "existing Open Issues investigation"
+    },
     {
       "id": "amin-jalali--termocode--709",
       "reference": "amin-jalali/termocode #709",
