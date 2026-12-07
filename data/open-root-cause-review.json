@@ -778,17 +778,17 @@
       "reference": ".NET Runtime #72153",
       "language": "C# / .NET sockets",
       "url": "https://github.com/dotnet/runtime/issues/72153",
-      "stage": "follow_up",
-      "root_cause_confirmed": false,
-      "new_execution": false,
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
       "upstream_cause_identified": true,
       "upstream_state": "open",
       "upstream_comment_count": 37,
       "last_upstream_activity": "2026-02-17T09:09:06Z",
-      "last_source_check": "2026-12-06T10:36:28.160207+00:00",
-      "last_status_check": "2026-12-07T01:00:08+00:00",
+      "last_source_check": "2026-12-07T03:53:37.988481+00:00",
+      "last_status_check": "2026-12-07T03:41:33.224513+00:00",
       "status_check_method": "GitHub issue API",
-      "source_review_path": "data/investigations/dotnet-72153-linux-async-socket-completion-cpu.json",
+      "source_review_path": "data/investigations/dotnet-72153-matched-receive-cpu.json",
       "upstream_follow_up_url": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1183986732",
       "question": {
         "en": "Why did ReadAsync use more CPU than Read on a single Linux TCP connection at the same throughput?",
@@ -799,8 +799,8 @@
         "zh-CN": "Ubuntu 20.04 虚拟机上，两种读循环都用 1 MiB 缓冲区接收约 1 Gbit/s 的流量。top 显示异步读取的进程 CPU 为 50–60%，同步读取为 6–8%。"
       },
       "diagnosis_result": {
-        "en": "The Unix socket event thread hands pending completions to the worker pool. A worker can request another worker before handling an event. Workers keep looking for work and can spin before parking. This handoff accounts for most of the extra CPU in the reported single-connection test.",
-        "zh-CN": "Unix 套接字的 I/O 线程把待处理的完成事件交给线程池。工作线程取到事件后，可以先请求另一个工作线程，再处理当前事件。工作线程还会寻找后续任务，并可能在休眠前自旋。这条调度路径解释了该单连接基准中大部分额外 CPU。"
+        "en": "On Linux with .NET 6.0.6, the default socket engine sends pending read completions to the thread pool. Workers dispatch continuations, then spin or yield while looking for more work before parking. Setting only the worker semaphore spin limit to zero cut receiver CPU by 46.9 percentage points at the same throughput. Handling completions on the socket event thread also avoided most of the remaining dispatch cost.",
+        "zh-CN": "在 Linux 的 .NET 6.0.6 上，默认套接字引擎把挂起读取的完成事件投给线程池。工作线程执行续体，休眠前还会自旋或让出 CPU，等待下一项工作。在吞吐量相同的情况下，仅把工作线程信号量的自旋上限设为零，就使接收进程的 CPU 占用下降了 46.9 个百分点。改由套接字事件线程直接处理完成事件，还省去了大部分剩余的调度开销。"
       },
       "source_review_result": {
         "en": "Both traces identify CoreCLR 6.0.6. The matching SocketAsyncEngine code schedules the pool work item and exposes the inline path. The worker semaphore has separate spin and parked-wait paths.",
@@ -811,32 +811,44 @@
         "zh-CN": "CoroPerf 分析了两份各约 20 秒的线程追踪，异步 142,331 个样本，同步 36,626 个样本。异步追踪有 892 个样本包含套接字完成任务，分布在 5 个工作线程上。同步追踪中为 0。"
       },
       "patch": {
-        "en": "The issue remains open. The reporter tested inline socket completions and a lower worker spin limit separately.",
-        "zh-CN": "上游 issue 仍开放。报告者分别测试了在 I/O 线程直接处理完成事件和降低工作线程自旋上限的效果。"
+        "en": "The issue is open. Related PR #100506 merged in June 2024 and reduced redundant work requests in the socket engine and thread pool for #93028. Its effect on this workload has not been measured. The two settings below are controls on the reported runtime.",
+        "zh-CN": "上游 issue 仍开放。相关 PR #100506 于 2024 年 6 月合并，针对 #93028 减少套接字引擎和线程池的重复工作请求。该改动在本负载上的效果尚待测量。本轮两项配置对照都运行在报告所用版本。"
       },
       "validation": {
-        "en": "With inline completions, CPU went from about 52% to 7% on the Ubuntu VM and from 47% to 2% on Rocky Linux bare metal. In a separate single-reader test, disabling semaphore spinning lowered CPU from about 50–60% to roughly 35%.",
-        "zh-CN": "改由 I/O 线程直接处理完成事件后，Ubuntu 虚拟机的 CPU 从约 52% 降至 7%，Rocky Linux 物理机从 47% 降至 2%。在另一组单连接读取对照中，关闭信号量自旋后，CPU 从约 50–60% 降至约 35%。"
+        "en": "Each of five configurations ran six times without sampling. Each run received 256 MiB at 1 Gbit/s. Median receiver CPU as a percentage of one core was 74.7% for default async, 27.8% with worker semaphore spinning disabled, 4.0% with inline completions, 4.0% with both settings and 3.7% for synchronous reads. Median completed thread-pool work items per transfer were about 32,771 for default async and zero for inline and synchronous reads.",
+        "zh-CN": "5 种配置各在无采样条件下运行 6 次，每次以约 1 Gbit/s 完整接收 256 MiB。以一个逻辑核心为 100%，接收进程的 CPU 中位数分别为默认异步 74.7%、仅关闭工作线程信号量自旋 27.8%、仅内联完成 4.0%、同时启用两项对照 4.0%、同步读取 3.7%。每次传输完成的线程池工作项数，中位数在默认异步下约为 32,771，在内联完成和同步读取下均为 0。"
       },
       "limits": {
-        "en": "82,209 asynchronous samples included WaitForSignal, which can park a worker. These samples cannot quantify on-CPU spinning or per-read latency. The production trial reported reconnects and did not establish equal delivered traffic. No new workload was run.",
-        "zh-CN": "异步追踪中有 82,209 个样本包含 WaitForSignal，工作线程可能正在休眠。凭这些样本无法量出自旋占用的 CPU 时间或单次读取延迟。生产应用的对照出现了重连，交付的数据量是否相同仍待核实。本次使用的是上游已有追踪。"
+        "en": "The receiver used four pinned CPUs, one loopback connection, a 1 MiB read buffer and a paced sender on a fifth CPU. The upstream measurements used a remote sender. The CPU timers sample instruction locations at signal delivery and can overrun. The stock process CPU clock supplies the percentages. Production multi-stream behavior, per-read latency and later runtime versions remain unmeasured.",
+        "zh-CN": "接收进程绑定 4 个逻辑核心，使用单个回环连接和 1 MiB 读取缓冲区，发送端在第 5 个核心上定速发送。上游使用另一台机器发送。CPU 定时器记录信号送达时的指令，可能错过部分周期。表中占用率取自无采样运行的进程 CPU 时钟。生产多路负载、逐次读取延迟和新版运行时的表现仍待实测。"
       },
       "required_evidence": {
-        "en": "A breakdown of spin CPU cost needs on-CPU samples matched to completed traffic.",
-        "zh-CN": "若要量化自旋的 CPU 开销，需要在实际完成流量相同的条件下采集占用 CPU 时的调用栈。"
+        "en": "To assess later runtime changes, repeat the same traffic and CPU controls on the corresponding builds.",
+        "zh-CN": "若要验证后续运行时改动的效果，需在对应构建上重复同一组等流量 CPU 对照。"
       },
       "diagnosis_plan": {
-        "en": "Correlate completion handoffs and pool activity with CPU controls at equal throughput.",
-        "zh-CN": "将完成事件的投递路径、线程池活动与相同吞吐量下的 CPU 对照对应起来。"
+        "en": "Hold delivered bytes and rate constant while varying the completion thread and semaphore spin limit independently.",
+        "zh-CN": "固定接收字节数和速率，分别改变运行完成事件的线程与信号量自旋上限。"
       },
       "coroperf_addition": {
-        "en": "The evidence record preserves trace hashes, original stack counts by OS thread and sample type, and links to the matching source revision.",
-        "zh-CN": "证据记录保留了原始追踪的哈希值、按线程和采样类型统计的各调用栈样本数，以及对应版本的源码链接。"
+        "en": "In 15 separate captures, CoroPerf aligned CPU-timer instruction samples and managed continuation stacks on the receiver clock. Under default async, all 382 sampled continuations ran through pool dispatch. With inline completions, 381 of 384 ran on the socket event loop. The default captures contained 646 CoreCLR SpinWait and 1,746 libc sched_yield samples out of 3,876 CPU samples. Disabling semaphore spinning reduced those counts to 1 and 26 out of 1,352.",
+        "zh-CN": "另外 15 次采样中，CoroPerf 按接收端时钟对齐了 CPU 定时器采到的指令和托管续体调用栈。默认异步下，382 个续体样本全部经过线程池调度。内联完成后，384 个续体样本中有 381 个运行在套接字事件线程。默认异步的 3,876 个 CPU 样本中，646 个落在 CoreCLR 的 SpinWait，1,746 个落在 libc 的 sched_yield。仅关闭信号量自旋后，在 1,352 个 CPU 样本中这两个数分别降到 1 和 26。"
       },
       "first_step": {
-        "en": "Compare delivered traffic across runs before extending the single-reader result to a multi-stream application.",
-        "zh-CN": "要将单连接结论推广到多路应用，先核对各次运行实际交付的数据量。"
+        "en": "Default thread-pool dispatch and worker spinning account for the extra CPU on the measured single connection.",
+        "zh-CN": "已在单连接实测中定位到线程池投递和工作线程自旋的开销。"
+      },
+      "original_failure_reproduced_locally": true,
+      "tested_at": "2026-12-07T03:53:37.988481+00:00",
+      "prior_candidate_anchor": "unfixed-dotnet--runtime--72153",
+      "test_artifacts_path": "data/investigations/dotnet-72153-matched-receive-cpu.zip",
+      "reproduction_result": {
+        "en": "The receive loop reproduced the reported direction of the CPU gap on .NET 6.0.6. The six default async runs occupied 73.9–84.0% of one core, compared with 3.66–3.74% for synchronous reads at matched traffic.",
+        "zh-CN": "在报告所用的 .NET 6.0.6 上，等流量读取复现了异步 CPU 明显高于同步的现象。6 次默认异步读取占单核的 73.9% 至 84.0%，同步读取为 3.66% 至 3.74%。"
+      },
+      "preparation_result": {
+        "en": "Microsoft Linux x64 runtime 6.0.6 and build SDK 6.0.301, both verified against the release hashes. Each measured connection followed a separate 32 MiB warm-up.",
+        "zh-CN": "使用微软发布的 Linux x64 运行时 6.0.6 和构建 SDK 6.0.301，两个下载包均已核对发布哈希。每次实测前先用独立连接预热 32 MiB。"
       }
     },
     {
