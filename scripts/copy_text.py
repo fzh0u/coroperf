@@ -10,6 +10,21 @@ FIX_STATES = ("verified", "merged", "proposed", "guidance", "workaround", "local
 SOURCE_TOKEN_STAGES = ("slice_to_merge", "merge_to_left", "merge_to_right")
 
 LABELS = {
+    "outcomes_title": ("Diagnostic outcomes by language", "按语言汇总诊断结果"),
+    "outcomes_download": ("Download case evidence (CSV)", "下载逐案证据（CSV）"),
+    "outcomes_scope": (
+        "Table 3 counts each issue once. Of {retrospective} selected retrospective issues, {corpus} came from the 139-issue caller-recovery study and {archive} from additional archived replays. A further {repairs} issues have locally tested fixes submitted upstream. The case records identify which conclusions used creation history, native stacks or additional probes and controls.",
+        "表 3 按 issue 去重。入选的 {retrospective} 个回顾案例中，{corpus} 个来自 139 例调用者恢复实验，{archive} 个来自其他复现归档。另外 {repairs} 个案例已在本地验证修复并向上游提交补丁。逐案记录说明了各项结论所依据的创建历史、原生栈、额外探针或对照实验。",
+    ),
+    "outcomes_supported": ("Root cause supported", "支持根因"),
+    "outcomes_narrowed": ("Investigation narrowed", "缩小调查范围"),
+    "outcomes_fix": ("Fix submitted", "已提交修复"),
+    "outcomes_total": ("Total", "合计"),
+    "outcomes_language": ("Language", "语言"),
+    "outcomes_examples": (
+        "In {seastar}, the generator returned itself as its waiting task. The fixed version returned a different task, supporting the reported cause of the loop. In {jdbc}, the replay located the pinned JDBC read. Identifying the lock held by Hibernate required a separate monitor trace.",
+        "在 {seastar} 中，生成器返回自身作为等待任务，修复后返回了另一个任务，直接支持等待链自环这一根因。在 {jdbc} 中，复现定位到发生虚拟线程 pinning 的 JDBC 读取操作。要确定 Hibernate 持有哪把锁，还需要单独的监视器记录。",
+    ),
     "atlas": ("Coroutine Evidence Atlas", "协程证据图谱"),
     "skip": ("Skip to content", "跳到正文"),
     "source_token_transfers": ("Stop signals between tasks", "任务间的停止信号"),

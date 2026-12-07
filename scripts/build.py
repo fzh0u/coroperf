@@ -444,6 +444,43 @@ def outcomes(cases, text, csv_path):
     </section>"""
 
 
+def diagnostic_outcomes(language):
+    text = COPY[language]
+    with (ROOT / "data/diagnostic-outcomes.csv").open(encoding="utf-8", newline="") as source:
+        cases = list(csv.DictReader(source))
+    columns = ("Root cause supported", "Investigation narrowed", "Fix submitted")
+    counts = Counter((row["language"], row["outcome"]) for row in cases)
+    totals = Counter(row["outcome"] for row in cases)
+    languages = dict.fromkeys(row["language"] for row in cases)
+    rows = []
+    for name in languages:
+        values = [counts[name, column] for column in columns]
+        cells = "".join(f"<td>{n}</td>" for n in [*values, sum(values)])
+        rows.append(f'<tr><th scope="row">{escape(name)}</th>{cells}</tr>')
+    headings = "".join(f'<th scope="col">{text[key]}</th>' for key in (
+        "outcomes_language", "outcomes_supported", "outcomes_narrowed", "outcomes_fix", "outcomes_total"))
+    total_cells = "".join(f"<td>{n}</td>" for n in [*(totals[column] for column in columns), len(cases)])
+    cohorts = Counter(row["cohort"] for row in cases)
+    scope = text["outcomes_scope"].format(
+        retrospective=len(cases) - totals["Fix submitted"],
+        corpus=cohorts["Original diagnosis audit"] + cohorts["Additional corpus replay"],
+        archive=cohorts["Additional archived replay"], repairs=totals["Fix submitted"])
+    examples = text["outcomes_examples"].format(
+        seastar='<a href="https://github.com/scylladb/seastar/issues/3380">Seastar #3380</a>',
+        jdbc='<a href="https://github.com/pgjdbc/pgjdbc/issues/1951">pgJDBC #1951</a>')
+    prefix = "../" if language == "zh-CN" else ""
+    return f"""<section class="wrap block" id="diagnostic-outcomes" aria-labelledby="diagnostic-title">
+      <div class="section-head"><h2 id="diagnostic-title">{text["outcomes_title"]}</h2><a href="{prefix}data/diagnostic-outcomes.csv" download>{text["outcomes_download"]}</a></div>
+      <p class="section-copy">{scope}</p>
+      <div class="table-wrap outcome-table"><table aria-labelledby="diagnostic-title">
+        <thead><tr>{headings}</tr></thead>
+        <tbody>{"".join(rows)}</tbody>
+        <tfoot><tr><th scope="row">{text["outcomes_total"]}</th>{total_cells}</tr></tfoot>
+      </table></div>
+      <p class="section-copy">{examples}</p>
+    </section>"""
+
+
 def index_page(snapshot, language):
     text = COPY[language]
     cases = snapshot["cases"]
@@ -504,6 +541,7 @@ def index_page(snapshot, language):
       <div class="section-head"><h2 id="coverage">{text["coverage"]}</h2><span class="small">{text["snapshot"]} · <time>{escape(snapshot["corpus_date"])}</time></span></div>
       <dl class="stats">{numbers}</dl>
     </section>
+    {diagnostic_outcomes(language)}
     <section class="wrap block" id="issues" aria-labelledby="issues-title">
       <div class="section-head"><h2 id="issues-title">{text["issues"]}</h2><a href="{data}cases.json" download>{text["download"]}</a></div>
       <p class="section-copy">{text["index_copy"]}</p>
