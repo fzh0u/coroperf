@@ -49,7 +49,7 @@
       "last_upstream_activity": "2026-12-06T05:15:31Z",
       "upstream_comment_count": 0,
       "last_source_check": "2026-12-06T18:40:01.308142+00:00",
-      "last_status_check": "2026-12-11T01:00:27+00:00",
+      "last_status_check": "2026-12-12T01:00:31+00:00",
       "tested_at": "2026-12-06T18:40:01.308142+00:00",
       "prior_candidate_anchor": "unfixed-3xdevops--cloudfield--2325",
       "source_review_path": "data/investigations/cloudfield-2325-linter-wait.json",
@@ -110,7 +110,7 @@
       "last_upstream_activity": "2026-12-02T11:08:18Z",
       "upstream_comment_count": 5,
       "last_source_check": "2026-12-06T17:47:20.232351+00:00",
-      "last_status_check": "2026-12-11T01:00:27+00:00",
+      "last_status_check": "2026-12-12T01:00:31+00:00",
       "tested_at": "2026-12-06T17:47:20.232351+00:00",
       "prior_candidate_anchor": "unfixed-ourostack--ouroboros--2079",
       "source_review_path": "data/investigations/ouroboros-2079-teams-replay.json",
@@ -158,69 +158,6 @@
       "status_check_method": "GitHub issue API"
     },
     {
-      "id": "leo-labs-ai--pi-mono--713",
-      "reference": "leo-labs-ai/pi-mono #713",
-      "language": "Node.js / Vitest / V8 Promises",
-      "url": "https://github.com/leo-labs-ai/pi-mono/issues/713",
-      "stage": "diagnosed",
-      "root_cause_confirmed": true,
-      "new_execution": true,
-      "upstream_state": "open",
-      "upstream_comment_count": 4,
-      "last_upstream_activity": "2026-12-04T17:27:27Z",
-      "last_source_check": "2026-12-06T15:29:21.986485+00:00",
-      "last_status_check": "2026-12-11T01:00:27+00:00",
-      "tested_at": "2026-12-06T15:29:21.986485+00:00",
-      "prior_candidate_anchor": "unfixed-leo-labs-ai--pi-mono--713",
-      "source_review_path": "data/investigations/pi-mono-713-virtual-module-timeout.json",
-      "test_artifacts_path": "data/investigations/pi-mono-713-virtual-module-timeout.zip",
-      "question": {
-        "en": "Which operation crosses the deadline when a fresh Vitest worker loads the pnpm-style extension?",
-        "zh-CN": "新的 Vitest worker 加载 pnpm 风格的测试扩展时，哪一步能耗尽 30 秒时限？"
-      },
-      "known": {
-        "en": "The reporter saw the 8092 pnpm-store extension test exceed its 30-second deadline on Linux. A later Linux gate passed that test and failed only the separate shell assertion. The tested SDK revision was d66d498e, with Node 24.22.1 and Vitest 4.1.12.",
-        "zh-CN": "报告者在 Linux 上看到 8092 扩展加载测试超过 30 秒。另一次 Linux 构建中，这项测试通过，只有独立的 shell 断言失败。本次使用同一 SDK 提交 d66d498e、Node 24.22.1 和 Vitest 4.1.12。"
-      },
-      "diagnosis_result": {
-        "en": "In the TypeScript source runtime, the loader awaits the first import of virtual-modules.ts before Jiti imports the extension. This initializes the SDK module table, including the coding-agent entry and the provider exports. Under CPU contention, all three timed failures were still in this await at file teardown. Jiti had not started importing the fixture. Moving only this first import to setup let the unchanged assertions pass under the same load.",
-        "zh-CN": "在 TypeScript 源码运行模式下，加载器先等待 virtual-modules.ts 首次导入，初始化包含 coding-agent 入口和各 provider 导出的 SDK 模块表，随后才用 Jiti 导入扩展。CPU 竞争下，3 次带分段记录的失败在测试文件收尾时都仍停在这段等待，尚未开始导入夹具扩展。只将首次模块导入移到准备阶段，相同负载下原断言便能通过。"
-      },
-      "coroperf_addition": {
-        "en": "Four CoroPerf native V8 Promise captures ran inside the actual forked Vitest worker. In both failing captures the unfinished module-init window contained 114,475–114,984 worker lifecycle events. Phase markers and the event indexes place that activity before the extension import. Each snapshot replayed with zero dropped events and zero structural errors. Live runner Promises remained at file teardown.",
-        "zh-CN": "4 份 CoroPerf 原生 V8 Promise 轨迹均采自在独立进程运行的 Vitest worker。两份失败轨迹中，尚未结束的模块初始化窗口内有 114,475–114,984 个 worker 生命周期事件。阶段标记和事件索引把这段活动定位在导入测试扩展之前。各快照回放均无丢失事件或结构错误。文件收尾时，runner 仍有活跃 Promise。"
-      },
-      "validation": {
-        "en": "The original extension test alone passed in 4.53 s without added load. On one logical CPU it passed with 0, 2 and 6 CPU competitors. With 12 competitors both stock runs and all three cold instrumented runs failed at the original deadline. For 29.85–29.89 s the timed failures stayed in virtual module initialization through teardown. Two matched prewarm controls spent 36.77–37.24 s in setup and passed the test in 2.17–2.25 s. Their full launches took 48.0–51.3 s.",
-        "zh-CN": "原扩展测试单独运行且无额外负载时用时 4.53 秒。在单个逻辑 CPU 上，与 0、2、6 个计算进程竞争时也均通过。增至 12 个后，2 次原测试及 3 次带观测的冷启动都在原时限失败。分段记录显示，模块初始化已等待 29.85–29.89 秒，直至文件收尾仍未完成。两次相同负载的预热对照在准备阶段花了 36.77–37.24 秒，测试本身在 2.17–2.25 秒内通过，进程总耗时为 48.0–51.3 秒。"
-      },
-      "limits": {
-        "en": "This explains a reproduced timeout of the 8092 extension test on Linux x86-64. The original donor host had no published trace or CPU contention measurement. Only the fixed SDK fixture ran here. The shell timeout assertion and the consumer gate remain separate upstream observations. Catalog data was hydrated during the build, and the tests ran offline.",
-        "zh-CN": "本地解释的是 Linux x86-64 上复现的 8092 扩展测试超时。原报告主机缺少失败轨迹和 CPU 竞争记录。本次仅执行固定 SDK 的扩展夹具。同一 issue 中的 shell 断言和 consumer 构建属于独立观察。构建时获取了模型目录数据，测试本身离线运行。"
-      },
-      "patch": {
-        "en": "Upstream #713 remains open. Prewarming shifts initialization ahead of the test deadline. End-to-end initialization still takes time, and no SDK repair was validated.",
-        "zh-CN": "上游 #713 仍开放。预热把初始化移到了测试计时之前，整次运行仍要承担这段成本。本次未验证 SDK 修复。"
-      },
-      "required_evidence": {
-        "en": "To attribute the historical run, collect the same three timestamps on the affected host: entry to virtual module initialization, return from it, and start of the fixture import. Check them against the original test deadline.",
-        "zh-CN": "若要确认上游那次失败，可在原主机记录进入虚拟模块初始化、初始化返回和开始导入夹具扩展的时间，与原测试时限对齐。"
-      },
-      "diagnosis_plan": {
-        "en": "Compare the virtual table and the fixture import in the same worker. Repeat with the same table preloaded before the test and the original timeout intact.",
-        "zh-CN": "在同一 worker 中分别计时虚拟模块表和夹具扩展的导入，再在相同负载和测试时限下与提前加载模块表作对照。"
-      },
-      "reproduction_result": {
-        "en": "Without extra CPU load, the phase-only run spent 4.61 s waiting for virtual modules and 0.14 s importing the fixture.",
-        "zh-CN": "无额外 CPU 竞争的一次分段对照中，虚拟模块等待耗时 4.61 秒，导入夹具扩展耗时 0.14 秒。"
-      },
-      "first_step": {
-        "en": "Linux extension test timeout reproduced and localized to the cold SDK module import.",
-        "zh-CN": "已复现 Linux 扩展测试超时，定位到 SDK 虚拟模块首次导入。"
-      },
-      "status_check_method": "GitHub issue API"
-    },
-    {
       "id": "python--cpython--133112",
       "reference": "python/cpython #133112",
       "language": "Python / asyncio / TLS",
@@ -232,7 +169,7 @@
       "upstream_comment_count": 0,
       "last_upstream_activity": "2025-05-21T11:11:42Z",
       "last_source_check": "2026-12-06T15:10:41.410252+00:00",
-      "last_status_check": "2026-12-11T01:00:27+00:00",
+      "last_status_check": "2026-12-12T01:00:32+00:00",
       "tested_at": "2026-12-06T15:10:41.410252+00:00",
       "prior_candidate_anchor": "unfixed-python--cpython--133112",
       "source_review_path": "data/investigations/cpython-133112-asyncio-tls-write.json",
@@ -292,7 +229,7 @@
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-11-23T16:11:18Z",
       "last_source_check": "2026-12-06T14:56:09.719509+00:00",
-      "last_status_check": "2026-12-11T01:00:27+00:00",
+      "last_status_check": "2026-12-12T01:00:32+00:00",
       "tested_at": "2026-12-06T14:56:09.719509+00:00",
       "prior_candidate_anchor": "unfixed-kollaborai--kollab--1393",
       "source_review_path": "data/investigations/kollab-1393-async-wait.json",
@@ -351,7 +288,7 @@
       "upstream_state": "open",
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-12-04T07:38:04Z",
-      "last_status_check": "2026-12-11T01:00:27+00:00",
+      "last_status_check": "2026-12-12T01:00:32+00:00",
       "last_source_check": "2026-12-06T14:33:07.490456+00:00",
       "tested_at": "2026-12-06T14:33:07.490456+00:00",
       "prior_candidate_anchor": "unfixed-pixelg--replay-crate--350",
@@ -412,7 +349,7 @@
       "upstream_comment_count": 0,
       "last_upstream_activity": "2026-11-23T10:43:43Z",
       "last_source_check": "2026-12-06T13:14:47.325110+00:00",
-      "last_status_check": "2026-12-11T01:00:28+00:00",
+      "last_status_check": "2026-12-12T01:00:33+00:00",
       "tested_at": "2026-12-06T13:14:47.325110+00:00",
       "prior_candidate_anchor": "unfixed-hamzaahmedwajeeh--bilingual-captions--4",
       "source_review_path": "data/investigations/bilingual-captions-4-stop-waits.json",
@@ -471,7 +408,7 @@
       "upstream_comment_count": 1,
       "last_upstream_activity": "2026-12-08T18:45:29Z",
       "last_source_check": "2026-12-06T13:01:42.867259+00:00",
-      "last_status_check": "2026-12-11T01:00:28+00:00",
+      "last_status_check": "2026-12-12T01:00:33+00:00",
       "tested_at": "2026-12-06T13:01:42.867259+00:00",
       "prior_candidate_anchor": "unfixed-kzarzycki--omnigent--2482",
       "source_review_path": "data/investigations/omnigent-2482-startup-import.json",
@@ -534,7 +471,7 @@
       "upstream_comment_count": 1,
       "last_upstream_activity": "2026-12-06T11:36:21Z",
       "last_source_check": "2026-12-06T11:02:45.079274+00:00",
-      "last_status_check": "2026-12-11T01:00:28+00:00",
+      "last_status_check": "2026-12-12T01:00:33+00:00",
       "tested_at": "2026-12-06T11:02:45.079274+00:00",
       "prior_candidate_anchor": "unfixed-ehealthwares-informatics--ui--208",
       "source_review_path": "data/investigations/ui-208-vitest-worker-cpu-wait.json",
@@ -597,7 +534,7 @@
       "upstream_comment_count": 1,
       "last_upstream_activity": "2026-12-06T11:46:33Z",
       "last_source_check": "2026-12-06T10:47:40.114218+00:00",
-      "last_status_check": "2026-12-11T01:00:28+00:00",
+      "last_status_check": "2026-12-12T01:00:33+00:00",
       "tested_at": "2026-12-06T10:47:40.114218+00:00",
       "prior_candidate_anchor": "unfixed-reactor--reactor-core--4519",
       "source_review_path": "data/investigations/reactor-4519-local-worker-release.json",
@@ -661,7 +598,7 @@
       "upstream_comment_count": 37,
       "last_upstream_activity": "2026-02-17T09:09:06Z",
       "last_source_check": "2026-12-07T03:53:37.988481+00:00",
-      "last_status_check": "2026-12-11T01:00:28+00:00",
+      "last_status_check": "2026-12-12T01:00:33+00:00",
       "status_check_method": "GitHub issue API",
       "source_review_path": "data/investigations/dotnet-72153-matched-receive-cpu.json",
       "upstream_follow_up_url": "https://github.com/dotnet/runtime/issues/72153#issuecomment-1183986732",
@@ -739,7 +676,7 @@
       "upstream_comment_count": 12,
       "last_upstream_activity": "2019-10-16T01:41:27Z",
       "last_source_check": "2026-12-06T20:18:47.852362+00:00",
-      "last_status_check": "2026-12-11T01:00:29+00:00",
+      "last_status_check": "2026-12-12T01:00:33+00:00",
       "status_check_method": "GitHub issue API",
       "source_review_path": "data/investigations/netty-7719-cross-executor-write-selector-wakeup.json",
       "upstream_follow_up_url": "https://github.com/netty/netty/issues/7719#issuecomment-383830446",
@@ -863,7 +800,7 @@
         "zh-CN": "独立构建的对照只在安装完成后给受监视的父目录设置一个不同的修改时间。40 次全部通过，每次 0.05 秒，沿用原来的接收期限和轮询间隔。"
       },
       "tested_at": "2026-12-06T12:34:20.169029+00:00",
-      "last_status_check": "2026-12-11T01:00:29+00:00",
+      "last_status_check": "2026-12-12T01:00:34+00:00",
       "status_check_method": "GitHub issue API",
       "test_artifacts_path": "data/investigations/craft-2-font-store-mtime.zip",
       "reproduction_result": {
@@ -930,7 +867,7 @@
         "zh-CN": "未插桩的原测试运行 48 次，2 次触发 GET 断言，包含与上游一致的累计 10 次。4 个独立进程共用一个逻辑 CPU 时，48 次事件计数采集中有 8 次失败。另用同一对照二进制测试，原释放流程 16 次中失败 3 次，改为先设置已有取消标记再释放票据后 16 次全过。若在各票据释放之间间隔 1 毫秒，保持原派发逻辑的 8 次都达到 10 次 GET，提前取消组 8 次全过。24 次提前取消对照在释放期间均未新增 GET。"
       },
       "original_failure_reproduced_locally": true,
-      "last_status_check": "2026-12-11T01:00:29+00:00",
+      "last_status_check": "2026-12-12T01:00:34+00:00",
       "tested_at": "2026-12-06T18:14:39.929487+00:00",
       "test_artifacts_path": "data/investigations/goosedb-74-prefetch-teardown.zip",
       "diagnosis_result": {
@@ -1006,7 +943,7 @@
         "en": "Verified the original failing stack, its creator frame, and the passing retry.",
         "zh-CN": "已核实原始失败栈、创建位置和重跑通过记录。"
       },
-      "last_status_check": "2026-12-11T01:00:29+00:00",
+      "last_status_check": "2026-12-12T01:00:34+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1071,7 +1008,7 @@
         "en": "The line number and message in the failure excerpt match the post-poll assertion at the head SHA recorded for both CI attempts. Both jobs used shard 16.",
         "zh-CN": "故障节选的行号和文案与两个 CI 尝试所记录的 PR 提交中轮询后的断言一致。两次作业均为分片 16。"
       },
-      "last_status_check": "2026-12-11T01:00:29+00:00",
+      "last_status_check": "2026-12-12T01:00:34+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1136,7 +1073,7 @@
         "en": "Look for a phase or marker identifier in the original failed-iteration log.",
         "zh-CN": "先在原始失败轮次的日志中核对阶段或标记名。"
       },
-      "last_status_check": "2026-12-11T01:00:30+00:00",
+      "last_status_check": "2026-12-12T01:00:35+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1201,7 +1138,7 @@
         "en": "Match the last child progress event to the case whose timer expired.",
         "zh-CN": "将子进程的最后进展与触发超时的用例对应起来。"
       },
-      "last_status_check": "2026-12-11T01:00:30+00:00",
+      "last_status_check": "2026-12-12T01:00:35+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1214,7 +1151,7 @@
       "new_execution": false,
       "upstream_state": "open",
       "upstream_comment_count": 1,
-      "last_upstream_activity": "2026-12-11T00:55:11Z",
+      "last_upstream_activity": "2026-12-12T00:54:47Z",
       "last_source_check": "2026-12-05T00:59:08.073514+00:00",
       "source_review_path": "data/investigations/dotnet-134806-loopback-task-group.json",
       "upstream_follow_up_url": "https://github.com/dotnet/runtime/runs/108771782007",
@@ -1266,7 +1203,7 @@
         "en": "Match the original group exit to the completion state of both child tasks.",
         "zh-CN": "将原始任务组退出时刻与两个子任务各自的完成状态对应起来。"
       },
-      "last_status_check": "2026-12-11T01:00:30+00:00",
+      "last_status_check": "2026-12-12T01:00:35+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1330,7 +1267,7 @@
         "en": "Match the missing checkpoint to the last timestamped observation on each node in one failed run.",
         "zh-CN": "在一次失败中，从缺失的检查点回查各节点最后一条带时间戳的观察。"
       },
-      "last_status_check": "2026-12-11T01:00:31+00:00",
+      "last_status_check": "2026-12-12T01:00:35+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1395,7 +1332,7 @@
         "en": "Match the receiver’s last completed read to the send count and the deadline in the failing run.",
         "zh-CN": "将失败现场最后一次完成的读取与成功发送数、截止时间对应起来。"
       },
-      "last_status_check": "2026-12-11T01:00:31+00:00",
+      "last_status_check": "2026-12-12T01:00:35+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1459,7 +1396,7 @@
         "en": "Match the waiting task to its runtime in each failed run.",
         "zh-CN": "在两次失败记录中分别对应等待任务和所属 Runtime。"
       },
-      "last_status_check": "2026-12-11T01:00:31+00:00",
+      "last_status_check": "2026-12-12T01:00:36+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1524,7 +1461,7 @@
         "en": "Match the generation drain boundaries to the last tracked worker exit in the failing run.",
         "zh-CN": "将失败现场的跟踪器等待起止时间与最后一个后台任务的退出时间对齐。"
       },
-      "last_status_check": "2026-12-11T01:00:31+00:00",
+      "last_status_check": "2026-12-12T01:00:36+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1589,7 +1526,7 @@
         "en": "Compare B’s acknowledged child ID with the engine’s persisted run or duplicate-resolution record.",
         "zh-CN": "比对 B 收到的子任务 ID 与引擎存储的运行记录或去重结果。"
       },
-      "last_status_check": "2026-12-11T01:00:31+00:00",
+      "last_status_check": "2026-12-12T01:00:36+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1654,7 +1591,7 @@
         "en": "Match a page-11 read completion to its originating sync operation and file.",
         "zh-CN": "将第 11 页的一次读取完成记录与发起它的同步操作和文件对应起来。"
       },
-      "last_status_check": "2026-12-11T01:00:31+00:00",
+      "last_status_check": "2026-12-12T01:00:36+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1719,7 +1656,7 @@
         "en": "Verified that the second call can select a cached process whose stdio client has already closed.",
         "zh-CN": "本地已验证，第二次调用能从缓存中选到 stdio 客户端已关闭的旧进程。"
       },
-      "last_status_check": "2026-12-11T01:00:32+00:00",
+      "last_status_check": "2026-12-12T01:00:36+00:00",
       "status_check_method": "GitHub issue API",
       "original_failure_reproduced_locally": true,
       "tested_at": "2026-12-06T20:27:26.253332+00:00",
@@ -1792,7 +1729,7 @@
         "en": "Verified locally that a stale elapsed time can be paired with the post-completion tool count.",
         "zh-CN": "已在本地确认，看门狗会将过期的静默时长与工具结束后的计数配对。"
       },
-      "last_status_check": "2026-12-11T01:00:32+00:00",
+      "last_status_check": "2026-12-12T01:00:36+00:00",
       "status_check_method": "GitHub issue API",
       "original_failure_reproduced_locally": true,
       "tested_at": "2026-12-06T19:07:51.550221+00:00",
@@ -1813,7 +1750,7 @@
       "new_execution": false,
       "upstream_state": "open",
       "upstream_comment_count": 0,
-      "last_upstream_activity": "2026-12-09T16:15:58Z",
+      "last_upstream_activity": "2026-12-11T12:56:04Z",
       "last_source_check": "2026-12-04T23:35:16.154780+00:00",
       "source_review_path": "data/investigations/torrust-3171-udp-release.json",
       "upstream_follow_up_url": "https://github.com/torrust/torrust-tracker/pull/3172",
@@ -1865,7 +1802,7 @@
         "en": "Match a failed rebind to the startup error and the owner of its socket inode.",
         "zh-CN": "将一次重新绑定失败与先前的启动错误和该套接字 inode 的持有者对应起来。"
       },
-      "last_status_check": "2026-12-11T01:00:32+00:00",
+      "last_status_check": "2026-12-12T01:00:37+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1877,8 +1814,8 @@
       "root_cause_confirmed": false,
       "new_execution": false,
       "upstream_state": "open",
-      "upstream_comment_count": 0,
-      "last_upstream_activity": "2026-12-02T22:32:08Z",
+      "upstream_comment_count": 1,
+      "last_upstream_activity": "2026-12-11T09:22:46Z",
       "last_source_check": "2026-12-04T23:30:25.398909+00:00",
       "source_review_path": "data/investigations/ha-liday-show-572-web-stall.json",
       "upstream_follow_up_url": "https://github.com/gdeboos/ha-liday-show/blob/0f57da041e90cf7b5ded80664bf5b6ef08dcae21/haliday_show/app/halidayshow/mqtt.py#L157-L168",
@@ -1930,7 +1867,7 @@
         "en": "Align the first unresponsive HTTP request with the last observed MQTT and event-loop activity.",
         "zh-CN": "把第一个未获响应的 HTTP 请求与最后一次 MQTT 和事件循环活动对齐。"
       },
-      "last_status_check": "2026-12-11T01:00:32+00:00",
+      "last_status_check": "2026-12-12T01:00:37+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -1995,7 +1932,7 @@
         "en": "Match a failing migration version to the database deadlock report.",
         "zh-CN": "将失败时的迁移版本与数据库死锁报告对齐。"
       },
-      "last_status_check": "2026-12-11T01:00:32+00:00",
+      "last_status_check": "2026-12-12T01:00:37+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2060,7 +1997,7 @@
         "en": "Find the last timestamped phase of a failing delivery order.",
         "zh-CN": "确定失败交付项中最后一个带时间戳的阶段。"
       },
-      "last_status_check": "2026-12-11T01:00:32+00:00",
+      "last_status_check": "2026-12-12T01:00:37+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2125,7 +2062,7 @@
         "en": "Identify which resources remain active after the version marker is written.",
         "zh-CN": "确定写入版本标记后仍处于活动状态的资源。"
       },
-      "last_status_check": "2026-12-11T01:00:33+00:00",
+      "last_status_check": "2026-12-12T01:00:38+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2190,7 +2127,7 @@
         "en": "Identify the last batch completion and the last result delivered before the gather timed out.",
         "zh-CN": "先找出超时前最后完成的编码批次及最后交付的结果。"
       },
-      "last_status_check": "2026-12-11T01:00:33+00:00",
+      "last_status_check": "2026-12-12T01:00:38+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2254,7 +2191,7 @@
         "en": "Associate the control task with its worker registration before reading its last lifecycle event.",
         "zh-CN": "先核对 control 任务对应的注册 ID，再查看其最后一次生命周期记录。"
       },
-      "last_status_check": "2026-12-11T01:00:33+00:00",
+      "last_status_check": "2026-12-12T01:00:38+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2319,7 +2256,7 @@
         "en": "Identify the last active pytest item and whether its setup, body or teardown was running.",
         "zh-CN": "确定最后活动的 pytest 用例，以及当时处于准备、测试体还是清理阶段。"
       },
-      "last_status_check": "2026-12-11T01:00:33+00:00",
+      "last_status_check": "2026-12-12T01:00:38+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2384,7 +2321,7 @@
         "en": "Compare any upstream test synchronization change against both repeated workloads.",
         "zh-CN": "若上游调整测试同步方式，可用这两组重复运行核对修复。"
       },
-      "last_status_check": "2026-12-11T01:00:33+00:00",
+      "last_status_check": "2026-12-12T01:00:38+00:00",
       "status_check_method": "GitHub issue API",
       "tested_at": "2026-12-06T11:23:31.414135+00:00",
       "test_artifacts_path": "data/investigations/vuka-236-stop-callback-order.zip",
@@ -2455,7 +2392,7 @@
         "en": "Verified the shutdown caller is spinning after the worker joined.",
         "zh-CN": "已验证关闭线程在工作线程退出并被 join 后仍在自旋。"
       },
-      "last_status_check": "2026-12-11T01:00:33+00:00",
+      "last_status_check": "2026-12-12T01:00:39+00:00",
       "status_check_method": "GitHub issue API",
       "preparation_result": {
         "en": "Built 609d623 with exported Linux 6.8 futex declarations, and bf86816 with the host Linux 5.15 headers using its shared atomic wait. This supplies the missing build input recorded in the earlier review.",
@@ -2541,7 +2478,7 @@
         "en": "Match post-resume progress and child-exit timestamps to the result for the same conversion.",
         "zh-CN": "将恢复后的进度、子进程退出时刻与同一次转码的结果对齐。"
       },
-      "last_status_check": "2026-12-11T01:00:34+00:00",
+      "last_status_check": "2026-12-12T01:00:39+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2606,7 +2543,7 @@
         "en": "Capture cancellation and observer disposal on the same delay.",
         "zh-CN": "在同一次等待中捕获令牌取消和测试回调注销的先后顺序。"
       },
-      "last_status_check": "2026-12-11T01:00:34+00:00",
+      "last_status_check": "2026-12-12T01:00:39+00:00",
       "status_check_method": "GitHub issue API",
       "reproducer_input_check": [
         {
@@ -2687,7 +2624,7 @@
         "en": "Match the 60-second thread sample to the waiting task through a shared connection and operation ID.",
         "zh-CN": "用连接和操作标识把超时线程栈与等待任务对应起来。"
       },
-      "last_status_check": "2026-12-11T01:00:34+00:00",
+      "last_status_check": "2026-12-12T01:00:39+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2752,7 +2689,7 @@
         "en": "CoroPerf imported eight published medians from the two releases. The 1.3.0 jump took 882 ms longer on first use and 875 ms longer after the edit. A warm repeat took 29.9 ms longer. The separate parse-count log covers only first use and the edit.",
         "zh-CN": "CoroPerf 离线整理了两个版本的 8 项中位数。1.3.0 首次跳转比 1.2.5 多用 882 毫秒，注释编辑后多用 875 毫秒，热缓存重复跳转多用 29.9 毫秒。独立日志只记录了首次和编辑后两次跳转的解析数量。"
       },
-      "last_status_check": "2026-12-11T01:00:34+00:00",
+      "last_status_check": "2026-12-12T01:00:39+00:00",
       "status_check_method": "GitHub issue API"
     },
     {
@@ -2806,7 +2743,7 @@
         "en": "CoroPerf recorded main exiting with an exception. When the main thread next waited on the same completion event, 9.861 s had passed since task exit and the event was still unset. The 10 s wait in distributed.utils.sync repeats while the event is unset. With return in place of sys.exit(), the bridge callback observed the event set 0.882 ms after the task returned and the process exited.",
         "zh-CN": "CoroPerf 记录到 main 任务已因异常退出。9.861 秒后，主线程再次等待同一个完成事件，事件仍未置位。distributed.utils.sync 每次等待 10 秒，事件未置位就继续等。把 sys.exit() 换成 return 后，任务正常返回，0.882 毫秒后回调处已观测到完成事件置位，进程随后退出。"
       },
-      "last_status_check": "2026-12-11T01:00:35+00:00",
+      "last_status_check": "2026-12-12T01:00:39+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2024-05-08T12:55:46Z",
       "upstream_comment_count": 1
@@ -2877,7 +2814,8 @@
       "offline_review_result": {
         "en": "In the control that passed all 37 checks, four snapshots of main spanned 304.774 ms inside the first send. Two showed first-message routing and two showed account refresh, each awaiting asyncio.to_thread. The subsequently created ChatSession._run task returned after 6.210 ms. Its counterparts in the two issue-day captures returned after 4.474 and 4.324 ms.",
         "zh-CN": "在通过全部 37 项检查的对照中，main 的四个快照跨越 304.774 毫秒，均位于首条消息的发送调用内。前两次在等待首次消息路由，后两次在等待账户状态刷新，均经 asyncio.to_thread。随后创建的 ChatSession._run 任务在 6.210 毫秒后返回。报告当天版本的两份对照中，该任务分别在 4.474 和 4.324 毫秒后返回。"
-      }
+      },
+      "status_check_error": "HTTP Error 403: rate limit exceeded"
     },
     {
       "id": "prefecthq--prefect--18121",
@@ -2934,8 +2872,8 @@
         "en": "In the successful control, the five workers handled two waves. From submit() returning to the observed RUNNING transition, items 0–4 took 0.200–0.213 s and items 5–9 took 1.447–1.482 s. Once RUNNING, all ten reached COMPLETED in 1.050–1.110 s. The reporter’s selected task already showed Running at 3 min 9 s. A delay before starting the second wave cannot by itself explain that displayed state.",
         "zh-CN": "成功对照中，5 个工作线程分两批处理任务。从 submit() 返回到观测到 RUNNING，前 5 项耗时 0.200–0.213 秒，后 5 项耗时 1.447–1.482 秒。进入 RUNNING 后，全部 10 项均在 1.050–1.110 秒内进入 COMPLETED。原报告所选任务在 3 分 9 秒时已显示 Running，第二批任务启动前的等待不足以解释这一状态。"
       },
-      "last_status_check": "2026-12-11T01:00:36+00:00",
-      "status_check_method": "GitHub issue API",
+      "last_status_check": "2026-12-12T01:00:40+00:00",
+      "status_check_method": "Rendered issue state / API fallback",
       "source_review_result": {
         "en": "The example uses five workers and each task sleeps for one second. The observer timestamps set_state() returns and function entry and return on the worker. The reporter’s screenshot gives a start time for set_job_role-eed, but gives no function-return or terminal-state timestamp for that task.",
         "zh-CN": "示例配置 5 个工作线程，每个任务休眠 1 秒。探针在工作线程记录 set_state() 返回、任务函数进入和返回的时刻。原截图给出了 set_job_role-eed 的启动时间，该任务的函数返回时间和终态时间仍未知。"
@@ -3013,7 +2951,8 @@
       "last_status_check": "2026-12-11T01:00:36+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-11-28T23:45:28Z",
-      "upstream_comment_count": 0
+      "upstream_comment_count": 0,
+      "status_check_error": "HTTP Error 403: rate limit exceeded"
     },
     {
       "id": "docker--docker-agent--5114",
@@ -3073,7 +3012,8 @@
       "last_status_check": "2026-12-11T01:00:37+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-12-07T12:56:36Z",
-      "upstream_comment_count": 1
+      "upstream_comment_count": 1,
+      "status_check_error": "HTTP Error 403: rate limit exceeded"
     },
     {
       "id": "omnilib--aiosqlite--382",
@@ -3130,8 +3070,8 @@
         "en": "A server/SQLite error paired with a client failure in the original network setup.",
         "zh-CN": "缺少原网络环境中一组能相互对应的客户端失败、服务端和 SQLite 错误。"
       },
-      "last_status_check": "2026-12-11T01:00:37+00:00",
-      "status_check_method": "GitHub issue API",
+      "last_status_check": "2026-12-12T01:00:42+00:00",
+      "status_check_method": "Rendered issue state / API fallback",
       "source_review_result": {
         "en": "The application resolves authenticate before entering create_event. The handler then awaits a Piccolo INSERT with RETURNING. The archived sampler records the deepest visible application frame for each pending request it inspects.",
         "zh-CN": "应用先执行 authenticate，再进入 create_event。后者等待 Piccolo 的 INSERT … RETURNING 操作。存档采样器逐个检查尚未完成的请求，记录可见调用链。"
@@ -3199,7 +3139,7 @@
         "zh-CN": "缺少原间歇性失败现场的调度与唤醒事件。"
       },
       "repair_patch_path": "data/investigations/freenet-6277-test-clock.patch",
-      "last_status_check": "2026-12-11T01:00:37+00:00",
+      "last_status_check": "2026-12-12T01:00:42+00:00",
       "status_check_method": "Rendered issue state / API fallback"
     },
     {
@@ -3254,7 +3194,7 @@
         "zh-CN": "可对照两份 GDB 栈以及实测记录中的两组 kernel 运行。"
       },
       "upstream_follow_up_url": "https://github.com/tokio-rs/tokio/issues/6463#issuecomment-2040386318",
-      "last_status_check": "2026-12-11T01:00:37+00:00",
+      "last_status_check": "2026-12-12T01:00:43+00:00",
       "status_check_method": "Rendered issue state / API fallback"
     },
     {
@@ -3312,7 +3252,7 @@
         "en": "A failing macOS trace with the child PID and stream identities.",
         "zh-CN": "缺少带有子进程 PID 和标准流标识的 macOS 失败轨迹。"
       },
-      "last_status_check": "2026-12-11T01:00:38+00:00",
+      "last_status_check": "2026-12-12T01:00:43+00:00",
       "status_check_method": "Rendered issue state / API fallback"
     },
     {
@@ -3427,7 +3367,7 @@
         "en": "A native worker stack and concurrent loop heartbeat from the failing Windows run.",
         "zh-CN": "缺少 Windows 失败现场的原生工作线程栈和同步记录的事件循环心跳。"
       },
-      "last_status_check": "2026-12-11T01:00:39+00:00",
+      "last_status_check": "2026-12-12T01:00:44+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "source_review_result": {
         "en": "The reporter selected a one-second interval. The attached script prints its loop marker before connecting and sleeps only after the connection context exits. The third loop marker and the worker frame in the traceback establish how far this poll progressed. The report gives no entry timestamp for the connection callback.",
@@ -3496,7 +3436,7 @@
         "zh-CN": "需要原进程加载的模块，或同一次 GDB 调试中两个 TLS 地址的对照。"
       },
       "upstream_follow_up_url": "https://github.com/chriskohlhoff/asio/issues/1538#issuecomment-2394465319",
-      "last_status_check": "2026-12-11T01:00:39+00:00",
+      "last_status_check": "2026-12-12T01:00:44+00:00",
       "status_check_method": "Rendered issue state / API fallback"
     },
     {
@@ -3738,7 +3678,7 @@
         "zh-CN": "可在实测记录中对比 0.36.0／2.8.4、恢复旧主题的对照组，以及 0.35.1／2.8.4 的协议记录。"
       },
       "upstream_follow_up_url": "https://github.com/nats-io/nats.rs/issues/1317#issuecomment-2352679861",
-      "last_status_check": "2026-12-11T01:00:42+00:00",
+      "last_status_check": "2026-12-12T01:00:46+00:00",
       "status_check_method": "Rendered issue state / API fallback"
     },
     {
@@ -3792,13 +3732,13 @@
         "en": "The local failure mechanism is verified by CoroPerf lifetime attribution, explicit reactor observations, and 30 executions across ten configurations. A two-condition local repair restores both coroutine and callback reproducers.",
         "zh-CN": "结合 CoroPerf 寿命归属、明确增加的 reactor 观察和十种配置共三十次执行，已验证本地失败机制。两处条件修改使协程版、回调版复现程序均恢复完成。"
       },
-      "last_status_check": "2026-12-11T01:00:42+00:00",
+      "last_status_check": "2026-12-12T01:00:47+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-11-26T13:39:13Z",
       "upstream_comment_count": 1,
       "upstream_pull_request": "https://github.com/chriskohlhoff/asio/pull/1792",
       "fix_screen": "linked_open_unmerged_pr",
-      "last_pr_status_attempt": "2026-12-11T01:00:43+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:00:48+00:00",
       "upstream_pr_status": {
         "url": "https://github.com/chriskohlhoff/asio/pull/1792",
         "checked_at": "2026-12-04T01:00:15+00:00",
@@ -3868,7 +3808,7 @@
       "root_cause_confirmed": true,
       "fix_screen": "linked_open_unmerged_pr",
       "last_source_check": "2026-12-05T01:43:01.425736+00:00",
-      "last_status_check": "2026-12-11T01:00:42+00:00",
+      "last_status_check": "2026-12-12T01:00:47+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-12-02T11:36:13Z",
       "upstream_comment_count": 1,
@@ -3901,7 +3841,7 @@
         "method": "GitHub linked issue and rendered pull request"
       },
       "upstream_follow_up_url": "https://github.com/gevent/gevent/issues/1890#issuecomment-7343828763",
-      "last_pr_status_attempt": "2026-12-11T01:00:44+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:00:49+00:00",
       "pr_status_check_error": "HTTP Error 403: rate limit exceeded"
     },
     {
@@ -3955,7 +3895,7 @@
       "root_cause_confirmed": true,
       "fix_screen": "existing_upstream_commit_locally_validated",
       "last_source_check": "2026-12-05T01:45:29.553539+00:00",
-      "last_status_check": "2026-12-11T01:00:43+00:00",
+      "last_status_check": "2026-12-12T01:00:48+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-12-02T11:12:22Z",
       "upstream_comment_count": 1,
@@ -4029,7 +3969,7 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-05T02:18:57.771848+00:00",
-      "last_status_check": "2026-12-11T01:00:44+00:00",
+      "last_status_check": "2026-12-12T01:00:49+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-03-10T11:05:26Z",
       "upstream_comment_count": 22,
@@ -4099,7 +4039,7 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-01T19:07:16.702062+00:00",
-      "last_status_check": "2026-12-11T01:00:44+00:00",
+      "last_status_check": "2026-12-12T01:00:49+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-11-30T05:01:17Z",
       "upstream_comment_count": 5,
@@ -4156,7 +4096,7 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-01T19:28:43.395062+00:00",
-      "last_status_check": "2026-12-11T01:00:44+00:00",
+      "last_status_check": "2026-12-12T01:00:49+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-11-07T10:43:22Z",
       "upstream_comment_count": 1,
@@ -4209,7 +4149,7 @@
       "new_execution": true,
       "root_cause_confirmed": true,
       "last_source_check": "2026-12-05T01:50:34.027966+00:00",
-      "last_status_check": "2026-12-11T01:00:45+00:00",
+      "last_status_check": "2026-12-12T01:00:50+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-12-02T12:54:36Z",
       "upstream_comment_count": 3,
@@ -4248,7 +4188,7 @@
         "method": "GitHub linked issue and rendered pull request"
       },
       "upstream_follow_up_url": "https://github.com/dask/distributed/issues/8534#issuecomment-7346065257",
-      "last_pr_status_attempt": "2026-12-11T01:00:47+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:00:52+00:00",
       "pr_status_check_error": "HTTP Error 403: rate limit exceeded"
     },
     {
@@ -4306,7 +4246,7 @@
       "root_cause_confirmed": true,
       "fix_screen": "local_entry_counterfactual_and_application_workaround_validated_compiler_repair_pending",
       "last_source_check": "2026-12-01T18:53:00.417326+00:00",
-      "last_status_check": "2026-12-11T01:00:46+00:00",
+      "last_status_check": "2026-12-12T01:00:50+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2023-12-08T09:45:33Z",
       "upstream_comment_count": 0,
@@ -4370,7 +4310,7 @@
       "new_execution": true,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-05T02:50:12.975859+00:00",
-      "last_status_check": "2026-12-11T01:00:46+00:00",
+      "last_status_check": "2026-12-12T01:00:50+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-11-30T01:48:47Z",
       "upstream_comment_count": 5,
@@ -4442,7 +4382,7 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-05T02:38:52.099357+00:00",
-      "last_status_check": "2026-12-11T01:00:47+00:00",
+      "last_status_check": "2026-12-12T01:00:51+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-08-04T19:06:33Z",
       "upstream_comment_count": 4,
@@ -4512,7 +4452,7 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-01T18:54:43.055531+00:00",
-      "last_status_check": "2026-12-11T01:00:47+00:00",
+      "last_status_check": "2026-12-12T01:00:52+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-10-06T02:57:57Z",
       "upstream_comment_count": 3,
@@ -4569,7 +4509,7 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-05T02:28:30.744508+00:00",
-      "last_status_check": "2026-12-11T01:00:47+00:00",
+      "last_status_check": "2026-12-12T01:00:52+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2025-03-03T13:44:03Z",
       "upstream_comment_count": 8,
@@ -4639,7 +4579,7 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-05T02:10:39.921307+00:00",
-      "last_status_check": "2026-12-11T01:00:48+00:00",
+      "last_status_check": "2026-12-12T01:00:53+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2025-07-07T09:38:44Z",
       "upstream_comment_count": 8,
@@ -4709,7 +4649,7 @@
       "new_execution": false,
       "root_cause_confirmed": false,
       "last_source_check": "2026-12-05T02:25:38.326911+00:00",
-      "last_status_check": "2026-12-11T01:00:49+00:00",
+      "last_status_check": "2026-12-12T01:00:53+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2025-06-17T05:01:02Z",
       "upstream_comment_count": 7,
@@ -4784,7 +4724,7 @@
       "root_cause_confirmed": true,
       "fix_screen": "application_workaround_verified",
       "last_source_check": "2026-12-02T05:35:28+00:00",
-      "last_status_check": "2026-12-11T01:00:50+00:00",
+      "last_status_check": "2026-12-12T01:00:54+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-11-11T18:13:52Z",
       "upstream_comment_count": 0,
@@ -4845,7 +4785,7 @@
       "root_cause_confirmed": true,
       "fix_screen": "existing_upstream_fix_verified_test_only_contribution_prepared",
       "last_source_check": "2026-12-02T05:13:48.358980+00:00",
-      "last_status_check": "2026-12-11T01:00:50+00:00",
+      "last_status_check": "2026-12-12T01:00:55+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-12-02T02:46:07Z",
       "upstream_comment_count": 1,
@@ -4925,7 +4865,7 @@
       "root_cause_confirmed": true,
       "fix_screen": "linked_open_unmerged_pr",
       "last_source_check": "2026-12-05T01:53:40.057637+00:00",
-      "last_status_check": "2026-12-11T01:00:50+00:00",
+      "last_status_check": "2026-12-12T01:00:55+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-12-02T12:01:30Z",
       "upstream_comment_count": 2,
@@ -4968,7 +4908,7 @@
         "method": "Rendered GitHub PR and public issue follow-up"
       },
       "upstream_follow_up_url": "https://github.com/gevent/gevent/issues/1959#issuecomment-7344733907",
-      "last_pr_status_attempt": "2026-12-11T01:00:52+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:00:56+00:00",
       "pr_status_check_error": "HTTP Error 403: rate limit exceeded"
     },
     {
@@ -5021,7 +4961,7 @@
         "en": "Distinguish an RPC that was never dispatched, a live worker blocked in native/device work, and a completed response that was never delivered. Find the earliest missing event across one request and worker generation.",
         "zh-CN": "区分 RPC 未派发、存活 worker 阻塞于原生／设备工作，以及响应已完成但未交付；沿同一请求与 worker 代次找到最早缺失事件。"
       },
-      "last_status_check": "2026-12-11T01:00:51+00:00",
+      "last_status_check": "2026-12-12T01:00:55+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-11-30T06:36:16Z",
       "upstream_comment_count": 23,
@@ -5094,7 +5034,7 @@
         "en": "Distinguish a queued command never dispatched, a dispatched command awaiting the database, and a received response whose callback or Promise was never settled. Correlate database activity with socket and command history.",
         "zh-CN": "区分命令未出队、命令已派发但数据库未完成，以及已收响应但回调／Promise 未结束；关联数据库活动、socket 与命令历史。"
       },
-      "last_status_check": "2026-12-11T01:00:51+00:00",
+      "last_status_check": "2026-12-12T01:00:56+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-01-29T21:29:09Z",
       "upstream_comment_count": 26,
@@ -5163,7 +5103,7 @@
         "en": "After confirming an unresolved failure, distinguish a live descendant, an inherited pipe still held open, and shutdown bookkeeping. Coroutine lineage alone cannot identify the pipe holder.",
         "zh-CN": "确认仍有未解决的失败后，区分后代进程仍存活、继承的 pipe 仍被持有，以及关闭记账未完成；仅 goroutine 祖先关系不能识别 pipe 持有者。"
       },
-      "last_status_check": "2026-12-11T01:00:52+00:00",
+      "last_status_check": "2026-12-12T01:00:56+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-10-19T23:11:45Z",
       "upstream_comment_count": 428,
@@ -5237,7 +5177,7 @@
         "en": "Verify the actual C++ optimization flags and reproduce the original application comparison before choosing a repair.",
         "zh-CN": "先核实 C++ 实际优化选项、复现原应用比较，再选择修复。"
       },
-      "last_status_check": "2026-12-11T01:00:53+00:00",
+      "last_status_check": "2026-12-12T01:00:57+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-07-14T01:39:19Z",
       "upstream_comment_count": 8,
@@ -5301,7 +5241,7 @@
         "en": "vLLM0.25.1, Torch2.11.0+cu130 and Transformers5.14.1 are installed; CUDA and real CLI imports pass. Seven collector checks pass, including real uvloop and Task creation persistence before a blocked process exits. Checkpoint transfer is in progress; these checks are not inference results.",
         "zh-CN": "vLLM0.25.1、Torch2.11.0+cu130及Transformers5.14.1已安装，CUDA及真实CLI导入检查通过。七项采集器检查通过，含真实uvloop及阻塞退出前的Task创建落盘；checkpoint仍在传输，这些检查不是推理结果。"
       },
-      "last_status_check": "2026-12-11T01:00:53+00:00",
+      "last_status_check": "2026-12-12T01:00:58+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "source_review_path": "data/investigations/vllm-39392-evidence/follow-up.json",
       "fix_screen": "released_guard_verified_original_failure_unverified",
@@ -5427,7 +5367,7 @@
         "en": "Distinguish a fake-server dispatch/response gap from client response parsing or a continuation that never runs. Match the exact message and connection generation before assigning ownership.",
         "zh-CN": "区分模拟服务端未派发／未响应、客户端未解析响应，以及 continuation 未运行；先匹配具体消息和连接代次，再判定责任。"
       },
-      "last_status_check": "2026-12-11T01:00:55+00:00",
+      "last_status_check": "2026-12-12T01:00:58+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-11-30T14:23:17Z",
       "upstream_comment_count": 1,
@@ -5488,7 +5428,7 @@
       "root_cause_confirmed": false,
       "new_execution": false,
       "last_source_check": "2026-12-05T02:02:47.177119+00:00",
-      "last_status_check": "2026-12-11T01:00:56+00:00",
+      "last_status_check": "2026-12-12T01:01:00+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-04-01T13:06:11Z",
       "upstream_comment_count": 66,
@@ -5559,7 +5499,7 @@
       "root_cause_confirmed": false,
       "new_execution": false,
       "last_source_check": "2026-12-05T01:59:06.231949+00:00",
-      "last_status_check": "2026-12-11T01:00:56+00:00",
+      "last_status_check": "2026-12-12T01:01:00+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2024-08-28T07:46:46Z",
       "upstream_comment_count": 32,
@@ -5630,7 +5570,7 @@
       "root_cause_confirmed": false,
       "new_execution": false,
       "last_source_check": "2026-12-05T02:45:54.279256+00:00",
-      "last_status_check": "2026-12-11T01:00:56+00:00",
+      "last_status_check": "2026-12-12T01:01:00+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-12-04T16:41:09Z",
       "upstream_comment_count": 38,
@@ -5701,7 +5641,7 @@
       "root_cause_confirmed": false,
       "new_execution": false,
       "last_source_check": "2026-12-05T02:22:18.652584+00:00",
-      "last_status_check": "2026-12-11T01:00:58+00:00",
+      "last_status_check": "2026-12-12T01:01:02+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-09-08T13:24:04Z",
       "upstream_comment_count": 103,
@@ -5772,7 +5712,7 @@
       "root_cause_confirmed": false,
       "new_execution": false,
       "last_source_check": "2026-12-01T17:24:04.328588+00:00",
-      "last_status_check": "2026-12-11T01:00:58+00:00",
+      "last_status_check": "2026-12-12T01:01:02+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-06-14T10:27:48Z",
       "upstream_comment_count": 13,
@@ -5834,7 +5774,7 @@
       "root_cause_confirmed": false,
       "new_execution": false,
       "last_source_check": "2026-12-01T17:22:07.617075+00:00",
-      "last_status_check": "2026-12-11T01:00:58+00:00",
+      "last_status_check": "2026-12-12T01:01:02+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2025-12-09T19:57:57Z",
       "upstream_comment_count": 29,
@@ -5896,7 +5836,7 @@
       "last_upstream_activity": "2026-08-26T09:20:15Z",
       "upstream_comment_count": 30,
       "upstream_reaction_count": 5,
-      "last_status_check": "2026-12-11T01:01:00+00:00",
+      "last_status_check": "2026-12-12T01:01:04+00:00",
       "last_source_check": "2026-12-05T02:07:42.973174+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "new_execution": false,
@@ -5967,7 +5907,7 @@
       "last_upstream_activity": "2021-08-26T08:50:21.114+0000",
       "upstream_comment_count": 22,
       "upstream_reaction_count": 4,
-      "last_status_check": "2026-12-11T01:01:00+00:00",
+      "last_status_check": "2026-12-12T01:01:04+00:00",
       "last_source_check": "2026-12-05T02:05:14.606181+00:00",
       "status_check_method": "ASF Jira issue API",
       "new_execution": false,
@@ -6038,7 +5978,7 @@
       "last_upstream_activity": "2026-07-21T02:44:31Z",
       "upstream_comment_count": 5,
       "upstream_reaction_count": 0,
-      "last_status_check": "2026-12-11T01:01:01+00:00",
+      "last_status_check": "2026-12-12T01:01:04+00:00",
       "last_source_check": "2026-12-05T02:13:05.065374+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "new_execution": false,
@@ -6109,7 +6049,7 @@
       "last_upstream_activity": "2026-03-02T02:06:56Z",
       "upstream_comment_count": 1,
       "upstream_reaction_count": 0,
-      "last_status_check": "2026-12-11T01:01:02+00:00",
+      "last_status_check": "2026-12-12T01:01:06+00:00",
       "last_source_check": "2026-12-01T17:46:47.396168+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "new_execution": false,
@@ -7101,6 +7041,17 @@
         "en": "Upstream issue is closed; original investigation and local evidence are retained in closed_investigations. Repair effectiveness is not inferred from closure.",
         "zh-CN": "上游 issue 已关闭；原调查与本地证据保留于 closed_investigations，不从关闭状态推断修复有效。"
       }
+    },
+    {
+      "id": "leo-labs-ai--pi-mono--713",
+      "reference": "leo-labs-ai/pi-mono #713",
+      "url": "https://github.com/leo-labs-ai/pi-mono/issues/713",
+      "last_status_check": "2026-12-12T01:00:31+00:00",
+      "exclusion_source": "daily_tracker_refresh",
+      "reason": {
+        "en": "Upstream issue is closed; original investigation and local evidence are retained in closed_investigations. Repair effectiveness is not inferred from closure.",
+        "zh-CN": "上游 issue 已关闭；原调查与本地证据保留于 closed_investigations，不从关闭状态推断修复有效。"
+      }
     }
   ],
   "publication": {
@@ -7271,7 +7222,7 @@
         "en": "First check discussion and repair history, then obtain the exact complete fixture. Promote only if a causal question remains unresolved with no demonstrated repair.",
         "zh-CN": "先补齐讨论与修复历史，再取得精确完整原例；确认仍有未解因果问题且未见有效修复后才升级候选。"
       },
-      "last_status_check": "2026-12-11T01:01:02+00:00",
+      "last_status_check": "2026-12-12T01:01:06+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2022-11-08T11:00:39Z",
       "upstream_comment_count": 11
@@ -7326,7 +7277,7 @@
         "en": "Check the missing discussion/fix history and obtain the original workload/profile denominators. Keep status-check until a scoped unresolved cause and repair status can be established.",
         "zh-CN": "先补齐讨论／修复历史，取得原负载与profile分母；明确有范围的未解原因和修复状态前保持状态待核验。"
       },
-      "last_status_check": "2026-12-11T01:01:02+00:00",
+      "last_status_check": "2026-12-12T01:01:06+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2026-04-19T20:30:25Z",
       "upstream_comment_count": 7
@@ -7381,7 +7332,7 @@
         "en": "Inspect the missing discussion and repair history and recover the original inputs. Keep status-check until a scoped unresolved cause and repair status are established; do not claim an unpatched bug from an empty Development panel.",
         "zh-CN": "先核实缺失讨论与修复历史，取得原始输入；明确有范围的未解原因与修复状态前，保持状态待核验，不能凭空的Development栏声称缺陷无补丁。"
       },
-      "last_status_check": "2026-12-11T01:01:03+00:00",
+      "last_status_check": "2026-12-12T01:01:07+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2019-01-26T00:41:47Z",
       "upstream_comment_count": 123
@@ -7436,7 +7387,7 @@
         "en": "Inspect missing discussion/repair history and obtain the original program and runtime configuration. Keep status-check until unresolved causal scope and repair status can be established.",
         "zh-CN": "先核实缺失讨论／修复历史，取得原程序与运行时配置；明确未解因果范围和修复状态前保持先核验状态。"
       },
-      "last_status_check": "2026-12-11T01:01:04+00:00",
+      "last_status_check": "2026-12-12T01:01:07+00:00",
       "status_check_method": "Rendered issue state / API fallback",
       "last_upstream_activity": "2022-05-08T16:18:14Z",
       "upstream_comment_count": 7
@@ -7523,7 +7474,7 @@
         "merge_commit_sha": "4afdad0c6ab30da1a332ed6bdaeda68a75832d45",
         "draft": false
       },
-      "last_pr_status_attempt": "2026-12-11T01:01:06+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:01:09+00:00",
       "pr_status_check_error": "HTTP Error 429: too many requests",
       "status_check_error": "HTTP Error 429: too many requests"
     },
@@ -7601,7 +7552,7 @@
         "en": "Check the production snapshot duration on the next schema-changing update after the fix ships.",
         "zh-CN": "在修复发布后的首次生产迁移中核对快照耗时。"
       },
-      "last_pr_status_attempt": "2026-12-11T01:01:06+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:01:10+00:00",
       "last_status_check": "2026-12-05T01:30:58.222049+00:00",
       "status_check_method": "Rendered issue and closing PR",
       "last_upstream_state_change_detected": "2026-12-05T01:30:58.222049+00:00",
@@ -7744,7 +7695,7 @@
         "en": "Inspect the closing change and original setup counts.",
         "zh-CN": "核对关闭时合入的变更与原始初始化错误数。"
       },
-      "last_pr_status_attempt": "2026-12-11T01:01:08+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:01:11+00:00",
       "upstream_pr_status": {
         "url": "https://github.com/whitecircle/halo/pull/362",
         "checked_at": "2026-12-06T01:01:26+00:00",
@@ -8362,7 +8313,7 @@
         "updated_at": "2026-12-07T14:44:02Z",
         "draft": false
       },
-      "last_pr_status_attempt": "2026-12-11T01:01:13+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:01:17+00:00",
       "last_upstream_state_change_detected": "2026-12-08T01:00:20+00:00",
       "pr_status_check_error": "HTTP Error 429: too many requests",
       "status_check_error": "HTTP Error 429: too many requests"
@@ -8786,7 +8737,7 @@
         "updated_at": "2026-12-05T01:23:28Z",
         "draft": false
       },
-      "last_pr_status_attempt": "2026-12-11T01:01:17+00:00",
+      "last_pr_status_attempt": "2026-12-12T01:01:20+00:00",
       "last_upstream_state_change_detected": "2026-12-10T01:00:37+00:00",
       "pr_status_check_error": "HTTP Error 429: too many requests",
       "status_check_error": "HTTP Error 429: too many requests"
@@ -9263,7 +9214,8 @@
         "zh-CN": "下一条关键证据是 macOS 取消前的测试名及栈回溯，可据此确定停顿发生在哪个等待环节。"
       },
       "status_check_method": "GitHub issue API",
-      "last_upstream_state_change_detected": "2026-12-11T01:00:28+00:00"
+      "last_upstream_state_change_detected": "2026-12-11T01:00:28+00:00",
+      "status_check_error": "HTTP Error 429: too many requests"
     },
     "varogonz95--clawsh--140": {
       "id": "varogonz95--clawsh--140",
@@ -9329,7 +9281,8 @@
       },
       "last_status_check": "2026-12-11T01:00:30+00:00",
       "status_check_method": "GitHub issue API",
-      "last_upstream_state_change_detected": "2026-12-11T01:00:30+00:00"
+      "last_upstream_state_change_detected": "2026-12-11T01:00:30+00:00",
+      "status_check_error": "HTTP Error 429: too many requests"
     },
     "textualize--textual--6578": {
       "id": "textualize--textual--6578",
@@ -9396,7 +9349,8 @@
         "zh-CN": "重新分析两份已有的 8.2.7 CoroPerf 轨迹，逐一核对了原始等待与退出事件。原应用开始等待移除后 20.082 秒时，对话框消息泵仍在等待。应用字段改名后，消息泵和弹窗关闭任务均在 0.903 秒内结束。"
       },
       "upstream_follow_up_url": "https://github.com/Textualize/textual/issues/6578#issuecomment-7412078702",
-      "last_upstream_state_change_detected": "2026-12-11T01:00:35+00:00"
+      "last_upstream_state_change_detected": "2026-12-11T01:00:35+00:00",
+      "status_check_error": "HTTP Error 429: too many requests"
     },
     "grafana--ai-sdk--1070": {
       "id": "grafana--ai-sdk--1070",
@@ -9454,7 +9408,8 @@
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-12-07T14:54:40Z",
       "upstream_comment_count": 1,
-      "last_upstream_state_change_detected": "2026-12-11T01:00:35+00:00"
+      "last_upstream_state_change_detected": "2026-12-11T01:00:35+00:00",
+      "status_check_error": "HTTP Error 429: too many requests"
     },
     "netresearch--ofelia--946": {
       "id": "netresearch--ofelia--946",
@@ -9512,7 +9467,8 @@
       "status_check_method": "GitHub issue API",
       "last_upstream_state_change_detected": "2026-12-11T01:00:35+00:00",
       "last_upstream_activity": "2026-12-10T15:56:25Z",
-      "upstream_comment_count": 1
+      "upstream_comment_count": 1,
+      "status_check_error": "HTTP Error 429: too many requests"
     },
     "radius-project--radius--13985": {
       "id": "radius-project--radius--13985",
@@ -9570,7 +9526,8 @@
       "last_status_check": "2026-12-11T01:00:36+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-12-10T05:13:47Z",
-      "upstream_comment_count": 8
+      "upstream_comment_count": 8,
+      "status_check_error": "HTTP Error 429: too many requests"
     },
     "ristik--bft-core--1440": {
       "id": "ristik--bft-core--1440",
@@ -9629,7 +9586,8 @@
       "last_status_check": "2026-12-11T01:00:36+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-12-04T05:37:02Z",
-      "upstream_comment_count": 1
+      "upstream_comment_count": 1,
+      "status_check_error": "HTTP Error 429: too many requests"
     },
     "nerdobaggins--agent-orb--166": {
       "id": "nerdobaggins--agent-orb--166",
@@ -9687,7 +9645,8 @@
       "status_check_method": "GitHub issue API",
       "last_upstream_state_change_detected": "2026-12-11T01:00:36+00:00",
       "last_upstream_activity": "2026-12-09T20:18:30Z",
-      "upstream_comment_count": 4
+      "upstream_comment_count": 4,
+      "status_check_error": "HTTP Error 429: too many requests"
     },
     "leadingterm--gang--157": {
       "id": "leadingterm--gang--157",
@@ -9746,12 +9705,77 @@
       "last_status_check": "2026-12-11T01:00:37+00:00",
       "status_check_method": "GitHub issue API",
       "last_upstream_activity": "2026-12-06T13:13:08Z",
-      "upstream_comment_count": 1
+      "upstream_comment_count": 1,
+      "status_check_error": "HTTP Error 429: too many requests"
+    },
+    "leo-labs-ai--pi-mono--713": {
+      "id": "leo-labs-ai--pi-mono--713",
+      "reference": "leo-labs-ai/pi-mono #713",
+      "language": "Node.js / Vitest / V8 Promises",
+      "url": "https://github.com/leo-labs-ai/pi-mono/issues/713",
+      "stage": "diagnosed",
+      "root_cause_confirmed": true,
+      "new_execution": true,
+      "upstream_state": "closed",
+      "upstream_comment_count": 4,
+      "last_upstream_activity": "2026-12-11T08:14:43Z",
+      "last_source_check": "2026-12-06T15:29:21.986485+00:00",
+      "last_status_check": "2026-12-12T01:00:31+00:00",
+      "tested_at": "2026-12-06T15:29:21.986485+00:00",
+      "prior_candidate_anchor": "unfixed-leo-labs-ai--pi-mono--713",
+      "source_review_path": "data/investigations/pi-mono-713-virtual-module-timeout.json",
+      "test_artifacts_path": "data/investigations/pi-mono-713-virtual-module-timeout.zip",
+      "question": {
+        "en": "Which operation crosses the deadline when a fresh Vitest worker loads the pnpm-style extension?",
+        "zh-CN": "新的 Vitest worker 加载 pnpm 风格的测试扩展时，哪一步能耗尽 30 秒时限？"
+      },
+      "known": {
+        "en": "The reporter saw the 8092 pnpm-store extension test exceed its 30-second deadline on Linux. A later Linux gate passed that test and failed only the separate shell assertion. The tested SDK revision was d66d498e, with Node 24.22.1 and Vitest 4.1.12.",
+        "zh-CN": "报告者在 Linux 上看到 8092 扩展加载测试超过 30 秒。另一次 Linux 构建中，这项测试通过，只有独立的 shell 断言失败。本次使用同一 SDK 提交 d66d498e、Node 24.22.1 和 Vitest 4.1.12。"
+      },
+      "diagnosis_result": {
+        "en": "In the TypeScript source runtime, the loader awaits the first import of virtual-modules.ts before Jiti imports the extension. This initializes the SDK module table, including the coding-agent entry and the provider exports. Under CPU contention, all three timed failures were still in this await at file teardown. Jiti had not started importing the fixture. Moving only this first import to setup let the unchanged assertions pass under the same load.",
+        "zh-CN": "在 TypeScript 源码运行模式下，加载器先等待 virtual-modules.ts 首次导入，初始化包含 coding-agent 入口和各 provider 导出的 SDK 模块表，随后才用 Jiti 导入扩展。CPU 竞争下，3 次带分段记录的失败在测试文件收尾时都仍停在这段等待，尚未开始导入夹具扩展。只将首次模块导入移到准备阶段，相同负载下原断言便能通过。"
+      },
+      "coroperf_addition": {
+        "en": "Four CoroPerf native V8 Promise captures ran inside the actual forked Vitest worker. In both failing captures the unfinished module-init window contained 114,475–114,984 worker lifecycle events. Phase markers and the event indexes place that activity before the extension import. Each snapshot replayed with zero dropped events and zero structural errors. Live runner Promises remained at file teardown.",
+        "zh-CN": "4 份 CoroPerf 原生 V8 Promise 轨迹均采自在独立进程运行的 Vitest worker。两份失败轨迹中，尚未结束的模块初始化窗口内有 114,475–114,984 个 worker 生命周期事件。阶段标记和事件索引把这段活动定位在导入测试扩展之前。各快照回放均无丢失事件或结构错误。文件收尾时，runner 仍有活跃 Promise。"
+      },
+      "validation": {
+        "en": "The original extension test alone passed in 4.53 s without added load. On one logical CPU it passed with 0, 2 and 6 CPU competitors. With 12 competitors both stock runs and all three cold instrumented runs failed at the original deadline. For 29.85–29.89 s the timed failures stayed in virtual module initialization through teardown. Two matched prewarm controls spent 36.77–37.24 s in setup and passed the test in 2.17–2.25 s. Their full launches took 48.0–51.3 s.",
+        "zh-CN": "原扩展测试单独运行且无额外负载时用时 4.53 秒。在单个逻辑 CPU 上，与 0、2、6 个计算进程竞争时也均通过。增至 12 个后，2 次原测试及 3 次带观测的冷启动都在原时限失败。分段记录显示，模块初始化已等待 29.85–29.89 秒，直至文件收尾仍未完成。两次相同负载的预热对照在准备阶段花了 36.77–37.24 秒，测试本身在 2.17–2.25 秒内通过，进程总耗时为 48.0–51.3 秒。"
+      },
+      "limits": {
+        "en": "This explains a reproduced timeout of the 8092 extension test on Linux x86-64. The original donor host had no published trace or CPU contention measurement. Only the fixed SDK fixture ran here. The shell timeout assertion and the consumer gate remain separate upstream observations. Catalog data was hydrated during the build, and the tests ran offline.",
+        "zh-CN": "本地解释的是 Linux x86-64 上复现的 8092 扩展测试超时。原报告主机缺少失败轨迹和 CPU 竞争记录。本次仅执行固定 SDK 的扩展夹具。同一 issue 中的 shell 断言和 consumer 构建属于独立观察。构建时获取了模型目录数据，测试本身离线运行。"
+      },
+      "patch": {
+        "en": "Upstream #713 remains open. Prewarming shifts initialization ahead of the test deadline. End-to-end initialization still takes time, and no SDK repair was validated.",
+        "zh-CN": "上游 #713 仍开放。预热把初始化移到了测试计时之前，整次运行仍要承担这段成本。本次未验证 SDK 修复。"
+      },
+      "required_evidence": {
+        "en": "To attribute the historical run, collect the same three timestamps on the affected host: entry to virtual module initialization, return from it, and start of the fixture import. Check them against the original test deadline.",
+        "zh-CN": "若要确认上游那次失败，可在原主机记录进入虚拟模块初始化、初始化返回和开始导入夹具扩展的时间，与原测试时限对齐。"
+      },
+      "diagnosis_plan": {
+        "en": "Compare the virtual table and the fixture import in the same worker. Repeat with the same table preloaded before the test and the original timeout intact.",
+        "zh-CN": "在同一 worker 中分别计时虚拟模块表和夹具扩展的导入，再在相同负载和测试时限下与提前加载模块表作对照。"
+      },
+      "reproduction_result": {
+        "en": "Without extra CPU load, the phase-only run spent 4.61 s waiting for virtual modules and 0.14 s importing the fixture.",
+        "zh-CN": "无额外 CPU 竞争的一次分段对照中，虚拟模块等待耗时 4.61 秒，导入夹具扩展耗时 0.14 秒。"
+      },
+      "first_step": {
+        "en": "Linux extension test timeout reproduced and localized to the cold SDK module import.",
+        "zh-CN": "已复现 Linux 扩展测试超时，定位到 SDK 虚拟模块首次导入。"
+      },
+      "status_check_method": "GitHub issue API",
+      "last_upstream_state_change_detected": "2026-12-12T01:00:31+00:00"
     }
   },
   "tracker_refresh": {
-    "checked_at": "2026-12-11T01:01:20+00:00",
-    "success": 99,
+    "checked_at": "2026-12-12T01:01:29+00:00",
+    "success": 87,
     "attempted": 129
   },
   "latest_screening": {
